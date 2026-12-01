@@ -1,6 +1,6 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/account_repository.dart';
@@ -30,10 +30,6 @@ Widget _app(AccountsViewModel viewModel) {
 }
 
 void main() {
-  setUpAll(() {
-    sqfliteFfiInit();
-  });
-
   testWidgets('renders header, hero card, and grouped accounts', (
     WidgetTester tester,
   ) async {
@@ -171,16 +167,13 @@ void main() {
     expect(MoneyFormatter.formatWithCode(-42.25, Currency.usd), '-USD 42.25');
   });
 
-  group('SqliteAccountRepository', () {
+  group('DriftAccountRepository', () {
     late AppDatabase database;
-    late SqliteAccountRepository repository;
+    late DriftAccountRepository repository;
 
     setUp(() {
-      database = AppDatabase(
-        factory: databaseFactoryFfi,
-        databasePath: inMemoryDatabasePath,
-      );
-      repository = SqliteAccountRepository(database: database);
+      database = AppDatabase(NativeDatabase.memory());
+      repository = DriftAccountRepository(database: database);
     });
 
     tearDown(() async {

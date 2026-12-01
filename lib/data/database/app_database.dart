@@ -1,125 +1,104 @@
-import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 
-import 'platform_database_factory.dart';
+part 'app_database.g.dart';
 
-class AppDatabase {
-  AppDatabase({
-    DatabaseFactory? factory,
-    this._databasePath,
-    this.seedDefaults = true,
-  }) : _factory = factory ?? resolvePlatformDatabaseFactory();
+class AccountEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get subtitle => text().nullable()();
+  IntColumn get color => integer()();
+  RealColumn get balance => real()();
+  TextColumn get currency => text()();
+  TextColumn get type => text()();
+  IntColumn get transactionCount => integer().withDefault(const Constant(0))();
+  BoolColumn get isPrimary => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()();
 
-  static const String _databaseName = 'finance_app.db';
-  static const int _databaseVersion = 1;
-  static const String accountsTable = 'accounts';
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
 
-  final DatabaseFactory _factory;
-  final String? _databasePath;
+@DriftDatabase(tables: [AccountEntries])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor, this.seedDefaults = true])
+    : super(executor ?? _openConnection());
+
   final bool seedDefaults;
 
-  Database? _database;
+  @override
+  int get schemaVersion => 1;
 
-  Future<Database> get database async {
-    final Database? existing = _database;
-    if (existing != null && existing.isOpen) {
-      return existing;
-    }
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) async {
+      await m.createAll();
+      if (seedDefaults) {
+        await _seedInitialAccounts();
+      }
+    },
+  );
 
-    final String path =
-        _databasePath ??
-        p.join(await _factory.getDatabasesPath(), _databaseName);
-    _database = await _factory.openDatabase(
-      path,
-      options: OpenDatabaseOptions(
-        version: _databaseVersion,
-        onCreate: _onCreate,
+  Future<void> _seedInitialAccounts() async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    await batch((Batch batch) {
+      batch.insertAll(accountEntries, [
+        AccountEntriesCompanion.insert(
+          id: 'acc_commercial',
+          name: 'Commercial Bank',
+          subtitle: const Value('Savings •••• 4821'),
+          color: 0xFF0077C8,
+          balance: 8950,
+          currency: 'lkr',
+          type: 'bank',
+          transactionCount: const Value(1),
+          createdAt: now,
+        ),
+        AccountEntriesCompanion.insert(
+          id: 'acc_sampath',
+          name: 'Sampath Bank',
+          subtitle: const Value('Vishwa Everyday •••• 9014'),
+          color: 0xFFF59E0B,
+          balance: 2400,
+          currency: 'lkr',
+          type: 'bank',
+          transactionCount: const Value(1),
+          isPrimary: const Value(true),
+          createdAt: now + 1,
+        ),
+        AccountEntriesCompanion.insert(
+          id: 'acc_paypal',
+          name: 'PayPal',
+          subtitle: const Value('Digital Wallet'),
+          color: 0xFF2563EB,
+          balance: 1250.5,
+          currency: 'usd',
+          type: 'bank',
+          transactionCount: const Value(3),
+          createdAt: now + 2,
+        ),
+        AccountEntriesCompanion.insert(
+          id: 'acc_cash',
+          name: 'Cash on Hand',
+          subtitle: const Value('Physical Wallet (Daily)'),
+          color: 0xFFB45309,
+          balance: 1860,
+          currency: 'lkr',
+          type: 'cash',
+          transactionCount: const Value(1),
+          createdAt: now + 3,
+        ),
+      ]);
+    });
+  }
+
+  static QueryExecutor _openConnection() {
+    return driftDatabase(
+      name: 'finance_app',
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
       ),
     );
-    return _database!;
-  }
-
-  Future<void> _onCreate(Database db, int version) async {
-    await db.execute('''
-      CREATE TABLE $accountsTable (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        subtitle TEXT,
-        color INTEGER NOT NULL,
-        balance REAL NOT NULL,
-        currency TEXT NOT NULL,
-        type TEXT NOT NULL,
-        transaction_count INTEGER NOT NULL DEFAULT 0,
-        is_primary INTEGER NOT NULL DEFAULT 0,
-        created_at INTEGER NOT NULL
-      )
-    ''');
-
-    if (seedDefaults) {
-      final Batch batch = db.batch();
-      final int now = DateTime.now().millisecondsSinceEpoch;
-      final List<Map<String, Object?>> seeds = [
-        {
-          'id': 'acc_commercial',
-          'name': 'Commercial Bank',
-          'subtitle': 'Savings •••• 4821',
-          'color': 0xFF0077C8,
-          'balance': 8950.0,
-          'currency': 'lkr',
-          'type': 'bank',
-          'transaction_count': 1,
-          'is_primary': 0,
-          'created_at': now,
-        },
-        {
-          'id': 'acc_sampath',
-          'name': 'Sampath Bank',
-          'subtitle': 'Vishwa Everyday •••• 9014',
-          'color': 0xFFF59E0B,
-          'balance': 2400.0,
-          'currency': 'lkr',
-          'type': 'bank',
-          'transaction_count': 1,
-          'is_primary': 1,
-          'created_at': now + 1,
-        },
-        {
-          'id': 'acc_paypal',
-          'name': 'PayPal',
-          'subtitle': 'Digital Wallet',
-          'color': 0xFF2563EB,
-          'balance': 1250.5,
-          'currency': 'usd',
-          'type': 'bank',
-          'transaction_count': 3,
-          'is_primary': 0,
-          'created_at': now + 2,
-        },
-        {
-          'id': 'acc_cash',
-          'name': 'Cash on Hand',
-          'subtitle': 'Physical Wallet (Daily)',
-          'color': 0xFFB45309,
-          'balance': 1860.0,
-          'currency': 'lkr',
-          'type': 'cash',
-          'transaction_count': 1,
-          'is_primary': 0,
-          'created_at': now + 3,
-        },
-      ];
-      for (final Map<String, Object?> row in seeds) {
-        batch.insert(accountsTable, row);
-      }
-      await batch.commit(noResult: true);
-    }
-  }
-
-  Future<void> close() async {
-    final Database? existing = _database;
-    if (existing != null && existing.isOpen) {
-      await existing.close();
-      _database = null;
-    }
   }
 }

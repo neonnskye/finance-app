@@ -36,7 +36,7 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _database = AppDatabase();
     _accountsViewModel = AccountsViewModel(
-      accountRepository: SqliteAccountRepository(database: _database),
+      accountRepository: DriftAccountRepository(database: _database),
     );
     _dashboardViewModel = DashboardViewModel();
     _profileViewModel = ProfileViewModel();
