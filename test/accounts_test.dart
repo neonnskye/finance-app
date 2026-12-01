@@ -4,35 +4,42 @@ import 'package:material_ui/material_ui.dart';
 import 'package:finance_app/data/repositories/account_repository.dart';
 import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/ui/core/formatters/money_formatter.dart';
+import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/accounts/views/accounts_view.dart';
 
+Widget _app() {
+  return MaterialApp(
+    theme: buildAppTheme(
+      colorScheme: fallbackColorScheme(brightness: Brightness.dark),
+    ),
+    home: AccountsView(
+      viewModel: AccountsViewModel(accountRepository: AccountRepository()),
+    ),
+  );
+}
+
 void main() {
   testWidgets('renders the dummy accounts', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AccountsView(
-          viewModel: AccountsViewModel(accountRepository: AccountRepository()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_app());
 
     expect(find.text('Accounts'), findsOneWidget);
     expect(find.text('Sampath Bank'), findsOneWidget);
     expect(find.text('Cash on Hand'), findsOneWidget);
     expect(find.text('Commercial Bank'), findsOneWidget);
-    expect(find.text('Primary'), findsOneWidget);
     expect(find.text('Rs2,400'), findsOneWidget);
   });
 
+  testWidgets('marks the primary account with a Chip', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app());
+
+    expect(find.widgetWithText(Chip, 'Primary'), findsOneWidget);
+  });
+
   testWidgets('shows the add account tile', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AccountsView(
-          viewModel: AccountsViewModel(accountRepository: AccountRepository()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_app());
 
     expect(find.byIcon(Icons.add), findsOneWidget);
   });
@@ -43,13 +50,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AccountsView(
-          viewModel: AccountsViewModel(accountRepository: AccountRepository()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_app());
 
     expect(tester.takeException(), isNull);
     expect(find.text('Accounts'), findsOneWidget);

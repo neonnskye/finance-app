@@ -8,7 +8,7 @@ class AccountRepository {
     const Account(
       id: 'acc_sampath',
       name: 'Sampath Bank',
-      color: Color(0xFFF5A623),
+      color: Colors.amber,
       balance: 2400,
       currency: Currency.lkr,
       transactionCount: 1,
@@ -17,7 +17,7 @@ class AccountRepository {
     const Account(
       id: 'acc_cash',
       name: 'Cash on Hand',
-      color: Color(0xFF7D8B99),
+      color: Colors.blueGrey,
       balance: 1860,
       currency: Currency.lkr,
       transactionCount: 1,
@@ -25,7 +25,7 @@ class AccountRepository {
     const Account(
       id: 'acc_commercial',
       name: 'Commercial Bank',
-      color: Color(0xFF2AA9B8),
+      color: Colors.cyan,
       balance: 8950,
       currency: Currency.lkr,
       transactionCount: 1,
@@ -33,7 +33,7 @@ class AccountRepository {
     const Account(
       id: 'acc_paypal',
       name: 'PayPal',
-      color: Color(0xFF60A5FA),
+      color: Colors.blue,
       balance: 1250.5,
       currency: Currency.usd,
       transactionCount: 3,

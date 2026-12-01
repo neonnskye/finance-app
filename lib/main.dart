@@ -1,3 +1,4 @@
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/repositories/account_repository.dart';
@@ -19,6 +20,9 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final AccountsViewModel _accountsViewModel;
 
+  /// Dark mode for now; a light-mode toggle can switch this later.
+  static const ThemeMode _themeMode = ThemeMode.dark;
+
   @override
   void initState() {
     super.initState();
@@ -35,11 +39,24 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Finance App',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: AccountsView(viewModel: _accountsViewModel),
+    return DynamicColorBuilder(
+      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+        return MaterialApp(
+          title: 'Finance App',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(
+            colorScheme:
+                lightDynamic ??
+                fallbackColorScheme(brightness: Brightness.light),
+          ),
+          darkTheme: buildAppTheme(
+            colorScheme:
+                darkDynamic ?? fallbackColorScheme(brightness: Brightness.dark),
+          ),
+          themeMode: _themeMode,
+          home: AccountsView(viewModel: _accountsViewModel),
+        );
+      },
     );
   }
 }

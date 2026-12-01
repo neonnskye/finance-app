@@ -11,25 +11,54 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Card.filled(
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 6, color: account.color),
+            ColoredBox(
+              color: account.color,
+              child: const SizedBox(width: AppSpacing.xs),
+            ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _AccountDetails(account: account)),
-                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            account.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleLarge,
+                          ),
+                          Text(
+                            _transactionLabel(account.transactionCount),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (account.isPrimary) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            const Chip(
+                              label: Text('Primary'),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
                     _BalanceSummary(account: account),
                   ],
                 ),
@@ -40,68 +69,10 @@ class AccountCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _AccountDetails extends StatelessWidget {
-  const _AccountDetails({required this.account});
-
-  final Account account;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          account.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          _transactionLabel(account.transactionCount),
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-        ),
-        if (account.isPrimary) ...[
-          const SizedBox(height: 6),
-          const _PrimaryBadge(),
-        ],
-      ],
-    );
-  }
 
   String _transactionLabel(int count) {
     final String noun = count == 1 ? 'transaction' : 'transactions';
     return '$count $noun';
-  }
-}
-
-class _PrimaryBadge extends StatelessWidget {
-  const _PrimaryBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: const Text(
-        'Primary',
-        style: TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
   }
 }
 
@@ -112,10 +83,13 @@ class _BalanceSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
     final bool isPositive = account.balance >= 0;
     final Color amountColor = isPositive
-        ? AppColors.positive
-        : AppColors.negative;
+        ? colorScheme.primary
+        : colorScheme.error;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -123,29 +97,20 @@ class _BalanceSummary extends StatelessWidget {
       children: [
         Text(
           account.currency.code,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+          style: textTheme.labelMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 4),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               isPositive ? Icons.arrow_drop_up : Icons.arrow_drop_down,
               color: amountColor,
-              size: 24,
             ),
             Text(
               MoneyFormatter.format(account.balance, account.currency),
-              style: TextStyle(
-                color: amountColor,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
+              style: textTheme.titleLarge?.copyWith(color: amountColor),
             ),
           ],
         ),
