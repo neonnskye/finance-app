@@ -8,6 +8,7 @@ import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
 import 'ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'ui/features/dashboard/views/dashboard_view.dart';
+import 'ui/features/profile/view_models/profile_view_model.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,7 @@ class _MyAppState extends State<MyApp> {
   late final AppDatabase _database;
   late final AccountsViewModel _accountsViewModel;
   late final DashboardViewModel _dashboardViewModel;
+  late final ProfileViewModel _profileViewModel;
 
   /// Dark mode for now; a light-mode toggle can switch this later.
   static const ThemeMode _themeMode = ThemeMode.dark;
@@ -37,11 +39,13 @@ class _MyAppState extends State<MyApp> {
       accountRepository: SqliteAccountRepository(database: _database),
     );
     _dashboardViewModel = DashboardViewModel();
+    _profileViewModel = ProfileViewModel();
     unawaited(_accountsViewModel.loadAccounts());
   }
 
   @override
   void dispose() {
+    _profileViewModel.dispose();
     _dashboardViewModel.dispose();
     _accountsViewModel.dispose();
     unawaited(_database.close());
@@ -63,6 +67,7 @@ class _MyAppState extends State<MyApp> {
       home: DashboardView(
         dashboardViewModel: _dashboardViewModel,
         accountsViewModel: _accountsViewModel,
+        profileViewModel: _profileViewModel,
       ),
     );
   }

@@ -4,6 +4,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../../accounts/views/accounts_view.dart';
+import '../../profile/view_models/profile_view_model.dart';
+import '../../profile/views/profile_view.dart';
 import '../view_models/dashboard_view_model.dart';
 import 'widgets/budget_hero_card.dart';
 import 'widgets/dashboard_accounts_strip.dart';
@@ -15,16 +17,37 @@ class DashboardView extends StatelessWidget {
     super.key,
     required this.dashboardViewModel,
     required this.accountsViewModel,
+    this.profileViewModel,
   });
 
   final DashboardViewModel dashboardViewModel;
   final AccountsViewModel accountsViewModel;
+  final ProfileViewModel? profileViewModel;
 
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) =>
-            AccountsView(viewModel: accountsViewModel),
+        builder: (BuildContext context) => AccountsView(
+          viewModel: accountsViewModel,
+          onOpenProfile: profileViewModel == null
+              ? null
+              : () => _openProfileScreen(context),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProfileScreen(BuildContext context) async {
+    final ProfileViewModel? profile = profileViewModel;
+    if (profile == null) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ProfileView(
+          profileViewModel: profile,
+          accountsViewModel: accountsViewModel,
+        ),
       ),
     );
   }
@@ -42,6 +65,8 @@ class DashboardView extends StatelessWidget {
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.budget) {
             _openAccountsScreen(context);
+          } else if (tab == AppNavTab.profile) {
+            _openProfileScreen(context);
           }
         },
       ),
@@ -51,14 +76,18 @@ class DashboardView extends StatelessWidget {
           builder: (BuildContext context, Widget? child) {
             return CustomScrollView(
               slivers: [
-                const SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.md,
                     12,
                   ),
-                  sliver: SliverToBoxAdapter(child: _DashboardHeader()),
+                  sliver: SliverToBoxAdapter(
+                    child: _DashboardHeader(
+                      onProfileTap: () => _openProfileScreen(context),
+                    ),
+                  ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -129,7 +158,9 @@ class DashboardView extends StatelessWidget {
 }
 
 class _DashboardHeader extends StatelessWidget {
-  const _DashboardHeader();
+  const _DashboardHeader({this.onProfileTap});
+
+  final VoidCallback? onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -150,18 +181,20 @@ class _DashboardHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(
-              Icons.person_rounded,
-              color: colorScheme.primary,
-              size: 22,
+        Material(
+          color: colorScheme.surfaceContainerHigh,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onProfileTap,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(
+                Icons.person_rounded,
+                color: colorScheme.primary,
+                size: 22,
+              ),
             ),
           ),
         ),
