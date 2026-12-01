@@ -10,4 +10,9 @@ class MoneyFormatter {
   static String format(double amount, Currency currency) {
     return '${currency.symbol}${_formatter.format(amount.abs())}';
   }
+
+  static String formatWithCode(double amount, Currency currency) {
+    final String sign = amount < 0 ? '-' : '';
+    return '$sign${currency.code} ${_formatter.format(amount.abs())}';
+  }
 }

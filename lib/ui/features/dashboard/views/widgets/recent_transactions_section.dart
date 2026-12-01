@@ -1,0 +1,250 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../domain/models/dashboard_transaction.dart';
+import '../../../../core/formatters/money_formatter.dart';
+import '../../../../core/theme/app_theme.dart';
+
+class RecentTransactionsSection extends StatelessWidget {
+  const RecentTransactionsSection({
+    super.key,
+    required this.selectedCategory,
+    required this.transactions,
+    required this.onSelectCategory,
+  });
+
+  final TransactionCategory selectedCategory;
+  final List<DashboardTransaction> transactions;
+  final ValueChanged<TransactionCategory> onSelectCategory;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Recent Categorized Transactions',
+          style: textTheme.titleMedium?.copyWith(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: TransactionCategory.values
+                .map((TransactionCategory category) {
+                  final bool isSelected = category == selectedCategory;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _CategoryFilterItem(
+                      category: category,
+                      selected: isSelected,
+                      onTap: () => onSelectCategory(category),
+                    ),
+                  );
+                })
+                .toList(growable: false),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        for (int i = 0; i < transactions.length; i++) ...[
+          _TransactionRow(transaction: transactions[i]),
+          if (i < transactions.length - 1)
+            Divider(
+              height: 1,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CategoryFilterItem extends StatelessWidget {
+  const _CategoryFilterItem({
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final TransactionCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    if (selected) {
+      return GestureDetector(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHigh,
+            borderRadius: const BorderRadius.all(Radius.circular(999)),
+            border: Border.all(color: colorScheme.primary),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 16, 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: category.badgeBackground,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: Icon(
+                      category.icon,
+                      size: 18,
+                      color: category.iconColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  category.label,
+                  style: textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: category.badgeBackground,
+          shape: BoxShape.circle,
+          border: Border.all(color: category.accentColor, width: 2),
+        ),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(category.icon, size: 20, color: category.iconColor),
+        ),
+      ),
+    );
+  }
+}
+
+class _TransactionRow extends StatelessWidget {
+  const _TransactionRow({required this.transaction});
+
+  final DashboardTransaction transaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          _MerchantAvatar(transaction: transaction),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  transaction.merchant,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  transaction.timestampLabel,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '-${MoneyFormatter.formatWithCode(transaction.amount, transaction.currency)}',
+                style: textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '+${MoneyFormatter.formatWithCode(transaction.cashbackAmount, transaction.currency)}',
+                style: textTheme.labelSmall?.copyWith(
+                  color: transaction.highlightCashback
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MerchantAvatar extends StatelessWidget {
+  const _MerchantAvatar({required this.transaction});
+
+  final DashboardTransaction transaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isLightBg = transaction.badgeColor == const Color(0xFFFFFFFF);
+    final Color iconColor = isLightBg
+        ? const Color(0xFFE11D48)
+        : const Color(0xFFFFFFFF);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: transaction.badgeColor,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: isLightBg
+              ? Icon(Icons.change_history_rounded, color: iconColor, size: 24)
+              : Text(
+                  transaction.badgeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: TextStyle(
+                    color: iconColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}

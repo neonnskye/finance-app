@@ -21,12 +21,28 @@ abstract final class AppSizes {
   static const double addAccountTile = tapTarget * 2;
 }
 
+/// Brand color palette derived from the app's dark lime design system.
+abstract final class AppColors {
+  static const Color lime = Color(0xFF95EE22);
+  static const Color onLime = Color(0xFF0D1504);
+  static const Color heroTileSurface = Color(0xFF0E1508);
+  static const Color skyBlue = Color(0xFF38BDF8);
+  static const Color onSkyBlue = Color(0xFF061B26);
+
+  static const Color darkBackground = Color(0xFF0B0D0F);
+  static const Color darkCardSurface = Color(0xFF17191E);
+  static const Color darkSurfaceElevated = Color(0xFF21242B);
+  static const Color darkCardBorder = Color(0xFF282C34);
+  static const Color darkChipSurface = Color(0xFF1E2912);
+  static const Color darkOnSurface = Color(0xFFF4F6F8);
+  static const Color darkOnSurfaceVariant = Color(0xFF8E95A2);
+  static const Color darkError = Color(0xFFFF6B6B);
+}
+
 /// The app's Material 3 theme, derived from a [ColorScheme].
 ///
-/// Colors come from [colorScheme] — the OS wallpaper palette under Material You,
-/// or a seed-generated scheme as a fallback — so every screen reads its colors
-/// from [Theme]. Typography, card, and chip styling live here too, keeping
-/// screens consistent.
+/// Every screen reads its colors from [Theme]. Typography, card, and chip
+/// styling live here too, keeping screens consistent.
 ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   final bool isDark = colorScheme.brightness == Brightness.dark;
   final TextTheme base = ThemeData(
@@ -35,6 +51,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   ).textTheme;
 
   final TextTheme textTheme = base.copyWith(
+    displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w800),
     headlineLarge: base.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
     titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700),
     titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -44,6 +61,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   return ThemeData(
     colorScheme: colorScheme,
     brightness: colorScheme.brightness,
+    scaffoldBackgroundColor: colorScheme.surface,
     textTheme: textTheme,
     cardTheme: CardThemeData(
       color: isDark
@@ -51,6 +69,10 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
           : colorScheme.surfaceContainerLow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: colorScheme.secondaryContainer,
@@ -60,6 +82,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
       ),
       labelStyle: textTheme.labelSmall?.copyWith(
         color: colorScheme.onSecondaryContainer,
+        fontWeight: FontWeight.w600,
       ),
       labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(
@@ -70,7 +93,33 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   );
 }
 
-/// Fallback scheme used when the platform does not provide dynamic colors.
+/// App color scheme for the given [brightness].
 ColorScheme fallbackColorScheme({required Brightness brightness}) {
-  return ColorScheme.fromSeed(seedColor: Colors.teal, brightness: brightness);
+  if (brightness == Brightness.dark) {
+    return const ColorScheme(
+      brightness: Brightness.dark,
+      primary: AppColors.lime,
+      onPrimary: AppColors.onLime,
+      primaryContainer: AppColors.heroTileSurface,
+      onPrimaryContainer: AppColors.lime,
+      secondary: AppColors.skyBlue,
+      onSecondary: AppColors.onSkyBlue,
+      secondaryContainer: AppColors.darkChipSurface,
+      onSecondaryContainer: AppColors.lime,
+      error: AppColors.darkError,
+      onError: Color(0xFF2B0707),
+      surface: AppColors.darkBackground,
+      onSurface: AppColors.darkOnSurface,
+      onSurfaceVariant: AppColors.darkOnSurfaceVariant,
+      surfaceContainerLow: AppColors.darkBackground,
+      surfaceContainerHigh: AppColors.darkCardSurface,
+      surfaceContainerHighest: AppColors.darkSurfaceElevated,
+      outline: AppColors.darkCardBorder,
+      outlineVariant: AppColors.darkCardBorder,
+    );
+  }
+  return ColorScheme.fromSeed(
+    seedColor: AppColors.lime,
+    brightness: Brightness.light,
+  );
 }

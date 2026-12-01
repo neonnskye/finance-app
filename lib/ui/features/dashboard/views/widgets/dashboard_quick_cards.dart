@@ -1,0 +1,191 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+
+class DashboardQuickCards extends StatelessWidget {
+  const DashboardQuickCards({
+    super.key,
+    required this.goalName,
+    required this.goalCurrentLabel,
+    required this.goalTargetLabel,
+    required this.goalProgress,
+    required this.onQuickAddTap,
+  });
+
+  final String goalName;
+  final String goalCurrentLabel;
+  final String goalTargetLabel;
+  final double goalProgress;
+  final VoidCallback onQuickAddTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _QuickAddBudgetCard(onTap: onQuickAddTap)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _TopBudgetGoalCard(
+              goalName: goalName,
+              currentLabel: goalCurrentLabel,
+              targetLabel: goalTargetLabel,
+              progress: goalProgress,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickAddBudgetCard extends StatelessWidget {
+  const _QuickAddBudgetCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.25)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.add,
+                    color: colorScheme.onPrimary,
+                    size: 24,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Quick Add Budget',
+                style: textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '+ Tap to create',
+                style: textTheme.labelMedium?.copyWith(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBudgetGoalCard extends StatelessWidget {
+  const _TopBudgetGoalCard({
+    required this.goalName,
+    required this.currentLabel,
+    required this.targetLabel,
+    required this.progress,
+  });
+
+  static const Color _goalAccent = Color(0xFFA855F7);
+
+  final String goalName;
+  final String currentLabel;
+  final String targetLabel;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Top Budget Goal',
+              style: textTheme.titleSmall?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              goalName,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$currentLabel ',
+                      style: textTheme.titleSmall?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    TextSpan(
+                      text: targetLabel,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(999)),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                backgroundColor: colorScheme.surfaceContainerHighest,
+                valueColor: const AlwaysStoppedAnimation<Color>(_goalAccent),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

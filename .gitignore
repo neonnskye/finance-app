@@ -49,3 +49,6 @@ app.*.map.json
 
 # Command Code
 .commandcode/
+
+# Design reference images
+Design Images/
