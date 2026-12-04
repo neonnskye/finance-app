@@ -5,6 +5,8 @@ import '../../domain/models/parsed_sms_transaction.dart';
 import '../../domain/services/sms_transaction_parser.dart';
 import '../../domain/services/sms_transaction_validator.dart';
 import '../view_models/sms_parser_demo_view_model.dart';
+import 'sms_transaction_review_screen.dart';
+import 'widgets/confirmed_transaction_card.dart';
 import 'widgets/mock_sms_selector_card.dart';
 import 'widgets/parse_failure_card.dart';
 import 'widgets/parsed_transaction_card.dart';
@@ -44,16 +46,31 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
     super.dispose();
   }
 
-  void _showPhase7Notice(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Validation passed. Review & confirmation will be added in Phase 7.',
+  Future<void> _openReviewScreen(ParsedSmsTransaction transaction) async {
+    final ParsedSmsTransaction? confirmed = await Navigator.of(context)
+        .push<ParsedSmsTransaction>(
+          MaterialPageRoute<ParsedSmsTransaction>(
+            builder: (BuildContext context) => SmsTransactionReviewScreen(
+              transaction: transaction,
+              validator: _viewModel.validator,
+            ),
           ),
-        ),
-      );
+        );
+
+    if (!mounted || confirmed == null) {
+      return;
+    }
+
+    final bool saved = _viewModel.confirmReviewedTransaction(confirmed);
+    if (saved) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Transaction confirmed in demo memory.'),
+          ),
+        );
+    }
   }
 
   @override
@@ -68,6 +85,8 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                 _viewModel.parsedTransaction;
             final SmsValidationResult? validationResult =
                 _viewModel.validationResult;
+            final ParsedSmsTransaction? confirmedTransaction =
+                _viewModel.confirmedTransaction;
 
             return CustomScrollView(
               slivers: [
@@ -112,6 +131,17 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                       child: ParseFailureCard(result: parseResult),
                     ),
                   )
+                else if (confirmedTransaction != null)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: ConfirmedTransactionCard(
+                        transaction: confirmedTransaction,
+                      ),
+                    ),
+                  )
                 else ...[
                   if (transaction != null)
                     SliverPadding(
@@ -133,7 +163,9 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                       sliver: SliverToBoxAdapter(
                         child: ValidationFeedbackCard(
                           validationResult: validationResult,
-                          onProceedPressed: () => _showPhase7Notice(context),
+                          onProceedPressed: transaction == null
+                              ? null
+                              : () => _openReviewScreen(transaction),
                         ),
                       ),
                     ),

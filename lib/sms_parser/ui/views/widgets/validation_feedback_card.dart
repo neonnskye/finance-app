@@ -10,10 +10,14 @@ class ValidationFeedbackCard extends StatelessWidget {
     super.key,
     required this.validationResult,
     this.onProceedPressed,
+    this.showActionButton = true,
+    this.actionLabel,
   });
 
   final SmsValidationResult validationResult;
   final VoidCallback? onProceedPressed;
+  final bool showActionButton;
+  final String? actionLabel;
 
   static const Color _warningAmber = Color(0xFFF59E0B);
 
@@ -63,9 +67,10 @@ class ValidationFeedbackCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               canProceed
-                  ? 'Required fields passed validation. You can review any '
-                        'warnings before confirming in Phase 7.'
-                  : 'Resolve validation errors before proceeding to review.',
+                  ? 'Required fields passed validation. Review any warnings '
+                        'before confirming.'
+                  : 'Resolve all validation errors before confirming this '
+                        'transaction.',
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -88,16 +93,17 @@ class ValidationFeedbackCard extends StatelessWidget {
                 icon: Icons.warning_amber_rounded,
               ),
             ],
-            const SizedBox(height: AppSpacing.md),
-            FilledButton.icon(
-              onPressed: canProceed ? onProceedPressed : null,
-              icon: const Icon(Icons.rate_review_outlined, size: 18),
-              label: Text(
-                canProceed
-                    ? 'Ready for Review (Phase 7)'
-                    : 'Fix Errors to Continue',
+            if (showActionButton) ...[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.icon(
+                onPressed: onProceedPressed,
+                icon: const Icon(Icons.rate_review_outlined, size: 18),
+                label: Text(
+                  actionLabel ??
+                      (canProceed ? 'Review & Edit' : 'Review & Fix Errors'),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

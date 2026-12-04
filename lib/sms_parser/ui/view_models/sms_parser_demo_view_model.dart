@@ -28,6 +28,7 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   MockSmsSample _selectedSample;
   SmsParseResult? _parseResult;
   SmsValidationResult? _validationResult;
+  ParsedSmsTransaction? _confirmedTransaction;
   bool _isDisposed = false;
 
   /// Currently selected mock SMS sample.
@@ -54,6 +55,12 @@ class SmsParserDemoViewModel extends ChangeNotifier {
       (_parseResult?.isSuccess ?? false) &&
       (_validationResult?.canProceedToReview ?? false);
 
+  /// Transaction confirmed in memory during the current demo session.
+  ParsedSmsTransaction? get confirmedTransaction => _confirmedTransaction;
+
+  /// Whether a transaction has been confirmed in memory for the current sample.
+  bool get hasConfirmedTransaction => _confirmedTransaction != null;
+
   /// Selects a mock [sample] and clears any previous parse/validation output.
   void selectSample(MockSmsSample sample) {
     if (_selectedSample.id == sample.id && !hasAttemptedParse) {
@@ -62,6 +69,7 @@ class SmsParserDemoViewModel extends ChangeNotifier {
     _selectedSample = sample;
     _parseResult = null;
     _validationResult = null;
+    _confirmedTransaction = null;
     _notifyIfActive();
   }
 
@@ -70,6 +78,7 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   void parseSelectedSample() {
     final SmsParseResult result = parser.parseSample(_selectedSample);
     _parseResult = result;
+    _confirmedTransaction = null;
     if (result.isSuccess && result.transaction != null) {
       _validationResult = validator.validate(result.transaction!);
     } else {
@@ -78,14 +87,32 @@ class SmsParserDemoViewModel extends ChangeNotifier {
     _notifyIfActive();
   }
 
+  /// Stores a reviewed [transaction] in the demo's in-memory UI state if it
+  /// passes validation.
+  bool confirmReviewedTransaction(ParsedSmsTransaction transaction) {
+    final SmsValidationResult validation = validator.validate(transaction);
+    if (!validation.isValid) {
+      _validationResult = validation;
+      _notifyIfActive();
+      return false;
+    }
+    _validationResult = validation;
+    _confirmedTransaction = transaction;
+    _notifyIfActive();
+    return true;
+  }
+
   /// Clears the current parse result and validation feedback, returning to
   /// sample selection.
   void reset() {
-    if (_parseResult == null && _validationResult == null) {
+    if (_parseResult == null &&
+        _validationResult == null &&
+        _confirmedTransaction == null) {
       return;
     }
     _parseResult = null;
     _validationResult = null;
+    _confirmedTransaction = null;
     _notifyIfActive();
   }
 
