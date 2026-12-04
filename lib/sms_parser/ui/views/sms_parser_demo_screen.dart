@@ -10,6 +10,8 @@ import 'widgets/confirmed_transaction_card.dart';
 import 'widgets/mock_sms_selector_card.dart';
 import 'widgets/parse_failure_card.dart';
 import 'widgets/parsed_transaction_card.dart';
+import 'widgets/temporary_transaction_history_section.dart';
+import 'widgets/temporary_transactions_summary_card.dart';
 import 'widgets/validation_feedback_card.dart';
 
 /// Standalone demo screen for testing mock bank SMS parsing and validation.
@@ -61,16 +63,57 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
       return;
     }
 
-    final bool saved = _viewModel.confirmReviewedTransaction(confirmed);
-    if (saved) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Transaction confirmed in demo memory.'),
+    final SmsAddTransactionStatus status = _viewModel
+        .confirmReviewedTransaction(confirmed);
+    final String message = switch (status) {
+      SmsAddTransactionStatus.added =>
+        'Transaction saved to temporary demo storage.',
+      SmsAddTransactionStatus.duplicate =>
+        'This transaction is already in temporary storage.',
+      SmsAddTransactionStatus.invalid =>
+        'Transaction failed validation and was not saved.',
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _confirmClearAll() async {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final int count = _viewModel.confirmedCount;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: colorScheme.surfaceContainerHigh,
+          title: const Text('Clear all transactions?'),
+          content: Text(
+            'Remove all $count confirmed '
+            '${count == 1 ? 'transaction' : 'transactions'} from temporary '
+            'demo memory? This cannot be undone.',
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+              ),
+              child: const Text('Clear All'),
+            ),
+          ],
         );
+      },
+    );
+
+    if (!mounted || !(confirmed ?? false)) {
+      return;
     }
+    _viewModel.clearConfirmedTransactions();
   }
 
   @override
@@ -171,6 +214,36 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                     ),
                   ],
                 ],
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.md),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: TemporaryTransactionsSummaryCard(
+                      totalCount: _viewModel.confirmedCount,
+                      summaries: _viewModel.currencySummaries,
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.md),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: TemporaryTransactionHistorySection(
+                      transactions: _viewModel.confirmedTransactions,
+                      onRemoveTransaction:
+                          _viewModel.removeConfirmedTransaction,
+                      onClearAllPressed: _confirmClearAll,
+                    ),
+                  ),
+                ),
                 const SliverToBoxAdapter(
                   child: SizedBox(height: AppSpacing.lg),
                 ),

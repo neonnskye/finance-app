@@ -126,6 +126,9 @@ class _SmsTransactionReviewScreenState
   }
 
   void _confirm() {
+    if (_viewModel.isConfirmed) {
+      return;
+    }
     final ParsedSmsTransaction? confirmed = _viewModel.confirm();
     if (confirmed == null) {
       return;

@@ -48,8 +48,8 @@ class ConfirmedTransactionCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Confirmed in demo memory only. Persistent storage '
-                        'will be added in Phase 8.',
+                        'Saved in temporary demo memory for this session. '
+                        'Data resets when the app restarts.',
                         style: textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSecondaryContainer,
                         ),

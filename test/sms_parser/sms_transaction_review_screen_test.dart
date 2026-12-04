@@ -8,6 +8,7 @@ import 'package:finance_app/sms_parser/ui/view_models/sms_parser_demo_view_model
 import 'package:finance_app/sms_parser/ui/view_models/sms_transaction_review_view_model.dart';
 import 'package:finance_app/sms_parser/ui/views/sms_parser_demo_screen.dart';
 import 'package:finance_app/sms_parser/ui/views/sms_transaction_review_screen.dart';
+import 'package:finance_app/sms_parser/ui/views/widgets/confirmed_transaction_card.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 
 Widget _buildApp(SmsParserDemoViewModel viewModel) {
@@ -78,7 +79,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Transaction Confirmed'), findsOneWidget);
-    expect(find.text('LKR 5,200.00'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ConfirmedTransactionCard),
+        matching: find.text('LKR 5,200.00'),
+      ),
+      findsOneWidget,
+    );
     expect(viewModel.confirmedTransaction?.amount, 5200.0);
   });
 

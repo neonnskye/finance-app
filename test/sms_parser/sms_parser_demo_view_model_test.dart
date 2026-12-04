@@ -186,5 +186,259 @@ void main() {
       expect(viewModel.validationResult, isNull);
       expect(viewModel.canProceedToReview, isFalse);
     });
+
+    test('adds multiple confirmed transactions and computes per-currency summaries', () {
+      final SmsParserDemoViewModel viewModel = createViewModel();
+      addTearDown(viewModel.dispose);
+
+      expect(viewModel.confirmedCount, 0);
+      expect(viewModel.confirmedTransactions, isEmpty);
+      expect(viewModel.currencySummaries, isEmpty);
+
+      final ParsedSmsTransaction lkrDebit = ParsedSmsTransaction(
+        id: 'tx_lkr_1',
+        transactionType: SmsTransactionType.debit,
+        amount: 4850.0,
+        currency: 'LKR',
+        bankName: 'Lanka Crest Bank',
+        accountReference: '****4102',
+        description: 'Green Valley Mart',
+        occurredAt: DateTime(2026, 11, 18, 14, 22),
+        rawSms: _sampleById('sms_debit_lkr').message,
+        confidence: 1.0,
+      );
+      final ParsedSmsTransaction lkrCredit = ParsedSmsTransaction(
+        id: 'tx_lkr_2',
+        transactionType: SmsTransactionType.credit,
+        amount: 85000.0,
+        currency: 'LKR',
+        bankName: 'Serendib Trust',
+        accountReference: 'XX-7890',
+        description: 'Salary Deposit from Crestline Tech',
+        occurredAt: DateTime(2026, 11, 18, 9, 5),
+        rawSms: _sampleById('sms_credit_lkr').message,
+        confidence: 1.0,
+      );
+      final ParsedSmsTransaction usdDebit = ParsedSmsTransaction(
+        id: 'tx_usd_1',
+        transactionType: SmsTransactionType.debit,
+        amount: 29.99,
+        currency: 'USD',
+        bankName: 'Lanka Crest Bank',
+        accountReference: '•••• 6541',
+        description: 'CloudHost Studio',
+        occurredAt: DateTime(2026, 11, 20, 11, 15),
+        rawSms: _sampleById('sms_pos_usd').message,
+        confidence: 1.0,
+      );
+
+      expect(
+        viewModel.confirmReviewedTransaction(lkrDebit),
+        SmsAddTransactionStatus.added,
+      );
+      expect(
+        viewModel.confirmReviewedTransaction(lkrCredit),
+        SmsAddTransactionStatus.added,
+      );
+      expect(
+        viewModel.confirmReviewedTransaction(usdDebit),
+        SmsAddTransactionStatus.added,
+      );
+
+      expect(viewModel.confirmedCount, 3);
+      expect(viewModel.hasConfirmedTransactions, isTrue);
+      expect(viewModel.confirmedTransactions.first.id, 'tx_usd_1');
+
+      final List<SmsCurrencySummary> summaries = viewModel.currencySummaries;
+      expect(summaries, hasLength(2));
+
+      final SmsCurrencySummary lkrSummary = summaries.firstWhere(
+        (SmsCurrencySummary s) => s.currency == 'LKR',
+      );
+      expect(lkrSummary.transactionCount, 2);
+      expect(lkrSummary.totalDebit, 4850.0);
+      expect(lkrSummary.totalCredit, 85000.0);
+
+      final SmsCurrencySummary usdSummary = summaries.firstWhere(
+        (SmsCurrencySummary s) => s.currency == 'USD',
+      );
+      expect(usdSummary.transactionCount, 1);
+      expect(usdSummary.totalDebit, 29.99);
+      expect(usdSummary.totalCredit, 0.0);
+    });
+
+    test('prevents repeated same-ID confirmation while allowing identical SMS '
+        'with distinct IDs and rejecting invalid transactions', () {
+      final SmsParserDemoViewModel viewModel = createViewModel();
+      addTearDown(viewModel.dispose);
+
+      final ParsedSmsTransaction valid = ParsedSmsTransaction(
+        id: 'tx_dup_1',
+        transactionType: SmsTransactionType.debit,
+        amount: 1750.0,
+        currency: 'LKR',
+        bankName: 'Lanka Crest Bank',
+        accountReference: '****4102',
+        description: 'Metro Roast Cafe',
+        rawSms: _sampleById('sms_missing_date').message,
+        confidence: 0.95,
+      );
+
+      expect(
+        viewModel.confirmReviewedTransaction(valid),
+        SmsAddTransactionStatus.added,
+      );
+      expect(
+        viewModel.confirmReviewedTransaction(valid),
+        SmsAddTransactionStatus.duplicate,
+      );
+      expect(
+        viewModel.confirmReviewedTransaction(valid.copyWith(id: ' tx_dup_1 ')),
+        SmsAddTransactionStatus.duplicate,
+      );
+      expect(viewModel.confirmedCount, 1);
+
+      // A second legitimate transaction with identical SMS and fields but a
+      // separate identity is stored as its own entry.
+      expect(
+        viewModel.confirmReviewedTransaction(valid.copyWith(id: 'tx_dup_2')),
+        SmsAddTransactionStatus.added,
+      );
+      expect(viewModel.confirmedCount, 2);
+
+      final ParsedSmsTransaction invalid = valid.copyWith(
+        id: 'tx_bad_1',
+        amount: 0.0,
+        description: '',
+      );
+      expect(
+        viewModel.confirmReviewedTransaction(invalid),
+        SmsAddTransactionStatus.invalid,
+      );
+      expect(viewModel.confirmedCount, 2);
+    });
+
+    test(
+      'preserves confirmed history and summaries across selectSample and reset',
+      () {
+        final SmsParserDemoViewModel viewModel = createViewModel();
+        addTearDown(viewModel.dispose);
+
+        viewModel.parseSelectedSample();
+        final ParsedSmsTransaction parsed = viewModel.parsedTransaction!;
+        expect(
+          viewModel.confirmReviewedTransaction(parsed),
+          SmsAddTransactionStatus.added,
+        );
+        expect(viewModel.confirmedCount, 1);
+
+        viewModel.selectSample(_sampleById('sms_credit_lkr'));
+        expect(viewModel.hasAttemptedParse, isFalse);
+        expect(viewModel.confirmedCount, 1);
+        expect(viewModel.currencySummaries, hasLength(1));
+
+        viewModel.parseSelectedSample();
+        viewModel.reset();
+        expect(viewModel.hasAttemptedParse, isFalse);
+        expect(viewModel.confirmedCount, 1);
+        expect(viewModel.confirmedTransactions.single.id, parsed.id);
+        expect(viewModel.currencySummaries.single.totalDebit, 4850.0);
+      },
+    );
+
+    test('confirmedTransactions list cannot be modified externally', () {
+      final SmsParserDemoViewModel viewModel = createViewModel();
+      addTearDown(viewModel.dispose);
+
+      expect(
+        () => viewModel.confirmedTransactions.add(
+          ParsedSmsTransaction(
+            id: 'tx_ext',
+            transactionType: SmsTransactionType.debit,
+            amount: 100.0,
+            currency: 'LKR',
+            bankName: 'Lanka Crest Bank',
+            description: 'External',
+            rawSms: 'raw',
+            confidence: 1.0,
+          ),
+        ),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('allows two separate parse-and-confirm cycles on identical SMS while '
+        'blocking repeated confirmation of the same reviewed transaction', () {
+      final SmsParserDemoViewModel viewModel = createViewModel();
+      addTearDown(viewModel.dispose);
+
+      viewModel.selectSample(_sampleById('sms_missing_date'));
+
+      // First parse & confirm attempt.
+      viewModel.parseSelectedSample();
+      final ParsedSmsTransaction firstParsed = viewModel.parsedTransaction!;
+      expect(
+        viewModel.confirmReviewedTransaction(firstParsed),
+        SmsAddTransactionStatus.added,
+      );
+
+      // Accidental repeated confirmation of that same reviewed transaction.
+      expect(
+        viewModel.confirmReviewedTransaction(firstParsed),
+        SmsAddTransactionStatus.duplicate,
+      );
+      expect(viewModel.confirmedCount, 1);
+
+      // Second separate parse & confirm attempt on the identical SMS sample.
+      viewModel.parseSelectedSample();
+      final ParsedSmsTransaction secondParsed = viewModel.parsedTransaction!;
+      expect(secondParsed.rawSms, firstParsed.rawSms);
+      expect(secondParsed.id, isNot(firstParsed.id));
+      expect(
+        viewModel.confirmReviewedTransaction(secondParsed),
+        SmsAddTransactionStatus.added,
+      );
+      expect(viewModel.confirmedCount, 2);
+    });
+
+    test('removes individual transactions and clears all transactions', () {
+      final SmsParserDemoViewModel viewModel = createViewModel();
+      addTearDown(viewModel.dispose);
+
+      final ParsedSmsTransaction first = ParsedSmsTransaction(
+        id: 'tx_rm_1',
+        transactionType: SmsTransactionType.debit,
+        amount: 1000.0,
+        currency: 'LKR',
+        bankName: 'Lanka Crest Bank',
+        description: 'Merchant One',
+        rawSms: 'raw_1',
+        confidence: 1.0,
+      );
+      final ParsedSmsTransaction second = ParsedSmsTransaction(
+        id: 'tx_rm_2',
+        transactionType: SmsTransactionType.credit,
+        amount: 2500.0,
+        currency: 'LKR',
+        bankName: 'Serendib Trust',
+        description: 'Merchant Two',
+        rawSms: 'raw_2',
+        confidence: 1.0,
+      );
+
+      viewModel.confirmReviewedTransaction(first);
+      viewModel.confirmReviewedTransaction(second);
+      expect(viewModel.confirmedCount, 2);
+
+      viewModel.removeConfirmedTransaction('tx_rm_1');
+      expect(viewModel.confirmedCount, 1);
+      expect(viewModel.confirmedTransactions.single.id, 'tx_rm_2');
+
+      viewModel.clearConfirmedTransactions();
+      expect(viewModel.confirmedCount, 0);
+      expect(viewModel.confirmedTransactions, isEmpty);
+      expect(viewModel.currencySummaries, isEmpty);
+      expect(viewModel.confirmedTransaction, isNull);
+    });
   });
 }
