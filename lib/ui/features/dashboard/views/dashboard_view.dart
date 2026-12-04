@@ -11,6 +11,8 @@ import 'widgets/budget_hero_card.dart';
 import 'widgets/dashboard_accounts_strip.dart';
 import 'widgets/dashboard_quick_cards.dart';
 import 'widgets/recent_transactions_section.dart';
+import '../../../../domain/models/expense_input.dart';
+import 'widgets/add_expense_sheet.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({
@@ -129,9 +131,13 @@ class DashboardView extends StatelessWidget {
                       goalCurrentLabel: dashboardViewModel.topGoalCurrentLabel,
                       goalTargetLabel: dashboardViewModel.topGoalTargetLabel,
                       goalProgress: dashboardViewModel.topGoalProgress,
-                      onQuickAddTap: () {},
+                      onQuickAddTap: () => AddExpenseSheet.show(
+                      context,
+                      accounts: accountsViewModel.accounts,
+                      onConfirm: (NewExpenseData data) async {},
                     ),
                   ),
+                ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(

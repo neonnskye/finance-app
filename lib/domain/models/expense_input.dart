@@ -1,0 +1,20 @@
+import 'currency.dart';
+import 'dashboard_transaction.dart';
+
+class NewExpenseData {
+  const NewExpenseData({
+    required this.amount,
+    required this.merchant,
+    required this.category,
+    required this.accountId,
+    required this.currency,
+    required this.createdAt,
+  });
+
+  final double amount;
+  final String merchant;
+  final TransactionCategory category;
+  final String accountId;
+  final Currency currency;
+  final DateTime createdAt;
+}
