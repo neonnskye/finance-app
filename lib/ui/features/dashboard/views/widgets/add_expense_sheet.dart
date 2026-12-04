@@ -49,6 +49,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   TransactionCategory _selectedCategory = TransactionCategory.dining;
   late String _selectedAccountId;
   bool _isSaving = false;
+  bool _isExpenseSelected = true;
   String? _errorText;
 
   Account? get _selectedAccount {
@@ -174,23 +175,73 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+            // Expense / Income Toggle Pill
             Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: AppColors.lime,
+                  color: AppColors.darkCardSurface,
                   borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  'Expense',
-                  style: TextStyle(
-                    color: AppColors.onLime,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                  border: Border.all(
+                    color: AppColors.lime.withValues(alpha: 0.6),
                   ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () => setState(() => _isExpenseSelected = true),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isExpenseSelected
+                              ? AppColors.lime
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Expense',
+                          style: TextStyle(
+                            color: _isExpenseSelected
+                                ? AppColors.onLime
+                                : AppColors.darkOnSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _isExpenseSelected = false),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: !_isExpenseSelected
+                              ? AppColors.lime
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Income',
+                          style: TextStyle(
+                            color: !_isExpenseSelected
+                                ? AppColors.onLime
+                                : AppColors.darkOnSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
