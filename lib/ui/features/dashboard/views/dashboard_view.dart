@@ -105,7 +105,8 @@ class DashboardView extends StatelessWidget {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: BudgetHeroCard(
-                      totalBudget: accountsViewModel.totalLiquidBalance,
+                      totalBudgetMinor:
+                          accountsViewModel.totalLiquidBalanceMinor,
                       currency: accountsViewModel.primaryCurrency,
                       monthlySpent: dashboardViewModel.monthlySpent,
                       monthlyBudgetLimit: dashboardViewModel.monthlyBudgetLimit,

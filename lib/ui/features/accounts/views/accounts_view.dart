@@ -35,7 +35,7 @@ class AccountsView extends StatelessWidget {
     await viewModel.addAccount(
       name: result.name,
       subtitle: result.subtitle,
-      balance: result.balance,
+      balanceMinor: result.balanceMinor,
       currency: result.currency,
       type: result.type,
       color: result.color,
@@ -123,9 +123,9 @@ class AccountsView extends StatelessWidget {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: LiquidBalanceHeroCard(
-                      totalBalance: viewModel.totalLiquidBalance,
-                      bankTotal: viewModel.bankTotal,
-                      cashTotal: viewModel.cashTotal,
+                      totalBalanceMinor: viewModel.totalLiquidBalanceMinor,
+                      bankTotalMinor: viewModel.bankTotalMinor,
+                      cashTotalMinor: viewModel.cashTotalMinor,
                       bankPercentage: viewModel.bankPercentage,
                       cashPercentage: viewModel.cashPercentage,
                       currency: viewModel.primaryCurrency,
@@ -178,8 +178,8 @@ class AccountsView extends StatelessWidget {
                         child: _SectionHeader(
                           title:
                               'LINKED BANK ACCOUNTS (${bankAccounts.length})',
-                          totalLabel: MoneyFormatter.formatWithCode(
-                            viewModel.bankTotal,
+                          totalLabel: MoneyFormatter.formatWithCodeMinor(
+                            viewModel.bankTotalMinor,
                             viewModel.primaryCurrency,
                           ),
                           totalColor: colorScheme.secondary,
@@ -216,8 +216,8 @@ class AccountsView extends StatelessWidget {
                       sliver: SliverToBoxAdapter(
                         child: _SectionHeader(
                           title: 'CASH IN HAND (${cashAccounts.length})',
-                          totalLabel: MoneyFormatter.formatWithCode(
-                            viewModel.cashTotal,
+                          totalLabel: MoneyFormatter.formatWithCodeMinor(
+                            viewModel.cashTotalMinor,
                             viewModel.primaryCurrency,
                           ),
                           totalColor: colorScheme.primary,

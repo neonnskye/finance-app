@@ -30,20 +30,29 @@ class AccountsViewModel extends ChangeNotifier {
 
   Future<void> addAccount({
     required String name,
-    required double balance,
+    int? balanceMinor,
+    double? balance,
     required Currency currency,
     required AccountType type,
     required Color color,
     String? subtitle,
     bool isPrimary = false,
   }) async {
+    final int resolvedMinor =
+        balanceMinor ??
+        currency.minorUnitsFromLegacyDouble(
+          balance ??
+              (throw ArgumentError(
+                'Either balanceMinor or balance must be provided',
+              )),
+        );
     final String trimmedSubtitle = subtitle?.trim() ?? '';
     final Account account = Account(
       id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
       name: name.trim(),
       subtitle: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
       color: color,
-      balance: balance,
+      balanceMinor: resolvedMinor,
       currency: currency,
       type: type,
       isPrimary: isPrimary,
@@ -94,24 +103,36 @@ class AccountsViewModel extends ChangeNotifier {
     return _accounts.isNotEmpty ? _accounts.first.currency : Currency.lkr;
   }
 
-  double get bankTotal => _sumByType(AccountType.bank);
+  /// Sum of primary-currency bank account balances in integer minor units.
+  int get bankTotalMinor => _sumByTypeMinor(AccountType.bank);
 
-  double get cashTotal => _sumByType(AccountType.cash);
+  /// Sum of primary-currency cash wallet balances in integer minor units.
+  int get cashTotalMinor => _sumByTypeMinor(AccountType.cash);
 
-  double get totalLiquidBalance => bankTotal + cashTotal;
+  /// Total primary-currency liquid balance in integer minor units.
+  int get totalLiquidBalanceMinor => bankTotalMinor + cashTotalMinor;
 
-  double get bankPercentage =>
-      totalLiquidBalance > 0 ? (bankTotal / totalLiquidBalance) * 100 : 0;
+  double get bankTotal => primaryCurrency.toMajorDouble(bankTotalMinor);
 
-  double get cashPercentage =>
-      totalLiquidBalance > 0 ? (cashTotal / totalLiquidBalance) * 100 : 0;
+  double get cashTotal => primaryCurrency.toMajorDouble(cashTotalMinor);
 
-  double _sumByType(AccountType type) {
+  double get totalLiquidBalance =>
+      primaryCurrency.toMajorDouble(totalLiquidBalanceMinor);
+
+  double get bankPercentage => totalLiquidBalanceMinor > 0
+      ? (bankTotalMinor / totalLiquidBalanceMinor) * 100
+      : 0;
+
+  double get cashPercentage => totalLiquidBalanceMinor > 0
+      ? (cashTotalMinor / totalLiquidBalanceMinor) * 100
+      : 0;
+
+  int _sumByTypeMinor(AccountType type) {
     final Currency currency = primaryCurrency;
-    double sum = 0;
+    int sum = 0;
     for (final Account account in _accounts) {
       if (account.type == type && account.currency == currency) {
-        sum += account.balance;
+        sum += account.balanceMinor;
       }
     }
     return sum;

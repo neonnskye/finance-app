@@ -58,6 +58,18 @@ class $AccountEntriesTable extends AccountEntries
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _balanceMinorMeta = const VerificationMeta(
+    'balanceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> balanceMinor = GeneratedColumn<int>(
+    'balance_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _currencyMeta = const VerificationMeta(
     'currency',
   );
@@ -123,6 +135,7 @@ class $AccountEntriesTable extends AccountEntries
     subtitle,
     color,
     balance,
+    balanceMinor,
     currency,
     type,
     transactionCount,
@@ -175,6 +188,15 @@ class $AccountEntriesTable extends AccountEntries
       );
     } else if (isInserting) {
       context.missing(_balanceMeta);
+    }
+    if (data.containsKey('balance_minor')) {
+      context.handle(
+        _balanceMinorMeta,
+        balanceMinor.isAcceptableOrUnknown(
+          data['balance_minor']!,
+          _balanceMinorMeta,
+        ),
+      );
     }
     if (data.containsKey('currency')) {
       context.handle(
@@ -244,6 +266,10 @@ class $AccountEntriesTable extends AccountEntries
         DriftSqlType.double,
         data['${effectivePrefix}balance'],
       )!,
+      balanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_minor'],
+      )!,
       currency: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
@@ -279,6 +305,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
   final String? subtitle;
   final int color;
   final double balance;
+  final int balanceMinor;
   final String currency;
   final String type;
   final int transactionCount;
@@ -290,6 +317,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     this.subtitle,
     required this.color,
     required this.balance,
+    required this.balanceMinor,
     required this.currency,
     required this.type,
     required this.transactionCount,
@@ -306,6 +334,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     }
     map['color'] = Variable<int>(color);
     map['balance'] = Variable<double>(balance);
+    map['balance_minor'] = Variable<int>(balanceMinor);
     map['currency'] = Variable<String>(currency);
     map['type'] = Variable<String>(type);
     map['transaction_count'] = Variable<int>(transactionCount);
@@ -323,6 +352,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
           : Value(subtitle),
       color: Value(color),
       balance: Value(balance),
+      balanceMinor: Value(balanceMinor),
       currency: Value(currency),
       type: Value(type),
       transactionCount: Value(transactionCount),
@@ -342,6 +372,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       subtitle: serializer.fromJson<String?>(json['subtitle']),
       color: serializer.fromJson<int>(json['color']),
       balance: serializer.fromJson<double>(json['balance']),
+      balanceMinor: serializer.fromJson<int>(json['balanceMinor']),
       currency: serializer.fromJson<String>(json['currency']),
       type: serializer.fromJson<String>(json['type']),
       transactionCount: serializer.fromJson<int>(json['transactionCount']),
@@ -358,6 +389,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       'subtitle': serializer.toJson<String?>(subtitle),
       'color': serializer.toJson<int>(color),
       'balance': serializer.toJson<double>(balance),
+      'balanceMinor': serializer.toJson<int>(balanceMinor),
       'currency': serializer.toJson<String>(currency),
       'type': serializer.toJson<String>(type),
       'transactionCount': serializer.toJson<int>(transactionCount),
@@ -372,6 +404,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     Value<String?> subtitle = const Value.absent(),
     int? color,
     double? balance,
+    int? balanceMinor,
     String? currency,
     String? type,
     int? transactionCount,
@@ -383,6 +416,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     subtitle: subtitle.present ? subtitle.value : this.subtitle,
     color: color ?? this.color,
     balance: balance ?? this.balance,
+    balanceMinor: balanceMinor ?? this.balanceMinor,
     currency: currency ?? this.currency,
     type: type ?? this.type,
     transactionCount: transactionCount ?? this.transactionCount,
@@ -396,6 +430,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       subtitle: data.subtitle.present ? data.subtitle.value : this.subtitle,
       color: data.color.present ? data.color.value : this.color,
       balance: data.balance.present ? data.balance.value : this.balance,
+      balanceMinor: data.balanceMinor.present
+          ? data.balanceMinor.value
+          : this.balanceMinor,
       currency: data.currency.present ? data.currency.value : this.currency,
       type: data.type.present ? data.type.value : this.type,
       transactionCount: data.transactionCount.present
@@ -414,6 +451,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
           ..write('subtitle: $subtitle, ')
           ..write('color: $color, ')
           ..write('balance: $balance, ')
+          ..write('balanceMinor: $balanceMinor, ')
           ..write('currency: $currency, ')
           ..write('type: $type, ')
           ..write('transactionCount: $transactionCount, ')
@@ -430,6 +468,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     subtitle,
     color,
     balance,
+    balanceMinor,
     currency,
     type,
     transactionCount,
@@ -445,6 +484,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
           other.subtitle == this.subtitle &&
           other.color == this.color &&
           other.balance == this.balance &&
+          other.balanceMinor == this.balanceMinor &&
           other.currency == this.currency &&
           other.type == this.type &&
           other.transactionCount == this.transactionCount &&
@@ -458,6 +498,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
   final Value<String?> subtitle;
   final Value<int> color;
   final Value<double> balance;
+  final Value<int> balanceMinor;
   final Value<String> currency;
   final Value<String> type;
   final Value<int> transactionCount;
@@ -470,6 +511,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     this.subtitle = const Value.absent(),
     this.color = const Value.absent(),
     this.balance = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
     this.currency = const Value.absent(),
     this.type = const Value.absent(),
     this.transactionCount = const Value.absent(),
@@ -483,6 +525,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     this.subtitle = const Value.absent(),
     required int color,
     required double balance,
+    this.balanceMinor = const Value.absent(),
     required String currency,
     required String type,
     this.transactionCount = const Value.absent(),
@@ -502,6 +545,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Expression<String>? subtitle,
     Expression<int>? color,
     Expression<double>? balance,
+    Expression<int>? balanceMinor,
     Expression<String>? currency,
     Expression<String>? type,
     Expression<int>? transactionCount,
@@ -515,6 +559,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
       if (subtitle != null) 'subtitle': subtitle,
       if (color != null) 'color': color,
       if (balance != null) 'balance': balance,
+      if (balanceMinor != null) 'balance_minor': balanceMinor,
       if (currency != null) 'currency': currency,
       if (type != null) 'type': type,
       if (transactionCount != null) 'transaction_count': transactionCount,
@@ -530,6 +575,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Value<String?>? subtitle,
     Value<int>? color,
     Value<double>? balance,
+    Value<int>? balanceMinor,
     Value<String>? currency,
     Value<String>? type,
     Value<int>? transactionCount,
@@ -543,6 +589,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
       subtitle: subtitle ?? this.subtitle,
       color: color ?? this.color,
       balance: balance ?? this.balance,
+      balanceMinor: balanceMinor ?? this.balanceMinor,
       currency: currency ?? this.currency,
       type: type ?? this.type,
       transactionCount: transactionCount ?? this.transactionCount,
@@ -569,6 +616,9 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     }
     if (balance.present) {
       map['balance'] = Variable<double>(balance.value);
+    }
+    if (balanceMinor.present) {
+      map['balance_minor'] = Variable<int>(balanceMinor.value);
     }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
@@ -599,6 +649,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
           ..write('subtitle: $subtitle, ')
           ..write('color: $color, ')
           ..write('balance: $balance, ')
+          ..write('balanceMinor: $balanceMinor, ')
           ..write('currency: $currency, ')
           ..write('type: $type, ')
           ..write('transactionCount: $transactionCount, ')
@@ -610,15 +661,3502 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
   }
 }
 
+class $SmsSyncSettingEntriesTable extends SmsSyncSettingEntries
+    with TableInfo<$SmsSyncSettingEntriesTable, SmsSyncSettingEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SmsSyncSettingEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isEnabledMeta = const VerificationMeta(
+    'isEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> isEnabled = GeneratedColumn<bool>(
+    'is_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _syncModeMeta = const VerificationMeta(
+    'syncMode',
+  );
+  @override
+  late final GeneratedColumn<String> syncMode = GeneratedColumn<String>(
+    'sync_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('review'),
+  );
+  static const VerificationMeta _minAutoSyncConfidenceMeta =
+      const VerificationMeta('minAutoSyncConfidence');
+  @override
+  late final GeneratedColumn<double> minAutoSyncConfidence =
+      GeneratedColumn<double>(
+        'min_auto_sync_confidence',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0.85),
+      );
+  static const VerificationMeta _bocEnabledMeta = const VerificationMeta(
+    'bocEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> bocEnabled = GeneratedColumn<bool>(
+    'boc_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("boc_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _showPostRecordAlertsMeta =
+      const VerificationMeta('showPostRecordAlerts');
+  @override
+  late final GeneratedColumn<bool> showPostRecordAlerts = GeneratedColumn<bool>(
+    'show_post_record_alerts',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_post_record_alerts" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _rawSmsRetentionDaysMeta =
+      const VerificationMeta('rawSmsRetentionDays');
+  @override
+  late final GeneratedColumn<int> rawSmsRetentionDays = GeneratedColumn<int>(
+    'raw_sms_retention_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(30),
+  );
+  static const VerificationMeta _lastProcessedAtMeta = const VerificationMeta(
+    'lastProcessedAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastProcessedAt = GeneratedColumn<int>(
+    'last_processed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    isEnabled,
+    syncMode,
+    minAutoSyncConfidence,
+    bocEnabled,
+    showPostRecordAlerts,
+    rawSmsRetentionDays,
+    lastProcessedAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_sync_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SmsSyncSettingEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('is_enabled')) {
+      context.handle(
+        _isEnabledMeta,
+        isEnabled.isAcceptableOrUnknown(data['is_enabled']!, _isEnabledMeta),
+      );
+    }
+    if (data.containsKey('sync_mode')) {
+      context.handle(
+        _syncModeMeta,
+        syncMode.isAcceptableOrUnknown(data['sync_mode']!, _syncModeMeta),
+      );
+    }
+    if (data.containsKey('min_auto_sync_confidence')) {
+      context.handle(
+        _minAutoSyncConfidenceMeta,
+        minAutoSyncConfidence.isAcceptableOrUnknown(
+          data['min_auto_sync_confidence']!,
+          _minAutoSyncConfidenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('boc_enabled')) {
+      context.handle(
+        _bocEnabledMeta,
+        bocEnabled.isAcceptableOrUnknown(data['boc_enabled']!, _bocEnabledMeta),
+      );
+    }
+    if (data.containsKey('show_post_record_alerts')) {
+      context.handle(
+        _showPostRecordAlertsMeta,
+        showPostRecordAlerts.isAcceptableOrUnknown(
+          data['show_post_record_alerts']!,
+          _showPostRecordAlertsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('raw_sms_retention_days')) {
+      context.handle(
+        _rawSmsRetentionDaysMeta,
+        rawSmsRetentionDays.isAcceptableOrUnknown(
+          data['raw_sms_retention_days']!,
+          _rawSmsRetentionDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_processed_at')) {
+      context.handle(
+        _lastProcessedAtMeta,
+        lastProcessedAt.isAcceptableOrUnknown(
+          data['last_processed_at']!,
+          _lastProcessedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SmsSyncSettingEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SmsSyncSettingEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      isEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_enabled'],
+      )!,
+      syncMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_mode'],
+      )!,
+      minAutoSyncConfidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}min_auto_sync_confidence'],
+      )!,
+      bocEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}boc_enabled'],
+      )!,
+      showPostRecordAlerts: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_post_record_alerts'],
+      )!,
+      rawSmsRetentionDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}raw_sms_retention_days'],
+      )!,
+      lastProcessedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_processed_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SmsSyncSettingEntriesTable createAlias(String alias) {
+    return $SmsSyncSettingEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class SmsSyncSettingEntry extends DataClass
+    implements Insertable<SmsSyncSettingEntry> {
+  final String id;
+  final bool isEnabled;
+  final String syncMode;
+  final double minAutoSyncConfidence;
+  final bool bocEnabled;
+  final bool showPostRecordAlerts;
+  final int rawSmsRetentionDays;
+  final int? lastProcessedAt;
+  final int updatedAt;
+  const SmsSyncSettingEntry({
+    required this.id,
+    required this.isEnabled,
+    required this.syncMode,
+    required this.minAutoSyncConfidence,
+    required this.bocEnabled,
+    required this.showPostRecordAlerts,
+    required this.rawSmsRetentionDays,
+    this.lastProcessedAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['is_enabled'] = Variable<bool>(isEnabled);
+    map['sync_mode'] = Variable<String>(syncMode);
+    map['min_auto_sync_confidence'] = Variable<double>(minAutoSyncConfidence);
+    map['boc_enabled'] = Variable<bool>(bocEnabled);
+    map['show_post_record_alerts'] = Variable<bool>(showPostRecordAlerts);
+    map['raw_sms_retention_days'] = Variable<int>(rawSmsRetentionDays);
+    if (!nullToAbsent || lastProcessedAt != null) {
+      map['last_processed_at'] = Variable<int>(lastProcessedAt);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  SmsSyncSettingEntriesCompanion toCompanion(bool nullToAbsent) {
+    return SmsSyncSettingEntriesCompanion(
+      id: Value(id),
+      isEnabled: Value(isEnabled),
+      syncMode: Value(syncMode),
+      minAutoSyncConfidence: Value(minAutoSyncConfidence),
+      bocEnabled: Value(bocEnabled),
+      showPostRecordAlerts: Value(showPostRecordAlerts),
+      rawSmsRetentionDays: Value(rawSmsRetentionDays),
+      lastProcessedAt: lastProcessedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastProcessedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SmsSyncSettingEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SmsSyncSettingEntry(
+      id: serializer.fromJson<String>(json['id']),
+      isEnabled: serializer.fromJson<bool>(json['isEnabled']),
+      syncMode: serializer.fromJson<String>(json['syncMode']),
+      minAutoSyncConfidence: serializer.fromJson<double>(
+        json['minAutoSyncConfidence'],
+      ),
+      bocEnabled: serializer.fromJson<bool>(json['bocEnabled']),
+      showPostRecordAlerts: serializer.fromJson<bool>(
+        json['showPostRecordAlerts'],
+      ),
+      rawSmsRetentionDays: serializer.fromJson<int>(
+        json['rawSmsRetentionDays'],
+      ),
+      lastProcessedAt: serializer.fromJson<int?>(json['lastProcessedAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'isEnabled': serializer.toJson<bool>(isEnabled),
+      'syncMode': serializer.toJson<String>(syncMode),
+      'minAutoSyncConfidence': serializer.toJson<double>(minAutoSyncConfidence),
+      'bocEnabled': serializer.toJson<bool>(bocEnabled),
+      'showPostRecordAlerts': serializer.toJson<bool>(showPostRecordAlerts),
+      'rawSmsRetentionDays': serializer.toJson<int>(rawSmsRetentionDays),
+      'lastProcessedAt': serializer.toJson<int?>(lastProcessedAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  SmsSyncSettingEntry copyWith({
+    String? id,
+    bool? isEnabled,
+    String? syncMode,
+    double? minAutoSyncConfidence,
+    bool? bocEnabled,
+    bool? showPostRecordAlerts,
+    int? rawSmsRetentionDays,
+    Value<int?> lastProcessedAt = const Value.absent(),
+    int? updatedAt,
+  }) => SmsSyncSettingEntry(
+    id: id ?? this.id,
+    isEnabled: isEnabled ?? this.isEnabled,
+    syncMode: syncMode ?? this.syncMode,
+    minAutoSyncConfidence: minAutoSyncConfidence ?? this.minAutoSyncConfidence,
+    bocEnabled: bocEnabled ?? this.bocEnabled,
+    showPostRecordAlerts: showPostRecordAlerts ?? this.showPostRecordAlerts,
+    rawSmsRetentionDays: rawSmsRetentionDays ?? this.rawSmsRetentionDays,
+    lastProcessedAt: lastProcessedAt.present
+        ? lastProcessedAt.value
+        : this.lastProcessedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SmsSyncSettingEntry copyWithCompanion(SmsSyncSettingEntriesCompanion data) {
+    return SmsSyncSettingEntry(
+      id: data.id.present ? data.id.value : this.id,
+      isEnabled: data.isEnabled.present ? data.isEnabled.value : this.isEnabled,
+      syncMode: data.syncMode.present ? data.syncMode.value : this.syncMode,
+      minAutoSyncConfidence: data.minAutoSyncConfidence.present
+          ? data.minAutoSyncConfidence.value
+          : this.minAutoSyncConfidence,
+      bocEnabled: data.bocEnabled.present
+          ? data.bocEnabled.value
+          : this.bocEnabled,
+      showPostRecordAlerts: data.showPostRecordAlerts.present
+          ? data.showPostRecordAlerts.value
+          : this.showPostRecordAlerts,
+      rawSmsRetentionDays: data.rawSmsRetentionDays.present
+          ? data.rawSmsRetentionDays.value
+          : this.rawSmsRetentionDays,
+      lastProcessedAt: data.lastProcessedAt.present
+          ? data.lastProcessedAt.value
+          : this.lastProcessedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsSyncSettingEntry(')
+          ..write('id: $id, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('syncMode: $syncMode, ')
+          ..write('minAutoSyncConfidence: $minAutoSyncConfidence, ')
+          ..write('bocEnabled: $bocEnabled, ')
+          ..write('showPostRecordAlerts: $showPostRecordAlerts, ')
+          ..write('rawSmsRetentionDays: $rawSmsRetentionDays, ')
+          ..write('lastProcessedAt: $lastProcessedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    isEnabled,
+    syncMode,
+    minAutoSyncConfidence,
+    bocEnabled,
+    showPostRecordAlerts,
+    rawSmsRetentionDays,
+    lastProcessedAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SmsSyncSettingEntry &&
+          other.id == this.id &&
+          other.isEnabled == this.isEnabled &&
+          other.syncMode == this.syncMode &&
+          other.minAutoSyncConfidence == this.minAutoSyncConfidence &&
+          other.bocEnabled == this.bocEnabled &&
+          other.showPostRecordAlerts == this.showPostRecordAlerts &&
+          other.rawSmsRetentionDays == this.rawSmsRetentionDays &&
+          other.lastProcessedAt == this.lastProcessedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SmsSyncSettingEntriesCompanion
+    extends UpdateCompanion<SmsSyncSettingEntry> {
+  final Value<String> id;
+  final Value<bool> isEnabled;
+  final Value<String> syncMode;
+  final Value<double> minAutoSyncConfidence;
+  final Value<bool> bocEnabled;
+  final Value<bool> showPostRecordAlerts;
+  final Value<int> rawSmsRetentionDays;
+  final Value<int?> lastProcessedAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const SmsSyncSettingEntriesCompanion({
+    this.id = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    this.syncMode = const Value.absent(),
+    this.minAutoSyncConfidence = const Value.absent(),
+    this.bocEnabled = const Value.absent(),
+    this.showPostRecordAlerts = const Value.absent(),
+    this.rawSmsRetentionDays = const Value.absent(),
+    this.lastProcessedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SmsSyncSettingEntriesCompanion.insert({
+    required String id,
+    this.isEnabled = const Value.absent(),
+    this.syncMode = const Value.absent(),
+    this.minAutoSyncConfidence = const Value.absent(),
+    this.bocEnabled = const Value.absent(),
+    this.showPostRecordAlerts = const Value.absent(),
+    this.rawSmsRetentionDays = const Value.absent(),
+    this.lastProcessedAt = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       updatedAt = Value(updatedAt);
+  static Insertable<SmsSyncSettingEntry> custom({
+    Expression<String>? id,
+    Expression<bool>? isEnabled,
+    Expression<String>? syncMode,
+    Expression<double>? minAutoSyncConfidence,
+    Expression<bool>? bocEnabled,
+    Expression<bool>? showPostRecordAlerts,
+    Expression<int>? rawSmsRetentionDays,
+    Expression<int>? lastProcessedAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (isEnabled != null) 'is_enabled': isEnabled,
+      if (syncMode != null) 'sync_mode': syncMode,
+      if (minAutoSyncConfidence != null)
+        'min_auto_sync_confidence': minAutoSyncConfidence,
+      if (bocEnabled != null) 'boc_enabled': bocEnabled,
+      if (showPostRecordAlerts != null)
+        'show_post_record_alerts': showPostRecordAlerts,
+      if (rawSmsRetentionDays != null)
+        'raw_sms_retention_days': rawSmsRetentionDays,
+      if (lastProcessedAt != null) 'last_processed_at': lastProcessedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SmsSyncSettingEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? isEnabled,
+    Value<String>? syncMode,
+    Value<double>? minAutoSyncConfidence,
+    Value<bool>? bocEnabled,
+    Value<bool>? showPostRecordAlerts,
+    Value<int>? rawSmsRetentionDays,
+    Value<int?>? lastProcessedAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SmsSyncSettingEntriesCompanion(
+      id: id ?? this.id,
+      isEnabled: isEnabled ?? this.isEnabled,
+      syncMode: syncMode ?? this.syncMode,
+      minAutoSyncConfidence:
+          minAutoSyncConfidence ?? this.minAutoSyncConfidence,
+      bocEnabled: bocEnabled ?? this.bocEnabled,
+      showPostRecordAlerts: showPostRecordAlerts ?? this.showPostRecordAlerts,
+      rawSmsRetentionDays: rawSmsRetentionDays ?? this.rawSmsRetentionDays,
+      lastProcessedAt: lastProcessedAt ?? this.lastProcessedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (isEnabled.present) {
+      map['is_enabled'] = Variable<bool>(isEnabled.value);
+    }
+    if (syncMode.present) {
+      map['sync_mode'] = Variable<String>(syncMode.value);
+    }
+    if (minAutoSyncConfidence.present) {
+      map['min_auto_sync_confidence'] = Variable<double>(
+        minAutoSyncConfidence.value,
+      );
+    }
+    if (bocEnabled.present) {
+      map['boc_enabled'] = Variable<bool>(bocEnabled.value);
+    }
+    if (showPostRecordAlerts.present) {
+      map['show_post_record_alerts'] = Variable<bool>(
+        showPostRecordAlerts.value,
+      );
+    }
+    if (rawSmsRetentionDays.present) {
+      map['raw_sms_retention_days'] = Variable<int>(rawSmsRetentionDays.value);
+    }
+    if (lastProcessedAt.present) {
+      map['last_processed_at'] = Variable<int>(lastProcessedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsSyncSettingEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('syncMode: $syncMode, ')
+          ..write('minAutoSyncConfidence: $minAutoSyncConfidence, ')
+          ..write('bocEnabled: $bocEnabled, ')
+          ..write('showPostRecordAlerts: $showPostRecordAlerts, ')
+          ..write('rawSmsRetentionDays: $rawSmsRetentionDays, ')
+          ..write('lastProcessedAt: $lastProcessedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SmsAccountMappingsTable extends SmsAccountMappings
+    with TableInfo<$SmsAccountMappingsTable, SmsAccountMappingEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SmsAccountMappingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankFormatMeta = const VerificationMeta(
+    'bankFormat',
+  );
+  @override
+  late final GeneratedColumn<String> bankFormat = GeneratedColumn<String>(
+    'bank_format',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountReferenceNormalizedMeta =
+      const VerificationMeta('accountReferenceNormalized');
+  @override
+  late final GeneratedColumn<String> accountReferenceNormalized =
+      GeneratedColumn<String>(
+        'account_reference_normalized',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES account_entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _allowAutoSyncMeta = const VerificationMeta(
+    'allowAutoSync',
+  );
+  @override
+  late final GeneratedColumn<bool> allowAutoSync = GeneratedColumn<bool>(
+    'allow_auto_sync',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("allow_auto_sync" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bankFormat,
+    accountReferenceNormalized,
+    accountId,
+    allowAutoSync,
+    isActive,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_account_mappings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SmsAccountMappingEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('bank_format')) {
+      context.handle(
+        _bankFormatMeta,
+        bankFormat.isAcceptableOrUnknown(data['bank_format']!, _bankFormatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bankFormatMeta);
+    }
+    if (data.containsKey('account_reference_normalized')) {
+      context.handle(
+        _accountReferenceNormalizedMeta,
+        accountReferenceNormalized.isAcceptableOrUnknown(
+          data['account_reference_normalized']!,
+          _accountReferenceNormalizedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('allow_auto_sync')) {
+      context.handle(
+        _allowAutoSyncMeta,
+        allowAutoSync.isAcceptableOrUnknown(
+          data['allow_auto_sync']!,
+          _allowAutoSyncMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {bankFormat, accountReferenceNormalized},
+  ];
+  @override
+  SmsAccountMappingEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SmsAccountMappingEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      bankFormat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_format'],
+      )!,
+      accountReferenceNormalized: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_reference_normalized'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      allowAutoSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}allow_auto_sync'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SmsAccountMappingsTable createAlias(String alias) {
+    return $SmsAccountMappingsTable(attachedDatabase, alias);
+  }
+}
+
+class SmsAccountMappingEntry extends DataClass
+    implements Insertable<SmsAccountMappingEntry> {
+  final String id;
+  final String bankFormat;
+  final String accountReferenceNormalized;
+  final String accountId;
+  final bool allowAutoSync;
+  final bool isActive;
+  final int createdAt;
+  const SmsAccountMappingEntry({
+    required this.id,
+    required this.bankFormat,
+    required this.accountReferenceNormalized,
+    required this.accountId,
+    required this.allowAutoSync,
+    required this.isActive,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['bank_format'] = Variable<String>(bankFormat);
+    map['account_reference_normalized'] = Variable<String>(
+      accountReferenceNormalized,
+    );
+    map['account_id'] = Variable<String>(accountId);
+    map['allow_auto_sync'] = Variable<bool>(allowAutoSync);
+    map['is_active'] = Variable<bool>(isActive);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  SmsAccountMappingsCompanion toCompanion(bool nullToAbsent) {
+    return SmsAccountMappingsCompanion(
+      id: Value(id),
+      bankFormat: Value(bankFormat),
+      accountReferenceNormalized: Value(accountReferenceNormalized),
+      accountId: Value(accountId),
+      allowAutoSync: Value(allowAutoSync),
+      isActive: Value(isActive),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SmsAccountMappingEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SmsAccountMappingEntry(
+      id: serializer.fromJson<String>(json['id']),
+      bankFormat: serializer.fromJson<String>(json['bankFormat']),
+      accountReferenceNormalized: serializer.fromJson<String>(
+        json['accountReferenceNormalized'],
+      ),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      allowAutoSync: serializer.fromJson<bool>(json['allowAutoSync']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bankFormat': serializer.toJson<String>(bankFormat),
+      'accountReferenceNormalized': serializer.toJson<String>(
+        accountReferenceNormalized,
+      ),
+      'accountId': serializer.toJson<String>(accountId),
+      'allowAutoSync': serializer.toJson<bool>(allowAutoSync),
+      'isActive': serializer.toJson<bool>(isActive),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  SmsAccountMappingEntry copyWith({
+    String? id,
+    String? bankFormat,
+    String? accountReferenceNormalized,
+    String? accountId,
+    bool? allowAutoSync,
+    bool? isActive,
+    int? createdAt,
+  }) => SmsAccountMappingEntry(
+    id: id ?? this.id,
+    bankFormat: bankFormat ?? this.bankFormat,
+    accountReferenceNormalized:
+        accountReferenceNormalized ?? this.accountReferenceNormalized,
+    accountId: accountId ?? this.accountId,
+    allowAutoSync: allowAutoSync ?? this.allowAutoSync,
+    isActive: isActive ?? this.isActive,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SmsAccountMappingEntry copyWithCompanion(SmsAccountMappingsCompanion data) {
+    return SmsAccountMappingEntry(
+      id: data.id.present ? data.id.value : this.id,
+      bankFormat: data.bankFormat.present
+          ? data.bankFormat.value
+          : this.bankFormat,
+      accountReferenceNormalized: data.accountReferenceNormalized.present
+          ? data.accountReferenceNormalized.value
+          : this.accountReferenceNormalized,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      allowAutoSync: data.allowAutoSync.present
+          ? data.allowAutoSync.value
+          : this.allowAutoSync,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsAccountMappingEntry(')
+          ..write('id: $id, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('accountReferenceNormalized: $accountReferenceNormalized, ')
+          ..write('accountId: $accountId, ')
+          ..write('allowAutoSync: $allowAutoSync, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    bankFormat,
+    accountReferenceNormalized,
+    accountId,
+    allowAutoSync,
+    isActive,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SmsAccountMappingEntry &&
+          other.id == this.id &&
+          other.bankFormat == this.bankFormat &&
+          other.accountReferenceNormalized == this.accountReferenceNormalized &&
+          other.accountId == this.accountId &&
+          other.allowAutoSync == this.allowAutoSync &&
+          other.isActive == this.isActive &&
+          other.createdAt == this.createdAt);
+}
+
+class SmsAccountMappingsCompanion
+    extends UpdateCompanion<SmsAccountMappingEntry> {
+  final Value<String> id;
+  final Value<String> bankFormat;
+  final Value<String> accountReferenceNormalized;
+  final Value<String> accountId;
+  final Value<bool> allowAutoSync;
+  final Value<bool> isActive;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const SmsAccountMappingsCompanion({
+    this.id = const Value.absent(),
+    this.bankFormat = const Value.absent(),
+    this.accountReferenceNormalized = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.allowAutoSync = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SmsAccountMappingsCompanion.insert({
+    required String id,
+    required String bankFormat,
+    this.accountReferenceNormalized = const Value.absent(),
+    required String accountId,
+    this.allowAutoSync = const Value.absent(),
+    this.isActive = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       bankFormat = Value(bankFormat),
+       accountId = Value(accountId),
+       createdAt = Value(createdAt);
+  static Insertable<SmsAccountMappingEntry> custom({
+    Expression<String>? id,
+    Expression<String>? bankFormat,
+    Expression<String>? accountReferenceNormalized,
+    Expression<String>? accountId,
+    Expression<bool>? allowAutoSync,
+    Expression<bool>? isActive,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bankFormat != null) 'bank_format': bankFormat,
+      if (accountReferenceNormalized != null)
+        'account_reference_normalized': accountReferenceNormalized,
+      if (accountId != null) 'account_id': accountId,
+      if (allowAutoSync != null) 'allow_auto_sync': allowAutoSync,
+      if (isActive != null) 'is_active': isActive,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SmsAccountMappingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? bankFormat,
+    Value<String>? accountReferenceNormalized,
+    Value<String>? accountId,
+    Value<bool>? allowAutoSync,
+    Value<bool>? isActive,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SmsAccountMappingsCompanion(
+      id: id ?? this.id,
+      bankFormat: bankFormat ?? this.bankFormat,
+      accountReferenceNormalized:
+          accountReferenceNormalized ?? this.accountReferenceNormalized,
+      accountId: accountId ?? this.accountId,
+      allowAutoSync: allowAutoSync ?? this.allowAutoSync,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bankFormat.present) {
+      map['bank_format'] = Variable<String>(bankFormat.value);
+    }
+    if (accountReferenceNormalized.present) {
+      map['account_reference_normalized'] = Variable<String>(
+        accountReferenceNormalized.value,
+      );
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (allowAutoSync.present) {
+      map['allow_auto_sync'] = Variable<bool>(allowAutoSync.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsAccountMappingsCompanion(')
+          ..write('id: $id, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('accountReferenceNormalized: $accountReferenceNormalized, ')
+          ..write('accountId: $accountId, ')
+          ..write('allowAutoSync: $allowAutoSync, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PendingSmsTransactionsTable extends PendingSmsTransactions
+    with TableInfo<$PendingSmsTransactionsTable, PendingSmsTransactionEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingSmsTransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _exactFingerprintMeta = const VerificationMeta(
+    'exactFingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> exactFingerprint = GeneratedColumn<String>(
+    'exact_fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _notificationKeyMeta = const VerificationMeta(
+    'notificationKey',
+  );
+  @override
+  late final GeneratedColumn<String> notificationKey = GeneratedColumn<String>(
+    'notification_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderMeta = const VerificationMeta('sender');
+  @override
+  late final GeneratedColumn<String> sender = GeneratedColumn<String>(
+    'sender',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankFormatMeta = const VerificationMeta(
+    'bankFormat',
+  );
+  @override
+  late final GeneratedColumn<String> bankFormat = GeneratedColumn<String>(
+    'bank_format',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankNameMeta = const VerificationMeta(
+    'bankName',
+  );
+  @override
+  late final GeneratedColumn<String> bankName = GeneratedColumn<String>(
+    'bank_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionTypeMeta = const VerificationMeta(
+    'transactionType',
+  );
+  @override
+  late final GeneratedColumn<String> transactionType = GeneratedColumn<String>(
+    'transaction_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountReferenceMeta = const VerificationMeta(
+    'accountReference',
+  );
+  @override
+  late final GeneratedColumn<String> accountReference = GeneratedColumn<String>(
+    'account_reference',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _availableBalanceMinorMeta =
+      const VerificationMeta('availableBalanceMinor');
+  @override
+  late final GeneratedColumn<int> availableBalanceMinor = GeneratedColumn<int>(
+    'available_balance_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rawSmsMeta = const VerificationMeta('rawSms');
+  @override
+  late final GeneratedColumn<String> rawSms = GeneratedColumn<String>(
+    'raw_sms',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _validationErrorsJsonMeta =
+      const VerificationMeta('validationErrorsJson');
+  @override
+  late final GeneratedColumn<String> validationErrorsJson =
+      GeneratedColumn<String>(
+        'validation_errors_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _validationWarningsJsonMeta =
+      const VerificationMeta('validationWarningsJson');
+  @override
+  late final GeneratedColumn<String> validationWarningsJson =
+      GeneratedColumn<String>(
+        'validation_warnings_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _matchedAccountIdMeta = const VerificationMeta(
+    'matchedAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> matchedAccountId = GeneratedColumn<String>(
+    'matched_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES account_entries (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _matchConfidenceMeta = const VerificationMeta(
+    'matchConfidence',
+  );
+  @override
+  late final GeneratedColumn<String> matchConfidence = GeneratedColumn<String>(
+    'match_confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isPossibleDuplicateMeta =
+      const VerificationMeta('isPossibleDuplicate');
+  @override
+  late final GeneratedColumn<bool> isPossibleDuplicate = GeneratedColumn<bool>(
+    'is_possible_duplicate',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_possible_duplicate" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _possibleDuplicateOfIdMeta =
+      const VerificationMeta('possibleDuplicateOfId');
+  @override
+  late final GeneratedColumn<String> possibleDuplicateOfId =
+      GeneratedColumn<String>(
+        'possible_duplicate_of_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resolvedAtMeta = const VerificationMeta(
+    'resolvedAt',
+  );
+  @override
+  late final GeneratedColumn<int> resolvedAt = GeneratedColumn<int>(
+    'resolved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    exactFingerprint,
+    notificationKey,
+    sender,
+    bankFormat,
+    bankName,
+    transactionType,
+    amountMinor,
+    currency,
+    accountReference,
+    availableBalanceMinor,
+    description,
+    occurredAt,
+    rawSms,
+    confidence,
+    validationErrorsJson,
+    validationWarningsJson,
+    matchedAccountId,
+    matchConfidence,
+    isPossibleDuplicate,
+    possibleDuplicateOfId,
+    status,
+    createdAt,
+    resolvedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_sms_transactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingSmsTransactionEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('exact_fingerprint')) {
+      context.handle(
+        _exactFingerprintMeta,
+        exactFingerprint.isAcceptableOrUnknown(
+          data['exact_fingerprint']!,
+          _exactFingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_exactFingerprintMeta);
+    }
+    if (data.containsKey('notification_key')) {
+      context.handle(
+        _notificationKeyMeta,
+        notificationKey.isAcceptableOrUnknown(
+          data['notification_key']!,
+          _notificationKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_notificationKeyMeta);
+    }
+    if (data.containsKey('sender')) {
+      context.handle(
+        _senderMeta,
+        sender.isAcceptableOrUnknown(data['sender']!, _senderMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_senderMeta);
+    }
+    if (data.containsKey('bank_format')) {
+      context.handle(
+        _bankFormatMeta,
+        bankFormat.isAcceptableOrUnknown(data['bank_format']!, _bankFormatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bankFormatMeta);
+    }
+    if (data.containsKey('bank_name')) {
+      context.handle(
+        _bankNameMeta,
+        bankName.isAcceptableOrUnknown(data['bank_name']!, _bankNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bankNameMeta);
+    }
+    if (data.containsKey('transaction_type')) {
+      context.handle(
+        _transactionTypeMeta,
+        transactionType.isAcceptableOrUnknown(
+          data['transaction_type']!,
+          _transactionTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionTypeMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('account_reference')) {
+      context.handle(
+        _accountReferenceMeta,
+        accountReference.isAcceptableOrUnknown(
+          data['account_reference']!,
+          _accountReferenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('available_balance_minor')) {
+      context.handle(
+        _availableBalanceMinorMeta,
+        availableBalanceMinor.isAcceptableOrUnknown(
+          data['available_balance_minor']!,
+          _availableBalanceMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('raw_sms')) {
+      context.handle(
+        _rawSmsMeta,
+        rawSms.isAcceptableOrUnknown(data['raw_sms']!, _rawSmsMeta),
+      );
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_confidenceMeta);
+    }
+    if (data.containsKey('validation_errors_json')) {
+      context.handle(
+        _validationErrorsJsonMeta,
+        validationErrorsJson.isAcceptableOrUnknown(
+          data['validation_errors_json']!,
+          _validationErrorsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_validationErrorsJsonMeta);
+    }
+    if (data.containsKey('validation_warnings_json')) {
+      context.handle(
+        _validationWarningsJsonMeta,
+        validationWarningsJson.isAcceptableOrUnknown(
+          data['validation_warnings_json']!,
+          _validationWarningsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_validationWarningsJsonMeta);
+    }
+    if (data.containsKey('matched_account_id')) {
+      context.handle(
+        _matchedAccountIdMeta,
+        matchedAccountId.isAcceptableOrUnknown(
+          data['matched_account_id']!,
+          _matchedAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('match_confidence')) {
+      context.handle(
+        _matchConfidenceMeta,
+        matchConfidence.isAcceptableOrUnknown(
+          data['match_confidence']!,
+          _matchConfidenceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_matchConfidenceMeta);
+    }
+    if (data.containsKey('is_possible_duplicate')) {
+      context.handle(
+        _isPossibleDuplicateMeta,
+        isPossibleDuplicate.isAcceptableOrUnknown(
+          data['is_possible_duplicate']!,
+          _isPossibleDuplicateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('possible_duplicate_of_id')) {
+      context.handle(
+        _possibleDuplicateOfIdMeta,
+        possibleDuplicateOfId.isAcceptableOrUnknown(
+          data['possible_duplicate_of_id']!,
+          _possibleDuplicateOfIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('resolved_at')) {
+      context.handle(
+        _resolvedAtMeta,
+        resolvedAt.isAcceptableOrUnknown(data['resolved_at']!, _resolvedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PendingSmsTransactionEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingSmsTransactionEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      exactFingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exact_fingerprint'],
+      )!,
+      notificationKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notification_key'],
+      )!,
+      sender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender'],
+      )!,
+      bankFormat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_format'],
+      )!,
+      bankName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_name'],
+      )!,
+      transactionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_type'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      accountReference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_reference'],
+      ),
+      availableBalanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}available_balance_minor'],
+      ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}occurred_at'],
+      )!,
+      rawSms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_sms'],
+      ),
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      )!,
+      validationErrorsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}validation_errors_json'],
+      )!,
+      validationWarningsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}validation_warnings_json'],
+      )!,
+      matchedAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}matched_account_id'],
+      ),
+      matchConfidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}match_confidence'],
+      )!,
+      isPossibleDuplicate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_possible_duplicate'],
+      )!,
+      possibleDuplicateOfId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}possible_duplicate_of_id'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      resolvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}resolved_at'],
+      ),
+    );
+  }
+
+  @override
+  $PendingSmsTransactionsTable createAlias(String alias) {
+    return $PendingSmsTransactionsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingSmsTransactionEntry extends DataClass
+    implements Insertable<PendingSmsTransactionEntry> {
+  final String id;
+  final String exactFingerprint;
+  final String notificationKey;
+  final String sender;
+  final String bankFormat;
+  final String bankName;
+  final String transactionType;
+  final int amountMinor;
+  final String currency;
+  final String? accountReference;
+  final int? availableBalanceMinor;
+  final String description;
+  final int occurredAt;
+  final String? rawSms;
+  final double confidence;
+  final String validationErrorsJson;
+  final String validationWarningsJson;
+  final String? matchedAccountId;
+  final String matchConfidence;
+  final bool isPossibleDuplicate;
+  final String? possibleDuplicateOfId;
+  final String status;
+  final int createdAt;
+  final int? resolvedAt;
+  const PendingSmsTransactionEntry({
+    required this.id,
+    required this.exactFingerprint,
+    required this.notificationKey,
+    required this.sender,
+    required this.bankFormat,
+    required this.bankName,
+    required this.transactionType,
+    required this.amountMinor,
+    required this.currency,
+    this.accountReference,
+    this.availableBalanceMinor,
+    required this.description,
+    required this.occurredAt,
+    this.rawSms,
+    required this.confidence,
+    required this.validationErrorsJson,
+    required this.validationWarningsJson,
+    this.matchedAccountId,
+    required this.matchConfidence,
+    required this.isPossibleDuplicate,
+    this.possibleDuplicateOfId,
+    required this.status,
+    required this.createdAt,
+    this.resolvedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['exact_fingerprint'] = Variable<String>(exactFingerprint);
+    map['notification_key'] = Variable<String>(notificationKey);
+    map['sender'] = Variable<String>(sender);
+    map['bank_format'] = Variable<String>(bankFormat);
+    map['bank_name'] = Variable<String>(bankName);
+    map['transaction_type'] = Variable<String>(transactionType);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || accountReference != null) {
+      map['account_reference'] = Variable<String>(accountReference);
+    }
+    if (!nullToAbsent || availableBalanceMinor != null) {
+      map['available_balance_minor'] = Variable<int>(availableBalanceMinor);
+    }
+    map['description'] = Variable<String>(description);
+    map['occurred_at'] = Variable<int>(occurredAt);
+    if (!nullToAbsent || rawSms != null) {
+      map['raw_sms'] = Variable<String>(rawSms);
+    }
+    map['confidence'] = Variable<double>(confidence);
+    map['validation_errors_json'] = Variable<String>(validationErrorsJson);
+    map['validation_warnings_json'] = Variable<String>(validationWarningsJson);
+    if (!nullToAbsent || matchedAccountId != null) {
+      map['matched_account_id'] = Variable<String>(matchedAccountId);
+    }
+    map['match_confidence'] = Variable<String>(matchConfidence);
+    map['is_possible_duplicate'] = Variable<bool>(isPossibleDuplicate);
+    if (!nullToAbsent || possibleDuplicateOfId != null) {
+      map['possible_duplicate_of_id'] = Variable<String>(possibleDuplicateOfId);
+    }
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<int>(resolvedAt);
+    }
+    return map;
+  }
+
+  PendingSmsTransactionsCompanion toCompanion(bool nullToAbsent) {
+    return PendingSmsTransactionsCompanion(
+      id: Value(id),
+      exactFingerprint: Value(exactFingerprint),
+      notificationKey: Value(notificationKey),
+      sender: Value(sender),
+      bankFormat: Value(bankFormat),
+      bankName: Value(bankName),
+      transactionType: Value(transactionType),
+      amountMinor: Value(amountMinor),
+      currency: Value(currency),
+      accountReference: accountReference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountReference),
+      availableBalanceMinor: availableBalanceMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(availableBalanceMinor),
+      description: Value(description),
+      occurredAt: Value(occurredAt),
+      rawSms: rawSms == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawSms),
+      confidence: Value(confidence),
+      validationErrorsJson: Value(validationErrorsJson),
+      validationWarningsJson: Value(validationWarningsJson),
+      matchedAccountId: matchedAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(matchedAccountId),
+      matchConfidence: Value(matchConfidence),
+      isPossibleDuplicate: Value(isPossibleDuplicate),
+      possibleDuplicateOfId: possibleDuplicateOfId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(possibleDuplicateOfId),
+      status: Value(status),
+      createdAt: Value(createdAt),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+    );
+  }
+
+  factory PendingSmsTransactionEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingSmsTransactionEntry(
+      id: serializer.fromJson<String>(json['id']),
+      exactFingerprint: serializer.fromJson<String>(json['exactFingerprint']),
+      notificationKey: serializer.fromJson<String>(json['notificationKey']),
+      sender: serializer.fromJson<String>(json['sender']),
+      bankFormat: serializer.fromJson<String>(json['bankFormat']),
+      bankName: serializer.fromJson<String>(json['bankName']),
+      transactionType: serializer.fromJson<String>(json['transactionType']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      accountReference: serializer.fromJson<String?>(json['accountReference']),
+      availableBalanceMinor: serializer.fromJson<int?>(
+        json['availableBalanceMinor'],
+      ),
+      description: serializer.fromJson<String>(json['description']),
+      occurredAt: serializer.fromJson<int>(json['occurredAt']),
+      rawSms: serializer.fromJson<String?>(json['rawSms']),
+      confidence: serializer.fromJson<double>(json['confidence']),
+      validationErrorsJson: serializer.fromJson<String>(
+        json['validationErrorsJson'],
+      ),
+      validationWarningsJson: serializer.fromJson<String>(
+        json['validationWarningsJson'],
+      ),
+      matchedAccountId: serializer.fromJson<String?>(json['matchedAccountId']),
+      matchConfidence: serializer.fromJson<String>(json['matchConfidence']),
+      isPossibleDuplicate: serializer.fromJson<bool>(
+        json['isPossibleDuplicate'],
+      ),
+      possibleDuplicateOfId: serializer.fromJson<String?>(
+        json['possibleDuplicateOfId'],
+      ),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      resolvedAt: serializer.fromJson<int?>(json['resolvedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'exactFingerprint': serializer.toJson<String>(exactFingerprint),
+      'notificationKey': serializer.toJson<String>(notificationKey),
+      'sender': serializer.toJson<String>(sender),
+      'bankFormat': serializer.toJson<String>(bankFormat),
+      'bankName': serializer.toJson<String>(bankName),
+      'transactionType': serializer.toJson<String>(transactionType),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'currency': serializer.toJson<String>(currency),
+      'accountReference': serializer.toJson<String?>(accountReference),
+      'availableBalanceMinor': serializer.toJson<int?>(availableBalanceMinor),
+      'description': serializer.toJson<String>(description),
+      'occurredAt': serializer.toJson<int>(occurredAt),
+      'rawSms': serializer.toJson<String?>(rawSms),
+      'confidence': serializer.toJson<double>(confidence),
+      'validationErrorsJson': serializer.toJson<String>(validationErrorsJson),
+      'validationWarningsJson': serializer.toJson<String>(
+        validationWarningsJson,
+      ),
+      'matchedAccountId': serializer.toJson<String?>(matchedAccountId),
+      'matchConfidence': serializer.toJson<String>(matchConfidence),
+      'isPossibleDuplicate': serializer.toJson<bool>(isPossibleDuplicate),
+      'possibleDuplicateOfId': serializer.toJson<String?>(
+        possibleDuplicateOfId,
+      ),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'resolvedAt': serializer.toJson<int?>(resolvedAt),
+    };
+  }
+
+  PendingSmsTransactionEntry copyWith({
+    String? id,
+    String? exactFingerprint,
+    String? notificationKey,
+    String? sender,
+    String? bankFormat,
+    String? bankName,
+    String? transactionType,
+    int? amountMinor,
+    String? currency,
+    Value<String?> accountReference = const Value.absent(),
+    Value<int?> availableBalanceMinor = const Value.absent(),
+    String? description,
+    int? occurredAt,
+    Value<String?> rawSms = const Value.absent(),
+    double? confidence,
+    String? validationErrorsJson,
+    String? validationWarningsJson,
+    Value<String?> matchedAccountId = const Value.absent(),
+    String? matchConfidence,
+    bool? isPossibleDuplicate,
+    Value<String?> possibleDuplicateOfId = const Value.absent(),
+    String? status,
+    int? createdAt,
+    Value<int?> resolvedAt = const Value.absent(),
+  }) => PendingSmsTransactionEntry(
+    id: id ?? this.id,
+    exactFingerprint: exactFingerprint ?? this.exactFingerprint,
+    notificationKey: notificationKey ?? this.notificationKey,
+    sender: sender ?? this.sender,
+    bankFormat: bankFormat ?? this.bankFormat,
+    bankName: bankName ?? this.bankName,
+    transactionType: transactionType ?? this.transactionType,
+    amountMinor: amountMinor ?? this.amountMinor,
+    currency: currency ?? this.currency,
+    accountReference: accountReference.present
+        ? accountReference.value
+        : this.accountReference,
+    availableBalanceMinor: availableBalanceMinor.present
+        ? availableBalanceMinor.value
+        : this.availableBalanceMinor,
+    description: description ?? this.description,
+    occurredAt: occurredAt ?? this.occurredAt,
+    rawSms: rawSms.present ? rawSms.value : this.rawSms,
+    confidence: confidence ?? this.confidence,
+    validationErrorsJson: validationErrorsJson ?? this.validationErrorsJson,
+    validationWarningsJson:
+        validationWarningsJson ?? this.validationWarningsJson,
+    matchedAccountId: matchedAccountId.present
+        ? matchedAccountId.value
+        : this.matchedAccountId,
+    matchConfidence: matchConfidence ?? this.matchConfidence,
+    isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
+    possibleDuplicateOfId: possibleDuplicateOfId.present
+        ? possibleDuplicateOfId.value
+        : this.possibleDuplicateOfId,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+  );
+  PendingSmsTransactionEntry copyWithCompanion(
+    PendingSmsTransactionsCompanion data,
+  ) {
+    return PendingSmsTransactionEntry(
+      id: data.id.present ? data.id.value : this.id,
+      exactFingerprint: data.exactFingerprint.present
+          ? data.exactFingerprint.value
+          : this.exactFingerprint,
+      notificationKey: data.notificationKey.present
+          ? data.notificationKey.value
+          : this.notificationKey,
+      sender: data.sender.present ? data.sender.value : this.sender,
+      bankFormat: data.bankFormat.present
+          ? data.bankFormat.value
+          : this.bankFormat,
+      bankName: data.bankName.present ? data.bankName.value : this.bankName,
+      transactionType: data.transactionType.present
+          ? data.transactionType.value
+          : this.transactionType,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      accountReference: data.accountReference.present
+          ? data.accountReference.value
+          : this.accountReference,
+      availableBalanceMinor: data.availableBalanceMinor.present
+          ? data.availableBalanceMinor.value
+          : this.availableBalanceMinor,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      rawSms: data.rawSms.present ? data.rawSms.value : this.rawSms,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      validationErrorsJson: data.validationErrorsJson.present
+          ? data.validationErrorsJson.value
+          : this.validationErrorsJson,
+      validationWarningsJson: data.validationWarningsJson.present
+          ? data.validationWarningsJson.value
+          : this.validationWarningsJson,
+      matchedAccountId: data.matchedAccountId.present
+          ? data.matchedAccountId.value
+          : this.matchedAccountId,
+      matchConfidence: data.matchConfidence.present
+          ? data.matchConfidence.value
+          : this.matchConfidence,
+      isPossibleDuplicate: data.isPossibleDuplicate.present
+          ? data.isPossibleDuplicate.value
+          : this.isPossibleDuplicate,
+      possibleDuplicateOfId: data.possibleDuplicateOfId.present
+          ? data.possibleDuplicateOfId.value
+          : this.possibleDuplicateOfId,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      resolvedAt: data.resolvedAt.present
+          ? data.resolvedAt.value
+          : this.resolvedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingSmsTransactionEntry(')
+          ..write('id: $id, ')
+          ..write('exactFingerprint: $exactFingerprint, ')
+          ..write('notificationKey: $notificationKey, ')
+          ..write('sender: $sender, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('bankName: $bankName, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('accountReference: $accountReference, ')
+          ..write('availableBalanceMinor: $availableBalanceMinor, ')
+          ..write('description: $description, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('rawSms: $rawSms, ')
+          ..write('confidence: $confidence, ')
+          ..write('validationErrorsJson: $validationErrorsJson, ')
+          ..write('validationWarningsJson: $validationWarningsJson, ')
+          ..write('matchedAccountId: $matchedAccountId, ')
+          ..write('matchConfidence: $matchConfidence, ')
+          ..write('isPossibleDuplicate: $isPossibleDuplicate, ')
+          ..write('possibleDuplicateOfId: $possibleDuplicateOfId, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    exactFingerprint,
+    notificationKey,
+    sender,
+    bankFormat,
+    bankName,
+    transactionType,
+    amountMinor,
+    currency,
+    accountReference,
+    availableBalanceMinor,
+    description,
+    occurredAt,
+    rawSms,
+    confidence,
+    validationErrorsJson,
+    validationWarningsJson,
+    matchedAccountId,
+    matchConfidence,
+    isPossibleDuplicate,
+    possibleDuplicateOfId,
+    status,
+    createdAt,
+    resolvedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingSmsTransactionEntry &&
+          other.id == this.id &&
+          other.exactFingerprint == this.exactFingerprint &&
+          other.notificationKey == this.notificationKey &&
+          other.sender == this.sender &&
+          other.bankFormat == this.bankFormat &&
+          other.bankName == this.bankName &&
+          other.transactionType == this.transactionType &&
+          other.amountMinor == this.amountMinor &&
+          other.currency == this.currency &&
+          other.accountReference == this.accountReference &&
+          other.availableBalanceMinor == this.availableBalanceMinor &&
+          other.description == this.description &&
+          other.occurredAt == this.occurredAt &&
+          other.rawSms == this.rawSms &&
+          other.confidence == this.confidence &&
+          other.validationErrorsJson == this.validationErrorsJson &&
+          other.validationWarningsJson == this.validationWarningsJson &&
+          other.matchedAccountId == this.matchedAccountId &&
+          other.matchConfidence == this.matchConfidence &&
+          other.isPossibleDuplicate == this.isPossibleDuplicate &&
+          other.possibleDuplicateOfId == this.possibleDuplicateOfId &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt &&
+          other.resolvedAt == this.resolvedAt);
+}
+
+class PendingSmsTransactionsCompanion
+    extends UpdateCompanion<PendingSmsTransactionEntry> {
+  final Value<String> id;
+  final Value<String> exactFingerprint;
+  final Value<String> notificationKey;
+  final Value<String> sender;
+  final Value<String> bankFormat;
+  final Value<String> bankName;
+  final Value<String> transactionType;
+  final Value<int> amountMinor;
+  final Value<String> currency;
+  final Value<String?> accountReference;
+  final Value<int?> availableBalanceMinor;
+  final Value<String> description;
+  final Value<int> occurredAt;
+  final Value<String?> rawSms;
+  final Value<double> confidence;
+  final Value<String> validationErrorsJson;
+  final Value<String> validationWarningsJson;
+  final Value<String?> matchedAccountId;
+  final Value<String> matchConfidence;
+  final Value<bool> isPossibleDuplicate;
+  final Value<String?> possibleDuplicateOfId;
+  final Value<String> status;
+  final Value<int> createdAt;
+  final Value<int?> resolvedAt;
+  final Value<int> rowid;
+  const PendingSmsTransactionsCompanion({
+    this.id = const Value.absent(),
+    this.exactFingerprint = const Value.absent(),
+    this.notificationKey = const Value.absent(),
+    this.sender = const Value.absent(),
+    this.bankFormat = const Value.absent(),
+    this.bankName = const Value.absent(),
+    this.transactionType = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.accountReference = const Value.absent(),
+    this.availableBalanceMinor = const Value.absent(),
+    this.description = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.rawSms = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.validationErrorsJson = const Value.absent(),
+    this.validationWarningsJson = const Value.absent(),
+    this.matchedAccountId = const Value.absent(),
+    this.matchConfidence = const Value.absent(),
+    this.isPossibleDuplicate = const Value.absent(),
+    this.possibleDuplicateOfId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingSmsTransactionsCompanion.insert({
+    required String id,
+    required String exactFingerprint,
+    required String notificationKey,
+    required String sender,
+    required String bankFormat,
+    required String bankName,
+    required String transactionType,
+    required int amountMinor,
+    required String currency,
+    this.accountReference = const Value.absent(),
+    this.availableBalanceMinor = const Value.absent(),
+    required String description,
+    required int occurredAt,
+    this.rawSms = const Value.absent(),
+    required double confidence,
+    required String validationErrorsJson,
+    required String validationWarningsJson,
+    this.matchedAccountId = const Value.absent(),
+    required String matchConfidence,
+    this.isPossibleDuplicate = const Value.absent(),
+    this.possibleDuplicateOfId = const Value.absent(),
+    this.status = const Value.absent(),
+    required int createdAt,
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       exactFingerprint = Value(exactFingerprint),
+       notificationKey = Value(notificationKey),
+       sender = Value(sender),
+       bankFormat = Value(bankFormat),
+       bankName = Value(bankName),
+       transactionType = Value(transactionType),
+       amountMinor = Value(amountMinor),
+       currency = Value(currency),
+       description = Value(description),
+       occurredAt = Value(occurredAt),
+       confidence = Value(confidence),
+       validationErrorsJson = Value(validationErrorsJson),
+       validationWarningsJson = Value(validationWarningsJson),
+       matchConfidence = Value(matchConfidence),
+       createdAt = Value(createdAt);
+  static Insertable<PendingSmsTransactionEntry> custom({
+    Expression<String>? id,
+    Expression<String>? exactFingerprint,
+    Expression<String>? notificationKey,
+    Expression<String>? sender,
+    Expression<String>? bankFormat,
+    Expression<String>? bankName,
+    Expression<String>? transactionType,
+    Expression<int>? amountMinor,
+    Expression<String>? currency,
+    Expression<String>? accountReference,
+    Expression<int>? availableBalanceMinor,
+    Expression<String>? description,
+    Expression<int>? occurredAt,
+    Expression<String>? rawSms,
+    Expression<double>? confidence,
+    Expression<String>? validationErrorsJson,
+    Expression<String>? validationWarningsJson,
+    Expression<String>? matchedAccountId,
+    Expression<String>? matchConfidence,
+    Expression<bool>? isPossibleDuplicate,
+    Expression<String>? possibleDuplicateOfId,
+    Expression<String>? status,
+    Expression<int>? createdAt,
+    Expression<int>? resolvedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (exactFingerprint != null) 'exact_fingerprint': exactFingerprint,
+      if (notificationKey != null) 'notification_key': notificationKey,
+      if (sender != null) 'sender': sender,
+      if (bankFormat != null) 'bank_format': bankFormat,
+      if (bankName != null) 'bank_name': bankName,
+      if (transactionType != null) 'transaction_type': transactionType,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (currency != null) 'currency': currency,
+      if (accountReference != null) 'account_reference': accountReference,
+      if (availableBalanceMinor != null)
+        'available_balance_minor': availableBalanceMinor,
+      if (description != null) 'description': description,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (rawSms != null) 'raw_sms': rawSms,
+      if (confidence != null) 'confidence': confidence,
+      if (validationErrorsJson != null)
+        'validation_errors_json': validationErrorsJson,
+      if (validationWarningsJson != null)
+        'validation_warnings_json': validationWarningsJson,
+      if (matchedAccountId != null) 'matched_account_id': matchedAccountId,
+      if (matchConfidence != null) 'match_confidence': matchConfidence,
+      if (isPossibleDuplicate != null)
+        'is_possible_duplicate': isPossibleDuplicate,
+      if (possibleDuplicateOfId != null)
+        'possible_duplicate_of_id': possibleDuplicateOfId,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingSmsTransactionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? exactFingerprint,
+    Value<String>? notificationKey,
+    Value<String>? sender,
+    Value<String>? bankFormat,
+    Value<String>? bankName,
+    Value<String>? transactionType,
+    Value<int>? amountMinor,
+    Value<String>? currency,
+    Value<String?>? accountReference,
+    Value<int?>? availableBalanceMinor,
+    Value<String>? description,
+    Value<int>? occurredAt,
+    Value<String?>? rawSms,
+    Value<double>? confidence,
+    Value<String>? validationErrorsJson,
+    Value<String>? validationWarningsJson,
+    Value<String?>? matchedAccountId,
+    Value<String>? matchConfidence,
+    Value<bool>? isPossibleDuplicate,
+    Value<String?>? possibleDuplicateOfId,
+    Value<String>? status,
+    Value<int>? createdAt,
+    Value<int?>? resolvedAt,
+    Value<int>? rowid,
+  }) {
+    return PendingSmsTransactionsCompanion(
+      id: id ?? this.id,
+      exactFingerprint: exactFingerprint ?? this.exactFingerprint,
+      notificationKey: notificationKey ?? this.notificationKey,
+      sender: sender ?? this.sender,
+      bankFormat: bankFormat ?? this.bankFormat,
+      bankName: bankName ?? this.bankName,
+      transactionType: transactionType ?? this.transactionType,
+      amountMinor: amountMinor ?? this.amountMinor,
+      currency: currency ?? this.currency,
+      accountReference: accountReference ?? this.accountReference,
+      availableBalanceMinor:
+          availableBalanceMinor ?? this.availableBalanceMinor,
+      description: description ?? this.description,
+      occurredAt: occurredAt ?? this.occurredAt,
+      rawSms: rawSms ?? this.rawSms,
+      confidence: confidence ?? this.confidence,
+      validationErrorsJson: validationErrorsJson ?? this.validationErrorsJson,
+      validationWarningsJson:
+          validationWarningsJson ?? this.validationWarningsJson,
+      matchedAccountId: matchedAccountId ?? this.matchedAccountId,
+      matchConfidence: matchConfidence ?? this.matchConfidence,
+      isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
+      possibleDuplicateOfId:
+          possibleDuplicateOfId ?? this.possibleDuplicateOfId,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (exactFingerprint.present) {
+      map['exact_fingerprint'] = Variable<String>(exactFingerprint.value);
+    }
+    if (notificationKey.present) {
+      map['notification_key'] = Variable<String>(notificationKey.value);
+    }
+    if (sender.present) {
+      map['sender'] = Variable<String>(sender.value);
+    }
+    if (bankFormat.present) {
+      map['bank_format'] = Variable<String>(bankFormat.value);
+    }
+    if (bankName.present) {
+      map['bank_name'] = Variable<String>(bankName.value);
+    }
+    if (transactionType.present) {
+      map['transaction_type'] = Variable<String>(transactionType.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (accountReference.present) {
+      map['account_reference'] = Variable<String>(accountReference.value);
+    }
+    if (availableBalanceMinor.present) {
+      map['available_balance_minor'] = Variable<int>(
+        availableBalanceMinor.value,
+      );
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
+    }
+    if (rawSms.present) {
+      map['raw_sms'] = Variable<String>(rawSms.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (validationErrorsJson.present) {
+      map['validation_errors_json'] = Variable<String>(
+        validationErrorsJson.value,
+      );
+    }
+    if (validationWarningsJson.present) {
+      map['validation_warnings_json'] = Variable<String>(
+        validationWarningsJson.value,
+      );
+    }
+    if (matchedAccountId.present) {
+      map['matched_account_id'] = Variable<String>(matchedAccountId.value);
+    }
+    if (matchConfidence.present) {
+      map['match_confidence'] = Variable<String>(matchConfidence.value);
+    }
+    if (isPossibleDuplicate.present) {
+      map['is_possible_duplicate'] = Variable<bool>(isPossibleDuplicate.value);
+    }
+    if (possibleDuplicateOfId.present) {
+      map['possible_duplicate_of_id'] = Variable<String>(
+        possibleDuplicateOfId.value,
+      );
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<int>(resolvedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingSmsTransactionsCompanion(')
+          ..write('id: $id, ')
+          ..write('exactFingerprint: $exactFingerprint, ')
+          ..write('notificationKey: $notificationKey, ')
+          ..write('sender: $sender, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('bankName: $bankName, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('accountReference: $accountReference, ')
+          ..write('availableBalanceMinor: $availableBalanceMinor, ')
+          ..write('description: $description, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('rawSms: $rawSms, ')
+          ..write('confidence: $confidence, ')
+          ..write('validationErrorsJson: $validationErrorsJson, ')
+          ..write('validationWarningsJson: $validationWarningsJson, ')
+          ..write('matchedAccountId: $matchedAccountId, ')
+          ..write('matchConfidence: $matchConfidence, ')
+          ..write('isPossibleDuplicate: $isPossibleDuplicate, ')
+          ..write('possibleDuplicateOfId: $possibleDuplicateOfId, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TransactionEntriesTable extends TransactionEntries
+    with TableInfo<$TransactionEntriesTable, TransactionEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES account_entries (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _transactionTypeMeta = const VerificationMeta(
+    'transactionType',
+  );
+  @override
+  late final GeneratedColumn<String> transactionType = GeneratedColumn<String>(
+    'transaction_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankNameMeta = const VerificationMeta(
+    'bankName',
+  );
+  @override
+  late final GeneratedColumn<String> bankName = GeneratedColumn<String>(
+    'bank_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountReferenceMeta = const VerificationMeta(
+    'accountReference',
+  );
+  @override
+  late final GeneratedColumn<String> accountReference = GeneratedColumn<String>(
+    'account_reference',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _availableBalanceMinorMeta =
+      const VerificationMeta('availableBalanceMinor');
+  @override
+  late final GeneratedColumn<int> availableBalanceMinor = GeneratedColumn<int>(
+    'available_balance_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('bills'),
+  );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pendingSmsIdMeta = const VerificationMeta(
+    'pendingSmsId',
+  );
+  @override
+  late final GeneratedColumn<String> pendingSmsId = GeneratedColumn<String>(
+    'pending_sms_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'UNIQUE REFERENCES pending_sms_transactions (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _smsDedupKeyMeta = const VerificationMeta(
+    'smsDedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> smsDedupKey = GeneratedColumn<String>(
+    'sms_dedup_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    accountId,
+    transactionType,
+    amountMinor,
+    currency,
+    bankName,
+    accountReference,
+    availableBalanceMinor,
+    description,
+    category,
+    occurredAt,
+    source,
+    pendingSmsId,
+    smsDedupKey,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transaction_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TransactionEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('transaction_type')) {
+      context.handle(
+        _transactionTypeMeta,
+        transactionType.isAcceptableOrUnknown(
+          data['transaction_type']!,
+          _transactionTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionTypeMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('bank_name')) {
+      context.handle(
+        _bankNameMeta,
+        bankName.isAcceptableOrUnknown(data['bank_name']!, _bankNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bankNameMeta);
+    }
+    if (data.containsKey('account_reference')) {
+      context.handle(
+        _accountReferenceMeta,
+        accountReference.isAcceptableOrUnknown(
+          data['account_reference']!,
+          _accountReferenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('available_balance_minor')) {
+      context.handle(
+        _availableBalanceMinorMeta,
+        availableBalanceMinor.isAcceptableOrUnknown(
+          data['available_balance_minor']!,
+          _availableBalanceMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('pending_sms_id')) {
+      context.handle(
+        _pendingSmsIdMeta,
+        pendingSmsId.isAcceptableOrUnknown(
+          data['pending_sms_id']!,
+          _pendingSmsIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sms_dedup_key')) {
+      context.handle(
+        _smsDedupKeyMeta,
+        smsDedupKey.isAcceptableOrUnknown(
+          data['sms_dedup_key']!,
+          _smsDedupKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TransactionEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TransactionEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      transactionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_type'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      bankName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_name'],
+      )!,
+      accountReference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_reference'],
+      ),
+      availableBalanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}available_balance_minor'],
+      ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}occurred_at'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      pendingSmsId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pending_sms_id'],
+      ),
+      smsDedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sms_dedup_key'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TransactionEntriesTable createAlias(String alias) {
+    return $TransactionEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class TransactionEntry extends DataClass
+    implements Insertable<TransactionEntry> {
+  final String id;
+  final String accountId;
+  final String transactionType;
+  final int amountMinor;
+  final String currency;
+  final String bankName;
+  final String? accountReference;
+  final int? availableBalanceMinor;
+  final String description;
+  final String category;
+  final int occurredAt;
+  final String source;
+  final String? pendingSmsId;
+  final String? smsDedupKey;
+  final int createdAt;
+  final int updatedAt;
+  const TransactionEntry({
+    required this.id,
+    required this.accountId,
+    required this.transactionType,
+    required this.amountMinor,
+    required this.currency,
+    required this.bankName,
+    this.accountReference,
+    this.availableBalanceMinor,
+    required this.description,
+    required this.category,
+    required this.occurredAt,
+    required this.source,
+    this.pendingSmsId,
+    this.smsDedupKey,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account_id'] = Variable<String>(accountId);
+    map['transaction_type'] = Variable<String>(transactionType);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['currency'] = Variable<String>(currency);
+    map['bank_name'] = Variable<String>(bankName);
+    if (!nullToAbsent || accountReference != null) {
+      map['account_reference'] = Variable<String>(accountReference);
+    }
+    if (!nullToAbsent || availableBalanceMinor != null) {
+      map['available_balance_minor'] = Variable<int>(availableBalanceMinor);
+    }
+    map['description'] = Variable<String>(description);
+    map['category'] = Variable<String>(category);
+    map['occurred_at'] = Variable<int>(occurredAt);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || pendingSmsId != null) {
+      map['pending_sms_id'] = Variable<String>(pendingSmsId);
+    }
+    if (!nullToAbsent || smsDedupKey != null) {
+      map['sms_dedup_key'] = Variable<String>(smsDedupKey);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  TransactionEntriesCompanion toCompanion(bool nullToAbsent) {
+    return TransactionEntriesCompanion(
+      id: Value(id),
+      accountId: Value(accountId),
+      transactionType: Value(transactionType),
+      amountMinor: Value(amountMinor),
+      currency: Value(currency),
+      bankName: Value(bankName),
+      accountReference: accountReference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountReference),
+      availableBalanceMinor: availableBalanceMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(availableBalanceMinor),
+      description: Value(description),
+      category: Value(category),
+      occurredAt: Value(occurredAt),
+      source: Value(source),
+      pendingSmsId: pendingSmsId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingSmsId),
+      smsDedupKey: smsDedupKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(smsDedupKey),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory TransactionEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TransactionEntry(
+      id: serializer.fromJson<String>(json['id']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      transactionType: serializer.fromJson<String>(json['transactionType']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      bankName: serializer.fromJson<String>(json['bankName']),
+      accountReference: serializer.fromJson<String?>(json['accountReference']),
+      availableBalanceMinor: serializer.fromJson<int?>(
+        json['availableBalanceMinor'],
+      ),
+      description: serializer.fromJson<String>(json['description']),
+      category: serializer.fromJson<String>(json['category']),
+      occurredAt: serializer.fromJson<int>(json['occurredAt']),
+      source: serializer.fromJson<String>(json['source']),
+      pendingSmsId: serializer.fromJson<String?>(json['pendingSmsId']),
+      smsDedupKey: serializer.fromJson<String?>(json['smsDedupKey']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'accountId': serializer.toJson<String>(accountId),
+      'transactionType': serializer.toJson<String>(transactionType),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'currency': serializer.toJson<String>(currency),
+      'bankName': serializer.toJson<String>(bankName),
+      'accountReference': serializer.toJson<String?>(accountReference),
+      'availableBalanceMinor': serializer.toJson<int?>(availableBalanceMinor),
+      'description': serializer.toJson<String>(description),
+      'category': serializer.toJson<String>(category),
+      'occurredAt': serializer.toJson<int>(occurredAt),
+      'source': serializer.toJson<String>(source),
+      'pendingSmsId': serializer.toJson<String?>(pendingSmsId),
+      'smsDedupKey': serializer.toJson<String?>(smsDedupKey),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  TransactionEntry copyWith({
+    String? id,
+    String? accountId,
+    String? transactionType,
+    int? amountMinor,
+    String? currency,
+    String? bankName,
+    Value<String?> accountReference = const Value.absent(),
+    Value<int?> availableBalanceMinor = const Value.absent(),
+    String? description,
+    String? category,
+    int? occurredAt,
+    String? source,
+    Value<String?> pendingSmsId = const Value.absent(),
+    Value<String?> smsDedupKey = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+  }) => TransactionEntry(
+    id: id ?? this.id,
+    accountId: accountId ?? this.accountId,
+    transactionType: transactionType ?? this.transactionType,
+    amountMinor: amountMinor ?? this.amountMinor,
+    currency: currency ?? this.currency,
+    bankName: bankName ?? this.bankName,
+    accountReference: accountReference.present
+        ? accountReference.value
+        : this.accountReference,
+    availableBalanceMinor: availableBalanceMinor.present
+        ? availableBalanceMinor.value
+        : this.availableBalanceMinor,
+    description: description ?? this.description,
+    category: category ?? this.category,
+    occurredAt: occurredAt ?? this.occurredAt,
+    source: source ?? this.source,
+    pendingSmsId: pendingSmsId.present ? pendingSmsId.value : this.pendingSmsId,
+    smsDedupKey: smsDedupKey.present ? smsDedupKey.value : this.smsDedupKey,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  TransactionEntry copyWithCompanion(TransactionEntriesCompanion data) {
+    return TransactionEntry(
+      id: data.id.present ? data.id.value : this.id,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      transactionType: data.transactionType.present
+          ? data.transactionType.value
+          : this.transactionType,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      bankName: data.bankName.present ? data.bankName.value : this.bankName,
+      accountReference: data.accountReference.present
+          ? data.accountReference.value
+          : this.accountReference,
+      availableBalanceMinor: data.availableBalanceMinor.present
+          ? data.availableBalanceMinor.value
+          : this.availableBalanceMinor,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      category: data.category.present ? data.category.value : this.category,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      source: data.source.present ? data.source.value : this.source,
+      pendingSmsId: data.pendingSmsId.present
+          ? data.pendingSmsId.value
+          : this.pendingSmsId,
+      smsDedupKey: data.smsDedupKey.present
+          ? data.smsDedupKey.value
+          : this.smsDedupKey,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionEntry(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('bankName: $bankName, ')
+          ..write('accountReference: $accountReference, ')
+          ..write('availableBalanceMinor: $availableBalanceMinor, ')
+          ..write('description: $description, ')
+          ..write('category: $category, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('source: $source, ')
+          ..write('pendingSmsId: $pendingSmsId, ')
+          ..write('smsDedupKey: $smsDedupKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    transactionType,
+    amountMinor,
+    currency,
+    bankName,
+    accountReference,
+    availableBalanceMinor,
+    description,
+    category,
+    occurredAt,
+    source,
+    pendingSmsId,
+    smsDedupKey,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransactionEntry &&
+          other.id == this.id &&
+          other.accountId == this.accountId &&
+          other.transactionType == this.transactionType &&
+          other.amountMinor == this.amountMinor &&
+          other.currency == this.currency &&
+          other.bankName == this.bankName &&
+          other.accountReference == this.accountReference &&
+          other.availableBalanceMinor == this.availableBalanceMinor &&
+          other.description == this.description &&
+          other.category == this.category &&
+          other.occurredAt == this.occurredAt &&
+          other.source == this.source &&
+          other.pendingSmsId == this.pendingSmsId &&
+          other.smsDedupKey == this.smsDedupKey &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
+  final Value<String> id;
+  final Value<String> accountId;
+  final Value<String> transactionType;
+  final Value<int> amountMinor;
+  final Value<String> currency;
+  final Value<String> bankName;
+  final Value<String?> accountReference;
+  final Value<int?> availableBalanceMinor;
+  final Value<String> description;
+  final Value<String> category;
+  final Value<int> occurredAt;
+  final Value<String> source;
+  final Value<String?> pendingSmsId;
+  final Value<String?> smsDedupKey;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const TransactionEntriesCompanion({
+    this.id = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.transactionType = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.bankName = const Value.absent(),
+    this.accountReference = const Value.absent(),
+    this.availableBalanceMinor = const Value.absent(),
+    this.description = const Value.absent(),
+    this.category = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.pendingSmsId = const Value.absent(),
+    this.smsDedupKey = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransactionEntriesCompanion.insert({
+    required String id,
+    required String accountId,
+    required String transactionType,
+    required int amountMinor,
+    required String currency,
+    required String bankName,
+    this.accountReference = const Value.absent(),
+    this.availableBalanceMinor = const Value.absent(),
+    required String description,
+    this.category = const Value.absent(),
+    required int occurredAt,
+    required String source,
+    this.pendingSmsId = const Value.absent(),
+    this.smsDedupKey = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       accountId = Value(accountId),
+       transactionType = Value(transactionType),
+       amountMinor = Value(amountMinor),
+       currency = Value(currency),
+       bankName = Value(bankName),
+       description = Value(description),
+       occurredAt = Value(occurredAt),
+       source = Value(source),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<TransactionEntry> custom({
+    Expression<String>? id,
+    Expression<String>? accountId,
+    Expression<String>? transactionType,
+    Expression<int>? amountMinor,
+    Expression<String>? currency,
+    Expression<String>? bankName,
+    Expression<String>? accountReference,
+    Expression<int>? availableBalanceMinor,
+    Expression<String>? description,
+    Expression<String>? category,
+    Expression<int>? occurredAt,
+    Expression<String>? source,
+    Expression<String>? pendingSmsId,
+    Expression<String>? smsDedupKey,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (accountId != null) 'account_id': accountId,
+      if (transactionType != null) 'transaction_type': transactionType,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (currency != null) 'currency': currency,
+      if (bankName != null) 'bank_name': bankName,
+      if (accountReference != null) 'account_reference': accountReference,
+      if (availableBalanceMinor != null)
+        'available_balance_minor': availableBalanceMinor,
+      if (description != null) 'description': description,
+      if (category != null) 'category': category,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (source != null) 'source': source,
+      if (pendingSmsId != null) 'pending_sms_id': pendingSmsId,
+      if (smsDedupKey != null) 'sms_dedup_key': smsDedupKey,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransactionEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? accountId,
+    Value<String>? transactionType,
+    Value<int>? amountMinor,
+    Value<String>? currency,
+    Value<String>? bankName,
+    Value<String?>? accountReference,
+    Value<int?>? availableBalanceMinor,
+    Value<String>? description,
+    Value<String>? category,
+    Value<int>? occurredAt,
+    Value<String>? source,
+    Value<String?>? pendingSmsId,
+    Value<String?>? smsDedupKey,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return TransactionEntriesCompanion(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+      transactionType: transactionType ?? this.transactionType,
+      amountMinor: amountMinor ?? this.amountMinor,
+      currency: currency ?? this.currency,
+      bankName: bankName ?? this.bankName,
+      accountReference: accountReference ?? this.accountReference,
+      availableBalanceMinor:
+          availableBalanceMinor ?? this.availableBalanceMinor,
+      description: description ?? this.description,
+      category: category ?? this.category,
+      occurredAt: occurredAt ?? this.occurredAt,
+      source: source ?? this.source,
+      pendingSmsId: pendingSmsId ?? this.pendingSmsId,
+      smsDedupKey: smsDedupKey ?? this.smsDedupKey,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (transactionType.present) {
+      map['transaction_type'] = Variable<String>(transactionType.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (bankName.present) {
+      map['bank_name'] = Variable<String>(bankName.value);
+    }
+    if (accountReference.present) {
+      map['account_reference'] = Variable<String>(accountReference.value);
+    }
+    if (availableBalanceMinor.present) {
+      map['available_balance_minor'] = Variable<int>(
+        availableBalanceMinor.value,
+      );
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (pendingSmsId.present) {
+      map['pending_sms_id'] = Variable<String>(pendingSmsId.value);
+    }
+    if (smsDedupKey.present) {
+      map['sms_dedup_key'] = Variable<String>(smsDedupKey.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('bankName: $bankName, ')
+          ..write('accountReference: $accountReference, ')
+          ..write('availableBalanceMinor: $availableBalanceMinor, ')
+          ..write('description: $description, ')
+          ..write('category: $category, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('source: $source, ')
+          ..write('pendingSmsId: $pendingSmsId, ')
+          ..write('smsDedupKey: $smsDedupKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AccountEntriesTable accountEntries = $AccountEntriesTable(this);
+  late final $SmsSyncSettingEntriesTable smsSyncSettingEntries =
+      $SmsSyncSettingEntriesTable(this);
+  late final $SmsAccountMappingsTable smsAccountMappings =
+      $SmsAccountMappingsTable(this);
+  late final $PendingSmsTransactionsTable pendingSmsTransactions =
+      $PendingSmsTransactionsTable(this);
+  late final $TransactionEntriesTable transactionEntries =
+      $TransactionEntriesTable(this);
+  late final Index idxTxnAccountOccurred = Index(
+    'idx_txn_account_occurred',
+    'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [accountEntries];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    accountEntries,
+    smsSyncSettingEntries,
+    smsAccountMappings,
+    pendingSmsTransactions,
+    transactionEntries,
+    idxTxnAccountOccurred,
+  ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'account_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sms_account_mappings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'account_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('pending_sms_transactions', kind: UpdateKind.update),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'pending_sms_transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('transaction_entries', kind: UpdateKind.update)],
+    ),
+  ]);
 }
 
 typedef $$AccountEntriesTableCreateCompanionBuilder =
@@ -628,6 +4166,7 @@ typedef $$AccountEntriesTableCreateCompanionBuilder =
       Value<String?> subtitle,
       required int color,
       required double balance,
+      Value<int> balanceMinor,
       required String currency,
       required String type,
       Value<int> transactionCount,
@@ -642,6 +4181,7 @@ typedef $$AccountEntriesTableUpdateCompanionBuilder =
       Value<String?> subtitle,
       Value<int> color,
       Value<double> balance,
+      Value<int> balanceMinor,
       Value<String> currency,
       Value<String> type,
       Value<int> transactionCount,
@@ -649,6 +4189,89 @@ typedef $$AccountEntriesTableUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<int> rowid,
     });
+
+final class $$AccountEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry> {
+  $$AccountEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<
+    $SmsAccountMappingsTable,
+    List<SmsAccountMappingEntry>
+  >
+  _smsAccountMappingsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.smsAccountMappings,
+        aliasName: 'account_entries__id__sms_account_mappings__account_id',
+      );
+
+  $$SmsAccountMappingsTableProcessedTableManager get smsAccountMappingsRefs {
+    final manager = $$SmsAccountMappingsTableTableManager(
+      $_db,
+      $_db.smsAccountMappings,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _smsAccountMappingsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $PendingSmsTransactionsTable,
+    List<PendingSmsTransactionEntry>
+  >
+  _pendingSmsTransactionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.pendingSmsTransactions,
+        aliasName:
+            'account_entries__id__pending_sms_transactions__matched_account_id',
+      );
+
+  $$PendingSmsTransactionsTableProcessedTableManager
+  get pendingSmsTransactionsRefs {
+    final manager =
+        $$PendingSmsTransactionsTableTableManager(
+          $_db,
+          $_db.pendingSmsTransactions,
+        ).filter(
+          (f) => f.matchedAccountId.id.sqlEquals($_itemColumn<String>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _pendingSmsTransactionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TransactionEntriesTable, List<TransactionEntry>>
+  _transactionEntriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.transactionEntries,
+        aliasName: 'account_entries__id__transaction_entries__account_id',
+      );
+
+  $$TransactionEntriesTableProcessedTableManager get transactionEntriesRefs {
+    final manager = $$TransactionEntriesTableTableManager(
+      $_db,
+      $_db.transactionEntries,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _transactionEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$AccountEntriesTableFilterComposer
     extends Composer<_$AppDatabase, $AccountEntriesTable> {
@@ -684,6 +4307,11 @@ class $$AccountEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get currency => $composableBuilder(
     column: $table.currency,
     builder: (column) => ColumnFilters(column),
@@ -708,6 +4336,82 @@ class $$AccountEntriesTableFilterComposer
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> smsAccountMappingsRefs(
+    Expression<bool> Function($$SmsAccountMappingsTableFilterComposer f) f,
+  ) {
+    final $$SmsAccountMappingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.smsAccountMappings,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SmsAccountMappingsTableFilterComposer(
+            $db: $db,
+            $table: $db.smsAccountMappings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pendingSmsTransactionsRefs(
+    Expression<bool> Function($$PendingSmsTransactionsTableFilterComposer f) f,
+  ) {
+    final $$PendingSmsTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.pendingSmsTransactions,
+          getReferencedColumn: (t) => t.matchedAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PendingSmsTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.pendingSmsTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> transactionEntriesRefs(
+    Expression<bool> Function($$TransactionEntriesTableFilterComposer f) f,
+  ) {
+    final $$TransactionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.transactionEntries,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.transactionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountEntriesTableOrderingComposer
@@ -741,6 +4445,11 @@ class $$AccountEntriesTableOrderingComposer
 
   ColumnOrderings<double> get balance => $composableBuilder(
     column: $table.balance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -794,6 +4503,11 @@ class $$AccountEntriesTableAnnotationComposer
   GeneratedColumn<double> get balance =>
       $composableBuilder(column: $table.balance, builder: (column) => column);
 
+  GeneratedColumn<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
 
@@ -810,6 +4524,84 @@ class $$AccountEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> smsAccountMappingsRefs<T extends Object>(
+    Expression<T> Function($$SmsAccountMappingsTableAnnotationComposer a) f,
+  ) {
+    final $$SmsAccountMappingsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.smsAccountMappings,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SmsAccountMappingsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.smsAccountMappings,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> pendingSmsTransactionsRefs<T extends Object>(
+    Expression<T> Function($$PendingSmsTransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$PendingSmsTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.pendingSmsTransactions,
+          getReferencedColumn: (t) => t.matchedAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PendingSmsTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.pendingSmsTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> transactionEntriesRefs<T extends Object>(
+    Expression<T> Function($$TransactionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$TransactionEntriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.transactionEntries,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$TransactionEntriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.transactionEntries,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$AccountEntriesTableTableManager
@@ -823,12 +4615,13 @@ class $$AccountEntriesTableTableManager
           $$AccountEntriesTableAnnotationComposer,
           $$AccountEntriesTableCreateCompanionBuilder,
           $$AccountEntriesTableUpdateCompanionBuilder,
-          (
-            AccountEntry,
-            BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
-          ),
+          (AccountEntry, $$AccountEntriesTableReferences),
           AccountEntry,
-          PrefetchHooks Function()
+          PrefetchHooks Function({
+            bool smsAccountMappingsRefs,
+            bool pendingSmsTransactionsRefs,
+            bool transactionEntriesRefs,
+          })
         > {
   $$AccountEntriesTableTableManager(
     _$AppDatabase db,
@@ -850,6 +4643,7 @@ class $$AccountEntriesTableTableManager
                 Value<String?> subtitle = const Value.absent(),
                 Value<int> color = const Value.absent(),
                 Value<double> balance = const Value.absent(),
+                Value<int> balanceMinor = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> type = const Value.absent(),
                 Value<int> transactionCount = const Value.absent(),
@@ -862,6 +4656,7 @@ class $$AccountEntriesTableTableManager
                 subtitle: subtitle,
                 color: color,
                 balance: balance,
+                balanceMinor: balanceMinor,
                 currency: currency,
                 type: type,
                 transactionCount: transactionCount,
@@ -876,6 +4671,7 @@ class $$AccountEntriesTableTableManager
                 Value<String?> subtitle = const Value.absent(),
                 required int color,
                 required double balance,
+                Value<int> balanceMinor = const Value.absent(),
                 required String currency,
                 required String type,
                 Value<int> transactionCount = const Value.absent(),
@@ -888,6 +4684,7 @@ class $$AccountEntriesTableTableManager
                 subtitle: subtitle,
                 color: color,
                 balance: balance,
+                balanceMinor: balanceMinor,
                 currency: currency,
                 type: type,
                 transactionCount: transactionCount,
@@ -899,15 +4696,90 @@ class $$AccountEntriesTableTableManager
               .map(
                 (e) => (
                   e.readTable<$AccountEntriesTable, AccountEntry>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $AccountEntriesTable,
-                    AccountEntry
-                  >(db, table, e),
+                  $$AccountEntriesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback:
+              ({
+                smsAccountMappingsRefs = false,
+                pendingSmsTransactionsRefs = false,
+                transactionEntriesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (smsAccountMappingsRefs) db.smsAccountMappings,
+                    if (pendingSmsTransactionsRefs) db.pendingSmsTransactions,
+                    if (transactionEntriesRefs) db.transactionEntries,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (smsAccountMappingsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountEntry,
+                          $AccountEntriesTable,
+                          SmsAccountMappingEntry,
+                          $SmsAccountMappingsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountEntriesTableReferences
+                              ._smsAccountMappingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).smsAccountMappingsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                      if (pendingSmsTransactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountEntry,
+                          $AccountEntriesTable,
+                          PendingSmsTransactionEntry,
+                          $PendingSmsTransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountEntriesTableReferences
+                              ._pendingSmsTransactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pendingSmsTransactionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'matched_account_id',
+                          typedResults: items,
+                        ),
+                      if (transactionEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountEntry,
+                          $AccountEntriesTable,
+                          TransactionEntry,
+                          $TransactionEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountEntriesTableReferences
+                              ._transactionEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).transactionEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
         ),
       );
 }
@@ -922,12 +4794,2188 @@ typedef $$AccountEntriesTableProcessedTableManager =
       $$AccountEntriesTableAnnotationComposer,
       $$AccountEntriesTableCreateCompanionBuilder,
       $$AccountEntriesTableUpdateCompanionBuilder,
-      (
-        AccountEntry,
-        BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
-      ),
+      (AccountEntry, $$AccountEntriesTableReferences),
       AccountEntry,
+      PrefetchHooks Function({
+        bool smsAccountMappingsRefs,
+        bool pendingSmsTransactionsRefs,
+        bool transactionEntriesRefs,
+      })
+    >;
+typedef $$SmsSyncSettingEntriesTableCreateCompanionBuilder =
+    SmsSyncSettingEntriesCompanion Function({
+      required String id,
+      Value<bool> isEnabled,
+      Value<String> syncMode,
+      Value<double> minAutoSyncConfidence,
+      Value<bool> bocEnabled,
+      Value<bool> showPostRecordAlerts,
+      Value<int> rawSmsRetentionDays,
+      Value<int?> lastProcessedAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SmsSyncSettingEntriesTableUpdateCompanionBuilder =
+    SmsSyncSettingEntriesCompanion Function({
+      Value<String> id,
+      Value<bool> isEnabled,
+      Value<String> syncMode,
+      Value<double> minAutoSyncConfidence,
+      Value<bool> bocEnabled,
+      Value<bool> showPostRecordAlerts,
+      Value<int> rawSmsRetentionDays,
+      Value<int?> lastProcessedAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SmsSyncSettingEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $SmsSyncSettingEntriesTable> {
+  $$SmsSyncSettingEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncMode => $composableBuilder(
+    column: $table.syncMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get minAutoSyncConfidence => $composableBuilder(
+    column: $table.minAutoSyncConfidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get bocEnabled => $composableBuilder(
+    column: $table.bocEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showPostRecordAlerts => $composableBuilder(
+    column: $table.showPostRecordAlerts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rawSmsRetentionDays => $composableBuilder(
+    column: $table.rawSmsRetentionDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastProcessedAt => $composableBuilder(
+    column: $table.lastProcessedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SmsSyncSettingEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SmsSyncSettingEntriesTable> {
+  $$SmsSyncSettingEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncMode => $composableBuilder(
+    column: $table.syncMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get minAutoSyncConfidence => $composableBuilder(
+    column: $table.minAutoSyncConfidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get bocEnabled => $composableBuilder(
+    column: $table.bocEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showPostRecordAlerts => $composableBuilder(
+    column: $table.showPostRecordAlerts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rawSmsRetentionDays => $composableBuilder(
+    column: $table.rawSmsRetentionDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastProcessedAt => $composableBuilder(
+    column: $table.lastProcessedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SmsSyncSettingEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SmsSyncSettingEntriesTable> {
+  $$SmsSyncSettingEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get isEnabled =>
+      $composableBuilder(column: $table.isEnabled, builder: (column) => column);
+
+  GeneratedColumn<String> get syncMode =>
+      $composableBuilder(column: $table.syncMode, builder: (column) => column);
+
+  GeneratedColumn<double> get minAutoSyncConfidence => $composableBuilder(
+    column: $table.minAutoSyncConfidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get bocEnabled => $composableBuilder(
+    column: $table.bocEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showPostRecordAlerts => $composableBuilder(
+    column: $table.showPostRecordAlerts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get rawSmsRetentionDays => $composableBuilder(
+    column: $table.rawSmsRetentionDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastProcessedAt => $composableBuilder(
+    column: $table.lastProcessedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SmsSyncSettingEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SmsSyncSettingEntriesTable,
+          SmsSyncSettingEntry,
+          $$SmsSyncSettingEntriesTableFilterComposer,
+          $$SmsSyncSettingEntriesTableOrderingComposer,
+          $$SmsSyncSettingEntriesTableAnnotationComposer,
+          $$SmsSyncSettingEntriesTableCreateCompanionBuilder,
+          $$SmsSyncSettingEntriesTableUpdateCompanionBuilder,
+          (
+            SmsSyncSettingEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $SmsSyncSettingEntriesTable,
+              SmsSyncSettingEntry
+            >,
+          ),
+          SmsSyncSettingEntry,
+          PrefetchHooks Function()
+        > {
+  $$SmsSyncSettingEntriesTableTableManager(
+    _$AppDatabase db,
+    $SmsSyncSettingEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SmsSyncSettingEntriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SmsSyncSettingEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SmsSyncSettingEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> isEnabled = const Value.absent(),
+                Value<String> syncMode = const Value.absent(),
+                Value<double> minAutoSyncConfidence = const Value.absent(),
+                Value<bool> bocEnabled = const Value.absent(),
+                Value<bool> showPostRecordAlerts = const Value.absent(),
+                Value<int> rawSmsRetentionDays = const Value.absent(),
+                Value<int?> lastProcessedAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsSyncSettingEntriesCompanion(
+                id: id,
+                isEnabled: isEnabled,
+                syncMode: syncMode,
+                minAutoSyncConfidence: minAutoSyncConfidence,
+                bocEnabled: bocEnabled,
+                showPostRecordAlerts: showPostRecordAlerts,
+                rawSmsRetentionDays: rawSmsRetentionDays,
+                lastProcessedAt: lastProcessedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> isEnabled = const Value.absent(),
+                Value<String> syncMode = const Value.absent(),
+                Value<double> minAutoSyncConfidence = const Value.absent(),
+                Value<bool> bocEnabled = const Value.absent(),
+                Value<bool> showPostRecordAlerts = const Value.absent(),
+                Value<int> rawSmsRetentionDays = const Value.absent(),
+                Value<int?> lastProcessedAt = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SmsSyncSettingEntriesCompanion.insert(
+                id: id,
+                isEnabled: isEnabled,
+                syncMode: syncMode,
+                minAutoSyncConfidence: minAutoSyncConfidence,
+                bocEnabled: bocEnabled,
+                showPostRecordAlerts: showPostRecordAlerts,
+                rawSmsRetentionDays: rawSmsRetentionDays,
+                lastProcessedAt: lastProcessedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SmsSyncSettingEntriesTable, SmsSyncSettingEntry>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SmsSyncSettingEntriesTable,
+                    SmsSyncSettingEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SmsSyncSettingEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SmsSyncSettingEntriesTable,
+      SmsSyncSettingEntry,
+      $$SmsSyncSettingEntriesTableFilterComposer,
+      $$SmsSyncSettingEntriesTableOrderingComposer,
+      $$SmsSyncSettingEntriesTableAnnotationComposer,
+      $$SmsSyncSettingEntriesTableCreateCompanionBuilder,
+      $$SmsSyncSettingEntriesTableUpdateCompanionBuilder,
+      (
+        SmsSyncSettingEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $SmsSyncSettingEntriesTable,
+          SmsSyncSettingEntry
+        >,
+      ),
+      SmsSyncSettingEntry,
       PrefetchHooks Function()
+    >;
+typedef $$SmsAccountMappingsTableCreateCompanionBuilder =
+    SmsAccountMappingsCompanion Function({
+      required String id,
+      required String bankFormat,
+      Value<String> accountReferenceNormalized,
+      required String accountId,
+      Value<bool> allowAutoSync,
+      Value<bool> isActive,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$SmsAccountMappingsTableUpdateCompanionBuilder =
+    SmsAccountMappingsCompanion Function({
+      Value<String> id,
+      Value<String> bankFormat,
+      Value<String> accountReferenceNormalized,
+      Value<String> accountId,
+      Value<bool> allowAutoSync,
+      Value<bool> isActive,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$SmsAccountMappingsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SmsAccountMappingsTable,
+          SmsAccountMappingEntry
+        > {
+  $$SmsAccountMappingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountEntriesTable _accountIdTable(_$AppDatabase db) => db
+      .accountEntries
+      .createAlias('sms_account_mappings__account_id__account_entries__id');
+
+  $$AccountEntriesTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<String>('account_id')!;
+
+    final manager = $$AccountEntriesTableTableManager(
+      $_db,
+      $_db.accountEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SmsAccountMappingsTableFilterComposer
+    extends Composer<_$AppDatabase, $SmsAccountMappingsTable> {
+  $$SmsAccountMappingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountReferenceNormalized => $composableBuilder(
+    column: $table.accountReferenceNormalized,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get allowAutoSync => $composableBuilder(
+    column: $table.allowAutoSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountEntriesTableFilterComposer get accountId {
+    final $$AccountEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SmsAccountMappingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SmsAccountMappingsTable> {
+  $$SmsAccountMappingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountReferenceNormalized => $composableBuilder(
+    column: $table.accountReferenceNormalized,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get allowAutoSync => $composableBuilder(
+    column: $table.allowAutoSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountEntriesTableOrderingComposer get accountId {
+    final $$AccountEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SmsAccountMappingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SmsAccountMappingsTable> {
+  $$SmsAccountMappingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountReferenceNormalized => $composableBuilder(
+    column: $table.accountReferenceNormalized,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get allowAutoSync => $composableBuilder(
+    column: $table.allowAutoSync,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AccountEntriesTableAnnotationComposer get accountId {
+    final $$AccountEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SmsAccountMappingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SmsAccountMappingsTable,
+          SmsAccountMappingEntry,
+          $$SmsAccountMappingsTableFilterComposer,
+          $$SmsAccountMappingsTableOrderingComposer,
+          $$SmsAccountMappingsTableAnnotationComposer,
+          $$SmsAccountMappingsTableCreateCompanionBuilder,
+          $$SmsAccountMappingsTableUpdateCompanionBuilder,
+          (SmsAccountMappingEntry, $$SmsAccountMappingsTableReferences),
+          SmsAccountMappingEntry,
+          PrefetchHooks Function({bool accountId})
+        > {
+  $$SmsAccountMappingsTableTableManager(
+    _$AppDatabase db,
+    $SmsAccountMappingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SmsAccountMappingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SmsAccountMappingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SmsAccountMappingsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> bankFormat = const Value.absent(),
+                Value<String> accountReferenceNormalized = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<bool> allowAutoSync = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsAccountMappingsCompanion(
+                id: id,
+                bankFormat: bankFormat,
+                accountReferenceNormalized: accountReferenceNormalized,
+                accountId: accountId,
+                allowAutoSync: allowAutoSync,
+                isActive: isActive,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String bankFormat,
+                Value<String> accountReferenceNormalized = const Value.absent(),
+                required String accountId,
+                Value<bool> allowAutoSync = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SmsAccountMappingsCompanion.insert(
+                id: id,
+                bankFormat: bankFormat,
+                accountReferenceNormalized: accountReferenceNormalized,
+                accountId: accountId,
+                allowAutoSync: allowAutoSync,
+                isActive: isActive,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SmsAccountMappingsTable, SmsAccountMappingEntry>(
+                    table,
+                  ),
+                  $$SmsAccountMappingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$SmsAccountMappingsTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$SmsAccountMappingsTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SmsAccountMappingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SmsAccountMappingsTable,
+      SmsAccountMappingEntry,
+      $$SmsAccountMappingsTableFilterComposer,
+      $$SmsAccountMappingsTableOrderingComposer,
+      $$SmsAccountMappingsTableAnnotationComposer,
+      $$SmsAccountMappingsTableCreateCompanionBuilder,
+      $$SmsAccountMappingsTableUpdateCompanionBuilder,
+      (SmsAccountMappingEntry, $$SmsAccountMappingsTableReferences),
+      SmsAccountMappingEntry,
+      PrefetchHooks Function({bool accountId})
+    >;
+typedef $$PendingSmsTransactionsTableCreateCompanionBuilder =
+    PendingSmsTransactionsCompanion Function({
+      required String id,
+      required String exactFingerprint,
+      required String notificationKey,
+      required String sender,
+      required String bankFormat,
+      required String bankName,
+      required String transactionType,
+      required int amountMinor,
+      required String currency,
+      Value<String?> accountReference,
+      Value<int?> availableBalanceMinor,
+      required String description,
+      required int occurredAt,
+      Value<String?> rawSms,
+      required double confidence,
+      required String validationErrorsJson,
+      required String validationWarningsJson,
+      Value<String?> matchedAccountId,
+      required String matchConfidence,
+      Value<bool> isPossibleDuplicate,
+      Value<String?> possibleDuplicateOfId,
+      Value<String> status,
+      required int createdAt,
+      Value<int?> resolvedAt,
+      Value<int> rowid,
+    });
+typedef $$PendingSmsTransactionsTableUpdateCompanionBuilder =
+    PendingSmsTransactionsCompanion Function({
+      Value<String> id,
+      Value<String> exactFingerprint,
+      Value<String> notificationKey,
+      Value<String> sender,
+      Value<String> bankFormat,
+      Value<String> bankName,
+      Value<String> transactionType,
+      Value<int> amountMinor,
+      Value<String> currency,
+      Value<String?> accountReference,
+      Value<int?> availableBalanceMinor,
+      Value<String> description,
+      Value<int> occurredAt,
+      Value<String?> rawSms,
+      Value<double> confidence,
+      Value<String> validationErrorsJson,
+      Value<String> validationWarningsJson,
+      Value<String?> matchedAccountId,
+      Value<String> matchConfidence,
+      Value<bool> isPossibleDuplicate,
+      Value<String?> possibleDuplicateOfId,
+      Value<String> status,
+      Value<int> createdAt,
+      Value<int?> resolvedAt,
+      Value<int> rowid,
+    });
+
+final class $$PendingSmsTransactionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $PendingSmsTransactionsTable,
+          PendingSmsTransactionEntry
+        > {
+  $$PendingSmsTransactionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountEntriesTable _matchedAccountIdTable(_$AppDatabase db) =>
+      db.accountEntries.createAlias(
+        'pending_sms_transactions__matched_account_id__account_entries__id',
+      );
+
+  $$AccountEntriesTableProcessedTableManager? get matchedAccountId {
+    final $_column = $_itemColumn<String>('matched_account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountEntriesTableTableManager(
+      $_db,
+      $_db.accountEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_matchedAccountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$TransactionEntriesTable, List<TransactionEntry>>
+  _transactionEntriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.transactionEntries,
+        aliasName:
+            'pending_sms_transactions__id__transaction_entries__pending_sms_id',
+      );
+
+  $$TransactionEntriesTableProcessedTableManager get transactionEntriesRefs {
+    final manager = $$TransactionEntriesTableTableManager(
+      $_db,
+      $_db.transactionEntries,
+    ).filter((f) => f.pendingSmsId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _transactionEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PendingSmsTransactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingSmsTransactionsTable> {
+  $$PendingSmsTransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exactFingerprint => $composableBuilder(
+    column: $table.exactFingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankName => $composableBuilder(
+    column: $table.bankName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawSms => $composableBuilder(
+    column: $table.rawSms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get validationErrorsJson => $composableBuilder(
+    column: $table.validationErrorsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get validationWarningsJson => $composableBuilder(
+    column: $table.validationWarningsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get matchConfidence => $composableBuilder(
+    column: $table.matchConfidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPossibleDuplicate => $composableBuilder(
+    column: $table.isPossibleDuplicate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get possibleDuplicateOfId => $composableBuilder(
+    column: $table.possibleDuplicateOfId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountEntriesTableFilterComposer get matchedAccountId {
+    final $$AccountEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> transactionEntriesRefs(
+    Expression<bool> Function($$TransactionEntriesTableFilterComposer f) f,
+  ) {
+    final $$TransactionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.transactionEntries,
+      getReferencedColumn: (t) => t.pendingSmsId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.transactionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PendingSmsTransactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingSmsTransactionsTable> {
+  $$PendingSmsTransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exactFingerprint => $composableBuilder(
+    column: $table.exactFingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankName => $composableBuilder(
+    column: $table.bankName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawSms => $composableBuilder(
+    column: $table.rawSms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get validationErrorsJson => $composableBuilder(
+    column: $table.validationErrorsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get validationWarningsJson => $composableBuilder(
+    column: $table.validationWarningsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get matchConfidence => $composableBuilder(
+    column: $table.matchConfidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPossibleDuplicate => $composableBuilder(
+    column: $table.isPossibleDuplicate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get possibleDuplicateOfId => $composableBuilder(
+    column: $table.possibleDuplicateOfId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountEntriesTableOrderingComposer get matchedAccountId {
+    final $$AccountEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PendingSmsTransactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingSmsTransactionsTable> {
+  $$PendingSmsTransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get exactFingerprint => $composableBuilder(
+    column: $table.exactFingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sender =>
+      $composableBuilder(column: $table.sender, builder: (column) => column);
+
+  GeneratedColumn<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bankName =>
+      $composableBuilder(column: $table.bankName, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rawSms =>
+      $composableBuilder(column: $table.rawSms, builder: (column) => column);
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get validationErrorsJson => $composableBuilder(
+    column: $table.validationErrorsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get validationWarningsJson => $composableBuilder(
+    column: $table.validationWarningsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get matchConfidence => $composableBuilder(
+    column: $table.matchConfidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isPossibleDuplicate => $composableBuilder(
+    column: $table.isPossibleDuplicate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get possibleDuplicateOfId => $composableBuilder(
+    column: $table.possibleDuplicateOfId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => column,
+  );
+
+  $$AccountEntriesTableAnnotationComposer get matchedAccountId {
+    final $$AccountEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> transactionEntriesRefs<T extends Object>(
+    Expression<T> Function($$TransactionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$TransactionEntriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.transactionEntries,
+          getReferencedColumn: (t) => t.pendingSmsId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$TransactionEntriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.transactionEntries,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$PendingSmsTransactionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingSmsTransactionsTable,
+          PendingSmsTransactionEntry,
+          $$PendingSmsTransactionsTableFilterComposer,
+          $$PendingSmsTransactionsTableOrderingComposer,
+          $$PendingSmsTransactionsTableAnnotationComposer,
+          $$PendingSmsTransactionsTableCreateCompanionBuilder,
+          $$PendingSmsTransactionsTableUpdateCompanionBuilder,
+          (PendingSmsTransactionEntry, $$PendingSmsTransactionsTableReferences),
+          PendingSmsTransactionEntry,
+          PrefetchHooks Function({
+            bool matchedAccountId,
+            bool transactionEntriesRefs,
+          })
+        > {
+  $$PendingSmsTransactionsTableTableManager(
+    _$AppDatabase db,
+    $PendingSmsTransactionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingSmsTransactionsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$PendingSmsTransactionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PendingSmsTransactionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> exactFingerprint = const Value.absent(),
+                Value<String> notificationKey = const Value.absent(),
+                Value<String> sender = const Value.absent(),
+                Value<String> bankFormat = const Value.absent(),
+                Value<String> bankName = const Value.absent(),
+                Value<String> transactionType = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> accountReference = const Value.absent(),
+                Value<int?> availableBalanceMinor = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<int> occurredAt = const Value.absent(),
+                Value<String?> rawSms = const Value.absent(),
+                Value<double> confidence = const Value.absent(),
+                Value<String> validationErrorsJson = const Value.absent(),
+                Value<String> validationWarningsJson = const Value.absent(),
+                Value<String?> matchedAccountId = const Value.absent(),
+                Value<String> matchConfidence = const Value.absent(),
+                Value<bool> isPossibleDuplicate = const Value.absent(),
+                Value<String?> possibleDuplicateOfId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int?> resolvedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingSmsTransactionsCompanion(
+                id: id,
+                exactFingerprint: exactFingerprint,
+                notificationKey: notificationKey,
+                sender: sender,
+                bankFormat: bankFormat,
+                bankName: bankName,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                currency: currency,
+                accountReference: accountReference,
+                availableBalanceMinor: availableBalanceMinor,
+                description: description,
+                occurredAt: occurredAt,
+                rawSms: rawSms,
+                confidence: confidence,
+                validationErrorsJson: validationErrorsJson,
+                validationWarningsJson: validationWarningsJson,
+                matchedAccountId: matchedAccountId,
+                matchConfidence: matchConfidence,
+                isPossibleDuplicate: isPossibleDuplicate,
+                possibleDuplicateOfId: possibleDuplicateOfId,
+                status: status,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String exactFingerprint,
+                required String notificationKey,
+                required String sender,
+                required String bankFormat,
+                required String bankName,
+                required String transactionType,
+                required int amountMinor,
+                required String currency,
+                Value<String?> accountReference = const Value.absent(),
+                Value<int?> availableBalanceMinor = const Value.absent(),
+                required String description,
+                required int occurredAt,
+                Value<String?> rawSms = const Value.absent(),
+                required double confidence,
+                required String validationErrorsJson,
+                required String validationWarningsJson,
+                Value<String?> matchedAccountId = const Value.absent(),
+                required String matchConfidence,
+                Value<bool> isPossibleDuplicate = const Value.absent(),
+                Value<String?> possibleDuplicateOfId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required int createdAt,
+                Value<int?> resolvedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingSmsTransactionsCompanion.insert(
+                id: id,
+                exactFingerprint: exactFingerprint,
+                notificationKey: notificationKey,
+                sender: sender,
+                bankFormat: bankFormat,
+                bankName: bankName,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                currency: currency,
+                accountReference: accountReference,
+                availableBalanceMinor: availableBalanceMinor,
+                description: description,
+                occurredAt: occurredAt,
+                rawSms: rawSms,
+                confidence: confidence,
+                validationErrorsJson: validationErrorsJson,
+                validationWarningsJson: validationWarningsJson,
+                matchedAccountId: matchedAccountId,
+                matchConfidence: matchConfidence,
+                isPossibleDuplicate: isPossibleDuplicate,
+                possibleDuplicateOfId: possibleDuplicateOfId,
+                status: status,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $PendingSmsTransactionsTable,
+                    PendingSmsTransactionEntry
+                  >(table),
+                  $$PendingSmsTransactionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({matchedAccountId = false, transactionEntriesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (transactionEntriesRefs) db.transactionEntries,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (matchedAccountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.matchedAccountId,
+                            referencedTable:
+                                $$PendingSmsTransactionsTableReferences
+                                    ._matchedAccountIdTable(db),
+                            referencedColumn:
+                                $$PendingSmsTransactionsTableReferences
+                                    ._matchedAccountIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (transactionEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PendingSmsTransactionEntry,
+                          $PendingSmsTransactionsTable,
+                          TransactionEntry,
+                          $TransactionEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable:
+                              $$PendingSmsTransactionsTableReferences
+                                  ._transactionEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PendingSmsTransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).transactionEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'pending_sms_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$PendingSmsTransactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingSmsTransactionsTable,
+      PendingSmsTransactionEntry,
+      $$PendingSmsTransactionsTableFilterComposer,
+      $$PendingSmsTransactionsTableOrderingComposer,
+      $$PendingSmsTransactionsTableAnnotationComposer,
+      $$PendingSmsTransactionsTableCreateCompanionBuilder,
+      $$PendingSmsTransactionsTableUpdateCompanionBuilder,
+      (PendingSmsTransactionEntry, $$PendingSmsTransactionsTableReferences),
+      PendingSmsTransactionEntry,
+      PrefetchHooks Function({
+        bool matchedAccountId,
+        bool transactionEntriesRefs,
+      })
+    >;
+typedef $$TransactionEntriesTableCreateCompanionBuilder =
+    TransactionEntriesCompanion Function({
+      required String id,
+      required String accountId,
+      required String transactionType,
+      required int amountMinor,
+      required String currency,
+      required String bankName,
+      Value<String?> accountReference,
+      Value<int?> availableBalanceMinor,
+      required String description,
+      Value<String> category,
+      required int occurredAt,
+      required String source,
+      Value<String?> pendingSmsId,
+      Value<String?> smsDedupKey,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$TransactionEntriesTableUpdateCompanionBuilder =
+    TransactionEntriesCompanion Function({
+      Value<String> id,
+      Value<String> accountId,
+      Value<String> transactionType,
+      Value<int> amountMinor,
+      Value<String> currency,
+      Value<String> bankName,
+      Value<String?> accountReference,
+      Value<int?> availableBalanceMinor,
+      Value<String> description,
+      Value<String> category,
+      Value<int> occurredAt,
+      Value<String> source,
+      Value<String?> pendingSmsId,
+      Value<String?> smsDedupKey,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$TransactionEntriesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $TransactionEntriesTable,
+          TransactionEntry
+        > {
+  $$TransactionEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountEntriesTable _accountIdTable(_$AppDatabase db) => db
+      .accountEntries
+      .createAlias('transaction_entries__account_id__account_entries__id');
+
+  $$AccountEntriesTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<String>('account_id')!;
+
+    final manager = $$AccountEntriesTableTableManager(
+      $_db,
+      $_db.accountEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PendingSmsTransactionsTable _pendingSmsIdTable(_$AppDatabase db) =>
+      db.pendingSmsTransactions.createAlias(
+        'transaction_entries__pending_sms_id__pending_sms_transactions__id',
+      );
+
+  $$PendingSmsTransactionsTableProcessedTableManager? get pendingSmsId {
+    final $_column = $_itemColumn<String>('pending_sms_id');
+    if ($_column == null) return null;
+    final manager = $$PendingSmsTransactionsTableTableManager(
+      $_db,
+      $_db.pendingSmsTransactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_pendingSmsIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TransactionEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankName => $composableBuilder(
+    column: $table.bankName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get smsDedupKey => $composableBuilder(
+    column: $table.smsDedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountEntriesTableFilterComposer get accountId {
+    final $$AccountEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PendingSmsTransactionsTableFilterComposer get pendingSmsId {
+    final $$PendingSmsTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.pendingSmsId,
+          referencedTable: $db.pendingSmsTransactions,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PendingSmsTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.pendingSmsTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankName => $composableBuilder(
+    column: $table.bankName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get smsDedupKey => $composableBuilder(
+    column: $table.smsDedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountEntriesTableOrderingComposer get accountId {
+    final $$AccountEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PendingSmsTransactionsTableOrderingComposer get pendingSmsId {
+    final $$PendingSmsTransactionsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.pendingSmsId,
+          referencedTable: $db.pendingSmsTransactions,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PendingSmsTransactionsTableOrderingComposer(
+                $db: $db,
+                $table: $db.pendingSmsTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get bankName =>
+      $composableBuilder(column: $table.bankName, builder: (column) => column);
+
+  GeneratedColumn<String> get accountReference => $composableBuilder(
+    column: $table.accountReference,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get availableBalanceMinor => $composableBuilder(
+    column: $table.availableBalanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get smsDedupKey => $composableBuilder(
+    column: $table.smsDedupKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$AccountEntriesTableAnnotationComposer get accountId {
+    final $$AccountEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PendingSmsTransactionsTableAnnotationComposer get pendingSmsId {
+    final $$PendingSmsTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.pendingSmsId,
+          referencedTable: $db.pendingSmsTransactions,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PendingSmsTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.pendingSmsTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TransactionEntriesTable,
+          TransactionEntry,
+          $$TransactionEntriesTableFilterComposer,
+          $$TransactionEntriesTableOrderingComposer,
+          $$TransactionEntriesTableAnnotationComposer,
+          $$TransactionEntriesTableCreateCompanionBuilder,
+          $$TransactionEntriesTableUpdateCompanionBuilder,
+          (TransactionEntry, $$TransactionEntriesTableReferences),
+          TransactionEntry,
+          PrefetchHooks Function({bool accountId, bool pendingSmsId})
+        > {
+  $$TransactionEntriesTableTableManager(
+    _$AppDatabase db,
+    $TransactionEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TransactionEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TransactionEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String> transactionType = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> bankName = const Value.absent(),
+                Value<String?> accountReference = const Value.absent(),
+                Value<int?> availableBalanceMinor = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<int> occurredAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> pendingSmsId = const Value.absent(),
+                Value<String?> smsDedupKey = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TransactionEntriesCompanion(
+                id: id,
+                accountId: accountId,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                currency: currency,
+                bankName: bankName,
+                accountReference: accountReference,
+                availableBalanceMinor: availableBalanceMinor,
+                description: description,
+                category: category,
+                occurredAt: occurredAt,
+                source: source,
+                pendingSmsId: pendingSmsId,
+                smsDedupKey: smsDedupKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String accountId,
+                required String transactionType,
+                required int amountMinor,
+                required String currency,
+                required String bankName,
+                Value<String?> accountReference = const Value.absent(),
+                Value<int?> availableBalanceMinor = const Value.absent(),
+                required String description,
+                Value<String> category = const Value.absent(),
+                required int occurredAt,
+                required String source,
+                Value<String?> pendingSmsId = const Value.absent(),
+                Value<String?> smsDedupKey = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TransactionEntriesCompanion.insert(
+                id: id,
+                accountId: accountId,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                currency: currency,
+                bankName: bankName,
+                accountReference: accountReference,
+                availableBalanceMinor: availableBalanceMinor,
+                description: description,
+                category: category,
+                occurredAt: occurredAt,
+                source: source,
+                pendingSmsId: pendingSmsId,
+                smsDedupKey: smsDedupKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TransactionEntriesTable, TransactionEntry>(
+                    table,
+                  ),
+                  $$TransactionEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false, pendingSmsId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$TransactionEntriesTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$TransactionEntriesTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (pendingSmsId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.pendingSmsId,
+                        referencedTable: $$TransactionEntriesTableReferences
+                            ._pendingSmsIdTable(db),
+                        referencedColumn: $$TransactionEntriesTableReferences
+                            ._pendingSmsIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TransactionEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TransactionEntriesTable,
+      TransactionEntry,
+      $$TransactionEntriesTableFilterComposer,
+      $$TransactionEntriesTableOrderingComposer,
+      $$TransactionEntriesTableAnnotationComposer,
+      $$TransactionEntriesTableCreateCompanionBuilder,
+      $$TransactionEntriesTableUpdateCompanionBuilder,
+      (TransactionEntry, $$TransactionEntriesTableReferences),
+      TransactionEntry,
+      PrefetchHooks Function({bool accountId, bool pendingSmsId})
     >;
 
 class $AppDatabaseManager {
@@ -935,4 +6983,15 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$AccountEntriesTableTableManager get accountEntries =>
       $$AccountEntriesTableTableManager(_db, _db.accountEntries);
+  $$SmsSyncSettingEntriesTableTableManager get smsSyncSettingEntries =>
+      $$SmsSyncSettingEntriesTableTableManager(_db, _db.smsSyncSettingEntries);
+  $$SmsAccountMappingsTableTableManager get smsAccountMappings =>
+      $$SmsAccountMappingsTableTableManager(_db, _db.smsAccountMappings);
+  $$PendingSmsTransactionsTableTableManager get pendingSmsTransactions =>
+      $$PendingSmsTransactionsTableTableManager(
+        _db,
+        _db.pendingSmsTransactions,
+      );
+  $$TransactionEntriesTableTableManager get transactionEntries =>
+      $$TransactionEntriesTableTableManager(_db, _db.transactionEntries);
 }

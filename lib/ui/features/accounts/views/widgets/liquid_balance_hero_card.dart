@@ -7,17 +7,17 @@ import '../../../../core/theme/app_theme.dart';
 class LiquidBalanceHeroCard extends StatelessWidget {
   const LiquidBalanceHeroCard({
     super.key,
-    required this.totalBalance,
-    required this.bankTotal,
-    required this.cashTotal,
+    required this.totalBalanceMinor,
+    required this.bankTotalMinor,
+    required this.cashTotalMinor,
     required this.bankPercentage,
     required this.cashPercentage,
     required this.currency,
   });
 
-  final double totalBalance;
-  final double bankTotal;
-  final double cashTotal;
+  final int totalBalanceMinor;
+  final int bankTotalMinor;
+  final int cashTotalMinor;
   final double bankPercentage;
   final double cashPercentage;
   final Currency currency;
@@ -49,7 +49,7 @@ class LiquidBalanceHeroCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                MoneyFormatter.formatWithCode(totalBalance, currency),
+                MoneyFormatter.formatWithCodeMinor(totalBalanceMinor, currency),
                 style: textTheme.displaySmall?.copyWith(
                   color: colorScheme.onPrimary,
                   fontWeight: FontWeight.w800,
@@ -63,7 +63,10 @@ class LiquidBalanceHeroCard extends StatelessWidget {
                 Expanded(
                   child: _BalanceBreakdownTile(
                     label: 'Bank Total (${bankPercentage.toStringAsFixed(1)}%)',
-                    amount: MoneyFormatter.formatWithCode(bankTotal, currency),
+                    amount: MoneyFormatter.formatWithCodeMinor(
+                      bankTotalMinor,
+                      currency,
+                    ),
                     amountColor: colorScheme.secondary,
                   ),
                 ),
@@ -71,7 +74,10 @@ class LiquidBalanceHeroCard extends StatelessWidget {
                 Expanded(
                   child: _BalanceBreakdownTile(
                     label: 'Cash Total (${cashPercentage.toStringAsFixed(1)}%)',
-                    amount: MoneyFormatter.formatWithCode(cashTotal, currency),
+                    amount: MoneyFormatter.formatWithCodeMinor(
+                      cashTotalMinor,
+                      currency,
+                    ),
                     amountColor: colorScheme.primary,
                   ),
                 ),

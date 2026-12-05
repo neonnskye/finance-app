@@ -7,7 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 class AddAccountResult {
   const AddAccountResult({
     required this.name,
-    required this.balance,
+    required this.balanceMinor,
     required this.currency,
     required this.type,
     required this.color,
@@ -16,7 +16,7 @@ class AddAccountResult {
   });
 
   final String name;
-  final double balance;
+  final int balanceMinor;
   final Currency currency;
   final AccountType type;
   final Color color;
@@ -63,14 +63,14 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
-    final double balance = double.parse(_balanceController.text.trim());
+    final int balanceMinor = _currency.parseMinorUnits(_balanceController.text);
     Navigator.of(context).pop(
       AddAccountResult(
         name: _nameController.text.trim(),
         subtitle: _subtitleController.text.trim().isEmpty
             ? null
             : _subtitleController.text.trim(),
-        balance: balance,
+        balanceMinor: balanceMinor,
         currency: _currency,
         type: _type,
         color: _selectedColor,
@@ -186,8 +186,8 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
                         if (value == null || value.trim().isEmpty) {
                           return 'Enter a balance';
                         }
-                        if (double.tryParse(value.trim()) == null) {
-                          return 'Enter a valid number';
+                        if (_currency.tryParseMinorUnits(value) == null) {
+                          return 'Enter a valid number (max ${_currency.decimalDigits} decimals)';
                         }
                         return null;
                       },

@@ -217,4 +217,86 @@ void main() {
       expect(afterDelete.any((Account a) => a.id == 'acc_hnb'), isFalse);
     });
   });
+
+  group('Account balance validation', () {
+    test(
+      'rejects conflicting balanceMinor and legacy balance in constructor',
+      () {
+        expect(
+          () => Account(
+            id: 'acc_conflict',
+            name: 'Conflict Bank',
+            color: const Color(0xFF0077C8),
+            balanceMinor: 10000,
+            balance: 200.0,
+            currency: Currency.lkr,
+          ),
+          throwsAssertionError,
+        );
+      },
+    );
+
+    test('rejects NaN and infinite legacy balance in constructor', () {
+      expect(
+        () => Account(
+          id: 'acc_nan',
+          name: 'NaN Bank',
+          color: const Color(0xFF0077C8),
+          balance: double.nan,
+          currency: Currency.lkr,
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => Account(
+          id: 'acc_inf',
+          name: 'Inf Bank',
+          color: const Color(0xFF0077C8),
+          balance: double.infinity,
+          currency: Currency.lkr,
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => Account(
+          id: 'acc_neg_inf',
+          name: 'Neg Inf Bank',
+          color: const Color(0xFF0077C8),
+          balance: double.negativeInfinity,
+          currency: Currency.lkr,
+        ),
+        throwsAssertionError,
+      );
+    });
+
+    test(
+      'copyWith rejects conflicting values and non-finite legacy balance',
+      () {
+        const Account base = Account(
+          id: 'acc_base',
+          name: 'Base Bank',
+          color: Color(0xFF0077C8),
+          balanceMinor: 50000,
+          currency: Currency.lkr,
+        );
+
+        expect(
+          () => base.copyWith(balanceMinor: 60000, balance: 700.0),
+          throwsArgumentError,
+        );
+        expect(() => base.copyWith(balance: double.nan), throwsArgumentError);
+        expect(
+          () => base.copyWith(balance: double.infinity),
+          throwsArgumentError,
+        );
+        expect(
+          () => base.copyWith(balance: double.negativeInfinity),
+          throwsArgumentError,
+        );
+
+        expect(base.copyWith(balanceMinor: 75000).balanceMinor, 75000);
+        expect(base.copyWith(balance: 250.5).balanceMinor, 25050);
+      },
+    );
+  });
 }

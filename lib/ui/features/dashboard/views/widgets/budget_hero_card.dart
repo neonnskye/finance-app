@@ -7,7 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 class BudgetHeroCard extends StatelessWidget {
   const BudgetHeroCard({
     super.key,
-    required this.totalBudget,
+    required this.totalBudgetMinor,
     required this.currency,
     required this.monthlySpent,
     required this.monthlyBudgetLimit,
@@ -17,7 +17,7 @@ class BudgetHeroCard extends StatelessWidget {
     this.onTap,
   });
 
-  final double totalBudget;
+  final int totalBudgetMinor;
   final Currency currency;
   final double monthlySpent;
   final double monthlyBudgetLimit;
@@ -32,7 +32,7 @@ class BudgetHeroCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     final String balanceText = isBalanceVisible
-        ? MoneyFormatter.formatWithCode(totalBudget, currency)
+        ? MoneyFormatter.formatWithCodeMinor(totalBudgetMinor, currency)
         : '${currency.code} ••••••';
     final String spentLabel = MoneyFormatter.formatWithCode(
       monthlySpent,
