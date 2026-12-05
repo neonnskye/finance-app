@@ -610,15 +610,540 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
   }
 }
 
+class $TransactionEntriesTable extends TransactionEntries
+    with TableInfo<$TransactionEntriesTable, TransactionEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _merchantMeta = const VerificationMeta(
+    'merchant',
+  );
+  @override
+  late final GeneratedColumn<String> merchant = GeneratedColumn<String>(
+    'merchant',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES account_entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('expense'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    merchant,
+    amount,
+    currency,
+    category,
+    accountId,
+    type,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transaction_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TransactionEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('merchant')) {
+      context.handle(
+        _merchantMeta,
+        merchant.isAcceptableOrUnknown(data['merchant']!, _merchantMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_merchantMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TransactionEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TransactionEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      merchant: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchant'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TransactionEntriesTable createAlias(String alias) {
+    return $TransactionEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class TransactionEntry extends DataClass
+    implements Insertable<TransactionEntry> {
+  final String id;
+  final String merchant;
+  final double amount;
+  final String currency;
+  final String category;
+  final String accountId;
+  final String type;
+  final int createdAt;
+  const TransactionEntry({
+    required this.id,
+    required this.merchant,
+    required this.amount,
+    required this.currency,
+    required this.category,
+    required this.accountId,
+    required this.type,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['merchant'] = Variable<String>(merchant);
+    map['amount'] = Variable<double>(amount);
+    map['currency'] = Variable<String>(currency);
+    map['category'] = Variable<String>(category);
+    map['account_id'] = Variable<String>(accountId);
+    map['type'] = Variable<String>(type);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  TransactionEntriesCompanion toCompanion(bool nullToAbsent) {
+    return TransactionEntriesCompanion(
+      id: Value(id),
+      merchant: Value(merchant),
+      amount: Value(amount),
+      currency: Value(currency),
+      category: Value(category),
+      accountId: Value(accountId),
+      type: Value(type),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TransactionEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TransactionEntry(
+      id: serializer.fromJson<String>(json['id']),
+      merchant: serializer.fromJson<String>(json['merchant']),
+      amount: serializer.fromJson<double>(json['amount']),
+      currency: serializer.fromJson<String>(json['currency']),
+      category: serializer.fromJson<String>(json['category']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      type: serializer.fromJson<String>(json['type']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'merchant': serializer.toJson<String>(merchant),
+      'amount': serializer.toJson<double>(amount),
+      'currency': serializer.toJson<String>(currency),
+      'category': serializer.toJson<String>(category),
+      'accountId': serializer.toJson<String>(accountId),
+      'type': serializer.toJson<String>(type),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  TransactionEntry copyWith({
+    String? id,
+    String? merchant,
+    double? amount,
+    String? currency,
+    String? category,
+    String? accountId,
+    String? type,
+    int? createdAt,
+  }) => TransactionEntry(
+    id: id ?? this.id,
+    merchant: merchant ?? this.merchant,
+    amount: amount ?? this.amount,
+    currency: currency ?? this.currency,
+    category: category ?? this.category,
+    accountId: accountId ?? this.accountId,
+    type: type ?? this.type,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TransactionEntry copyWithCompanion(TransactionEntriesCompanion data) {
+    return TransactionEntry(
+      id: data.id.present ? data.id.value : this.id,
+      merchant: data.merchant.present ? data.merchant.value : this.merchant,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      category: data.category.present ? data.category.value : this.category,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      type: data.type.present ? data.type.value : this.type,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionEntry(')
+          ..write('id: $id, ')
+          ..write('merchant: $merchant, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('category: $category, ')
+          ..write('accountId: $accountId, ')
+          ..write('type: $type, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    merchant,
+    amount,
+    currency,
+    category,
+    accountId,
+    type,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransactionEntry &&
+          other.id == this.id &&
+          other.merchant == this.merchant &&
+          other.amount == this.amount &&
+          other.currency == this.currency &&
+          other.category == this.category &&
+          other.accountId == this.accountId &&
+          other.type == this.type &&
+          other.createdAt == this.createdAt);
+}
+
+class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
+  final Value<String> id;
+  final Value<String> merchant;
+  final Value<double> amount;
+  final Value<String> currency;
+  final Value<String> category;
+  final Value<String> accountId;
+  final Value<String> type;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const TransactionEntriesCompanion({
+    this.id = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.category = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransactionEntriesCompanion.insert({
+    required String id,
+    required String merchant,
+    required double amount,
+    required String currency,
+    required String category,
+    required String accountId,
+    this.type = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       merchant = Value(merchant),
+       amount = Value(amount),
+       currency = Value(currency),
+       category = Value(category),
+       accountId = Value(accountId),
+       createdAt = Value(createdAt);
+  static Insertable<TransactionEntry> custom({
+    Expression<String>? id,
+    Expression<String>? merchant,
+    Expression<double>? amount,
+    Expression<String>? currency,
+    Expression<String>? category,
+    Expression<String>? accountId,
+    Expression<String>? type,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (merchant != null) 'merchant': merchant,
+      if (amount != null) 'amount': amount,
+      if (currency != null) 'currency': currency,
+      if (category != null) 'category': category,
+      if (accountId != null) 'account_id': accountId,
+      if (type != null) 'type': type,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransactionEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? merchant,
+    Value<double>? amount,
+    Value<String>? currency,
+    Value<String>? category,
+    Value<String>? accountId,
+    Value<String>? type,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return TransactionEntriesCompanion(
+      id: id ?? this.id,
+      merchant: merchant ?? this.merchant,
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      category: category ?? this.category,
+      accountId: accountId ?? this.accountId,
+      type: type ?? this.type,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (merchant.present) {
+      map['merchant'] = Variable<String>(merchant.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('merchant: $merchant, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('category: $category, ')
+          ..write('accountId: $accountId, ')
+          ..write('type: $type, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AccountEntriesTable accountEntries = $AccountEntriesTable(this);
+  late final $TransactionEntriesTable transactionEntries =
+      $TransactionEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [accountEntries];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    accountEntries,
+    transactionEntries,
+  ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'account_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('transaction_entries', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$AccountEntriesTableCreateCompanionBuilder =
@@ -649,6 +1174,36 @@ typedef $$AccountEntriesTableUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<int> rowid,
     });
+
+final class $$AccountEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry> {
+  $$AccountEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$TransactionEntriesTable, List<TransactionEntry>>
+  _transactionEntriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.transactionEntries,
+        aliasName: 'account_entries__id__transaction_entries__account_id',
+      );
+
+  $$TransactionEntriesTableProcessedTableManager get transactionEntriesRefs {
+    final manager = $$TransactionEntriesTableTableManager(
+      $_db,
+      $_db.transactionEntries,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _transactionEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$AccountEntriesTableFilterComposer
     extends Composer<_$AppDatabase, $AccountEntriesTable> {
@@ -708,6 +1263,31 @@ class $$AccountEntriesTableFilterComposer
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> transactionEntriesRefs(
+    Expression<bool> Function($$TransactionEntriesTableFilterComposer f) f,
+  ) {
+    final $$TransactionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.transactionEntries,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.transactionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountEntriesTableOrderingComposer
@@ -810,6 +1390,32 @@ class $$AccountEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> transactionEntriesRefs<T extends Object>(
+    Expression<T> Function($$TransactionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$TransactionEntriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.transactionEntries,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$TransactionEntriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.transactionEntries,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$AccountEntriesTableTableManager
@@ -823,12 +1429,9 @@ class $$AccountEntriesTableTableManager
           $$AccountEntriesTableAnnotationComposer,
           $$AccountEntriesTableCreateCompanionBuilder,
           $$AccountEntriesTableUpdateCompanionBuilder,
-          (
-            AccountEntry,
-            BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
-          ),
+          (AccountEntry, $$AccountEntriesTableReferences),
           AccountEntry,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool transactionEntriesRefs})
         > {
   $$AccountEntriesTableTableManager(
     _$AppDatabase db,
@@ -899,15 +1502,43 @@ class $$AccountEntriesTableTableManager
               .map(
                 (e) => (
                   e.readTable<$AccountEntriesTable, AccountEntry>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $AccountEntriesTable,
-                    AccountEntry
-                  >(db, table, e),
+                  $$AccountEntriesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({transactionEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (transactionEntriesRefs) db.transactionEntries,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (transactionEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      AccountEntry,
+                      $AccountEntriesTable,
+                      TransactionEntry,
+                      $TransactionEntriesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$AccountEntriesTableReferences
+                          ._transactionEntriesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$AccountEntriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).transactionEntriesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'account_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -922,12 +1553,398 @@ typedef $$AccountEntriesTableProcessedTableManager =
       $$AccountEntriesTableAnnotationComposer,
       $$AccountEntriesTableCreateCompanionBuilder,
       $$AccountEntriesTableUpdateCompanionBuilder,
-      (
-        AccountEntry,
-        BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
-      ),
+      (AccountEntry, $$AccountEntriesTableReferences),
       AccountEntry,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool transactionEntriesRefs})
+    >;
+typedef $$TransactionEntriesTableCreateCompanionBuilder =
+    TransactionEntriesCompanion Function({
+      required String id,
+      required String merchant,
+      required double amount,
+      required String currency,
+      required String category,
+      required String accountId,
+      Value<String> type,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$TransactionEntriesTableUpdateCompanionBuilder =
+    TransactionEntriesCompanion Function({
+      Value<String> id,
+      Value<String> merchant,
+      Value<double> amount,
+      Value<String> currency,
+      Value<String> category,
+      Value<String> accountId,
+      Value<String> type,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$TransactionEntriesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $TransactionEntriesTable,
+          TransactionEntry
+        > {
+  $$TransactionEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountEntriesTable _accountIdTable(_$AppDatabase db) => db
+      .accountEntries
+      .createAlias('transaction_entries__account_id__account_entries__id');
+
+  $$AccountEntriesTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<String>('account_id')!;
+
+    final manager = $$AccountEntriesTableTableManager(
+      $_db,
+      $_db.accountEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TransactionEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountEntriesTableFilterComposer get accountId {
+    final $$AccountEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountEntriesTableOrderingComposer get accountId {
+    final $$AccountEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TransactionEntriesTable> {
+  $$TransactionEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get merchant =>
+      $composableBuilder(column: $table.merchant, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AccountEntriesTableAnnotationComposer get accountId {
+    final $$AccountEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TransactionEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TransactionEntriesTable,
+          TransactionEntry,
+          $$TransactionEntriesTableFilterComposer,
+          $$TransactionEntriesTableOrderingComposer,
+          $$TransactionEntriesTableAnnotationComposer,
+          $$TransactionEntriesTableCreateCompanionBuilder,
+          $$TransactionEntriesTableUpdateCompanionBuilder,
+          (TransactionEntry, $$TransactionEntriesTableReferences),
+          TransactionEntry,
+          PrefetchHooks Function({bool accountId})
+        > {
+  $$TransactionEntriesTableTableManager(
+    _$AppDatabase db,
+    $TransactionEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TransactionEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TransactionEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> merchant = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TransactionEntriesCompanion(
+                id: id,
+                merchant: merchant,
+                amount: amount,
+                currency: currency,
+                category: category,
+                accountId: accountId,
+                type: type,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String merchant,
+                required double amount,
+                required String currency,
+                required String category,
+                required String accountId,
+                Value<String> type = const Value.absent(),
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TransactionEntriesCompanion.insert(
+                id: id,
+                merchant: merchant,
+                amount: amount,
+                currency: currency,
+                category: category,
+                accountId: accountId,
+                type: type,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TransactionEntriesTable, TransactionEntry>(
+                    table,
+                  ),
+                  $$TransactionEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$TransactionEntriesTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$TransactionEntriesTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TransactionEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TransactionEntriesTable,
+      TransactionEntry,
+      $$TransactionEntriesTableFilterComposer,
+      $$TransactionEntriesTableOrderingComposer,
+      $$TransactionEntriesTableAnnotationComposer,
+      $$TransactionEntriesTableCreateCompanionBuilder,
+      $$TransactionEntriesTableUpdateCompanionBuilder,
+      (TransactionEntry, $$TransactionEntriesTableReferences),
+      TransactionEntry,
+      PrefetchHooks Function({bool accountId})
     >;
 
 class $AppDatabaseManager {
@@ -935,4 +1952,6 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$AccountEntriesTableTableManager get accountEntries =>
       $$AccountEntriesTableTableManager(_db, _db.accountEntries);
+  $$TransactionEntriesTableTableManager get transactionEntries =>
+      $$TransactionEntriesTableTableManager(_db, _db.transactionEntries);
 }

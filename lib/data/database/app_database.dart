@@ -18,8 +18,29 @@ class AccountEntries extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
+class TransactionEntries extends Table {
+  // Primary Key (PK)
+  TextColumn get id => text()();
 
-@DriftDatabase(tables: [AccountEntries])
+  TextColumn get merchant => text()();
+  RealColumn get amount => real()();
+  TextColumn get currency => text()();
+  TextColumn get category => text()();
+
+  // Foreign Key (FK) -> references AccountEntries.id
+  TextColumn get accountId => text().references(
+    AccountEntries,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  TextColumn get type => text().withDefault(const Constant('expense'))();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+@DriftDatabase(tables: [AccountEntries, TransactionEntries])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor, this.seedDefaults = true])
     : super(executor ?? _openConnection());
@@ -27,14 +48,22 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (OpeningDetails details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
     onCreate: (Migrator m) async {
       await m.createAll();
       if (seedDefaults) {
         await _seedInitialAccounts();
+      }
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.createTable(transactionEntries);
       }
     },
   );
