@@ -1,0 +1,374 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../ui/core/theme/app_theme.dart';
+import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
+import '../../data/datasources/analytics_data_source.dart';
+import '../../domain/models/analytics_period.dart';
+import '../../domain/models/analytics_series.dart';
+import '../formatters/analytics_money_formatter.dart';
+import '../view_models/analytics_dashboard_view_model.dart';
+import 'expense_analytics_screen.dart';
+import 'goal_savings_analytics_screen.dart';
+import 'income_analytics_screen.dart';
+import 'widgets/analytics_action_banner_card.dart';
+import 'widgets/analytics_colors.dart';
+import 'widgets/analytics_header.dart';
+import 'widgets/analytics_kpi_card.dart';
+import 'widgets/analytics_period_selector.dart';
+import 'widgets/income_vs_expense_bar_chart_card.dart';
+
+/// Main Financial Analytics Dashboard screen.
+///
+/// Displays period tabs (Weekly / Monthly / Yearly), Income / Expenses / Goal
+/// Savings KPI breakdown cards, an Income vs Expenses grouped bar chart, and
+/// action banners for prediction, anomaly detection, and report exports.
+class AnalyticsDashboardScreen extends StatefulWidget {
+  /// Creates an [AnalyticsDashboardScreen].
+  const AnalyticsDashboardScreen({
+    super.key,
+    this.viewModel,
+    this.dataSource,
+    this.initialPeriod = AnalyticsPeriod.monthly,
+    this.clock,
+    this.onBackPressed,
+    this.onNavTabSelected,
+    this.onOpenExpensePrediction,
+    this.onOpenAnomalyDetection,
+    this.onOpenExportReports,
+  });
+
+  /// Optional externally managed view model.
+  final AnalyticsDashboardViewModel? viewModel;
+
+  /// Optional read-only analytics data source used when [viewModel] is omitted.
+  final AnalyticsDataSource? dataSource;
+
+  /// Initial period granularity when creating an internal view model.
+  final AnalyticsPeriod initialPeriod;
+
+  /// Optional clock used for deterministic date calculations.
+  final DateTime Function()? clock;
+
+  /// Optional back button handler.
+  final VoidCallback? onBackPressed;
+
+  /// Optional bottom navigation bar handler.
+  final ValueChanged<AppNavTab>? onNavTabSelected;
+
+  /// Optional handler invoked when tapping the Expenses Prediction banner.
+  final VoidCallback? onOpenExpensePrediction;
+
+  /// Optional handler invoked when tapping the Anomaly Detection banner.
+  final VoidCallback? onOpenAnomalyDetection;
+
+  /// Optional handler invoked when tapping the Export Reports banner.
+  final VoidCallback? onOpenExportReports;
+
+  @override
+  State<AnalyticsDashboardScreen> createState() =>
+      _AnalyticsDashboardScreenState();
+}
+
+class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
+  late final AnalyticsDashboardViewModel _viewModel;
+  late final bool _ownsViewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsViewModel = widget.viewModel == null;
+    _viewModel =
+        widget.viewModel ??
+        AnalyticsDashboardViewModel(
+          dataSource: widget.dataSource,
+          initialPeriod: widget.initialPeriod,
+          clock: widget.clock,
+        );
+    if (_ownsViewModel) {
+      unawaited(_viewModel.load());
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _openIncomeAnalytics() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => IncomeAnalyticsScreen(
+          dataSource: _viewModel.dataSource,
+          initialPeriod: _viewModel.selectedPeriod,
+          clock: _viewModel.clock,
+          onNavTabSelected: widget.onNavTabSelected,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openExpenseAnalytics() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ExpenseAnalyticsScreen(
+          dataSource: _viewModel.dataSource,
+          initialPeriod: _viewModel.selectedPeriod,
+          clock: _viewModel.clock,
+          onNavTabSelected: widget.onNavTabSelected,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGoalSavingsAnalytics() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => GoalSavingsAnalyticsScreen(
+          dataSource: _viewModel.dataSource,
+          initialPeriod: _viewModel.selectedPeriod,
+          clock: _viewModel.clock,
+          onNavTabSelected: widget.onNavTabSelected,
+        ),
+      ),
+    );
+  }
+
+  void _showNotImplementedNotice(String featureName) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('$featureName screen is not built yet.')),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      bottomNavigationBar: AppBottomNavBar(
+        selectedTab: AppNavTab.analytics,
+        onTabSelected: widget.onNavTabSelected,
+      ),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _viewModel,
+          builder: (BuildContext context, Widget? child) {
+            final AnalyticsDashboardSummary summary = _viewModel.summary;
+            final String currency = _viewModel.currencyCode;
+
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: AnalyticsHeader(
+                      title: 'Financial Analytics',
+                      onBackPressed: widget.onBackPressed,
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: AnalyticsPeriodSelector(
+                      selectedPeriod: _viewModel.selectedPeriod,
+                      onPeriodSelected: (AnalyticsPeriod period) {
+                        unawaited(_viewModel.selectPeriod(period));
+                      },
+                    ),
+                  ),
+                ),
+                if (_viewModel.isLoading)
+                  const SliverPadding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    sliver: SliverToBoxAdapter(
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (_viewModel.errorMessage != null)
+                  SliverPadding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    sliver: SliverToBoxAdapter(
+                      child: _DashboardErrorCard(
+                        message: _viewModel.errorMessage!,
+                        onRetry: () => unawaited(_viewModel.load()),
+                      ),
+                    ),
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: AnalyticsKpiCard(
+                              title: 'Income',
+                              currencyCode: currency,
+                              formattedAmount:
+                                  AnalyticsMoneyFormatter.formatAmount(
+                                    summary.totalIncomeMinor,
+                                  ),
+                              backgroundColor: AnalyticsColors.incomeAccent,
+                              onTap: _openIncomeAnalytics,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AnalyticsKpiCard(
+                              title: 'Expenses',
+                              currencyCode: currency,
+                              formattedAmount:
+                                  AnalyticsMoneyFormatter.formatAmount(
+                                    summary.totalExpenseMinor,
+                                  ),
+                              backgroundColor: AnalyticsColors.expenseKpiFill,
+                              onTap: _openExpenseAnalytics,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AnalyticsKpiCard(
+                              title: 'Goal Savings',
+                              currencyCode: currency,
+                              formattedAmount:
+                                  AnalyticsMoneyFormatter.formatAmount(
+                                    summary.totalGoalSavingsMinor,
+                                  ),
+                              backgroundColor: AnalyticsColors.goalAccent,
+                              onTap: _openGoalSavingsAnalytics,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: IncomeVsExpenseBarChartCard(
+                        series: _viewModel.incomeVsExpenseSeries,
+                        hasData: _viewModel.hasChartData,
+                        rangeLabel: _viewModel.chartRangeLabel,
+                        onBucketSelected: _viewModel.selectBucket,
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          AnalyticsActionBannerCard(
+                            title: 'Expenses prediction',
+                            subtitle: 'Analysis',
+                            icon: Icons.query_stats_rounded,
+                            backgroundColor:
+                                AnalyticsColors.predictionBannerFill,
+                            iconTileColor: Colors.white,
+                            iconColor: AnalyticsColors.expenseKpiFill,
+                            onTap:
+                                widget.onOpenExpensePrediction ??
+                                () => _showNotImplementedNotice(
+                                  'Expenses Prediction',
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          AnalyticsActionBannerCard(
+                            title: 'Anomaly Detection',
+                            subtitle: 'Unusual spending alerts',
+                            icon: Icons.warning_amber_rounded,
+                            backgroundColor: AnalyticsColors.anomalyBannerFill,
+                            iconTileColor: Colors.white,
+                            iconColor: AnalyticsColors.anomalyBannerFill,
+                            onTap:
+                                widget.onOpenAnomalyDetection ??
+                                () => _showNotImplementedNotice(
+                                  'Anomaly Detection',
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          AnalyticsActionBannerCard(
+                            title: 'Export Reports',
+                            subtitle: 'PDF, XLSX, CSV',
+                            icon: Icons.upload_rounded,
+                            backgroundColor: AnalyticsColors.exportBannerFill,
+                            iconTileColor: AnalyticsColors.exportIconFill,
+                            iconColor: Colors.white,
+                            onTap:
+                                widget.onOpenExportReports ??
+                                () =>
+                                    _showNotImplementedNotice('Export Reports'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _DashboardErrorCard extends StatelessWidget {
+  const _DashboardErrorCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        border: Border.all(color: colorScheme.error.withValues(alpha: 0.6)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          children: [
+            Text(
+              message,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}

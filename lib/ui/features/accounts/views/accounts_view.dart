@@ -10,10 +10,16 @@ import 'widgets/add_account_sheet.dart';
 import 'widgets/liquid_balance_hero_card.dart';
 
 class AccountsView extends StatelessWidget {
-  const AccountsView({super.key, required this.viewModel, this.onOpenProfile});
+  const AccountsView({
+    super.key,
+    required this.viewModel,
+    this.onOpenProfile,
+    this.onOpenAnalytics,
+  });
 
   final AccountsViewModel viewModel;
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenAnalytics;
 
   Future<void> _openAddAccountSheet(BuildContext context) async {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
@@ -90,6 +96,8 @@ class AccountsView extends StatelessWidget {
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.overview) {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+          } else if (tab == AppNavTab.analytics) {
+            onOpenAnalytics?.call();
           } else if (tab == AppNavTab.profile) {
             onOpenProfile?.call();
           }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../features/analytics/ui/views/analytics_dashboard_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
@@ -27,11 +28,47 @@ class DashboardView extends StatelessWidget {
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => AccountsView(
+        builder: (BuildContext routeContext) => AccountsView(
           viewModel: accountsViewModel,
           onOpenProfile: profileViewModel == null
               ? null
-              : () => _openProfileScreen(context),
+              : () {
+                  Navigator.of(routeContext)
+                      .popUntil((Route<dynamic> r) => r.isFirst);
+                  _openProfileScreen(context);
+                },
+          onOpenAnalytics: () {
+            Navigator.of(routeContext)
+                .popUntil((Route<dynamic> r) => r.isFirst);
+            _openAnalyticsScreen(context);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAnalyticsScreen(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/analytics'),
+        builder: (BuildContext routeContext) => AnalyticsDashboardScreen(
+          onNavTabSelected: (AppNavTab tab) {
+            final NavigatorState nav = Navigator.of(routeContext);
+            if (tab == AppNavTab.overview) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+            } else if (tab == AppNavTab.analytics) {
+              nav.popUntil(
+                (Route<dynamic> r) =>
+                    r.settings.name == '/analytics' || r.isFirst,
+              );
+            } else if (tab == AppNavTab.budget) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+              _openAccountsScreen(context);
+            } else if (tab == AppNavTab.profile) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+              _openProfileScreen(context);
+            }
+          },
         ),
       ),
     );
@@ -44,9 +81,14 @@ class DashboardView extends StatelessWidget {
     }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => ProfileView(
+        builder: (BuildContext routeContext) => ProfileView(
           profileViewModel: profile,
           accountsViewModel: accountsViewModel,
+          onOpenAnalytics: () {
+            Navigator.of(routeContext)
+                .popUntil((Route<dynamic> r) => r.isFirst);
+            _openAnalyticsScreen(context);
+          },
         ),
       ),
     );
@@ -65,6 +107,8 @@ class DashboardView extends StatelessWidget {
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.budget) {
             _openAccountsScreen(context);
+          } else if (tab == AppNavTab.analytics) {
+            _openAnalyticsScreen(context);
           } else if (tab == AppNavTab.profile) {
             _openProfileScreen(context);
           }
