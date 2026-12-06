@@ -133,6 +133,7 @@ void main() {
 
       expect(find.text('Expense Analytics'), findsOneWidget);
       expect(find.text(expectedExpense6Mo), findsNWidgets(2));
+      expect(find.text('All Expenses Streams'), findsOneWidget);
       expect(find.text('Custom'), findsWidgets);
       expect(find.text('Grocery'), findsWidgets);
       expect(find.text('Transportation'), findsWidgets);

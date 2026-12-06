@@ -11,6 +11,7 @@ class AnalyticsHeader extends StatelessWidget {
     this.onBackPressed,
     this.periodBadgeLabel,
     this.onPeriodBadgePressed,
+    this.trailing,
   });
 
   /// Screen title displayed next to the back button.
@@ -24,6 +25,10 @@ class AnalyticsHeader extends StatelessWidget {
 
   /// Optional callback invoked when the period badge is tapped.
   final VoidCallback? onPeriodBadgePressed;
+
+  /// Optional custom trailing widget (replaces the default period badge when
+  /// provided).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +66,10 @@ class AnalyticsHeader extends StatelessWidget {
             ),
           ),
         ),
-        if (badgeText != null && badgeText.isNotEmpty) ...[
+        if (trailing != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          trailing!,
+        ] else if (badgeText != null && badgeText.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.sm),
           Material(
             color: colorScheme.primary,

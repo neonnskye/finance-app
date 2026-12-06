@@ -12,6 +12,39 @@ import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
 import '../../domain/summary_calculator.dart';
 
+/// Selectable period item displayed in the Anomaly Analysis dropdown.
+class AnomalyPeriodOption {
+  /// Creates an [AnomalyPeriodOption].
+  const AnomalyPeriodOption({
+    required this.key,
+    required this.dropdownLabel,
+    required this.pillLabel,
+    required this.shortLabel,
+    required this.anomalyCount,
+    this.dateHint,
+  });
+
+  /// Canonical period key (`'YYYY-MM'`, `'YYYY-MM-DD'`, or `'YYYY'`).
+  final String key;
+
+  /// Primary text shown in the dropdown menu (for example, `'October 2026'`,
+  /// `'Week 5 (Nov)'`, or `'2026'`).
+  final String dropdownLabel;
+
+  /// Label rendered on the lime selector pill (for example,
+  /// `'Month - October'`, `'Week - Week 5 (Nov)'`, or `'Year - 2026'`).
+  final String pillLabel;
+
+  /// Compact label (for example, `'Oct'`, `'Week 5 (Nov)'`, or `'2026'`).
+  final String shortLabel;
+
+  /// Number of active (non-dismissed) anomalies in this period.
+  final int anomalyCount;
+
+  /// Optional secondary hint (such as the week's date span `'23 Nov – 29 Nov'`).
+  final String? dateHint;
+}
+
 /// Shared state provider (matching the repo's `ChangeNotifier` architecture)
 /// that connects [AnalyticsRepository] to the Analytics UI screens.
 ///
@@ -32,6 +65,7 @@ class AnalyticsProvider extends ChangeNotifier {
              dataSource: AnalyticsDataSourceProvider.instance,
            ),
        _selectedPeriod = initialPeriod,
+       _anomalyPeriod = initialPeriod,
        _clock = clock,
        _windowAnchorUtc = (initialReferenceUtc ?? (clock ?? DateTime.now)())
            .toUtc();
@@ -68,11 +102,11 @@ class AnalyticsProvider extends ChangeNotifier {
 
   List<SpendingAnomaly> _allAnomalies = const <SpendingAnomaly>[];
   final Set<String> _dismissedAnomalyIds = <String>{};
-  String? _selectedAnomalyMonthKey;
+  PeriodType _anomalyPeriod;
+  String? _selectedAnomalyPeriodKey;
   String? _selectedAnomalyCategory;
-  List<PeriodGroupedSummary> _anomalyMonthSeries =
+  List<PeriodGroupedSummary> _anomalyPeriodSeries =
       const <PeriodGroupedSummary>[];
-  List<String> _availableAnomalyMonths = const <String>[];
 
   /// Active backend [PeriodType].
   PeriodType get selectedPeriod => _selectedPeriod;
@@ -552,76 +586,117 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Dismissed anomaly IDs in the current session.
   Set<String> get dismissedAnomalyIds => Set.unmodifiable(_dismissedAnomalyIds);
 
-  /// Active month key (`'YYYY-MM'`) being inspected on Anomaly Analysis.
-  String get selectedAnomalyMonthKey =>
-      _selectedAnomalyMonthKey ??
-      PeriodHelper.keyForUtc(_windowAnchorUtc, PeriodType.month);
+  /// Active granularity (`week`, `month`, or `year`) on Anomaly Analysis.
+  PeriodType get anomalyPeriod => _anomalyPeriod;
+
+  /// Active canonical period key (`'YYYY-MM'`, `'YYYY-MM-DD'`, or `'YYYY'`)
+  /// being inspected on Anomaly Analysis.
+  String get selectedAnomalyPeriodKey =>
+      _selectedAnomalyPeriodKey ??
+      PeriodHelper.keyForUtc(_windowAnchorUtc, _anomalyPeriod);
+
+  /// Active month key (`'YYYY-MM'`) when inspecting monthly anomalies.
+  String get selectedAnomalyMonthKey => selectedAnomalyPeriodKey;
 
   /// Selected expense category key on Anomaly Analysis (`null` means All).
   String? get selectedAnomalyCategory => _selectedAnomalyCategory;
 
-  /// All available month keys (`'YYYY-MM'`) in history, newest first.
-  List<String> get availableAnomalyMonths =>
-      List.unmodifiable(_availableAnomalyMonths);
-
-  /// Dynamic header badge for Anomaly Analysis (for example, `'Monthly : 2026'`).
-  String get anomalyPeriodBadgeLabel =>
-      'Monthly : ${selectedAnomalyMonthKey.substring(0, 4)}';
-
-  /// Dynamic month pill label (for example, `'Month - October'`).
-  String get selectedAnomalyMonthPillLabel {
-    final String key = selectedAnomalyMonthKey;
-    final int monthIndex = int.parse(key.substring(5, 7)) - 1;
-    return 'Month - ${_fullMonthNames[monthIndex]}';
+  /// Nearest [seriesLength] selectable periods from the present date for the
+  /// active [anomalyPeriod], ordered newest first for the dropdown menu.
+  List<AnomalyPeriodOption> get availableAnomalyPeriodOptions {
+    final List<PeriodRange> ranges = _anomalyPeriodRanges();
+    final List<AnomalyPeriodOption> options = <AnomalyPeriodOption>[];
+    for (int i = ranges.length - 1; i >= 0; i--) {
+      final PeriodRange range = ranges[i];
+      options.add(_buildAnomalyPeriodOption(range, i));
+    }
+    return List.unmodifiable(options);
   }
 
-  /// Short month label for the selected anomaly month (for example, `'Oct'`).
-  String get selectedAnomalyMonthShortLabel =>
-      PeriodHelper.labelForKey(selectedAnomalyMonthKey, PeriodType.month);
+  /// Keys of the nearest [seriesLength] periods in [availableAnomalyPeriodOptions],
+  /// newest first.
+  List<String> get availableAnomalyMonths => availableAnomalyPeriodOptions
+      .map((AnomalyPeriodOption o) => o.key)
+      .toList(growable: false);
 
-  /// Number of non-dismissed anomalies detected in [monthKey].
-  int anomalyCountForMonth(String monthKey) {
-    int count = 0;
-    for (final SpendingAnomaly anomaly in _allAnomalies) {
-      if (anomaly.monthKey == monthKey) {
-        count += 1;
+  /// Dynamic header badge for Anomaly Analysis (for example, `'Monthly : 2026'`,
+  /// `'Weekly : 2026'`, or `'Yearly : 2026'`).
+  String get anomalyPeriodBadgeLabel {
+    final String key = selectedAnomalyPeriodKey;
+    final String year = key.substring(0, 4);
+    return switch (_anomalyPeriod) {
+      PeriodType.month => 'Monthly : $year',
+      PeriodType.week => 'Weekly : $year',
+      PeriodType.year => 'Yearly : $year',
+    };
+  }
+
+  /// Dynamic selector pill label above the anomaly section (for example,
+  /// `'Month - October'`, `'Week - Week 5 (Nov)'`, or `'Year - 2026'`).
+  String get selectedAnomalyPeriodPillLabel {
+    final String key = selectedAnomalyPeriodKey;
+    for (final AnomalyPeriodOption option in availableAnomalyPeriodOptions) {
+      if (option.key == key) {
+        return option.pillLabel;
       }
     }
-    return count;
+    return switch (_anomalyPeriod) {
+      PeriodType.month =>
+        'Month - ${_fullMonthNames[int.parse(key.substring(5, 7)) - 1]}',
+      PeriodType.week =>
+        'Week - ${PeriodHelper.labelForKey(key, PeriodType.week)}',
+      PeriodType.year => 'Year - $key',
+    };
   }
 
-  /// Anomalies matching [selectedAnomalyMonthKey] and optional
-  /// [selectedAnomalyCategory].
-  List<SpendingAnomaly> get activeAnomaliesForSelection {
-    final String monthKey = selectedAnomalyMonthKey;
-    final String? category = _selectedAnomalyCategory;
-    return _allAnomalies
-        .where(
-          (SpendingAnomaly a) =>
-              a.monthKey == monthKey &&
-              (category == null || a.categoryName == category),
-        )
-        .toList(growable: false);
+  /// Backwards-compatible alias for [selectedAnomalyPeriodPillLabel].
+  String get selectedAnomalyMonthPillLabel => selectedAnomalyPeriodPillLabel;
+
+  /// Short label for the selected anomaly period (for example, `'Oct'`,
+  /// `'Week 5 (Nov)'`, or `'2026'`).
+  String get selectedAnomalyMonthShortLabel {
+    final String key = selectedAnomalyPeriodKey;
+    for (final AnomalyPeriodOption option in availableAnomalyPeriodOptions) {
+      if (option.key == key) {
+        return option.shortLabel;
+      }
+    }
+    return PeriodHelper.labelForKey(key, _anomalyPeriod);
   }
 
-  /// Flattened flagged transactions for [activeAnomaliesForSelection], sorted
-  /// highest amount first.
+  /// Number of non-dismissed flagged anomaly transactions detected in
+  /// [periodKey] under the active [anomalyPeriod].
+  int anomalyCountForPeriodKey(String periodKey) {
+    return _flaggedTransactionsForPeriod(_anomalyPeriod, periodKey).length;
+  }
+
+  /// Number of non-dismissed flagged anomaly transactions detected in
+  /// [monthKey].
+  int anomalyCountForMonth(String monthKey) =>
+      anomalyCountForPeriodKey(monthKey);
+
+  /// Anomalies matching [selectedAnomalyPeriodKey], [anomalyPeriod], and
+  /// optional [selectedAnomalyCategory].
+  List<SpendingAnomaly> get activeAnomaliesForSelection => _anomaliesForPeriod(
+    _anomalyPeriod,
+    selectedAnomalyPeriodKey,
+    category: _selectedAnomalyCategory,
+  );
+
+  /// Flattened flagged transactions for [selectedAnomalyPeriodKey],
+  /// [anomalyPeriod], and optional [selectedAnomalyCategory], sorted highest
+  /// amount first.
   List<({SpendingAnomaly anomaly, ExpenseEntry transaction})>
-  get flaggedTransactionsForSelection {
-    final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})> rows = [];
-    for (final SpendingAnomaly anomaly in activeAnomaliesForSelection) {
-      for (final ExpenseEntry tx in anomaly.flaggedTransactions) {
-        rows.add((anomaly: anomaly, transaction: tx));
-      }
-    }
-    rows.sort((a, b) => b.transaction.amount.compareTo(a.transaction.amount));
-    return List.unmodifiable(rows);
-  }
+  get flaggedTransactionsForSelection => _flaggedTransactionsForPeriod(
+    _anomalyPeriod,
+    selectedAnomalyPeriodKey,
+    category: _selectedAnomalyCategory,
+  );
 
-  /// Dynamic category keys present in the 6-month anomaly chart window.
+  /// Dynamic category keys present in the 6-period anomaly chart window.
   List<String> get anomalyCategories {
     final Map<String, int> totals = <String, int>{};
-    for (final PeriodGroupedSummary item in _anomalyMonthSeries) {
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
       for (final MapEntry<String, int> entry
           in item.expensesByCategory.entries) {
         totals[entry.key] = (totals[entry.key] ?? 0) + entry.value;
@@ -632,32 +707,34 @@ class AnalyticsProvider extends ChangeNotifier {
     return List.unmodifiable(keys);
   }
 
-  /// Hero area/line trend points across the 6-month window ending at
-  /// [selectedAnomalyMonthKey].
+  /// Hero area/line trend points across the 6-period window for [anomalyPeriod].
   List<AnalyticsTimePoint> get anomalyHeroTrendPoints {
-    final String monthKey = selectedAnomalyMonthKey;
-    return _anomalyMonthSeries
-        .map(
-          (PeriodGroupedSummary item) => AnalyticsTimePoint(
-            bucketKey: item.periodKey,
-            label: item.label,
-            amountMinor: item.summary.totalExpenses,
-            isHighlighted: item.periodKey == monthKey,
+    final String activeKey = selectedAnomalyPeriodKey;
+    return <AnalyticsTimePoint>[
+      for (int i = 0; i < _anomalyPeriodSeries.length; i++)
+        AnalyticsTimePoint(
+          bucketKey: _anomalyPeriodSeries[i].periodKey,
+          label: _axisLabelForGranularity(
+            _anomalyPeriod,
+            i,
+            _anomalyPeriodSeries[i],
           ),
-        )
-        .toList(growable: false);
+          amountMinor: _anomalyPeriodSeries[i].summary.totalExpenses,
+          isHighlighted: _anomalyPeriodSeries[i].periodKey == activeKey,
+        ),
+    ];
   }
 
   /// Whether the anomaly hero trend chart has any non-zero data.
-  bool get hasAnomalyHeroTrendData => _anomalyMonthSeries.any(
+  bool get hasAnomalyHeroTrendData => _anomalyPeriodSeries.any(
     (PeriodGroupedSummary item) => item.summary.totalExpenses > 0,
   );
 
-  /// Total spend shown in the hero card for [selectedAnomalyMonthKey] (cents).
+  /// Total spend shown in the hero card for [selectedAnomalyPeriodKey] (cents).
   int get anomalyHeroTotalAmount {
-    final String monthKey = selectedAnomalyMonthKey;
-    for (final PeriodGroupedSummary item in _anomalyMonthSeries) {
-      if (item.periodKey == monthKey) {
+    final String activeKey = selectedAnomalyPeriodKey;
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
+      if (item.periodKey == activeKey) {
         return item.summary.totalExpenses;
       }
     }
@@ -673,12 +750,12 @@ class AnalyticsProvider extends ChangeNotifier {
     return '${formatCategoryName(category)} - Anomaly';
   }
 
-  /// Total spend across the 6-month window for [selectedAnomalyCategory] (or
+  /// Total spend across the 6-period window for [selectedAnomalyCategory] (or
   /// all categories), in integer cents.
   int get anomalyCategoryWindowTotal {
     final String? category = _selectedAnomalyCategory;
     int sum = 0;
-    for (final PeriodGroupedSummary item in _anomalyMonthSeries) {
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
       sum += category == null
           ? item.summary.totalExpenses
           : (item.expensesByCategory[category] ?? 0);
@@ -686,24 +763,26 @@ class AnalyticsProvider extends ChangeNotifier {
     return sum;
   }
 
-  /// Bar chart points across the 6-month anomaly window for
+  /// Bar chart points across the 6-period anomaly window for
   /// [selectedAnomalyCategory] (or all categories).
   List<AnalyticsTimePoint> get anomalyCategoryBars {
-    final String monthKey = selectedAnomalyMonthKey;
+    final String activeKey = selectedAnomalyPeriodKey;
     final String? category = _selectedAnomalyCategory;
-    return _anomalyMonthSeries
-        .map((PeriodGroupedSummary item) {
-          final int amount = category == null
-              ? item.summary.totalExpenses
-              : (item.expensesByCategory[category] ?? 0);
-          return AnalyticsTimePoint(
-            bucketKey: item.periodKey,
-            label: item.label,
-            amountMinor: amount,
-            isHighlighted: item.periodKey == monthKey,
-          );
-        })
-        .toList(growable: false);
+    return <AnalyticsTimePoint>[
+      for (int i = 0; i < _anomalyPeriodSeries.length; i++)
+        AnalyticsTimePoint(
+          bucketKey: _anomalyPeriodSeries[i].periodKey,
+          label: _axisLabelForGranularity(
+            _anomalyPeriod,
+            i,
+            _anomalyPeriodSeries[i],
+          ),
+          amountMinor: category == null
+              ? _anomalyPeriodSeries[i].summary.totalExpenses
+              : (_anomalyPeriodSeries[i].expensesByCategory[category] ?? 0),
+          isHighlighted: _anomalyPeriodSeries[i].periodKey == activeKey,
+        ),
+    ];
   }
 
   /// Whether [anomalyCategoryBars] contains any non-zero bar.
@@ -711,8 +790,7 @@ class AnalyticsProvider extends ChangeNotifier {
     (AnalyticsTimePoint point) => point.amountMinor > 0,
   );
 
-  /// Baseline 6-month normal spend (integer cents) for the active anomaly
-  /// selection.
+  /// Baseline normal spend (integer cents) for the active anomaly selection.
   int get anomalyNormalSpend {
     final List<SpendingAnomaly> active = activeAnomaliesForSelection;
     if (active.isNotEmpty) {
@@ -721,13 +799,12 @@ class AnalyticsProvider extends ChangeNotifier {
         (int sum, SpendingAnomaly a) => sum + a.expected,
       );
     }
-    // Fallback when no anomalies were flagged: average of prior months in series.
-    final String monthKey = selectedAnomalyMonthKey;
+    final String activeKey = selectedAnomalyPeriodKey;
     final String? category = _selectedAnomalyCategory;
     int sum = 0;
     int count = 0;
-    for (final PeriodGroupedSummary item in _anomalyMonthSeries) {
-      if (item.periodKey == monthKey) {
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
+      if (item.periodKey == activeKey) {
         continue;
       }
       sum += category == null
@@ -747,10 +824,10 @@ class AnalyticsProvider extends ChangeNotifier {
         (int sum, SpendingAnomaly a) => sum + a.actual,
       );
     }
-    final String monthKey = selectedAnomalyMonthKey;
+    final String activeKey = selectedAnomalyPeriodKey;
     final String? category = _selectedAnomalyCategory;
-    for (final PeriodGroupedSummary item in _anomalyMonthSeries) {
-      if (item.periodKey == monthKey) {
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
+      if (item.periodKey == activeKey) {
         return category == null
             ? item.summary.totalExpenses
             : (item.expensesByCategory[category] ?? 0);
@@ -826,44 +903,12 @@ class AnalyticsProvider extends ChangeNotifier {
       final List<SpendingAnomaly> nextAnomalies = await repository.getAnomalies(
         dismissedIds: _dismissedAnomalyIds,
       );
-      final List<PeriodGroupedSummary> fullYearHistory = await repository
-          .getMonthlySeries(18, referenceDate: _windowAnchorUtc);
-      final List<String> nonEmptyMonths =
-          fullYearHistory
-              .where(
-                (PeriodGroupedSummary item) =>
-                    item.summary.totalIncome > 0 ||
-                    item.summary.totalExpenses > 0 ||
-                    item.summary.totalGoalSavings > 0,
-              )
-              .map((PeriodGroupedSummary item) => item.periodKey)
-              .toList()
-            ..sort((String a, String b) => b.compareTo(a));
-
-      String nextAnomalyMonth;
-      if (_selectedAnomalyMonthKey != null &&
-          (nonEmptyMonths.isEmpty ||
-              nonEmptyMonths.contains(_selectedAnomalyMonthKey))) {
-        nextAnomalyMonth = _selectedAnomalyMonthKey!;
-      } else if (_selectedPeriod == PeriodType.month &&
-          nextAnomalies.any((SpendingAnomaly a) => a.monthKey == activeKey)) {
-        nextAnomalyMonth = activeKey;
-      } else if (nextAnomalies.isNotEmpty) {
-        nextAnomalyMonth = nextAnomalies.last.monthKey;
-      } else if (nonEmptyMonths.isNotEmpty) {
-        nextAnomalyMonth = nonEmptyMonths.first;
-      } else {
-        nextAnomalyMonth = PeriodHelper.keyForUtc(
-          _windowAnchorUtc,
-          PeriodType.month,
-        );
-      }
-
-      final DateTime anomalyRefUtc = PeriodHelper.parseMonthKey(
-        nextAnomalyMonth,
-      ).startUtc;
       final List<PeriodGroupedSummary> nextAnomalySeries = await repository
-          .getMonthlySeries(seriesLength, referenceDate: anomalyRefUtc);
+          .getPeriodSeries(
+            _anomalyPeriod,
+            seriesLength,
+            referenceDate: _windowAnchorUtc,
+          );
 
       _periodSeries = series;
       _selectedPeriodKey = activeKey;
@@ -872,9 +917,12 @@ class AnalyticsProvider extends ChangeNotifier {
       _incomeByMethod = nextMethods;
       _goalProgress = nextGoals;
       _allAnomalies = nextAnomalies;
-      _availableAnomalyMonths = nonEmptyMonths;
-      _selectedAnomalyMonthKey = nextAnomalyMonth;
-      _anomalyMonthSeries = nextAnomalySeries;
+      _anomalyPeriodSeries = nextAnomalySeries;
+      _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
+        _anomalyPeriod,
+        nextAnomalySeries,
+        preferredKey: _selectedAnomalyPeriodKey,
+      );
 
       if (_selectedIncomeMethod != null &&
           !incomeWindowByMethod.any(
@@ -918,6 +966,8 @@ class AnalyticsProvider extends ChangeNotifier {
     _selectedPeriod = period;
     _selectedPeriodKey = null;
     _hasExplicitBucketSelection = false;
+    _anomalyPeriod = period;
+    _selectedAnomalyPeriodKey = null;
     if (_clock != null) {
       _windowAnchorUtc = _clock().toUtc();
     }
@@ -972,20 +1022,55 @@ class AnalyticsProvider extends ChangeNotifier {
     _notifyIfActive();
   }
 
-  /// Selects a specific month (`'YYYY-MM'`) on Anomaly Analysis and reloads
-  /// its 6-month baseline series.
-  Future<void> selectAnomalyMonth(String monthKey) async {
-    if (_selectedAnomalyMonthKey == monthKey) {
+  /// Switches the Anomaly Analysis top-level granularity (`week`, `month`, or
+  /// `year`) and reloads the nearest [seriesLength] periods for the bottom
+  /// dropdown and charts.
+  Future<void> selectAnomalyPeriod(PeriodType period) async {
+    if (_anomalyPeriod == period && _anomalyPeriodSeries.isNotEmpty) {
       return;
     }
-    _selectedAnomalyMonthKey = monthKey;
+    _anomalyPeriod = period;
     _selectedAnomalyCategory = null;
-    final DateTime refUtc = PeriodHelper.parseMonthKey(monthKey).startUtc;
-    _anomalyMonthSeries = await repository.getMonthlySeries(
+    _anomalyPeriodSeries = await repository.getPeriodSeries(
+      _anomalyPeriod,
       seriesLength,
-      referenceDate: refUtc,
+      referenceDate: _windowAnchorUtc,
+    );
+    _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
+      _anomalyPeriod,
+      _anomalyPeriodSeries,
     );
     _notifyIfActive();
+  }
+
+  /// Selects a specific period key from the Anomaly Analysis dropdown
+  /// (`'YYYY-MM'`, `'YYYY-MM-DD'`, or `'YYYY'`).
+  Future<void> selectAnomalyPeriodKey(String periodKey) async {
+    if (_selectedAnomalyPeriodKey == periodKey) {
+      return;
+    }
+    _selectedAnomalyPeriodKey = periodKey;
+    _selectedAnomalyCategory = null;
+    final bool inCurrentWindow = _anomalyPeriodSeries.any(
+      (PeriodGroupedSummary item) => item.periodKey == periodKey,
+    );
+    if (!inCurrentWindow) {
+      final DateTime refUtc = _referenceUtcForKey(periodKey, _anomalyPeriod);
+      _anomalyPeriodSeries = await repository.getPeriodSeries(
+        _anomalyPeriod,
+        seriesLength,
+        referenceDate: refUtc,
+      );
+    }
+    _notifyIfActive();
+  }
+
+  /// Selects a specific month (`'YYYY-MM'`) on Anomaly Analysis.
+  Future<void> selectAnomalyMonth(String monthKey) async {
+    if (_anomalyPeriod != PeriodType.month) {
+      _anomalyPeriod = PeriodType.month;
+    }
+    await selectAnomalyPeriodKey(monthKey);
   }
 
   /// Filters Anomaly Analysis to [categoryName], or `null` for all categories.
@@ -1078,10 +1163,168 @@ class AnalyticsProvider extends ChangeNotifier {
   ];
 
   String _axisLabelForSeriesItem(int index, PeriodGroupedSummary item) {
-    if (_selectedPeriod == PeriodType.week) {
+    return _axisLabelForGranularity(_selectedPeriod, index, item);
+  }
+
+  static String _axisLabelForGranularity(
+    PeriodType granularity,
+    int index,
+    PeriodGroupedSummary item,
+  ) {
+    if (granularity == PeriodType.week) {
       return 'Week ${index + 1}\n(${_weekMonthShort(item.periodKey)})';
     }
     return item.label;
+  }
+
+  List<PeriodRange> _anomalyPeriodRanges() {
+    return PeriodHelper.lastNPeriods(
+      _anomalyPeriod,
+      _windowAnchorUtc,
+      seriesLength,
+    );
+  }
+
+  AnomalyPeriodOption _buildAnomalyPeriodOption(
+    PeriodRange range,
+    int chronologicalIndex,
+  ) {
+    final int count = _flaggedTransactionsForPeriod(
+      range.type,
+      range.key,
+    ).length;
+    switch (range.type) {
+      case PeriodType.month:
+        final int monthIndex = int.parse(range.key.substring(5, 7)) - 1;
+        final String fullMonth = _fullMonthNames[monthIndex];
+        final String year = range.key.substring(0, 4);
+        return AnomalyPeriodOption(
+          key: range.key,
+          dropdownLabel: '$fullMonth $year',
+          pillLabel: 'Month - $fullMonth',
+          shortLabel: range.label,
+          anomalyCount: count,
+        );
+      case PeriodType.week:
+        final String weekMonth = _weekMonthShort(range.key);
+        final String weekTitle = 'Week ${chronologicalIndex + 1} ($weekMonth)';
+        final DateTime endDay = DateTime.utc(
+          range.endColomboExclusive.year,
+          range.endColomboExclusive.month,
+          range.endColomboExclusive.day - 1,
+        );
+        final String endMonth = PeriodHelper.labelForKey(
+          '${endDay.year.toString().padLeft(4, '0')}-'
+          '${endDay.month.toString().padLeft(2, '0')}',
+          PeriodType.month,
+        );
+        return AnomalyPeriodOption(
+          key: range.key,
+          dropdownLabel: weekTitle,
+          pillLabel: 'Week - $weekTitle',
+          shortLabel: weekTitle,
+          anomalyCount: count,
+          dateHint: '${range.label} – ${endDay.day} $endMonth',
+        );
+      case PeriodType.year:
+        return AnomalyPeriodOption(
+          key: range.key,
+          dropdownLabel: range.key,
+          pillLabel: 'Year - ${range.key}',
+          shortLabel: range.key,
+          anomalyCount: count,
+        );
+    }
+  }
+
+  String _resolveDefaultAnomalyPeriodKey(
+    PeriodType type,
+    List<PeriodGroupedSummary> series, {
+    String? preferredKey,
+  }) {
+    if (preferredKey != null &&
+        series.any(
+          (PeriodGroupedSummary item) => item.periodKey == preferredKey,
+        )) {
+      return preferredKey;
+    }
+    if (series.isNotEmpty) {
+      return series.last.periodKey;
+    }
+    return PeriodHelper.keyForUtc(_windowAnchorUtc, type);
+  }
+
+  List<({SpendingAnomaly anomaly, ExpenseEntry transaction})>
+  _flaggedTransactionsForPeriod(
+    PeriodType type,
+    String periodKey, {
+    String? category,
+  }) {
+    final PeriodRange? weekRange = type == PeriodType.week
+        ? _rangeForKey(periodKey, PeriodType.week)
+        : null;
+    final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})> rows = [];
+    for (final SpendingAnomaly anomaly in _anomaliesForPeriod(
+      type,
+      periodKey,
+      category: category,
+    )) {
+      for (final ExpenseEntry tx in anomaly.flaggedTransactions) {
+        if (weekRange != null &&
+            (tx.spentAt.isBefore(weekRange.startUtc) ||
+                !tx.spentAt.isBefore(weekRange.endUtcExclusive))) {
+          continue;
+        }
+        rows.add((anomaly: anomaly, transaction: tx));
+      }
+    }
+    rows.sort((a, b) => b.transaction.amount.compareTo(a.transaction.amount));
+    return List.unmodifiable(rows);
+  }
+
+  List<SpendingAnomaly> _anomaliesForPeriod(
+    PeriodType type,
+    String periodKey, {
+    String? category,
+  }) {
+    final PeriodRange? weekRange = type == PeriodType.week
+        ? _rangeForKey(periodKey, PeriodType.week)
+        : null;
+    return _allAnomalies
+        .where((SpendingAnomaly anomaly) {
+          if (category != null && anomaly.categoryName != category) {
+            return false;
+          }
+          switch (type) {
+            case PeriodType.month:
+              return anomaly.monthKey == periodKey;
+            case PeriodType.year:
+              return anomaly.monthKey.startsWith('$periodKey-');
+            case PeriodType.week:
+              return anomaly.flaggedTransactions.any(
+                (ExpenseEntry tx) =>
+                    !tx.spentAt.isBefore(weekRange!.startUtc) &&
+                    tx.spentAt.isBefore(weekRange.endUtcExclusive),
+              );
+          }
+        })
+        .toList(growable: false);
+  }
+
+  static PeriodRange _rangeForKey(String key, PeriodType type) {
+    switch (type) {
+      case PeriodType.month:
+        return PeriodHelper.parseMonthKey(key);
+      case PeriodType.year:
+        return PeriodHelper.yearRange(int.parse(key));
+      case PeriodType.week:
+        final List<String> parts = key.split('-');
+        return PeriodHelper.weekRangeFromMonday(
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+          int.parse(parts[2]),
+        );
+    }
   }
 
   /// Resolves the short month name (for example, `'Nov'`) that a Monday-based

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
 
-/// Vibrant full-width navigation banner card used on the Financial Analytics
-/// Dashboard (Expenses Prediction, Anomaly Detection, Export Reports).
+/// Full-width navigation banner card used on the Financial Analytics Dashboard
+/// (Expenses Prediction, Anomaly Detection, Export Reports).
 class AnalyticsActionBannerCard extends StatelessWidget {
   /// Creates an [AnalyticsActionBannerCard].
   const AnalyticsActionBannerCard({
@@ -11,10 +11,14 @@ class AnalyticsActionBannerCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.backgroundColor,
     required this.iconTileColor,
     required this.iconColor,
     required this.onTap,
+    this.backgroundColor,
+    this.borderColor,
+    this.titleColor,
+    this.subtitleColor,
+    this.chevronColor,
   });
 
   /// Primary banner title.
@@ -26,8 +30,21 @@ class AnalyticsActionBannerCard extends StatelessWidget {
   /// Leading icon displayed inside the rounded badge.
   final IconData icon;
 
-  /// Banner fill color.
-  final Color backgroundColor;
+  /// Optional banner fill color; defaults to `colorScheme.surfaceContainerHigh`.
+  final Color? backgroundColor;
+
+  /// Optional banner border color; defaults to `colorScheme.outlineVariant`
+  /// when using the dark card surface.
+  final Color? borderColor;
+
+  /// Optional title color; defaults to `colorScheme.onSurface`.
+  final Color? titleColor;
+
+  /// Optional subtitle color; defaults to `colorScheme.onSurfaceVariant`.
+  final Color? subtitleColor;
+
+  /// Optional trailing chevron color; defaults to `colorScheme.onSurface`.
+  final Color? chevronColor;
 
   /// Rounded leading icon tile background color.
   final Color iconTileColor;
@@ -40,11 +57,30 @@ class AnalyticsActionBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color fill = backgroundColor ?? colorScheme.surfaceContainerHigh;
+    final Color? stroke =
+        borderColor ??
+        (backgroundColor == null ? colorScheme.outlineVariant : null);
+    final Color resolvedTitle =
+        titleColor ??
+        (backgroundColor == null ? colorScheme.onSurface : Colors.white);
+    final Color resolvedSubtitle =
+        subtitleColor ??
+        (backgroundColor == null
+            ? colorScheme.onSurfaceVariant
+            : Colors.white.withValues(alpha: 0.78));
+    final Color resolvedChevron =
+        chevronColor ??
+        (backgroundColor == null ? colorScheme.onSurface : Colors.white);
 
     return Material(
-      color: backgroundColor,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      color: fill,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        side: stroke != null ? BorderSide(color: stroke) : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -74,7 +110,7 @@ class AnalyticsActionBannerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleSmall?.copyWith(
-                        color: Colors.white,
+                        color: resolvedTitle,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -84,7 +120,7 @@ class AnalyticsActionBannerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.78),
+                        color: resolvedSubtitle,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -92,9 +128,9 @@ class AnalyticsActionBannerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: Colors.white,
+                color: resolvedChevron,
                 size: 24,
               ),
             ],

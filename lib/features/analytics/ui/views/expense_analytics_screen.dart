@@ -323,11 +323,10 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                         secondaryAmountText: budgetLabel,
                         points: selectedBarPoints,
                         hasData: hasSelectedBars,
-                        barColor: AnalyticsColors.expenseBarAmber,
+                        barColor: AnalyticsColors.expenseAccent,
                         highlightedBarColor: AnalyticsColors.expenseAccent,
                         valueLabelColor: Colors.white,
-                        highlightedValueLabelColor:
-                            AnalyticsColors.expenseAccent,
+                        highlightedValueLabelColor: Colors.white,
                         highlightedAxisLabelColor: Theme.of(context)
                             .colorScheme
                             .onSurfaceVariant,
@@ -345,7 +344,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                     ),
                     sliver: SliverToBoxAdapter(
                       child: AnalyticsDistributionListCard(
-                        title: 'Categories Distribution',
+                        title: 'All Expenses Streams',
                         rows: distributionRows,
                         emptyMessage:
                             'No expense categories found in this period.',

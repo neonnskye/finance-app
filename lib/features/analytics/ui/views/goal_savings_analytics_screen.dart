@@ -315,19 +315,22 @@ class _GoalSavingsAnalyticsScreenState
                               selectedGoalCurrentMinor,
                               currency,
                             ),
-                        primaryAmountColor: AnalyticsColors.incomeAccent,
+                        primaryAmountColor: AnalyticsColors.goalAccent,
                         secondaryAmountText: targetSuffix,
+                        secondaryAmountColor: Colors.white,
                         progressRatio: targetMinor > 0
                             ? selectedGoalProgressRatio
                             : null,
-                        progressColor: AnalyticsColors.incomeAccent,
+                        progressColor: AnalyticsColors.goalAccent,
                         points: selectedGoalBarPoints,
                         hasData: hasSelectedGoalBarData,
                         barColor: AnalyticsColors.goalAccent,
-                        highlightedBarColor: AnalyticsColors.incomeAccent,
-                        highlightedValueLabelColor:
-                            AnalyticsColors.incomeAccent,
-                        highlightedAxisLabelColor: AnalyticsColors.incomeAccent,
+                        highlightedBarColor: AnalyticsColors.goalAccent,
+                        valueLabelColor: Colors.white,
+                        highlightedValueLabelColor: Colors.white,
+                        highlightedAxisLabelColor: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
                         emptyMessage: 'No contributions recorded for this savings target.',
                       ),
                     ),

@@ -22,6 +22,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
     required this.highlightedBarColor,
     required this.emptyMessage,
     this.secondaryAmountText,
+    this.secondaryAmountColor,
     this.progressRatio,
     this.progressColor,
     this.valueLabelColor,
@@ -38,9 +39,13 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   /// Text color of [primaryAmountText].
   final Color primaryAmountColor;
 
-  /// Optional secondary muted text rendered inline next to [primaryAmountText]
+  /// Optional secondary text rendered inline next to [primaryAmountText]
   /// (for example, `'Budget: LKR 70K'` or `'/ 1,500,000'`).
   final String? secondaryAmountText;
+
+  /// Optional text color for [secondaryAmountText]; defaults to
+  /// `colorScheme.onSurfaceVariant`.
+  final Color? secondaryAmountColor;
 
   /// Optional progress value (`0.0..1.0`) rendered as a rounded bar above the
   /// vertical bars (used on Goal Savings Analytics).
@@ -124,8 +129,9 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                   Text(
                     secondary,
                     style: textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                      color:
+                          secondaryAmountColor ?? colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
               ],

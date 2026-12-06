@@ -404,8 +404,6 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                             title: 'Expenses prediction',
                             subtitle: 'Analysis',
                             icon: Icons.query_stats_rounded,
-                            backgroundColor:
-                                AnalyticsColors.predictionBannerFill,
                             iconTileColor: Colors.white,
                             iconColor: AnalyticsColors.expenseKpiFill,
                             onTap:
@@ -419,7 +417,6 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                             title: 'Anomaly Detection',
                             subtitle: 'Unusual spending alerts',
                             icon: Icons.warning_amber_rounded,
-                            backgroundColor: AnalyticsColors.anomalyBannerFill,
                             iconTileColor: Colors.white,
                             iconColor: AnalyticsColors.anomalyBannerFill,
                             onTap:
@@ -431,7 +428,6 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                             title: 'Export Reports',
                             subtitle: 'PDF, XLSX, CSV',
                             icon: Icons.upload_rounded,
-                            backgroundColor: AnalyticsColors.exportBannerFill,
                             iconTileColor: AnalyticsColors.exportIconFill,
                             iconColor: Colors.white,
                             onTap:

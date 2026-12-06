@@ -9,7 +9,6 @@ import 'package:finance_app/features/analytics/data/models/income_entry.dart';
 import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
 import 'package:finance_app/features/analytics/data/sources/analytics_data_source.dart';
 import 'package:finance_app/features/analytics/domain/period.dart';
-import 'package:finance_app/features/analytics/ui/formatters/analytics_money_formatter.dart';
 import 'package:finance_app/features/analytics/ui/providers/analytics_provider.dart';
 import 'package:finance_app/features/analytics/ui/views/analytics_dashboard_screen.dart';
 import 'package:finance_app/features/analytics/ui/views/anomaly_analysis_screen.dart';
@@ -133,12 +132,12 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      final int expectedOctCount = provider.activeAnomaliesForSelection.length;
-      final String expectedSpikeLabel =
-          '${AnalyticsMoneyFormatter.formatWithCode(provider.anomalySpikeAmount, 'LKR')} Spike';
+      final int expectedOctCount =
+          provider.flaggedTransactionsForSelection.length;
       expect(expectedOctCount, greaterThanOrEqualTo(2));
       expect(find.text('$expectedOctCount Anomalies'), findsOneWidget);
-      expect(find.text(expectedSpikeLabel), findsOneWidget);
+      expect(provider.anomalyCountForPeriodKey('2026-10'), expectedOctCount);
+      expect(find.text('6-Mo Normal'), findsNothing);
       expect(find.text('Pizza Hut'), findsOneWidget);
       expect(find.text('LKR 17,000'), findsOneWidget);
       expect(find.text('CEB Electricity Bill'), findsOneWidget);
@@ -184,6 +183,163 @@ void main() {
       expect(find.text('Month - April'), findsOneWidget);
       expect(find.text('Keells'), findsOneWidget);
       expect(find.text('LKR 30,000'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'top granularity selector switches bottom dropdown between nearest 6 months, weeks, and years',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final AnalyticsRepository repository = AnalyticsRepository(
+        dataSource: createDiskMockDataSource(),
+      );
+      final AnalyticsProvider provider = AnalyticsProvider(
+        repository: repository,
+        initialPeriod: PeriodType.month,
+        initialReferenceUtc: DateTime.utc(2026, 12, 5, 19, 0), // Dec 6 Colombo
+      );
+      addTearDown(provider.dispose);
+      await provider.load();
+
+      await tester.pumpWidget(
+        _wrapApp(AnomalyAnalysisScreen(provider: provider)),
+      );
+      await tester.pumpAndSettle();
+
+      // Monthly mode: defaults to the present month (December 2026) and
+      // dropdown shows nearest 6 months (Dec 2026..Jul 2026)
+      expect(find.text('Monthly : 2026'), findsOneWidget);
+      expect(find.text('Month - December'), findsOneWidget);
+      expect(provider.availableAnomalyPeriodOptions.length, 6);
+      expect(
+        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
+        'December 2026',
+      );
+      expect(
+        provider.availableAnomalyPeriodOptions.last.dropdownLabel,
+        'July 2026',
+      );
+
+      // Open bottom dropdown in Monthly mode and pick October 2026
+      await tester.scrollUntilVisible(
+        find.text('Month - December'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Month - December'));
+      await tester.pumpAndSettle();
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.text('October 2026'), findsOneWidget);
+      expect(find.text('July 2026'), findsOneWidget);
+
+      await tester.tap(find.text('October 2026'));
+      await tester.pumpAndSettle();
+      expect(find.text('Month - October'), findsOneWidget);
+      final int octTxCount = provider.flaggedTransactionsForSelection.length;
+      expect(provider.anomalyCountForPeriodKey('2026-10'), octTxCount);
+      await tester.scrollUntilVisible(
+        find.text('Pizza Hut'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('$octTxCount Anomalies'), findsOneWidget);
+      expect(find.text('Pizza Hut'), findsOneWidget);
+      expect(find.text('CEB Electricity Bill'), findsOneWidget);
+
+      // Scroll back to top and switch granularity to Weekly
+      await tester.scrollUntilVisible(
+        find.text('Monthly : 2026'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Monthly : 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Weekly'));
+      await tester.pumpAndSettle();
+
+      // Weekly mode: defaults to the present week (Week 6 (Dec))
+      expect(find.text('Weekly : 2026'), findsOneWidget);
+      expect(find.text('Week - Week 6 (Dec)'), findsOneWidget);
+      expect(provider.availableAnomalyPeriodOptions.length, 6);
+      expect(
+        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
+        'Week 6 (Dec)',
+      );
+      expect(
+        provider.availableAnomalyPeriodOptions.last.dropdownLabel,
+        'Week 1 (Oct)',
+      );
+
+      // Open bottom dropdown in Weekly mode and pick Week 5 (Nov)
+      await tester.scrollUntilVisible(
+        find.text('Week - Week 6 (Dec)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Week - Week 6 (Dec)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week 6 (Dec)'), findsOneWidget);
+      expect(find.text('Week 5 (Nov)'), findsOneWidget);
+      expect(find.text('Week 1 (Oct)'), findsOneWidget);
+
+      await tester.tap(find.text('Week 5 (Nov)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week - Week 5 (Nov)'), findsOneWidget);
+
+      // Scroll back to top and switch granularity to Yearly
+      await tester.scrollUntilVisible(
+        find.text('Weekly : 2026'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Weekly : 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yearly'));
+      await tester.pumpAndSettle();
+
+      // Yearly mode: defaults to present year (2026) and heading count matches
+      // exact flagged transaction count
+      expect(find.text('Yearly : 2026'), findsOneWidget);
+      expect(provider.availableAnomalyPeriodOptions.length, 6);
+      expect(
+        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
+        '2026',
+      );
+      expect(provider.availableAnomalyPeriodOptions.last.dropdownLabel, '2021');
+      expect(find.text('Year - 2026'), findsOneWidget);
+      final int year2026TxCount =
+          provider.flaggedTransactionsForSelection.length;
+      expect(provider.anomalyCountForPeriodKey('2026'), year2026TxCount);
+      await tester.scrollUntilVisible(
+        find.text('$year2026TxCount Anomalies'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('$year2026TxCount Anomalies'), findsOneWidget);
+
+      // 2026 aggregates planted anomalies (including Keells & Auto Lanka Service)
+      await tester.scrollUntilVisible(
+        find.text('Keells'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Keells'), findsOneWidget);
+      expect(find.text('Auto Lanka Service'), findsOneWidget);
+
+      // Open bottom dropdown in Yearly mode and pick 2025
+      await tester.scrollUntilVisible(
+        find.text('Year - 2026'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Year - 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2025').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Year - 2025'), findsOneWidget);
+      expect(find.text('No Anomalies'), findsOneWidget);
     },
   );
 }

@@ -311,8 +311,8 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                         hasData: hasSelectedBars,
                         barColor: AnalyticsColors.incomeAccent,
                         highlightedBarColor: AnalyticsColors.incomeAccent,
-                        highlightedValueLabelColor:
-                            AnalyticsColors.incomeAccent,
+                        valueLabelColor: Colors.white,
+                        highlightedValueLabelColor: Colors.white,
                         highlightedAxisLabelColor: AnalyticsColors.incomeAccent,
                         emptyMessage:
                             'No income breakdown available for this selection.',
