@@ -2,7 +2,6 @@ import '../../domain/anomaly_detector.dart';
 import '../../domain/goal_savings_calculator.dart';
 import '../../domain/grouping_calculator.dart';
 import '../../domain/period.dart';
-import '../../domain/prediction_calculator.dart';
 import '../../domain/summary_calculator.dart';
 import '../../domain/trend_calculator.dart';
 import '../models/category_model.dart';
@@ -38,7 +37,6 @@ class AnalyticsRepository {
     this.groupingCalculator = const GroupingCalculator(),
     this.trendCalculator = const TrendCalculator(),
     this.goalSavingsCalculator = const GoalSavingsCalculator(),
-    this.predictionCalculator = const PredictionCalculator(),
     this.anomalyDetector = const AnomalyDetector(),
   });
 
@@ -47,7 +45,6 @@ class AnalyticsRepository {
   final GroupingCalculator groupingCalculator;
   final TrendCalculator trendCalculator;
   final GoalSavingsCalculator goalSavingsCalculator;
-  final PredictionCalculator predictionCalculator;
   final AnomalyDetector anomalyDetector;
 
   /// Exposes the underlying [AnalyticsDataSource].
@@ -224,37 +221,6 @@ class AnalyticsRepository {
       goals: goals,
       expenses: expenses,
       categories: categories,
-    );
-  }
-
-  /// Predicts expenses for the Colombo month of [referenceDate] using the
-  /// previous [lookbackMonths] full months.
-  Future<PredictionReport> getPrediction(
-    DateTime referenceDate, {
-    int lookbackMonths = 6,
-  }) async {
-    final List<PeriodRange> lookback = PeriodHelper.lastNMonths(
-      referenceDate,
-      lookbackMonths,
-      includeReferenceMonth: false,
-    );
-    final DateTime fromUtc = lookback.first.startUtc;
-    final DateTime toUtc = PeriodHelper.rangeFor(
-      PeriodType.month,
-      referenceDate,
-    ).startUtc;
-
-    final List<ExpenseEntry> expenses = await _dataSource.getExpenses(
-      fromUtc,
-      toUtc,
-    );
-    final List<CategoryModel> categories = await _dataSource.getCategories();
-
-    return predictionCalculator.predict(
-      expenses: expenses,
-      categories: categories,
-      referenceUtc: referenceDate,
-      lookbackMonths: lookbackMonths,
     );
   }
 
