@@ -662,4 +662,158 @@ void main() {
     expect(pending, hasLength(1));
     expect(pending.single.exactFingerprint, 'fp_rep_same');
   });
+
+  group('Phase 2D HNB and People\'s Bank sync safety', () {
+    test(
+      'holds ambiguous HNB Internet alert for review even in Auto-Sync mode',
+      () async {
+        await accountRepository.addAccount(
+          const Account(
+            id: 'acc_hnb',
+            name: 'Hatton National Bank',
+            subtitle: 'Savings ****9498',
+            color: Color(0xFF0057B8),
+            balanceMinor: 2000000,
+            currency: Currency.lkr,
+          ),
+        );
+        await mappingRepository.upsertMapping(
+          SmsAccountMapping(
+            id: 'map_hnb_9498',
+            bankFormat: SmsBankFormat.hattonNationalBank.name,
+            accountReferenceNormalized: '1980***9498',
+            accountId: 'acc_hnb',
+            allowAutoSync: true,
+            createdAt: baseTime,
+          ),
+        );
+        await settingsRepository.saveSettings(
+          SmsSyncSettings(
+            isEnabled: true,
+            syncMode: SmsSyncMode.autoSync,
+            bocEnabled: true,
+            showPostRecordAlerts: true,
+            rawSmsRetentionDays: 30,
+            updatedAt: baseTime,
+          ),
+        );
+        notificationSource.setAppNotificationsEnabled(true);
+
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'hnb_internet_1',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000010',
+            body:
+                'HNB SMS ALERT:INTERNET, Account:1980***9498,'
+                'Location:GOOGLE *Google One, US,Amount(Approx.):1600.00 LKR,'
+                'Av.Bal:16774.57 LKR,Date:02.12.26,Time:16:10, Hot Line:0112462462',
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_hnb_internet_1',
+          ),
+        );
+
+        final SmsSyncCycleResult result = await processor.processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_hnb_internet',
+        );
+        expect(result.autoRecorded, 0);
+        expect(result.pendingSaved, 1);
+        expect(await transactionRepository.getTransactions(), isEmpty);
+
+        final List<PendingSmsTransaction> pending = await pendingRepository
+            .getPendingTransactions(status: PendingSmsStatus.pending);
+        expect(pending, hasLength(1));
+        expect(
+          pending.single.bankFormat,
+          SmsBankFormat.hattonNationalBank.name,
+        );
+        expect(pending.single.transactionType, 'unknown');
+        expect(pending.single.matchedAccountId, 'acc_hnb');
+        expect(pending.single.confidence, lessThan(0.75));
+        expect(pending.single.validationErrors, isNotEmpty);
+        expect(pending.single.validationWarnings, isNotEmpty);
+        expect(notificationSource.shownConfirmationNotifications, hasLength(1));
+        expect(notificationSource.shownConfirmationCanAcceptFlags, [false]);
+      },
+    );
+
+    test(
+      "skips People's Bank OTP and leaves LankaPay destination A/C unmatched",
+      () async {
+        await accountRepository.addAccount(
+          const Account(
+            id: 'acc_pb_095',
+            name: "People's Bank",
+            subtitle: 'Savings ****0095',
+            color: Color(0xFF991B1B),
+            balanceMinor: 5000000,
+            currency: Currency.lkr,
+          ),
+        );
+        await settingsRepository.saveSettings(
+          SmsSyncSettings(
+            isEnabled: true,
+            syncMode: SmsSyncMode.autoSync,
+            bocEnabled: true,
+            showPostRecordAlerts: true,
+            rawSmsRetentionDays: 30,
+            updatedAt: baseTime,
+          ),
+        );
+
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'pb_otp_1',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000011',
+            body:
+                "Please don't share this with anyone. මෙය කිසිවෙකු වෙත ලබා නොදෙන්න. "
+                "இதை யாருடனும் பகிர வேண்டாம். use 998877 as OTP. [for People's Wave] "
+                'Didn’t request? Call 1961.',
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_pb_otp_1',
+          ),
+        );
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'pb_lankapay_1',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000012',
+            body:
+                'LANKAPAY - ONLINE Transfer of LKR 7000.00 to A/C 8**095 on '
+                '2026-09-22 09:07 Ref 2609221687633134 is successful. '
+                'CallCentre 1961.',
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_pb_lankapay_1',
+          ),
+        );
+
+        final SmsSyncCycleResult result = await processor.processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_pb_phase2d',
+        );
+        expect(result.incomingClaimed, 2);
+        expect(result.incomingSkipped, 1);
+        expect(result.pendingSaved, 1);
+        expect(result.autoRecorded, 0);
+        expect(await transactionRepository.getTransactions(), isEmpty);
+
+        final List<PendingSmsTransaction> pending = await pendingRepository
+            .getPendingTransactions(status: PendingSmsStatus.pending);
+        expect(pending, hasLength(1));
+        expect(pending.single.bankFormat, SmsBankFormat.peoplesBank.name);
+        expect(pending.single.transactionType, 'debit');
+        expect(pending.single.amountMinor, 700000);
+        expect(pending.single.accountReference, isNull);
+        expect(pending.single.matchedAccountId, isNull);
+        expect(
+          (await pendingRepository.getPendingTransactions()).any(
+            (PendingSmsTransaction p) => (p.rawSms ?? '').contains('998877'),
+          ),
+          isFalse,
+        );
+      },
+    );
+  });
 }

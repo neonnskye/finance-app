@@ -148,7 +148,7 @@ class SmsTransactionParser {
     caseSensitive: false,
   );
   static final RegExp _nonCompletedAttemptOrLoginPattern = RegExp(
-    r'\b(?:attempted|use\s+code|to\s+approve|do\s+not\s+share\s+(?:this\s+number|otp|pin|code)|logged\s+in|log\s*in\s+alert|sign[\s-]?in|card\s+blocked|has\s+been\s+blocked)\b',
+    r"\b(?:attempted|use\s+code|to\s+approve|don'?t\s+share\s+this|do\s+not\s+share\s+(?:this\s+number|otp|pin|code)|logged\s+in|log\s*in\s+alert|sign[\s-]?in|card\s+blocked|has\s+been\s+blocked)\b",
     caseSensitive: false,
   );
 
@@ -175,6 +175,21 @@ class SmsTransactionParser {
   );
   static final RegExp _combCardNetworkSplitPattern = RegExp(
     r'^(.*?)\s+(?:Visa(?:\s+Master(?:card)?)?|Master\s*Card|Mastercard)(?:\s+(.*))?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _hnbStructuredAlertPattern = RegExp(
+    r'^(?:HNB\s+SMS\s+ALERT\s*:\s*(INTERNET|PURCHASE)|TRANSACTION\s+REVERSAL)\s*,\s*(Debit\s+account|Credit\s+account|Account)\s*:\s*([^,\s]+)\s*,\s*Location\s*:\s*(.+?)\s*,\s*Amount(?:\(Approx\.\))?\s*:\s*([^\s,]+)\s+(LKR|USD|Rs\.?)\s*,\s*Av\.?Bal\s*:\s*([^\s,]+)\s+(LKR|USD|Rs\.?)\s*,\s*Date\s*:\s*(\d{2})\.(\d{2})\.(\d{2})\s*,\s*Time\s*:\s*(\d{2}):(\d{2})(?:\s*,\s*Hot\s*Line\s*:\s*[0-9\s+-]+)?\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _peoplesBankCdmAtmPattern = RegExp(
+    r'^Dear\s+Sir/Madam,\s+Your\s+A/C\s+([0-9A-Za-z*.-]+)\s+has\s+been\s+(Credited|debited)\s+by\s+(Rs\.?|LKR|USD)\s*([^\s]+)\s+\((CDM|ATM)\s+@(\d{2}):(\d{2})\s+(\d{2})/(\d{2})/(\d{4})\s+at\s+([^)]+)\)\s*\.\s*\[Av_Bal:\s*(?:(Rs\.?|LKR|USD)\s*)?([^\s\]]+)\s+as\s+of\s+SMS\]\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _peoplesBankLankaPayPattern = RegExp(
+    r'^LANKAPAY\s*-\s*ONLINE\s+Transfer\s+of\s+(LKR|USD|Rs\.?)\s*([^\s]+)\s+to\s+(?:A/C|Acct|Account)\s+([^\s]+)\s+on\s+(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})\s+Ref\s+([A-Za-z0-9-]+)\s+is\s+successful\.\s+Call\s*Centre\s+1961\.?\s*$',
     caseSensitive: false,
   );
 
@@ -341,7 +356,17 @@ class SmsTransactionParser {
           isLiveNotification: isLiveNotification,
         );
       case SmsBankFormat.hattonNationalBank:
+        return _parseHattonNationalBank(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+        );
       case SmsBankFormat.peoplesBank:
+        return _parsePeoplesBank(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+        );
       case SmsBankFormat.sampathBank:
       case SmsBankFormat.panAsiaBank:
       case SmsBankFormat.seylanBank:
@@ -729,6 +754,367 @@ class SmsTransactionParser {
           'Message does not match a supported Commercial Bank transaction '
           'template.',
     );
+  }
+
+  SmsParseResult _parseHattonNationalBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Hatton National Bank notification is an OTP, notice, failed '
+            'alert, or promotion.',
+      );
+    }
+
+    final RegExpMatch? match = _hnbStructuredAlertPattern.firstMatch(rawSms);
+    if (match == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Message does not match a supported Hatton National Bank '
+            'transaction template.',
+      );
+    }
+
+    final String? alertKind = match.group(1)?.toUpperCase();
+    final String accountLabel = match.group(2)!.toLowerCase();
+    final SmsTransactionType transactionType;
+    if (alertKind == null) {
+      // TRANSACTION REVERSAL header requires explicit Credit account wording.
+      if (!accountLabel.startsWith('credit')) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage:
+              'Hatton National Bank reversal direction is inconsistent.',
+        );
+      }
+      transactionType = SmsTransactionType.credit;
+    } else if (alertKind == 'PURCHASE') {
+      if (!accountLabel.startsWith('debit')) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage:
+              'Hatton National Bank purchase alert lacks explicit debit '
+              'direction.',
+        );
+      }
+      transactionType = SmsTransactionType.debit;
+    } else {
+      // HNB INTERNET alerts omit debit/credit unless explicitly labelled.
+      if (accountLabel.startsWith('debit')) {
+        transactionType = SmsTransactionType.debit;
+      } else if (accountLabel.startsWith('credit')) {
+        transactionType = SmsTransactionType.credit;
+      } else {
+        transactionType = SmsTransactionType.unknown;
+      }
+    }
+
+    final String? accountReference = match.group(3)?.trim();
+    final String cleanedLocation = _normalizeHnbLocation(match.group(4)!);
+    if (cleanedLocation.isEmpty) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingDescription,
+        errorMessage:
+            'Missing merchant or location in Hatton National Bank alert.',
+      );
+    }
+
+    final ({double amount, int amountMinor, String currency})? money =
+        _parseMoneyTokens(
+          rawCurrency: match.group(6),
+          rawAmount: match.group(5),
+        );
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid Hatton National Bank amount.',
+      );
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _parseNonNegativeBalance(
+          match.group(8),
+          match.group(7),
+          fallbackCurrency: money.currency,
+        );
+
+    final int? day = int.tryParse(match.group(9)!);
+    final int? month = int.tryParse(match.group(10)!);
+    final int? yearShort = int.tryParse(match.group(11)!);
+    final int? hour = int.tryParse(match.group(12)!);
+    final int? minute = int.tryParse(match.group(13)!);
+    final DateTime? occurredAt =
+        (day != null &&
+            month != null &&
+            yearShort != null &&
+            hour != null &&
+            minute != null)
+        ? _buildValidDateTime(
+            year: 2000 + yearShort,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: minute,
+            second: 0,
+          )
+        : null;
+    if (occurredAt == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Invalid date or time in Hatton National Bank alert.',
+      );
+    }
+
+    final String description = switch (alertKind) {
+      null => 'Reversal · $cleanedLocation',
+      'INTERNET' => 'Internet · $cleanedLocation',
+      _ => cleanedLocation,
+    };
+
+    // Ambiguous HNB Internet alerts keep low confidence (< 0.75) so review is
+    // required and Auto-Sync / quick Accept never confirm an unverified guess.
+    final double confidence = transactionType == SmsTransactionType.unknown
+        ? 0.45
+        : _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: transactionType,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          );
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference:
+            (accountReference != null && accountReference.isNotEmpty)
+            ? accountReference
+            : null,
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: confidence,
+      ),
+    );
+  }
+
+  SmsParseResult _parsePeoplesBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            "People's Bank notification is an OTP, notice, failed alert, or "
+            'promotion.',
+      );
+    }
+
+    final RegExpMatch? cdmAtmMatch = _peoplesBankCdmAtmPattern.firstMatch(
+      rawSms,
+    );
+    if (cdmAtmMatch != null) {
+      final String accountReference = cdmAtmMatch.group(1)!.trim();
+      final String directionWord = cdmAtmMatch.group(2)!.toLowerCase();
+      final SmsTransactionType transactionType = directionWord == 'credited'
+          ? SmsTransactionType.credit
+          : SmsTransactionType.debit;
+
+      final ({double amount, int amountMinor, String currency})? money =
+          _parseMoneyTokens(
+            rawCurrency: cdmAtmMatch.group(3),
+            rawAmount: cdmAtmMatch.group(4),
+          );
+      if (money == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingAmount,
+          errorMessage: "Could not extract a valid People's Bank amount.",
+        );
+      }
+
+      final String channel = cdmAtmMatch.group(5)!.toUpperCase();
+      final int? hour = int.tryParse(cdmAtmMatch.group(6)!);
+      final int? minute = int.tryParse(cdmAtmMatch.group(7)!);
+      final int? day = int.tryParse(cdmAtmMatch.group(8)!);
+      final int? month = int.tryParse(cdmAtmMatch.group(9)!);
+      final int? year = int.tryParse(cdmAtmMatch.group(10)!);
+      final DateTime? occurredAt =
+          (day != null &&
+              month != null &&
+              year != null &&
+              hour != null &&
+              minute != null)
+          ? _buildValidDateTime(
+              year: year,
+              month: month,
+              day: day,
+              hour: hour,
+              minute: minute,
+              second: 0,
+            )
+          : null;
+      if (occurredAt == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage: "Invalid date or time in People's Bank alert.",
+        );
+      }
+
+      final String location = _cleanDescription(cdmAtmMatch.group(11)!);
+      final String description = location.isNotEmpty
+          ? '$channel · $location'
+          : channel;
+      final ({double major, int minor})? availableBalance =
+          _parseNonNegativeBalance(
+            cdmAtmMatch.group(12),
+            cdmAtmMatch.group(13),
+            fallbackCurrency: money.currency,
+          );
+
+      return SmsParseResult.success(
+        detection: detection,
+        transaction: ParsedSmsTransaction(
+          id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+          transactionType: transactionType,
+          amount: money.amount,
+          amountMinor: money.amountMinor,
+          currency: money.currency,
+          bankName: detection.bankName,
+          bankFormat: detection.format,
+          accountReference: accountReference,
+          availableBalance: availableBalance?.major,
+          availableBalanceMinor: availableBalance?.minor,
+          description: description,
+          occurredAt: occurredAt,
+          rawSms: rawSms,
+          confidence: _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: transactionType,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          ),
+        ),
+      );
+    }
+
+    final RegExpMatch? lankaPayMatch = _peoplesBankLankaPayPattern.firstMatch(
+      rawSms,
+    );
+    if (lankaPayMatch != null) {
+      final ({double amount, int amountMinor, String currency})? money =
+          _parseMoneyTokens(
+            rawCurrency: lankaPayMatch.group(1),
+            rawAmount: lankaPayMatch.group(2),
+          );
+      if (money == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingAmount,
+          errorMessage:
+              "Could not extract a valid People's Bank LankaPay amount.",
+        );
+      }
+
+      final String destinationAccount = lankaPayMatch.group(3)!.trim();
+      final int? year = int.tryParse(lankaPayMatch.group(4)!);
+      final int? month = int.tryParse(lankaPayMatch.group(5)!);
+      final int? day = int.tryParse(lankaPayMatch.group(6)!);
+      final int? hour = int.tryParse(lankaPayMatch.group(7)!);
+      final int? minute = int.tryParse(lankaPayMatch.group(8)!);
+      final DateTime? occurredAt =
+          (day != null &&
+              month != null &&
+              year != null &&
+              hour != null &&
+              minute != null)
+          ? _buildValidDateTime(
+              year: year,
+              month: month,
+              day: day,
+              hour: hour,
+              minute: minute,
+              second: 0,
+            )
+          : null;
+      if (occurredAt == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage: "Invalid date or time in People's Bank LankaPay alert.",
+        );
+      }
+
+      final String reference = lankaPayMatch.group(9)!.trim();
+      final String description =
+          'LankaPay Online Transfer to A/C $destinationAccount · '
+          'Ref $reference';
+
+      // The account number after "to A/C" is the recipient destination
+      // account, so leave source accountReference null to avoid matching a
+      // configured user account against the payee account digits.
+      return SmsParseResult.success(
+        detection: detection,
+        transaction: ParsedSmsTransaction(
+          id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+          transactionType: SmsTransactionType.debit,
+          amount: money.amount,
+          amountMinor: money.amountMinor,
+          currency: money.currency,
+          bankName: detection.bankName,
+          bankFormat: detection.format,
+          accountReference: null,
+          availableBalance: null,
+          availableBalanceMinor: null,
+          description: description,
+          occurredAt: occurredAt,
+          rawSms: rawSms,
+          confidence: _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: SmsTransactionType.debit,
+            accountReference: null,
+            occurredAt: occurredAt,
+          ),
+        ),
+      );
+    }
+
+    return SmsParseResult.failure(
+      detection: detection,
+      failureReason: SmsParseFailureReason.unsupportedBankFormat,
+      errorMessage:
+          "Message does not match a supported People's Bank transaction "
+          'template.',
+    );
+  }
+
+  static String _normalizeHnbLocation(String rawLocation) {
+    final String collapsed = rawLocation.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return _cleanDescription(collapsed.replaceAll(RegExp(r'\s*,\s*'), ', '));
   }
 
   SmsParseResult _parseLegacyBankMessage({

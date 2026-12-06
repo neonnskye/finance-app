@@ -607,29 +607,28 @@ void main() {
         SmsParseFailureReason.unsupportedBankFormat,
       );
 
-      final SmsParseResult hnbAlert = parser.parseIncomingNotification(
+      final SmsParseResult unfamiliarHnb = parser.parseIncomingNotification(
         IncomingSmsNotification(
-          notificationKey: 'hnb_deferred',
+          notificationKey: 'hnb_unfamiliar',
           packageName: 'com.google.android.apps.messaging',
-          sender: 'HNB',
+          sender: '+94770000000',
           body:
-              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
-              'Location:SUPER MART, LK,Amount(Approx.):4530.00 LKR,'
-              'Av.Bal:7792.66 LKR,Date:16.11.26,Time:20:33, Hot Line:0112462462',
+              'Hatton National Bank: Your statement for Rs. 4,530.00 is ready. '
+              'Hot Line:0112462462',
           receivedAt: receivedAt,
         ),
       );
-      expect(hnbAlert.isFailure, isTrue);
-      expect(hnbAlert.detection.format, SmsBankFormat.hattonNationalBank);
+      expect(unfamiliarHnb.isFailure, isTrue);
+      expect(unfamiliarHnb.detection.format, SmsBankFormat.hattonNationalBank);
       expect(
-        hnbAlert.failureReason,
+        unfamiliarHnb.failureReason,
         SmsParseFailureReason.unsupportedBankFormat,
       );
     });
 
     test(
       'rejects Sampath Vishwa OTP without producing a transaction and defers '
-      "People's Bank, PABC, and Seylan alerts without generic fallback",
+      'PABC and Seylan alerts without generic fallback',
       () {
         const String sampathOtp =
             'Sampath Vishwa OTP [REDACTED] to transfer LKR 500.00';
@@ -661,14 +660,6 @@ void main() {
 
         final List<({String id, SmsBankFormat expectedFormat, String body})>
         deferredCases = [
-          (
-            id: 'pb_deferred',
-            expectedFormat: SmsBankFormat.peoplesBank,
-            body:
-                'Dear Sir/Madam, Your A/C 053-2001****18 has been debited by '
-                'Rs. 530.00 (ATM @13:55 04/09/2026 at KATUBEDDA).'
-                '[Av_Bal: Rs. 91063.63 as of SMS]',
-          ),
           (
             id: 'pabc_deferred',
             expectedFormat: SmsBankFormat.panAsiaBank,
@@ -751,6 +742,259 @@ void main() {
         expect(live.detection.format, SmsBankFormat.commercialBankOfCeylon);
         expect(live.failureReason, SmsParseFailureReason.unsupportedBankFormat);
         expect(live.transaction, isNull);
+      },
+    );
+  });
+
+  group("SmsTransactionParser Phase 2D HNB and People's Bank parsing", () {
+    final DateTime receivedAt = DateTime(2026, 12, 6, 10, 0);
+    const SmsTransactionValidator validator = SmsTransactionValidator();
+
+    test('classifies HNB Internet alerts as low-confidence unknown direction '
+        'requiring review', () {
+      const String googleOneSms =
+          'HNB SMS ALERT:INTERNET, Account:1980***9498,'
+          'Location:GOOGLE *Google One, US,Amount(Approx.):1600.00 LKR,'
+          'Av.Bal:16774.57 LKR,Date:02.12.26,Time:16:10, Hot Line:0112462462';
+
+      final SmsParseResult first = parser.parse(message: googleOneSms);
+      expect(first.isSuccess, isTrue);
+      expect(first.detection.format, SmsBankFormat.hattonNationalBank);
+      final ParsedSmsTransaction tx1 = first.transaction!;
+      expect(tx1.transactionType, SmsTransactionType.unknown);
+      expect(tx1.amountMinor, 160000);
+      expect(tx1.currency, 'LKR');
+      expect(tx1.accountReference, '1980***9498');
+      expect(tx1.availableBalanceMinor, 1677457);
+      expect(tx1.occurredAt, DateTime(2026, 12, 2, 16, 10));
+      expect(tx1.description, 'Internet · GOOGLE *Google One, US');
+      expect(tx1.confidence, lessThan(validator.lowConfidenceThreshold));
+
+      final SmsValidationResult validation1 = validator.validate(tx1);
+      expect(validation1.isValid, isFalse);
+      expect(validation1.hasWarnings, isTrue);
+
+      const String uomSms =
+          'HNB SMS ALERT:INTERNET, Account:1980***9498,'
+          'Location:University of Moratuwa, LK,Amount(Approx.):100.00 LKR,'
+          'Av.Bal:7592.66 LKR,Date:22.11.26,Time:11:28, Hot Line:0112462462';
+      final SmsParseResult liveSecond = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'hnb_uom_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000020',
+          body: uomSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(liveSecond.isSuccess, isTrue);
+      expect(liveSecond.detection.format, SmsBankFormat.hattonNationalBank);
+      final ParsedSmsTransaction tx2 = liveSecond.transaction!;
+      expect(tx2.transactionType, SmsTransactionType.unknown);
+      expect(tx2.amountMinor, 10000);
+      expect(tx2.availableBalanceMinor, 759266);
+      expect(tx2.occurredAt, DateTime(2026, 11, 22, 11, 28));
+      expect(tx2.description, 'Internet · University of Moratuwa, LK');
+      expect(tx2.confidence, lessThan(validator.lowConfidenceThreshold));
+      expect(validator.validate(tx2).isValid, isFalse);
+    });
+
+    test(
+      'parses HNB reversal credit and purchase debit with exact minor units',
+      () {
+        const String reversalSms =
+            'TRANSACTION REVERSAL, Credit account:1980**9498,'
+            'Location:CANVA PAAAAHBED3FYRG4, US,Amount:300.00 LKR,'
+            'Av.Bal:4744.58 LKR,Date:24.02.26,Time:22:33, Hot Line:0112462462';
+        final SmsParseResult reversal = parser.parse(message: reversalSms);
+        expect(reversal.isSuccess, isTrue);
+        expect(reversal.detection.format, SmsBankFormat.hattonNationalBank);
+        final ParsedSmsTransaction revTx = reversal.transaction!;
+        expect(revTx.transactionType, SmsTransactionType.credit);
+        expect(revTx.amountMinor, 30000);
+        expect(revTx.currency, 'LKR');
+        expect(revTx.accountReference, '1980**9498');
+        expect(revTx.availableBalanceMinor, 474458);
+        expect(revTx.occurredAt, DateTime(2026, 2, 24, 22, 33));
+        expect(revTx.description, 'Reversal · CANVA PAAAAHBED3FYRG4, US');
+        expect(validator.validate(revTx).isValid, isTrue);
+
+        const String purchaseSms =
+            'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+            'Location:SUPER MART               , LK,'
+            'Amount(Approx.):4530.00 LKR,Av.Bal:7792.66 LKR,'
+            'Date:16.11.26,Time:20:33, Hot Line:0112462462';
+        final SmsParseResult purchase = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'hnb_purchase_live',
+            packageName: 'com.google.android.apps.messaging',
+            sender: 'TEST',
+            body: purchaseSms,
+            receivedAt: receivedAt,
+          ),
+        );
+        expect(purchase.isSuccess, isTrue);
+        expect(purchase.detection.format, SmsBankFormat.hattonNationalBank);
+        final ParsedSmsTransaction purTx = purchase.transaction!;
+        expect(purTx.transactionType, SmsTransactionType.debit);
+        expect(purTx.amountMinor, 453000);
+        expect(purTx.accountReference, '1980***9498');
+        expect(purTx.availableBalanceMinor, 779266);
+        expect(purTx.occurredAt, DateTime(2026, 11, 16, 20, 33));
+        expect(purTx.description, 'SUPER MART, LK');
+        expect(validator.validate(purTx).isValid, isTrue);
+      },
+    );
+
+    test('leaves generic received-money alert unsupported and rejects invalid HNB dates '
+        'or sender/body conflicts', () {
+      final SmsParseResult receivedMoney = parser.parse(
+        message: 'You received LKR 10,850 from DHARINI T',
+      );
+      expect(receivedMoney.isFailure, isTrue);
+      expect(receivedMoney.detection.format, SmsBankFormat.unknown);
+      expect(
+        receivedMoney.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+
+      const String invalidDateHnb =
+          'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+          'Location:SUPER MART, LK,Amount(Approx.):4530.00 LKR,'
+          'Av.Bal:7792.66 LKR,Date:31.02.26,Time:20:33, Hot Line:0112462462';
+      final SmsParseResult invalidDate = parser.parse(message: invalidDateHnb);
+      expect(invalidDate.isFailure, isTrue);
+      expect(invalidDate.detection.format, SmsBankFormat.hattonNationalBank);
+      expect(
+        invalidDate.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+
+      final SmsParseResult conflict = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'hnb_conflict',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:SUPER MART, LK,Amount(Approx.):4530.00 LKR,'
+              'Av.Bal:7792.66 LKR,Date:16.11.26,Time:20:33, Hot Line:0112462462',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(conflict.isFailure, isTrue);
+      expect(conflict.detection.hasConflict, isTrue);
+      expect(
+        conflict.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+    });
+
+    test("parses People's Bank CDM credit and ATM debit alerts with exact minor units", () {
+      const String cdmSms =
+          'Dear Sir/Madam, Your A/C 053-2001****18 has been Credited by '
+          'Rs. 1000.00 (CDM @09:20 04/09/2026 at Nawalapitiya).'
+          '[Av_Bal: Rs. 91593.63 as of SMS]';
+      final SmsParseResult cdm = parser.parse(message: cdmSms);
+      expect(cdm.isSuccess, isTrue);
+      expect(cdm.detection.format, SmsBankFormat.peoplesBank);
+      final ParsedSmsTransaction cdmTx = cdm.transaction!;
+      expect(cdmTx.transactionType, SmsTransactionType.credit);
+      expect(cdmTx.amountMinor, 100000);
+      expect(cdmTx.currency, 'LKR');
+      expect(cdmTx.accountReference, '053-2001****18');
+      expect(cdmTx.availableBalanceMinor, 9159363);
+      expect(cdmTx.occurredAt, DateTime(2026, 9, 4, 9, 20));
+      expect(cdmTx.description, 'CDM · Nawalapitiya');
+      expect(validator.validate(cdmTx).isValid, isTrue);
+
+      const String atmSms =
+          'Dear Sir/Madam, Your A/C 053-2001****18 has been debited by '
+          'Rs. 530.00 (ATM @13:55 04/09/2026 at KATUBEDDA).'
+          '[Av_Bal: Rs. 91063.63 as of SMS]';
+      final SmsParseResult atm = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pb_atm_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000021',
+          body: atmSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(atm.isSuccess, isTrue);
+      expect(atm.detection.format, SmsBankFormat.peoplesBank);
+      final ParsedSmsTransaction atmTx = atm.transaction!;
+      expect(atmTx.transactionType, SmsTransactionType.debit);
+      expect(atmTx.amountMinor, 53000);
+      expect(atmTx.accountReference, '053-2001****18');
+      expect(atmTx.availableBalanceMinor, 9106363);
+      expect(atmTx.occurredAt, DateTime(2026, 9, 4, 13, 55));
+      expect(atmTx.description, 'ATM · KATUBEDDA');
+      expect(validator.validate(atmTx).isValid, isTrue);
+    });
+
+    test("rejects People's Bank OTP notifications and unfamiliar PB templates", () {
+      const String pbOtp =
+          "Please don't share this with anyone. මෙය කිසිවෙකු වෙත ලබා නොදෙන්න. "
+          "இதை யாருடனும் பகிர வேண்டாம். use *** as OTP. [for People's Wave] "
+          'Didn’t request? Call 1961.';
+      final SmsParseResult directOtp = parser.parse(message: pbOtp);
+      expect(directOtp.isFailure, isTrue);
+      expect(directOtp.detection.format, SmsBankFormat.peoplesBank);
+      expect(
+        directOtp.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+      expect(directOtp.transaction, isNull);
+
+      final SmsParseResult liveOtp = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pb_otp_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000022',
+          body: pbOtp,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(liveOtp.isFailure, isTrue);
+      expect(liveOtp.detection.format, SmsBankFormat.peoplesBank);
+      expect(liveOtp.transaction, isNull);
+
+      final SmsParseResult unfamiliarPb = parser.parse(
+        message:
+            "People's Bank: Scheduled maintenance for Rs. 500.00 fee waiver. "
+            'Call 1961.',
+      );
+      expect(unfamiliarPb.isFailure, isTrue);
+      expect(unfamiliarPb.detection.format, SmsBankFormat.peoplesBank);
+      expect(
+        unfamiliarPb.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+    });
+
+    test(
+      "parses People's Bank LankaPay transfer without treating destination A/C "
+      'as source accountReference',
+      () {
+        const String lankaPaySms =
+            'LANKAPAY - ONLINE Transfer of LKR 7000.00 to A/C 8**095 on '
+            '2026-09-22 09:07 Ref 2609221687633134 is successful. '
+            'CallCentre 1961.';
+
+        final SmsParseResult direct = parser.parse(message: lankaPaySms);
+        expect(direct.isSuccess, isTrue);
+        expect(direct.detection.format, SmsBankFormat.peoplesBank);
+        final ParsedSmsTransaction tx = direct.transaction!;
+        expect(tx.transactionType, SmsTransactionType.debit);
+        expect(tx.amountMinor, 700000);
+        expect(tx.currency, 'LKR');
+        expect(tx.occurredAt, DateTime(2026, 9, 22, 9, 7));
+        expect(tx.accountReference, isNull);
+        expect(tx.availableBalanceMinor, isNull);
+        expect(tx.description, contains('8**095'));
+        expect(tx.description, contains('2609221687633134'));
+        expect(validator.validate(tx).isValid, isTrue);
       },
     );
   });
