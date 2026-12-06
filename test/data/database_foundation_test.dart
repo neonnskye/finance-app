@@ -499,5 +499,123 @@ void main() {
         );
       },
     );
+
+    test('getTransactions returns records newest-first with limit, accountId filter, and field mapping', () async {
+      final TransactionRecord oldest = TransactionRecord(
+        id: 'tx_oldest',
+        accountId: 'acc_commercial',
+        transactionType: TransactionDirection.debit,
+        amountMinor: 125050,
+        currency: 'LKR',
+        bankName: 'Commercial Bank',
+        accountReference: '****4821',
+        availableBalanceMinor: 769950,
+        description: 'Keells Super',
+        category: TransactionCategory.groceries,
+        occurredAt: baseTime,
+        source: TransactionSource.smsReview,
+        createdAt: baseTime.add(const Duration(seconds: 5)),
+        updatedAt: baseTime.add(const Duration(seconds: 5)),
+      );
+      final TransactionRecord middleSameHour = TransactionRecord(
+        id: 'tx_middle',
+        accountId: 'acc_sampath',
+        transactionType: TransactionDirection.debit,
+        amountMinor: 315000,
+        currency: 'LKR',
+        bankName: 'Sampath Bank',
+        accountReference: '****9014',
+        availableBalanceMinor: 208500,
+        description: 'Pizza Hut Sri Lanka',
+        category: TransactionCategory.dining,
+        occurredAt: baseTime.add(const Duration(hours: 2)),
+        source: TransactionSource.manual,
+        createdAt: baseTime.add(const Duration(hours: 2, seconds: 10)),
+        updatedAt: baseTime.add(const Duration(hours: 2, seconds: 10)),
+      );
+      final TransactionRecord newerSampath = TransactionRecord(
+        id: 'tx_newer_sampath',
+        accountId: 'acc_sampath',
+        transactionType: TransactionDirection.credit,
+        amountMinor: 450000,
+        currency: 'LKR',
+        bankName: 'Sampath Bank',
+        description: 'Client Retainer Credit',
+        category: TransactionCategory.bills,
+        occurredAt: baseTime.add(const Duration(hours: 4)),
+        source: TransactionSource.smsAuto,
+        createdAt: baseTime.add(const Duration(hours: 4, seconds: 2)),
+        updatedAt: baseTime.add(const Duration(hours: 4, seconds: 2)),
+      );
+      final TransactionRecord newest = TransactionRecord(
+        id: 'tx_newest',
+        accountId: 'acc_commercial',
+        transactionType: TransactionDirection.debit,
+        amountMinor: 89000,
+        currency: 'LKR',
+        bankName: 'Commercial Bank',
+        accountReference: '****4821',
+        description: 'Odel Department Store',
+        category: TransactionCategory.shopping,
+        occurredAt: baseTime.add(const Duration(hours: 6)),
+        source: TransactionSource.manual,
+        createdAt: baseTime.add(const Duration(hours: 6)),
+        updatedAt: baseTime.add(const Duration(hours: 6)),
+      );
+
+      // Insert out of chronological order to ensure SQL sorting is exercised.
+      await transactionRepository.recordTransaction(middleSameHour);
+      await transactionRepository.recordTransaction(newest);
+      await transactionRepository.recordTransaction(oldest);
+      await transactionRepository.recordTransaction(newerSampath);
+
+      final List<TransactionRecord> all = await transactionRepository
+          .getTransactions();
+      expect(all.map((TransactionRecord r) => r.id).toList(), [
+        'tx_newest',
+        'tx_newer_sampath',
+        'tx_middle',
+        'tx_oldest',
+      ]);
+
+      final TransactionRecord mappedOldest = all.last;
+      expect(mappedOldest.accountId, 'acc_commercial');
+      expect(mappedOldest.transactionType, TransactionDirection.debit);
+      expect(mappedOldest.amountMinor, 125050);
+      expect(mappedOldest.currency, 'LKR');
+      expect(mappedOldest.bankName, 'Commercial Bank');
+      expect(mappedOldest.accountReference, '****4821');
+      expect(mappedOldest.availableBalanceMinor, 769950);
+      expect(mappedOldest.description, 'Keells Super');
+      expect(mappedOldest.category, TransactionCategory.groceries);
+      expect(mappedOldest.occurredAt, baseTime);
+      expect(mappedOldest.source, TransactionSource.smsReview);
+      expect(mappedOldest.createdAt, baseTime.add(const Duration(seconds: 5)));
+      expect(mappedOldest.updatedAt, baseTime.add(const Duration(seconds: 5)));
+
+      final List<TransactionRecord> limited = await transactionRepository
+          .getTransactions(limit: 2);
+      expect(limited.map((TransactionRecord r) => r.id).toList(), [
+        'tx_newest',
+        'tx_newer_sampath',
+      ]);
+
+      final List<TransactionRecord> sampathOnly = await transactionRepository
+          .getTransactions(accountId: 'acc_sampath');
+      expect(sampathOnly.map((TransactionRecord r) => r.id).toList(), [
+        'tx_newer_sampath',
+        'tx_middle',
+      ]);
+      expect(sampathOnly.first.transactionType, TransactionDirection.credit);
+
+      final List<TransactionRecord> commercialLimited =
+          await transactionRepository.getTransactions(
+            accountId: 'acc_commercial',
+            limit: 1,
+          );
+      expect(commercialLimited.map((TransactionRecord r) => r.id).toList(), [
+        'tx_newest',
+      ]);
+    });
   });
 }

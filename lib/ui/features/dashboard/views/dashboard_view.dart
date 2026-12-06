@@ -141,8 +141,14 @@ class DashboardView extends StatelessWidget {
                   sliver: SliverToBoxAdapter(
                     child: RecentTransactionsSection(
                       selectedCategory: dashboardViewModel.selectedCategory,
+                      isFilteringByCategory:
+                          dashboardViewModel.isFilteringByCategory,
                       transactions: dashboardViewModel.transactions,
+                      hasAnyTransactions: dashboardViewModel.hasTransactions,
+                      isLoading: dashboardViewModel.isLoading,
+                      errorMessage: dashboardViewModel.errorMessage,
                       onSelectCategory: dashboardViewModel.selectCategory,
+                      onRetry: dashboardViewModel.loadTransactions,
                     ),
                   ),
                 ),
