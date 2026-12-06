@@ -6,6 +6,7 @@ import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../sms_parser/domain/models/sms_bank_format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
+import '../models/supported_sync_bank.dart';
 import '../view_models/sms_sync_coordinator.dart';
 import 'pending_sms_review_view.dart';
 import 'widgets/sms_account_mapping_sheet.dart';
@@ -52,7 +53,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
     );
   }
 
-  Future<void> _openAddMappingSheet() async {
+  Future<void> _openAddMappingSheet({SmsAccountMapping? initialMapping}) async {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final SmsAccountMappingFormResult? result =
         await showModalBottomSheet<SmsAccountMappingFormResult>(
@@ -64,6 +65,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
           ),
           builder: (BuildContext context) => SmsAccountMappingSheet(
             accounts: widget.accountsViewModel.accounts,
+            initialMapping: initialMapping,
           ),
         );
 
@@ -82,9 +84,9 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
     }
     _showResultSnackBar(
       success: saved,
-      successMessage: 'Bank-to-account mapping saved.',
+      successMessage: 'Bank account saved.',
       failureFallback:
-          widget.coordinator.errorMessage ?? 'Could not save mapping.',
+          widget.coordinator.errorMessage ?? 'Could not save bank account.',
     );
   }
 
@@ -97,9 +99,9 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
     }
     _showResultSnackBar(
       success: deleted,
-      successMessage: 'Mapping removed.',
+      successMessage: 'Bank account removed.',
       failureFallback:
-          widget.coordinator.errorMessage ?? 'Could not remove mapping.',
+          widget.coordinator.errorMessage ?? 'Could not remove bank account.',
     );
   }
 
@@ -422,16 +424,16 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _SectionHeader(
-                      title: 'Bank-to-Account Mappings',
+                      title: 'Add Bank Accounts',
                       textTheme: textTheme,
                       colorScheme: colorScheme,
                     ),
                     TextButton.icon(
                       onPressed: widget.coordinator.isSaving
                           ? null
-                          : _openAddMappingSheet,
+                          : () => _openAddMappingSheet(),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add Mapping'),
+                      label: const Text('Add'),
                     ),
                   ],
                 ),
@@ -444,7 +446,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'No bank-to-account mappings configured',
+                                'No bank accounts linked',
                                 style: textTheme.titleSmall?.copyWith(
                                   color: colorScheme.onSurface,
                                   fontWeight: FontWeight.w600,
@@ -452,7 +454,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Link a bank SMS format and account reference to match transactions automatically.',
+                                'Link a bank and account reference to match transactions automatically.',
                                 style: textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -476,6 +478,10 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                 mapping: widget.coordinator.mappings[i],
                                 accounts: widget.accountsViewModel.accounts,
                                 isBusy: widget.coordinator.isSaving,
+                                onEdit: () => _openAddMappingSheet(
+                                  initialMapping:
+                                      widget.coordinator.mappings[i],
+                                ),
                                 onDelete: () => _deleteMapping(
                                   widget.coordinator.mappings[i],
                                 ),
@@ -692,21 +698,28 @@ class _MappingTile extends StatelessWidget {
     required this.mapping,
     required this.accounts,
     required this.isBusy,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final SmsAccountMapping mapping;
   final List<Account> accounts;
   final bool isBusy;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   String _resolveBankLabel(String bankFormatKey) {
-    for (final SmsBankFormat format in SmsBankFormat.values) {
-      if (format.name == bankFormatKey) {
-        return format.bankName;
-      }
-    }
-    return bankFormatKey;
+    return SupportedSyncBank.displayNameForId(
+      bankFormatKey,
+      legacyResolver: (String id) {
+        for (final SmsBankFormat format in SmsBankFormat.values) {
+          if (format.name == id) {
+            return format.bankName;
+          }
+        }
+        return null;
+      },
+    );
   }
 
   Account? _resolveAccount(String accountId) {
@@ -731,6 +744,7 @@ class _MappingTile extends StatelessWidget {
         : '${linkedAccount.name} (${linkedAccount.currency.code})';
 
     return ListTile(
+      onTap: isBusy ? null : onEdit,
       title: Text(_resolveBankLabel(mapping.bankFormat)),
       subtitle: Text('$refLabel · $accountLabel'),
       trailing: Row(
@@ -749,7 +763,7 @@ class _MappingTile extends StatelessWidget {
               ),
             ),
           IconButton(
-            tooltip: 'Delete mapping',
+            tooltip: 'Remove bank account link',
             onPressed: isBusy ? null : onDelete,
             icon: Icon(Icons.delete_outline_rounded, color: colorScheme.error),
           ),

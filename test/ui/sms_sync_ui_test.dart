@@ -611,35 +611,69 @@ void main() {
       expect((await harness.settingsRepo.getSettings()).rawSmsRetentionDays, 7);
 
       await tester.scrollUntilVisible(
-        find.text('No bank-to-account mappings configured'),
+        find.text('No bank accounts linked'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('No bank-to-account mappings configured'),
-        findsOneWidget,
-      );
+      expect(find.text('Add Bank Accounts'), findsOneWidget);
+      expect(find.text('No bank accounts linked'), findsOneWidget);
 
-      // Add a bank-to-account mapping.
-      final Finder addMappingFinder = find.text('Add Mapping');
-      await tester.ensureVisible(addMappingFinder);
+      // Add a bank account link via the renamed "Add" button.
+      final Finder addButtonFinder = find.widgetWithText(TextButton, 'Add');
+      await tester.ensureVisible(addButtonFinder);
       await tester.pumpAndSettle();
-      await tester.tap(addMappingFinder);
+      await tester.tap(addButtonFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Add Bank Account Mapping'), findsOneWidget);
+      expect(find.text('Add Bank Account'), findsOneWidget);
+
+      // Verify all seven bank choices appear in the Bank dropdown.
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      for (final String label in const [
+        'Bank of Ceylon (BOC)',
+        'Commercial Bank of Ceylon (COMB)',
+        'Hatton National Bank (HNB)',
+        "People's Bank (PB)",
+        'Sampath Bank (SAMP)',
+        'Seylan Bank',
+        'Pan Asia Banking Corporation (PABC)',
+      ]) {
+        expect(find.text(label), findsWidgets);
+      }
+
+      // Select Commercial Bank of Ceylon (COMB) -> stores stable ID 'commercialBankOfCeylon'.
+      await tester.tap(find.text('Commercial Bank of Ceylon (COMB)').last);
+      await tester.pumpAndSettle();
+
       await tester.enterText(find.byType(TextFormField), 'acct 4102');
       await tester.tap(find.text('Allow Auto-Sync'));
-      await tester.tap(find.text('Save Mapping'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(harness.coordinator.mappings, hasLength(1));
       expect(
+        harness.coordinator.mappings.single.bankFormat,
+        'commercialBankOfCeylon',
+      );
+      expect(
         harness.coordinator.mappings.single.accountReferenceNormalized,
         'ACCT4102',
       );
+      expect(find.text('Commercial Bank of Ceylon (COMB)'), findsOneWidget);
       expect(find.textContaining('Ref: ACCT4102'), findsOneWidget);
+
+      // Tap existing row to edit and toggle Auto-Sync off.
+      await tester.ensureVisible(find.text('Commercial Bank of Ceylon (COMB)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Commercial Bank of Ceylon (COMB)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Bank Account'), findsOneWidget);
+      await tester.tap(find.text('Allow Auto-Sync'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(harness.coordinator.mappings.single.allowAutoSync, isFalse);
 
       // Delete the mapping.
       await tester.ensureVisible(find.byIcon(Icons.delete_outline_rounded));
@@ -648,10 +682,70 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.coordinator.mappings, isEmpty);
-      expect(
-        find.text('No bank-to-account mappings configured'),
-        findsOneWidget,
+      expect(find.text('No bank accounts linked'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'preserves existing saved bankOfCeylon and legacy bank mappings in Add Bank Accounts',
+    (WidgetTester tester) async {
+      final DateTime now = DateTime(2026, 12, 6, 16, 0);
+      final _TestHarness harness = await _createHarness(
+        initialMappings: [
+          SmsAccountMapping(
+            id: 'map_boc',
+            bankFormat: 'bankOfCeylon',
+            accountReferenceNormalized: 'XXXXXXXXXX906',
+            accountId: 'acc_boc',
+            allowAutoSync: true,
+            createdAt: now,
+          ),
+          SmsAccountMapping(
+            id: 'map_legacy',
+            bankFormat: 'lankaCrestBank',
+            accountReferenceNormalized: '****1111',
+            accountId: 'acc_boc',
+            allowAutoSync: false,
+            createdAt: now.add(const Duration(seconds: 1)),
+          ),
+        ],
       );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Add Bank Accounts'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bank of Ceylon (BOC)'), findsWidgets);
+      expect(find.text('Lanka Crest Bank'), findsOneWidget);
+
+      // Editing BOC preserves its internal bankOfCeylon ID.
+      await tester.ensureVisible(find.textContaining('XXXXXXXXXX906'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('XXXXXXXXXX906'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Bank Account'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final SmsAccountMapping bocMapping = harness.coordinator.mappings
+          .firstWhere(
+            (SmsAccountMapping m) =>
+                m.accountReferenceNormalized == 'XXXXXXXXXX906',
+          );
+      expect(bocMapping.bankFormat, 'bankOfCeylon');
     },
   );
 

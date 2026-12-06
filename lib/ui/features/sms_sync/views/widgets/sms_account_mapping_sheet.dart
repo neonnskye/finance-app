@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../domain/models/account.dart';
-import '../../../../../sms_parser/domain/models/sms_bank_format.dart';
+import '../../../../../domain/models/sms_account_mapping.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../models/supported_sync_bank.dart';
 
 /// Validated submission payload returned by [SmsAccountMappingSheet].
 class SmsAccountMappingFormResult {
@@ -14,7 +15,7 @@ class SmsAccountMappingFormResult {
     required this.allowAutoSync,
   });
 
-  /// Selected [SmsBankFormat.name] key.
+  /// Selected internal bank format identifier (e.g. `'bankOfCeylon'`).
   final String bankFormat;
 
   /// Target Dhare account ID.
@@ -27,35 +28,61 @@ class SmsAccountMappingFormResult {
   final bool allowAutoSync;
 }
 
-/// Bottom sheet for adding or updating a bank-SMS-to-account mapping rule.
+/// Bottom sheet for adding or updating a bank-to-account SMS link rule.
 class SmsAccountMappingSheet extends StatefulWidget {
   /// Creates an [SmsAccountMappingSheet].
-  const SmsAccountMappingSheet({super.key, required this.accounts});
+  const SmsAccountMappingSheet({
+    super.key,
+    required this.accounts,
+    this.initialMapping,
+  });
 
   /// Existing Dhare accounts available for linking.
   final List<Account> accounts;
+
+  /// Optional existing mapping pre-filling the sheet for editing.
+  final SmsAccountMapping? initialMapping;
 
   @override
   State<SmsAccountMappingSheet> createState() => _SmsAccountMappingSheetState();
 }
 
 class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
-  static final List<SmsBankFormat> _knownBanks = SmsBankFormat.values
-      .where((SmsBankFormat format) => format.isKnown)
-      .toList(growable: false);
-
   final TextEditingController _referenceController = TextEditingController();
-  late SmsBankFormat _selectedBank;
+  late String _selectedBankId;
   String? _selectedAccountId;
   bool _allowAutoSync = false;
+
+  bool get _isEditing => widget.initialMapping != null;
 
   @override
   void initState() {
     super.initState();
-    _selectedBank = _knownBanks.first;
-    _selectedAccountId = widget.accounts.isNotEmpty
-        ? widget.accounts.first.id
-        : null;
+    final SmsAccountMapping? initial = widget.initialMapping;
+    final SupportedSyncBank? matchedBank = initial == null
+        ? null
+        : SupportedSyncBank.tryById(initial.bankFormat);
+    _selectedBankId =
+        matchedBank?.id ?? SupportedSyncBank.selectableBanks.first.id;
+    _selectedAccountId = _resolveInitialAccountId(initial);
+    _allowAutoSync = initial?.allowAutoSync ?? false;
+    if (initial != null && initial.accountReferenceNormalized.isNotEmpty) {
+      _referenceController.text = initial.accountReferenceNormalized;
+    }
+  }
+
+  String? _resolveInitialAccountId(SmsAccountMapping? initial) {
+    if (widget.accounts.isEmpty) {
+      return null;
+    }
+    if (initial != null) {
+      for (final Account acc in widget.accounts) {
+        if (acc.id == initial.accountId) {
+          return acc.id;
+        }
+      }
+    }
+    return widget.accounts.first.id;
   }
 
   @override
@@ -72,7 +99,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
     final String trimmedRef = _referenceController.text.trim();
     Navigator.of(context).pop(
       SmsAccountMappingFormResult(
-        bankFormat: _selectedBank.name,
+        bankFormat: _selectedBankId,
         accountId: accountId,
         accountReference: trimmedRef.isEmpty ? null : trimmedRef,
         allowAutoSync: _allowAutoSync,
@@ -85,6 +112,9 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final String sheetTitle = _isEditing
+        ? 'Edit Bank Account'
+        : 'Add Bank Account';
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -99,7 +129,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Add Bank Account Mapping',
+                  sheetTitle,
                   style: textTheme.titleLarge?.copyWith(
                     color: colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
@@ -107,7 +137,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  'Create at least one bank or cash account before linking SMS formats.',
+                  'Create at least one account before linking bank SMS alerts.',
                   style: textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -125,32 +155,31 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Add Bank Account Mapping',
+                    sheetTitle,
                     style: textTheme.titleLarge?.copyWith(
                       color: colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<SmsBankFormat>(
-                    initialValue: _selectedBank,
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedBankId,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Bank SMS Format',
+                      labelText: 'Bank',
                       border: OutlineInputBorder(),
                     ),
-                    items: _knownBanks
+                    items: SupportedSyncBank.selectableBanks
                         .map(
-                          (SmsBankFormat format) =>
-                              DropdownMenuItem<SmsBankFormat>(
-                                value: format,
-                                child: Text(format.bankName),
-                              ),
+                          (SupportedSyncBank bank) => DropdownMenuItem<String>(
+                            value: bank.id,
+                            child: Text(bank.displayName),
+                          ),
                         )
                         .toList(growable: false),
-                    onChanged: (SmsBankFormat? value) {
+                    onChanged: (String? value) {
                       if (value != null) {
-                        setState(() => _selectedBank = value);
+                        setState(() => _selectedBankId = value);
                       }
                     },
                   ),
@@ -202,10 +231,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: _save,
-                    child: const Text('Save Mapping'),
-                  ),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
                 ],
               ),
             ),
