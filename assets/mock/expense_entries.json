@@ -1,0 +1,4332 @@
+[
+  {
+    "id": "5377899a-733c-4676-8dbd-6e02aecb9e68",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 164560,
+    "spent_at": "2025-12-01T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1c593af5-14aa-4e71-9d3c-7dec00a61f93",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2025-12-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "e50588a5-8450-44a1-a1f6-6c3ac9108f89",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 192267,
+    "spent_at": "2025-12-01T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0b6ec6f3-9efe-4fda-9eed-fcfc3f724926",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1399825,
+    "spent_at": "2025-12-02T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c50029ab-ef3e-4144-9a78-9b32a5721c6a",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 75006,
+    "spent_at": "2025-12-04T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "34fd02f6-8505-47c2-975c-ef7a27655f91",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 155573,
+    "spent_at": "2025-12-04T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6a01977b-8873-4737-ace4-048f45d6ac42",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 195423,
+    "spent_at": "2025-12-05T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b5fb12e0-d909-4b89-8655-50964f1a8a1d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 798200,
+    "spent_at": "2025-12-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "78549014-6ded-486a-9f4f-b02bb7a1774f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 140090,
+    "spent_at": "2025-12-08T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "66160227-1737-4472-ac16-72297608d942",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 187746,
+    "spent_at": "2025-12-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "93043fca-9543-46c3-aa22-0078503dc86b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1026700,
+    "spent_at": "2025-12-09T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "44371ff3-a607-41f3-9075-a5b0f0acdebe",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 194954,
+    "spent_at": "2025-12-09T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "807c7e30-a598-40db-8cbf-d2ec8c53765f",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 284685,
+    "spent_at": "2025-12-09T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7f9ac098-8df0-4f25-95f1-9a51e41686cd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2025-12-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "81a0ba05-6ce9-4a66-9dcf-884cde0279e1",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2025-12-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0397a31d-ea9e-4ab5-b30b-89dc2577c324",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 199795,
+    "spent_at": "2025-12-12T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ee532f03-8b75-402a-a5f2-74190b94a014",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 100082,
+    "spent_at": "2025-12-13T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e0412118-991f-47c9-b551-abfd219763c5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1287475,
+    "spent_at": "2025-12-13T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "16f44881-5724-4955-b91d-ddd91389b372",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Pharmacy",
+    "amount": 475181,
+    "spent_at": "2025-12-13T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ffce6973-7f62-4f26-b6c3-266043710baf",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 790922,
+    "spent_at": "2025-12-14T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8c1f6387-11cb-4ea7-b5fc-684aadb21095",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 153976,
+    "spent_at": "2025-12-14T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "406329bc-65b0-4a2d-b5d1-48805071950e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 550486,
+    "spent_at": "2025-12-16T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "edf165da-b6ea-4ff5-b82a-fe6bac9f21df",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 169980,
+    "spent_at": "2025-12-16T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0879d955-025f-487c-84df-8a13d4f398ee",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 297325,
+    "spent_at": "2025-12-16T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a9f5307c-8ece-48b0-af29-a9f1ced66b44",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 329498,
+    "spent_at": "2025-12-16T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "067f0cfc-ce1f-43d9-849a-cfb58350a73f",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 292072,
+    "spent_at": "2025-12-17T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b437bdb5-a511-49bb-a060-a72424114258",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gift Shop",
+    "amount": 758958,
+    "spent_at": "2025-12-19T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "22a60b44-ef5f-431c-a8fd-b92dab266981",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 969153,
+    "spent_at": "2025-12-19T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "42969a50-3328-4e16-abe8-0fa95c24c1ae",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 307666,
+    "spent_at": "2025-12-21T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6041f10e-325a-4dec-8e91-82088520bf0c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1219819,
+    "spent_at": "2025-12-24T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8652ab69-cbee-43b0-86f9-fa211ebf3deb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2025-12-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "18357aeb-d0ef-4c36-8619-e5dbcbf5514c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2025-12-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "71d02f51-7b67-4fa6-84f3-25515366ece2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 841522,
+    "spent_at": "2025-12-26T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e0b89bcb-adba-4ed0-b600-860c7bdcfd55",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 152596,
+    "spent_at": "2025-12-27T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c8fb4456-b76d-40c3-b078-22db703e53cf",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 249758,
+    "spent_at": "2025-12-27T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "47694dca-ac68-4632-8318-e1639131cd23",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "New Year Dinner",
+    "amount": 385012,
+    "spent_at": "2025-12-31T18:50:00Z",
+    "note": "Boundary test: UTC=Dec 2025, local=Jan 2026"
+  },
+  {
+    "id": "f6111cf2-2eb5-4387-ab9f-4430d8ae93fb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-01-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "df2986b2-e7f2-4366-bec4-f31ced5eeb81",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 199065,
+    "spent_at": "2026-01-02T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c4e70d70-f552-4d62-ba24-f8b84a205268",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 129636,
+    "spent_at": "2026-01-02T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "85c80ede-202c-415a-898d-b8601e47caa6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1407015,
+    "spent_at": "2026-01-04T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "328bf8ae-57ad-457d-b4f0-31fc8acaca45",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 290640,
+    "spent_at": "2026-01-04T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e7a82c20-e5e6-4f0c-9dd2-84e869616452",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 224908,
+    "spent_at": "2026-01-06T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "376f5364-89d3-4078-8ab3-9a0792845dae",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Pharmacy",
+    "amount": 485087,
+    "spent_at": "2026-01-07T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8e449800-ab99-4360-84a2-3f659015b7c2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 740300,
+    "spent_at": "2026-01-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "6a50f9fc-5b20-41e6-a055-0db994002427",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 923554,
+    "spent_at": "2026-01-08T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f472bb69-18af-4f54-8382-ad47c8130637",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 163512,
+    "spent_at": "2026-01-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1f7e4273-4f56-448f-85e1-ddfb3c37bb01",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 126307,
+    "spent_at": "2026-01-09T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "af3e7dd9-1b25-4869-abd8-af216fa12947",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-01-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "015c1d5c-e4cf-4d0e-bc1f-9183275e1a38",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 92480,
+    "spent_at": "2026-01-10T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b8ec796e-5b33-4bc8-8255-36590f7815f2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-01-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8bf6237b-5f6f-4b2c-8c8d-a302158e9c4b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 222804,
+    "spent_at": "2026-01-12T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "94a0df05-ac64-4a30-89e3-9659e5a34078",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 190458,
+    "spent_at": "2026-01-12T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2ef7b374-200d-42b8-8660-5afb38356e48",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1244884,
+    "spent_at": "2026-01-13T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5fee13c8-3373-42d7-9c78-752d57fbeeeb",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 221829,
+    "spent_at": "2026-01-13T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "63a362b4-bb8a-4881-a453-0e4c15e5bc12",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 858313,
+    "spent_at": "2026-01-18T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "46de6eef-043f-4f5b-85fb-0d553a6ef8d3",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1108818,
+    "spent_at": "2026-01-19T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "91e0b539-36e5-4725-bb20-e1d5916b2b37",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 563896,
+    "spent_at": "2026-01-21T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4a815857-105c-4c52-965f-45b6968e485e",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 327540,
+    "spent_at": "2026-01-21T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d11ad49d-f272-42ef-8ab8-bd1063989ab9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 273264,
+    "spent_at": "2026-01-22T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a02fb007-9b75-4151-b4bf-589bc79e23da",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 356144,
+    "spent_at": "2026-01-22T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "767187fd-9814-4612-b733-ef919b97d72a",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 135551,
+    "spent_at": "2026-01-23T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "888debe9-04b2-4ee4-a74c-3167ffb218ea",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 88291,
+    "spent_at": "2026-01-24T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7875a42b-3e28-4120-ba66-a3e9a0bb4fcd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 71584,
+    "spent_at": "2026-01-24T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "89faa7fb-616d-4027-a4ad-bceaf49e72ce",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 884505,
+    "spent_at": "2026-01-24T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "97f97ad6-a074-41bd-b1b8-ea7c237f0de0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1116140,
+    "spent_at": "2026-01-24T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4f77abb9-42ed-4fa9-8c28-54175567761f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-01-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "a98a33d1-97bc-4f31-bcc1-a9360aa58cd0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-01-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "c129017d-853c-4409-a20c-b7ac5738f7c7",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 173204,
+    "spent_at": "2026-01-27T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c5ba0cf1-cfe7-442a-9b0c-691d6c32fb0d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-02-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "32e03cee-7753-41c6-8145-3dbcd625fe97",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 225646,
+    "spent_at": "2026-02-01T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b76a1294-8cbb-4091-858f-7eb666426014",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1418751,
+    "spent_at": "2026-02-03T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a16b28b1-6201-4d65-9e49-078a854241c3",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 755467,
+    "spent_at": "2026-02-04T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f975cc37-8277-41ff-9a61-785e17395086",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 847678,
+    "spent_at": "2026-02-04T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8594bce1-b63a-4bc0-aac3-124d914fe82d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 204439,
+    "spent_at": "2026-02-07T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3f87175d-9c2a-4dc0-9978-98f0277b5be5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 788900,
+    "spent_at": "2026-02-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "e896319b-7ea3-4365-ac42-c96bc464352d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 977886,
+    "spent_at": "2026-02-08T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1b7e243a-7c0c-4045-9387-d29cfc2b232c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 162913,
+    "spent_at": "2026-02-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "12b8b80d-ba04-4a94-9651-1f5adfbcfb2c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-02-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4d2ecb65-9df0-4dde-8337-dda661963ad7",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-02-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0ddf3e1d-94ed-4f68-b7e2-21464dd75f67",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 164993,
+    "spent_at": "2026-02-12T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ec4292b6-0f5e-478f-9498-130ba5f218e1",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1247645,
+    "spent_at": "2026-02-14T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "300a0066-b143-48ce-8e46-9e6f14388e02",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 187580,
+    "spent_at": "2026-02-15T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "221ba4c4-7d70-43e1-a4c2-cc1c09662f39",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 160041,
+    "spent_at": "2026-02-16T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d0b63899-aefc-4636-9bd2-47bad421f543",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 169571,
+    "spent_at": "2026-02-16T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "76a5920c-f16e-49b1-b82a-e16af8e983d9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 79519,
+    "spent_at": "2026-02-18T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "07466814-29f7-4734-a50e-0c178a023907",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Course Fee",
+    "amount": 886740,
+    "spent_at": "2026-02-18T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5581ebc2-216e-42d4-808e-79eab3a2159e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1118771,
+    "spent_at": "2026-02-18T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9b4a8d0a-515c-4a27-98f0-080057f36ca6",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 156484,
+    "spent_at": "2026-02-18T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2e608e3d-5c2e-4826-96f0-a1e4a91a562e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 850340,
+    "spent_at": "2026-02-18T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "375850f0-4d7a-4404-9e35-055f10481dfa",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 450447,
+    "spent_at": "2026-02-18T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4fe0f36e-c728-47b1-beac-0d53cef48cda",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 153808,
+    "spent_at": "2026-02-19T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ca6e3fc8-358f-47fc-879f-0652048dc233",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 195334,
+    "spent_at": "2026-02-21T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2f6d1485-0b62-4b05-ab66-b0d9f064376c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 82103,
+    "spent_at": "2026-02-22T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4436734f-51ed-48e2-9e2b-2935d5ece6d3",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 296634,
+    "spent_at": "2026-02-22T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "385d1c97-7687-4074-8e6e-c4ab324ce2dd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 285040,
+    "spent_at": "2026-02-22T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "be372c51-7111-46cd-a785-5a3a367f02fa",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 263452,
+    "spent_at": "2026-02-23T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c1dc73de-0999-4f46-8302-4fa456b817fe",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1289861,
+    "spent_at": "2026-02-24T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "529c0c9d-54eb-4e9f-8fc3-7287819b0c58",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 188941,
+    "spent_at": "2026-02-25T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "fac3f30b-9bfe-40c4-aced-dc6f1b3aafec",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-02-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "3dab50b8-76bc-4709-8764-67e836fffedb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-02-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "24ba1cef-f8e5-4871-94ee-fc4b3bfa9e9c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 227918,
+    "spent_at": "2026-02-28T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a69fce93-ff47-425e-9d1e-70ff53650be2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-03-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "65f71bd5-5d7f-4476-bd37-cd94498079bf",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 179382,
+    "spent_at": "2026-03-01T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3df43939-7885-4890-b54c-d1a74e99b1d4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 210042,
+    "spent_at": "2026-03-03T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9f478926-add4-4507-b6fd-8e225a9b82c5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 200014,
+    "spent_at": "2026-03-03T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f7ca1132-a960-499b-b982-dbf33dba1795",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 297425,
+    "spent_at": "2026-03-03T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1b82aef2-2350-46b5-bc15-b5367cf8cd4a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1123745,
+    "spent_at": "2026-03-03T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bfb9ec94-0bd3-43ac-b8cc-5cbe04ab140e",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 78821,
+    "spent_at": "2026-03-04T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9604bf34-5a5f-4a38-983b-60e50ee42d4c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 136460,
+    "spent_at": "2026-03-05T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f73f7c61-f2b0-4206-a644-5bb03075ea81",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 190526,
+    "spent_at": "2026-03-06T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "db2dcfad-759a-4eb1-ac55-5cbdb89aa45c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 184968,
+    "spent_at": "2026-03-07T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "97d15506-a20f-441a-9bc9-5a25609d6f0b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1194058,
+    "spent_at": "2026-03-07T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3db48829-4b6f-4573-a3e9-eb54c8dbb03c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 209504,
+    "spent_at": "2026-03-07T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2fc32fd3-2b15-4455-b511-3b5c20c3e9d5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 753000,
+    "spent_at": "2026-03-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "f5bd3439-5b0d-4e48-891b-59feaac179fb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 833270,
+    "spent_at": "2026-03-08T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2765e3b9-ae0f-4718-af85-b878c0590851",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 220906,
+    "spent_at": "2026-03-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7d5fc051-9f6f-452b-a427-545269f67a92",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-03-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b16531ea-8a52-4be0-b68d-ddcb447eb77a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 486617,
+    "spent_at": "2026-03-10T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "076d2d32-f51a-4d8c-8bcb-4528e991c589",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-03-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "30484c9f-7043-49dc-af2d-612a987f0bc6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 68462,
+    "spent_at": "2026-03-11T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d93313ba-dc76-481c-839b-3d573d09dbf2",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 201431,
+    "spent_at": "2026-03-11T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "13737a12-9629-478f-b780-55face4b8b07",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 168615,
+    "spent_at": "2026-03-12T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "588fa9ba-77f3-4130-b603-5237142e0f98",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1108787,
+    "spent_at": "2026-03-12T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "cce719c1-c073-42c3-833e-e1a00d15bba5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 61131,
+    "spent_at": "2026-03-14T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b1a11788-f621-4952-ba94-95cae1f721de",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Auto Lanka Service",
+    "amount": 2800000,
+    "spent_at": "2026-03-15T08:30:00Z",
+    "note": "Vehicle repair (planted spike)"
+  },
+  {
+    "id": "27af415f-6823-47a5-bf45-0b3dae2e514d",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 342311,
+    "spent_at": "2026-03-17T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "fd6cb580-ce21-426c-9b0c-6bb0cd3e91d5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 153651,
+    "spent_at": "2026-03-18T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "094de00b-e958-4f94-afcd-a3cc2ae9da1f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 684632,
+    "spent_at": "2026-03-18T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0ab83474-9717-479b-949e-6f6a0987ec0f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1126137,
+    "spent_at": "2026-03-19T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "06ce2aae-2262-45bf-9183-8415e5eec87e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 170702,
+    "spent_at": "2026-03-20T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "fad0ebf2-b46e-4085-8d22-92de9b556bf0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gift Shop",
+    "amount": 738719,
+    "spent_at": "2026-03-21T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ccd94484-a53d-4622-8c94-1d4262e03dd6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1362313,
+    "spent_at": "2026-03-22T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9b4ab5aa-8f1b-4ae4-b2ab-7967ef642b5f",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 246480,
+    "spent_at": "2026-03-23T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "de7c8fde-30fa-4d53-80d5-de4f29ef7ab1",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 254696,
+    "spent_at": "2026-03-23T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7fbb836c-042f-4867-87a8-72007b9b3410",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 180460,
+    "spent_at": "2026-03-25T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "aaa927e6-cd46-4d49-8fa2-ccb692ac5a04",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Book Shop",
+    "amount": 326884,
+    "spent_at": "2026-03-25T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "83f713d0-f301-4f88-9744-f400778bcd50",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-03-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "f4fc082e-08df-4e47-af19-3855a1672599",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-03-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "f7a8318b-dbf1-4a0f-a6f1-8dc9ee797106",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "1b25f57d-52ff-52f0-a9f0-715c85d8fa6e",
+    "merchant": "Goal transfer",
+    "amount": 1000000,
+    "spent_at": "2026-03-27T03:30:00Z",
+    "note": "Vacation Fund"
+  },
+  {
+    "id": "06bb72f7-9491-4337-bc3a-3d5ddd1706f5",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 114798,
+    "spent_at": "2026-03-28T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2ae796b5-8be9-4918-ba4b-0771b36151e4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-04-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "d4b25a27-f0b2-4517-ba58-b47b71aa6f4b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1259498,
+    "spent_at": "2026-04-02T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "acc42b03-70ee-47e3-96e1-34138e4e45ae",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Book Shop",
+    "amount": 384649,
+    "spent_at": "2026-04-03T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1663d74c-76ca-49b1-a49a-57a2896913c7",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Tailor",
+    "amount": 622029,
+    "spent_at": "2026-04-03T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6129bdeb-d07c-4881-8062-c5422380ff92",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 191963,
+    "spent_at": "2026-04-05T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "268b6be9-f2ca-48b2-8ba5-35db9bc7d0e7",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 223202,
+    "spent_at": "2026-04-05T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2a228326-3ca4-4c30-abec-31942db03c59",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 807400,
+    "spent_at": "2026-04-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "502a93b6-dc29-490a-8be3-bcf278312688",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1409552,
+    "spent_at": "2026-04-08T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "58afbcb8-162b-4b92-9fe6-bb9b2e5dc8af",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 789676,
+    "spent_at": "2026-04-08T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "665b42a3-564b-48a3-819e-5a9b813db014",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 207225,
+    "spent_at": "2026-04-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a7d3f9b9-a569-4c07-bbcb-36cc4767d370",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-04-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a2e8de7c-600a-4dc0-bc9a-b34b71e04d0f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 148185,
+    "spent_at": "2026-04-10T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "02af2ef5-8800-4e81-bf1c-02604e8f7fe2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 356087,
+    "spent_at": "2026-04-10T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "04d96248-17a8-4dd6-b7d6-05e82b3e12cb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-04-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c0205f09-78b1-4b6c-aa1b-c2e33e1e8bd8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 307675,
+    "spent_at": "2026-04-11T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d324e529-9f06-4c31-bc24-bd9609963085",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 3000000,
+    "spent_at": "2026-04-11T11:30:00Z",
+    "note": "Avurudu shopping (planted spike)"
+  },
+  {
+    "id": "18c22f25-00e1-44e8-a5c1-4a6f4f83d975",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 145230,
+    "spent_at": "2026-04-12T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b66b0b7f-4b62-475f-b2f5-3e5cfd2a40c8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1067527,
+    "spent_at": "2026-04-12T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "56627387-838a-4d33-98bc-7fa9ccb43d58",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 185339,
+    "spent_at": "2026-04-16T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "07f478d7-5fbe-46a9-b083-c0d783572d56",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 156820,
+    "spent_at": "2026-04-16T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3e7705c8-cce3-429c-b1f6-7a20daa8f7b7",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 139379,
+    "spent_at": "2026-04-17T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "99fb2cf8-7515-49ef-9f85-0e0765c57560",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 80714,
+    "spent_at": "2026-04-18T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "99ff51ed-20e2-498d-a299-fc6c3ad7439a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1035812,
+    "spent_at": "2026-04-18T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f4f07584-d4c0-4d4b-aa32-659bcd1259e2",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 144728,
+    "spent_at": "2026-04-18T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2cc11466-371e-40bf-bc72-aeb01b63bb4d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 132995,
+    "spent_at": "2026-04-18T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6bd8e83a-0374-464b-b876-1b7c8697e1b6",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 131896,
+    "spent_at": "2026-04-20T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "87077277-9ced-4694-8104-a2ff208e7c04",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 315814,
+    "spent_at": "2026-04-20T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5323873c-d4fa-4c6f-ba38-729318a2be86",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 301875,
+    "spent_at": "2026-04-21T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e0aef10b-6092-429a-9d96-bf663ced2681",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 128683,
+    "spent_at": "2026-04-22T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8afd6238-e977-42bd-8d89-84a38c90680b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1070178,
+    "spent_at": "2026-04-23T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "154dfd6d-5b20-4ee1-b14e-19e58326d343",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 291485,
+    "spent_at": "2026-04-23T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "deddc341-796f-43ef-916d-8fd6d2a0c9c8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 352166,
+    "spent_at": "2026-04-24T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "775cdcba-7180-431f-a63e-f4fc3c981c11",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-04-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "197c673d-ea74-4fae-9ad5-5473f354230d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-04-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "1b00b05a-a4c5-4df8-997b-b6a369f39668",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 838780,
+    "spent_at": "2026-04-26T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4d517c7a-8238-4ccc-acf5-e8063e18c088",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1184757,
+    "spent_at": "2026-04-28T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0c0b7c47-ff69-404a-993a-1d06bf47412e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-05-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "3a97c922-13f1-4b3c-8ec3-703b37e16834",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 901826,
+    "spent_at": "2026-05-03T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "259d2f86-a2ce-4540-a2b5-773870eb5571",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 177552,
+    "spent_at": "2026-05-03T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9b3be091-9a3d-4019-a442-df29db473fab",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Tailor",
+    "amount": 584501,
+    "spent_at": "2026-05-05T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9cce902e-ad04-4b1f-9a66-88ba74c517a8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1406969,
+    "spent_at": "2026-05-07T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "22a2ee31-9861-4fc2-a3c4-3d34e8d2c609",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 844008,
+    "spent_at": "2026-05-08T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1530a3b7-a23d-4925-a04d-e64c6915f7fc",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 695500,
+    "spent_at": "2026-05-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "8d632e14-31b6-430e-a650-b3a12bb9dbd8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 174344,
+    "spent_at": "2026-05-08T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6d4ae6dd-51b4-4326-83a3-66d49e29011d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 209198,
+    "spent_at": "2026-05-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "99d29ac3-32b5-4430-aae7-5808007edc7d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 165177,
+    "spent_at": "2026-05-09T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c351a260-28c3-43a9-9245-5f4e349f5a6c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 167279,
+    "spent_at": "2026-05-09T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9411417e-dde3-4913-9d6c-d5f1db9ba0e6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-05-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c09e92ff-eec4-483b-9d69-bfbe39f757bd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Pharmacy",
+    "amount": 390988,
+    "spent_at": "2026-05-10T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d325eca6-bddc-4d5f-bbe3-43de4f8ef6e5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-05-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b090385c-12ba-4845-8b23-f006d2fa3fdc",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 79038,
+    "spent_at": "2026-05-11T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9cbdaa2c-6c9f-4860-a59e-c30e67eff5ed",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 170284,
+    "spent_at": "2026-05-11T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "31c5c36d-3806-4896-8d6d-f84546c569ce",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 62046,
+    "spent_at": "2026-05-13T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0c7fc0b5-b743-433b-a5ae-a90b9b491222",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 90634,
+    "spent_at": "2026-05-14T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "69d529b9-4a46-4e1e-b5c8-84d786ffc468",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 133971,
+    "spent_at": "2026-05-14T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3ab8c535-6b1a-45c7-9fc9-f54d1bac05b5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1136816,
+    "spent_at": "2026-05-14T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3f81bdbf-8623-4fc0-8b86-d604b67eed92",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Book Shop",
+    "amount": 314032,
+    "spent_at": "2026-05-15T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "635d846d-b87f-4ab9-bc2c-c533dfd7dfe8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 958875,
+    "spent_at": "2026-05-17T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "cad71eb4-59c8-40ea-bc48-ec7262e7825f",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 266701,
+    "spent_at": "2026-05-19T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "95980705-73f0-494d-ae08-b785c173bada",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 163647,
+    "spent_at": "2026-05-20T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b802e168-39f0-4ffd-af7d-9ea2d8f5f877",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 877444,
+    "spent_at": "2026-05-21T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "dcb4f6ca-c53a-4eb3-81a5-250506235012",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1360294,
+    "spent_at": "2026-05-22T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "30e95ec9-5cf7-44a1-b88c-a38aa58f7fd5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 752975,
+    "spent_at": "2026-05-23T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6e8786ac-54b3-4368-8507-a35a1dbc6b7e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 341369,
+    "spent_at": "2026-05-23T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3112cdd6-6e04-4667-a0f7-b88ecbd79950",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 118899,
+    "spent_at": "2026-05-26T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ebfdadc5-a298-4b87-b947-6af846ab5ec5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-05-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "26df8bfd-4e2e-4cd4-aaca-913e08b6639f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-05-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "5c024005-13ba-4c7f-a2d9-87bf776045b4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 66313,
+    "spent_at": "2026-05-26T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "05ec7d95-9a6a-4668-8b44-e128774a472c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 124146,
+    "spent_at": "2026-05-26T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8467db94-d094-45e2-9b9a-388629b91dd4",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 205190,
+    "spent_at": "2026-05-28T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "30aef2b6-70f1-46bf-8b33-48b8d5aabe96",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1356086,
+    "spent_at": "2026-05-28T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b3ba9cf3-f114-4f4e-b8ad-56b02185c6ea",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-06-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "16217d5d-f6d0-44d0-b16f-9b5ac155159f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 94149,
+    "spent_at": "2026-06-01T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "78f00042-0a1d-481d-9930-a903a4965c27",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 310787,
+    "spent_at": "2026-06-01T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0562ac1e-04c6-4123-a18d-a4c7a27cf239",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 206605,
+    "spent_at": "2026-06-02T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7464fed5-d778-4341-b76d-2cd968003545",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1152979,
+    "spent_at": "2026-06-02T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1801f648-5182-4e0c-973f-213da0482e8c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 491303,
+    "spent_at": "2026-06-02T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f20baabc-cd77-4958-a6f5-e5a864cd68d0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 314444,
+    "spent_at": "2026-06-02T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "17f41019-b455-40c1-82dd-11fe0ad0f54a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 821456,
+    "spent_at": "2026-06-03T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6c30a621-4941-4005-ae48-cbe3c03d78ef",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 243522,
+    "spent_at": "2026-06-05T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b1c562bc-8770-4bd7-b1a1-823e72e9ddd3",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 123867,
+    "spent_at": "2026-06-07T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e3b05b9f-d566-482f-86a0-2dfc0bd7dc82",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 975180,
+    "spent_at": "2026-06-07T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "fa7ab5e7-513c-4916-85b2-e6c24304cdcf",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 342694,
+    "spent_at": "2026-06-07T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d6986e60-8555-4cda-ba8b-e65a7fb8bd26",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 731800,
+    "spent_at": "2026-06-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "00e1d03c-34c7-48f6-a13f-1127016fa668",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 67906,
+    "spent_at": "2026-06-08T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1447cce5-2fc6-425c-849a-c7e9bd5bf033",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 345211,
+    "spent_at": "2026-06-08T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9d94db69-bef3-4838-8a65-8a6e5597fea4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 192187,
+    "spent_at": "2026-06-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "44118b60-20fc-4689-8cad-771ec44be8f4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 166096,
+    "spent_at": "2026-06-09T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d78ac022-5b9f-40bc-8af0-820f380885b0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-06-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0747fedb-2f8e-4530-8148-d3451487020b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 108845,
+    "spent_at": "2026-06-10T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7e07b307-b795-42a7-9368-2835ad153982",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-06-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8a4c27c1-efe8-4a01-b3db-935aa7775743",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 468425,
+    "spent_at": "2026-06-11T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "11cb8406-001d-4cfa-8f23-cf31bd173ff0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 214671,
+    "spent_at": "2026-06-12T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "507e30fe-bea7-47ef-ae76-2f2882d6eea9",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1217567,
+    "spent_at": "2026-06-13T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8e09d843-4106-4cfb-b00c-9c428aa84300",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 260146,
+    "spent_at": "2026-06-14T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "024ae9f7-af5a-4200-b480-a9a275cd12d2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 205035,
+    "spent_at": "2026-06-14T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5e3617eb-d96e-437e-a03b-4d1f6583bfbb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 297125,
+    "spent_at": "2026-06-14T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "32e15bb3-0d06-4ce2-8490-426d71957844",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 217502,
+    "spent_at": "2026-06-16T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ea01b467-3eac-436d-9771-9f8ed07069f2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 793922,
+    "spent_at": "2026-06-17T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c209cd98-e30e-4b19-a5ce-0290a2efeff5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 284868,
+    "spent_at": "2026-06-17T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "dd9a0c95-8586-442a-8e1e-e365b4a8f7de",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1129415,
+    "spent_at": "2026-06-18T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9d390362-43e8-4903-b9d2-badbf2fd4211",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1372740,
+    "spent_at": "2026-06-22T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1ae960ff-e5ea-4899-93de-9765da8255b6",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 146190,
+    "spent_at": "2026-06-25T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "086acb0a-73f6-4eb3-9f95-03d009ee2fb7",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 160925,
+    "spent_at": "2026-06-25T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "95a69010-2c5b-4d2d-b8e5-19619a82562c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-06-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "342aff74-2b67-4132-9e76-bf58b5edda0d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-06-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "9e3db699-17c4-4f11-b693-36ba640d2f3d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 141401,
+    "spent_at": "2026-06-26T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7fb6b90e-c968-47ba-96d4-c78edd91e178",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 844302,
+    "spent_at": "2026-06-27T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "114a6df1-8222-4aff-9923-b4dc983aafb3",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "1b25f57d-52ff-52f0-a9f0-715c85d8fa6e",
+    "merchant": "Goal transfer",
+    "amount": 1000000,
+    "spent_at": "2026-06-27T03:30:00Z",
+    "note": "Vacation Fund"
+  },
+  {
+    "id": "c6b652b8-4617-4613-ae1d-4cc590d4a21c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1132021,
+    "spent_at": "2026-06-28T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1e2a9ffe-43a3-4f89-9f26-2a64f51ad83a",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 285215,
+    "spent_at": "2026-06-28T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9e475f8a-07fe-4cc6-adbb-8832fe41c75a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 120000,
+    "spent_at": "2026-06-30T19:00:00Z",
+    "note": "Boundary test: UTC=Jun 2026, local=Jul 2026"
+  },
+  {
+    "id": "6b647a22-831f-4d47-99cb-1b74dc6225ff",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-07-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "a530a944-fcc1-427c-b1d0-cb0bf21cec8f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1258093,
+    "spent_at": "2026-07-03T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "31c7718d-0ab2-4401-9384-9d7a630c9a7f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 111927,
+    "spent_at": "2026-07-04T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bfd4d985-fc88-46ed-907a-2e4b39643523",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 185948,
+    "spent_at": "2026-07-04T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f1e20565-3942-4f94-8585-084529c3667b",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 240417,
+    "spent_at": "2026-07-05T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "048184a1-9141-42a7-9db1-c57f49f4b627",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 228114,
+    "spent_at": "2026-07-05T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2782f16f-4f64-4d14-b88f-b023b444ec4b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 336093,
+    "spent_at": "2026-07-06T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8dcbce00-56b9-4b96-aaf0-fe58129cede3",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 106330,
+    "spent_at": "2026-07-06T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "50671993-e771-4eeb-8b7e-0b5142814275",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 744300,
+    "spent_at": "2026-07-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "2f4d8725-2178-4974-b84c-1e79e786b33e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 223716,
+    "spent_at": "2026-07-08T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "82e86694-a499-44a0-8868-aaacb1ebc8f8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1283250,
+    "spent_at": "2026-07-08T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ca32e710-f05d-44b6-a647-008bcb07fcef",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 733862,
+    "spent_at": "2026-07-08T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3ad4f748-f77f-4350-b7d4-241565303843",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 155754,
+    "spent_at": "2026-07-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6508e380-18ad-40a2-946c-34dad0d7a4dc",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-07-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f1761aaa-de7a-45ca-b38c-f06010d38f3a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 125241,
+    "spent_at": "2026-07-10T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d6b673bf-c94c-4e85-aa37-2c377f9354a5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-07-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "573f5156-d2e0-4450-b886-7d7767117c5b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 454785,
+    "spent_at": "2026-07-11T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "235cd8a8-1752-4ffb-b990-d3608c7fa62a",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 309925,
+    "spent_at": "2026-07-11T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c5b5481a-0414-43c0-8b9d-1eadfb11a505",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 181771,
+    "spent_at": "2026-07-12T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8752e539-30bd-4ef3-9804-1c882cc32538",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1415013,
+    "spent_at": "2026-07-12T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9c9b3ba5-dbd0-4f04-a8bf-8514fe4468b2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 331721,
+    "spent_at": "2026-07-13T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "57c9906a-24a9-448d-a00d-c09fbfecadab",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 163129,
+    "spent_at": "2026-07-18T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3698f584-20cb-47fb-aa9c-cf2805171c9e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1273505,
+    "spent_at": "2026-07-18T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1ed7b74c-5014-4f2e-9f44-a4644c733916",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 347257,
+    "spent_at": "2026-07-18T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "995bc7ed-9829-4e69-a080-2040dc2fcdad",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Pharmacy",
+    "amount": 397774,
+    "spent_at": "2026-07-19T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5c0dc65c-030e-4bc2-b691-d3b94a036731",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 812005,
+    "spent_at": "2026-07-19T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5abfb8b9-1bd7-4510-a80f-ca930072d757",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 89622,
+    "spent_at": "2026-07-21T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a5b32e98-ffbe-4ad5-a084-ba9c0f6a7678",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 269405,
+    "spent_at": "2026-07-23T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "206009c3-38b1-4cfc-8299-28913460a1c1",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1392642,
+    "spent_at": "2026-07-24T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e19bdbb0-e0b0-4f42-b195-0fec6f94b298",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 84406,
+    "spent_at": "2026-07-24T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1fb9ec2c-a509-4e42-b58a-5fac1295fbb6",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 74592,
+    "spent_at": "2026-07-24T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4943e768-2bdf-4ee3-a8c0-800a4e0f95f6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-07-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "b01b65d4-8505-45d8-a330-721bd7d5148a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-07-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "e591a685-8822-47c7-85bd-e68c158a59ae",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 60347,
+    "spent_at": "2026-07-27T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d37ddd77-10d8-4cc5-a2f6-1954bcc57073",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 226127,
+    "spent_at": "2026-07-28T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "727f0a0e-c19d-4b3b-a3ed-223241869c53",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-08-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "2ac8c43d-20b5-41f0-8fef-16c3826a047e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1044296,
+    "spent_at": "2026-08-03T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a0c8dc03-d94c-4735-a5e4-f983cf043dc0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Pharmacy",
+    "amount": 402078,
+    "spent_at": "2026-08-04T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "08ad0fc3-2e41-4192-8e52-ed722bc19b39",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 221973,
+    "spent_at": "2026-08-06T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f58d7dab-6ca1-49b1-8da6-9a38ebb6a57e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 971680,
+    "spent_at": "2026-08-07T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "48de81d9-056b-4e7f-972d-18ba5c8c17b6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 815500,
+    "spent_at": "2026-08-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "02c038ec-7410-485c-b2d0-2a795d501d99",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 208850,
+    "spent_at": "2026-08-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5677cd38-0c4f-486a-a9bf-c7f8922224c0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-08-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "38543fa3-b229-4a1d-83d3-dacd6d59166a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-08-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "46a23551-0a1c-4627-a6ad-ed6c67670efb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Tailor",
+    "amount": 679556,
+    "spent_at": "2026-08-11T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8feecac7-7fe3-4da2-8ee1-19b48bd6117c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 152652,
+    "spent_at": "2026-08-13T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "24b8094f-8437-4d60-bf8e-3656fd3cdfda",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1155923,
+    "spent_at": "2026-08-14T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "772b03fb-2a97-4623-a0c8-abccfa26bc05",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 164453,
+    "spent_at": "2026-08-14T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0d2acb88-b96c-4240-a42a-09543a413e41",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Course Fee",
+    "amount": 895878,
+    "spent_at": "2026-08-16T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "91ac2f54-7ef1-4139-9239-0180f509facc",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 95043,
+    "spent_at": "2026-08-16T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6e0d2a24-2683-4ad7-9385-298e4bf627ae",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 815527,
+    "spent_at": "2026-08-17T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "778d908c-d8fb-403a-900d-05c537a0ec57",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1126534,
+    "spent_at": "2026-08-17T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9fb4d171-0299-4872-9bf9-1d0b76f1e944",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 188249,
+    "spent_at": "2026-08-17T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bab46925-2092-421b-92a2-923b2b16345e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 223326,
+    "spent_at": "2026-08-19T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e4c4a6e6-0709-4452-aa30-75b45f152e63",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 212262,
+    "spent_at": "2026-08-19T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4e1e9051-990c-42e9-9429-21bc6646e6b9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 235232,
+    "spent_at": "2026-08-20T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8822f62f-1027-4a60-ac19-d5f7dca4d4ea",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 149917,
+    "spent_at": "2026-08-20T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "84832032-9198-4aa0-8745-b41006a4ebfb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 156214,
+    "spent_at": "2026-08-20T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "feef1fe0-e96f-4587-b9db-cdbf3f8f3f06",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 300852,
+    "spent_at": "2026-08-21T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0e579290-2e57-43b3-9da5-921026413f8c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 190795,
+    "spent_at": "2026-08-22T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "352beaf5-a0c7-49d6-aa65-39fd35c49cf0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1215334,
+    "spent_at": "2026-08-23T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ca3ae4d5-a470-4b81-b12b-abac4ca96aa3",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 104297,
+    "spent_at": "2026-08-23T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9ca5a6b2-5ff3-4b4c-8af6-3c1113e09a85",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-08-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "692a67bf-4977-41a8-8161-1e43f35deb9d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-08-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "121abbf3-dba1-4e19-bf38-cd9300faae53",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 755940,
+    "spent_at": "2026-08-27T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2c00e4b1-1e64-48a7-850c-62faf655f7c1",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 105067,
+    "spent_at": "2026-08-27T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8a15b5a5-6ac8-4af0-9039-884806d06459",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 219958,
+    "spent_at": "2026-08-27T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "80fa6603-6381-4643-96ca-9a3c7a378ab5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 292349,
+    "spent_at": "2026-08-27T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4959b514-15ad-4bb2-a885-51db989e08e5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1260057,
+    "spent_at": "2026-08-27T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "35012eed-1c8a-4736-8031-65c4f8cebf40",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-09-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "8c43dc16-44b3-4fbf-95e5-81d880031490",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 90001,
+    "spent_at": "2026-09-03T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "14d5a442-6621-4e8f-981d-c2d6a51e80ad",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1114303,
+    "spent_at": "2026-09-04T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "02f5cdd9-8220-4bb4-b802-b38ae69f2226",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 309038,
+    "spent_at": "2026-09-05T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a55020c0-61e7-45f5-a482-8e07372a9f98",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 318980,
+    "spent_at": "2026-09-06T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "49609b0e-b366-4ca1-95ed-c97269021c3a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1196202,
+    "spent_at": "2026-09-07T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b3d557fc-c741-49c5-a497-6857d42e16ab",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 747900,
+    "spent_at": "2026-09-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "1ace14bb-3a4a-4d41-b195-e9b86c58a2f3",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 69354,
+    "spent_at": "2026-09-08T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "03f1357f-fd34-47b5-ab46-1d5a10817591",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 213653,
+    "spent_at": "2026-09-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "67354f21-baea-4222-869d-0e8bf384f7b9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 228074,
+    "spent_at": "2026-09-09T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "93560ec5-1d5d-4930-8ff0-e2d3120471f8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-09-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5ad494dd-fe24-4654-9a1a-078e5dd7111b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 246448,
+    "spent_at": "2026-09-10T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d4ebc590-e88f-4fe0-b590-6542b5475cb6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-09-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5e015f83-acb3-400f-a83a-7500cf02f1e4",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 197042,
+    "spent_at": "2026-09-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "59e17861-2bf8-4f27-ab27-8a170cb78a00",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Cinnamon Grand Cafe",
+    "amount": 174896,
+    "spent_at": "2026-09-12T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a5840be3-1ee0-434b-a86d-c7668a6f2242",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1428579,
+    "spent_at": "2026-09-12T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6f59c507-c5c4-4801-bb25-79b152b9bf39",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 254323,
+    "spent_at": "2026-09-14T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e6c62fca-de6c-4f3a-8a7f-892c75595aa7",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 850676,
+    "spent_at": "2026-09-14T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4bcb0ee6-664a-4f73-a34b-885bb2835848",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 161518,
+    "spent_at": "2026-09-15T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "14e11ed3-e939-418f-b3a0-733a9caf1b98",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 961059,
+    "spent_at": "2026-09-18T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "f645c630-9643-4668-932c-bd93925184c9",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 859532,
+    "spent_at": "2026-09-18T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9fbdace6-8108-4ef6-a427-3c7b8cd27c2a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 187283,
+    "spent_at": "2026-09-19T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d9a00678-859d-4988-9d89-f95c5e8a2e36",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 325305,
+    "spent_at": "2026-09-19T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7c7f79ee-d4ac-42e4-9047-1a1188dca2a9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 216378,
+    "spent_at": "2026-09-21T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bf802e67-02f0-4407-adcc-fec0694d3a26",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 850843,
+    "spent_at": "2026-09-22T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bdbae3c0-4eed-4d68-82d6-310089a07dc2",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 193772,
+    "spent_at": "2026-09-22T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "62c90e5f-718a-4fb3-b37c-fcee75d0ac23",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1302935,
+    "spent_at": "2026-09-23T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9bee0f5e-1258-486c-a74b-feefba9bc778",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gift Shop",
+    "amount": 795065,
+    "spent_at": "2026-09-24T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "ca3beebe-1360-4c38-a191-97803fe68fe2",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 236074,
+    "spent_at": "2026-09-24T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "61ddc6cf-5993-4b9e-8359-760fecdabc3d",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 164607,
+    "spent_at": "2026-09-25T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e4d60753-5393-44bb-8648-89926ae60d55",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 351940,
+    "spent_at": "2026-09-25T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c3265759-f6fd-46d8-9c04-30a15f415659",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-09-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "30e2c97e-877b-47b7-a422-4ebb4aa15286",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-09-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "d3c31954-e84d-4520-914a-2f61d38380e5",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 75366,
+    "spent_at": "2026-09-26T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e39337d8-b9f2-45f6-9847-03a2e9720b52",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "1b25f57d-52ff-52f0-a9f0-715c85d8fa6e",
+    "merchant": "Goal transfer",
+    "amount": 1000000,
+    "spent_at": "2026-09-27T03:30:00Z",
+    "note": "Vacation Fund"
+  },
+  {
+    "id": "07733e1c-aebf-4891-83f6-96764201ca4a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 537705,
+    "spent_at": "2026-09-27T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "84c6d6a6-e116-49c5-8dd7-8343c6fa9381",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-10-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "f7bf29e1-4f23-482d-a8ea-15558519cc34",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 1128322,
+    "spent_at": "2026-10-02T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d2da204e-4fe7-4662-917a-833f73ff694d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 70402,
+    "spent_at": "2026-10-03T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c4772ab8-f10b-46a8-bc7a-1ea2fc545e74",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Burger King",
+    "amount": 230747,
+    "spent_at": "2026-10-03T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "9bd5b9d8-bc5e-45f4-b0b2-4f7aa28327fd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 797779,
+    "spent_at": "2026-10-04T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "58854659-52cf-41ab-8508-c3f76df44740",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 132494,
+    "spent_at": "2026-10-05T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "84f9c9c8-0887-406e-8df4-0a209cfba2aa",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 206943,
+    "spent_at": "2026-10-05T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e614c2b3-5bc8-480c-bc3c-cd8b8a89e35d",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 227879,
+    "spent_at": "2026-10-06T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "74d0abf6-53a0-4dbe-8456-8a023459d8e0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Tailor",
+    "amount": 676306,
+    "spent_at": "2026-10-07T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e1925933-17da-4b4b-9391-e4325637971e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1073425,
+    "spent_at": "2026-10-07T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2b872bc0-c14b-4407-af74-8f030c54f180",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 166868,
+    "spent_at": "2026-10-07T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b613d041-3199-4695-bdc0-75f8c227da48",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 840005,
+    "spent_at": "2026-10-07T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c5a95dbb-7b05-4000-a793-07d767773acc",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 330657,
+    "spent_at": "2026-10-07T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0add5faa-87f0-48c0-9014-30840804489c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 1300000,
+    "spent_at": "2026-10-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "ff151556-fa09-4710-81b5-c2597789022f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 198662,
+    "spent_at": "2026-10-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "160f520b-9119-42a7-924e-5f370358dbfd",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Course Fee",
+    "amount": 890917,
+    "spent_at": "2026-10-10T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4d518085-b1a4-4b51-9678-dbeccc73b101",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-10-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "24921cbd-208e-40e4-9df8-6799e8ee2e9c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 202054,
+    "spent_at": "2026-10-11T00:30:00Z",
+    "note": null
+  },
+  {
+    "id": "165ff840-9638-4b2b-b99a-c01d5a46f0ae",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-10-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "53069b0a-1e5c-42be-9e8e-fb26dc163f4c",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 232627,
+    "spent_at": "2026-10-11T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2b679d1e-b3b6-4cd8-adb7-9ab6c414a180",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 134742,
+    "spent_at": "2026-10-13T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "557cf6c9-f718-4de7-9dd6-66dfb21e45ed",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1422137,
+    "spent_at": "2026-10-14T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3f0ddcfc-a797-4d7f-82d8-6e6b362df574",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 877656,
+    "spent_at": "2026-10-15T02:30:00Z",
+    "note": null
+  },
+  {
+    "id": "40783b0a-4545-4e05-b29a-9f81ba7481bc",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Perera & Sons",
+    "amount": 167028,
+    "spent_at": "2026-10-16T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e9ea05c2-df48-4036-bb64-65b6f44a7f18",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 177557,
+    "spent_at": "2026-10-17T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "683c5655-3303-4c50-ae67-09d0e5e4453d",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gym Membership",
+    "amount": 503366,
+    "spent_at": "2026-10-17T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "650a632a-61db-47c6-896a-6a58f14b396e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 960041,
+    "spent_at": "2026-10-18T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "037ed9c7-cb4a-43be-9d52-a3d5dfe19019",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pizza Hut",
+    "amount": 1700000,
+    "spent_at": "2026-10-18T14:30:00Z",
+    "note": "Team party (planted spike)"
+  },
+  {
+    "id": "fdffef41-cafc-4847-801d-df43357c97ab",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 105030,
+    "spent_at": "2026-10-19T05:30:00Z",
+    "note": null
+  },
+  {
+    "id": "06167855-2651-437c-b396-23ebb16b8916",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1011646,
+    "spent_at": "2026-10-22T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5c61c9f3-b640-4936-befb-1aa60c6982d5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 96260,
+    "spent_at": "2026-10-24T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "dc643890-24a6-439f-9d44-5809729a662a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-10-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "01d624df-82b1-42f5-a9c1-6231e983c0ab",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-10-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "236204dc-3205-471e-b7aa-cd38f8e4d4fe",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 317809,
+    "spent_at": "2026-10-26T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "8f320693-4fb4-429a-9458-2e6cdf9f8c62",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 135741,
+    "spent_at": "2026-10-26T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a9494a21-4ee0-4992-84d1-d43d7f88873e",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 222633,
+    "spent_at": "2026-10-27T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d26c3fd1-1400-4496-91c1-b850e3b58e52",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1223947,
+    "spent_at": "2026-10-28T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bd5bfe4b-36bd-4398-9c7d-f19feb661c9f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 358573,
+    "spent_at": "2026-10-28T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "5772d78e-2537-403c-9d31-549a67eebe12",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-11-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "72c265b7-1600-48ec-b34a-2d9d394a47e0",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Barista",
+    "amount": 314804,
+    "spent_at": "2026-11-01T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "638ffb31-2cf8-4ce3-9184-af6da81a2e4e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "Ceypetco Fuel",
+    "amount": 707107,
+    "spent_at": "2026-11-03T01:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3d99e37f-82e0-41c8-b043-7dee73fc32a6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1267876,
+    "spent_at": "2026-11-03T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "0c469a57-91b1-4fad-820f-76c3802ed0ef",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Tailor",
+    "amount": 589303,
+    "spent_at": "2026-11-03T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "2fe6694c-cca6-451a-96fd-645a59e8f9e8",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 107253,
+    "spent_at": "2026-11-03T14:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bd97ed0f-8220-4261-af67-5b8a865dbeb5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Hela Bojun",
+    "amount": 128646,
+    "spent_at": "2026-11-05T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b51c47fa-8084-4e9a-b790-8af4057df361",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 145085,
+    "spent_at": "2026-11-06T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "16cf9ac2-67c1-4e8d-a815-bcc27d633908",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 138737,
+    "spent_at": "2026-11-07T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7244f7f5-2818-4e38-b624-026d62536f4b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "CEB Electricity Bill",
+    "amount": 790100,
+    "spent_at": "2026-11-08T04:30:00Z",
+    "note": "Electricity"
+  },
+  {
+    "id": "b4140d2a-6e96-4957-b528-43ec7449657c",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1281994,
+    "spent_at": "2026-11-08T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d1fe3251-4617-4777-abc9-9b2e21b661a5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Water Board",
+    "amount": 197828,
+    "spent_at": "2026-11-09T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "d1a6de77-8193-4f13-9455-c8a51edaa506",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 79471,
+    "spent_at": "2026-11-09T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "7e5b712f-28af-4bea-93c0-d8d84719f58f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "Dialog Mobile",
+    "amount": 250000,
+    "spent_at": "2026-11-10T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "6bd43a5f-39fb-4bb3-b913-9eba4b79e69a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6be9b344-2f32-5488-a1be-e9f411e8949f",
+    "goal_id": null,
+    "merchant": "SLT Internet",
+    "amount": 590000,
+    "spent_at": "2026-11-11T04:30:00Z",
+    "note": null
+  },
+  {
+    "id": "37864db2-5f5b-4dc7-9cab-51a6937876d8",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 61585,
+    "spent_at": "2026-11-11T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b4b8ebf4-fc01-4c44-905d-704f6395f75f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1002724,
+    "spent_at": "2026-11-12T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a937964a-5bd5-4c24-8b26-3435bda3ef86",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 318351,
+    "spent_at": "2026-11-13T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a812a0ab-725d-4f8f-ab21-47eb354f2143",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 894559,
+    "spent_at": "2026-11-14T03:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4e2185ff-c80e-4ad0-90f5-f3c0f62c4c6e",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 200424,
+    "spent_at": "2026-11-14T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "a819f7ac-97f0-4218-a0b4-5822f2aa7843",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "IOC Fuel",
+    "amount": 847109,
+    "spent_at": "2026-11-15T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e198a912-60d9-444b-9878-1c19650f9d58",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 279206,
+    "spent_at": "2026-11-16T06:30:00Z",
+    "note": null
+  },
+  {
+    "id": "989dbeb3-9677-45d7-a85b-7dc0d19aeed5",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 199666,
+    "spent_at": "2026-11-18T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3f592f91-8c4c-436f-ac28-35e96f938ccf",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Laugfs Super",
+    "amount": 935423,
+    "spent_at": "2026-11-19T10:30:00Z",
+    "note": null
+  },
+  {
+    "id": "e5115ecf-2670-47e6-923f-175bf6aa0340",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "Pilawoos",
+    "amount": 188842,
+    "spent_at": "2026-11-22T08:30:00Z",
+    "note": null
+  },
+  {
+    "id": "20f52e85-7f98-4db4-80a8-64024f5d612b",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 126614,
+    "spent_at": "2026-11-22T13:30:00Z",
+    "note": null
+  },
+  {
+    "id": "4839b9c4-fdc7-499c-944f-408719e54253",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Arpico",
+    "amount": 1276035,
+    "spent_at": "2026-11-23T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "bd03eaac-a546-452c-90e3-046efc6d0638",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 113688,
+    "spent_at": "2026-11-25T09:30:00Z",
+    "note": null
+  },
+  {
+    "id": "b9d5ccec-529a-4ef8-a101-2fe8598d83f9",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 200320,
+    "spent_at": "2026-11-25T15:30:00Z",
+    "note": null
+  },
+  {
+    "id": "1206bec0-3261-44ee-8382-7e7f7bc16d88",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
+    "merchant": "Goal transfer",
+    "amount": 1200000,
+    "spent_at": "2026-11-26T03:30:00Z",
+    "note": "Emergency Fund"
+  },
+  {
+    "id": "914d6ebb-8bcb-4983-85b4-8b276de45c6a",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "f9bd5040-1385-57f9-b8ab-e1e285056af6",
+    "goal_id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
+    "merchant": "Goal transfer",
+    "amount": 800000,
+    "spent_at": "2026-11-26T03:35:00Z",
+    "note": "New Laptop"
+  },
+  {
+    "id": "0d621a55-e73f-4f13-af0f-52c7891cf669",
+    "account_id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 103212,
+    "spent_at": "2026-11-27T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "3c8eb251-b0ec-433e-9375-8ebf791da11f",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Gift Shop",
+    "amount": 737843,
+    "spent_at": "2026-11-27T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "c352f916-487d-4836-b565-595230124e5b",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Cargills Food City",
+    "amount": 1078481,
+    "spent_at": "2026-11-28T11:30:00Z",
+    "note": null
+  },
+  {
+    "id": "cf6a1a73-35fc-47f5-98da-ce0fd76bc4b6",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "6732ce39-26f2-5b92-9a6b-3bbb9b55952b",
+    "goal_id": null,
+    "merchant": "Landlord",
+    "amount": 12000000,
+    "spent_at": "2026-12-01T02:30:00Z",
+    "note": "Monthly rent"
+  },
+  {
+    "id": "90e7d048-7885-4b00-86a5-7298ef1a1cdb",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "c4216b14-1896-58a1-9599-7e66b57ae63c",
+    "goal_id": null,
+    "merchant": "KFC",
+    "amount": 245095,
+    "spent_at": "2026-12-02T07:30:00Z",
+    "note": null
+  },
+  {
+    "id": "77d74e8f-d35d-46a0-aab2-97f6f1ef29e8",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "008ad9ed-8975-5ffe-866a-f1c2f3551370",
+    "goal_id": null,
+    "merchant": "Keells",
+    "amount": 1120088,
+    "spent_at": "2026-12-03T12:30:00Z",
+    "note": null
+  },
+  {
+    "id": "29295672-e206-4abd-a014-00659c639652",
+    "account_id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "category_id": "800842c7-a7d2-5f58-96b0-d287c2904a57",
+    "goal_id": null,
+    "merchant": "PickMe",
+    "amount": 145037,
+    "spent_at": "2026-12-04T03:30:00Z",
+    "note": null
+  }
+]

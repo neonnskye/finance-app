@@ -5,26 +5,26 @@ import '../../../../../ui/core/theme/app_theme.dart';
 /// Semantic color tokens for the Analytics module aligned with the FinPulse
 /// Material 3 dark-lime design system.
 abstract final class AnalyticsColors {
-  /// Lime accent used for income KPIs, charts, and active pills.
+  /// Bright electric lime used for income KPIs, charts, and active pills.
   static const Color incomeAccent = AppColors.lime;
 
   /// Dark-lime tinted card surface for the Income Analytics hero card.
   static const Color incomeHeroSurface = Color(0xFF101A0A);
 
-  /// Coral-red KPI card fill for Expenses on the dashboard.
-  static const Color expenseKpiFill = Color(0xFFF43F5E);
+  /// Vivid coral-red KPI card fill for Expenses on the dashboard.
+  static const Color expenseKpiFill = Color(0xFFFF455E);
 
-  /// Coral-red accent used for Expense hero border, line chart, and peak bars.
-  static const Color expenseAccent = Color(0xFFFF5C6C);
+  /// Vivid coral-red accent used for Expense hero border, line chart, and peak bars.
+  static const Color expenseAccent = Color(0xFFFF4D64);
 
   /// Dark-red tinted card surface for the Expense Analytics hero card.
   static const Color expenseHeroSurface = Color(0xFF1C1013);
 
-  /// Amber bar color for standard expense bars on Expense Analytics.
-  static const Color expenseBarAmber = Color(0xFFF59E0B);
+  /// Bright amber-orange bar color for standard expense bars on Expense Analytics.
+  static const Color expenseBarAmber = Color(0xFFFFA800);
 
-  /// Sky-blue accent used for Goal Savings KPIs, charts, and pills.
-  static const Color goalAccent = AppColors.skyBlue;
+  /// Bright cyan-blue accent used for Goal Savings KPIs, charts, and pills.
+  static const Color goalAccent = Color(0xFF32C5FF);
 
   /// Dark-blue tinted card surface for the Goal Savings Analytics hero card.
   static const Color goalHeroSurface = Color(0xFF0C1824);
@@ -33,16 +33,16 @@ abstract final class AnalyticsColors {
   static const Color onVibrantDark = Color(0xFF0D1504);
 
   /// Highlight pill background behind the active bar group on the dashboard.
-  static const Color activeBarHighlight = Color(0xFF1E2912);
+  static const Color activeBarHighlight = Color(0xFF223314);
 
   /// Action banner fill for Expenses Prediction.
   static const Color predictionBannerFill = Color(0xFFFF5A5F);
 
   /// Action banner fill for Anomaly Detection.
-  static const Color anomalyBannerFill = Color(0xFFF2544D);
+  static const Color anomalyBannerFill = Color(0xFFFF4F4A);
 
   /// Action banner fill for Export Reports.
-  static const Color exportBannerFill = Color(0xFF38BDF8);
+  static const Color exportBannerFill = Color(0xFF32C5FF);
 
   /// Icon tile blue accent used inside the Export Reports banner.
   static const Color exportIconFill = Color(0xFF2563EB);

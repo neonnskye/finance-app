@@ -97,7 +97,7 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
               _ChartEmptyPlaceholder(message: emptyMessage)
             else
               SizedBox(
-                height: 148,
+                height: 162,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -221,8 +221,10 @@ class _GroupedBarColumn extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               point.label,
-              maxLines: 1,
+              maxLines: 2,
+              textAlign: TextAlign.center,
               style: textTheme.labelSmall?.copyWith(
+                height: 1.15,
                 color: point.isHighlighted
                     ? AnalyticsColors.incomeAccent
                     : colorScheme.onSurfaceVariant,

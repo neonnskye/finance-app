@@ -5,10 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../data/datasources/analytics_data_source.dart';
+import '../../data/repositories/analytics_repository.dart';
 import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_series.dart';
+import '../../domain/period.dart';
 import '../formatters/analytics_money_formatter.dart';
+import '../providers/analytics_provider.dart';
 import '../view_models/analytics_dashboard_view_model.dart';
+import 'anomaly_analysis_screen.dart';
 import 'expense_analytics_screen.dart';
 import 'goal_savings_analytics_screen.dart';
 import 'income_analytics_screen.dart';
@@ -28,6 +32,8 @@ class AnalyticsDashboardScreen extends StatefulWidget {
   /// Creates an [AnalyticsDashboardScreen].
   const AnalyticsDashboardScreen({
     super.key,
+    this.provider,
+    this.repository,
     this.viewModel,
     this.dataSource,
     this.initialPeriod = AnalyticsPeriod.monthly,
@@ -39,10 +45,16 @@ class AnalyticsDashboardScreen extends StatefulWidget {
     this.onOpenExportReports,
   });
 
-  /// Optional externally managed view model.
+  /// Optional externally managed [AnalyticsProvider].
+  final AnalyticsProvider? provider;
+
+  /// Optional [AnalyticsRepository] used when creating an internal provider.
+  final AnalyticsRepository? repository;
+
+  /// Optional externally managed legacy view model.
   final AnalyticsDashboardViewModel? viewModel;
 
-  /// Optional read-only analytics data source used when [viewModel] is omitted.
+  /// Optional legacy read-only analytics data source.
   final AnalyticsDataSource? dataSource;
 
   /// Initial period granularity when creating an internal view model.
@@ -72,42 +84,77 @@ class AnalyticsDashboardScreen extends StatefulWidget {
 }
 
 class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
-  late final AnalyticsDashboardViewModel _viewModel;
-  late final bool _ownsViewModel;
+  AnalyticsProvider? _provider;
+  bool _ownsProvider = false;
+  AnalyticsDashboardViewModel? _legacyViewModel;
+  bool _ownsLegacyViewModel = false;
+
+  bool get _useLegacyViewModel =>
+      widget.viewModel != null || widget.dataSource != null;
 
   @override
   void initState() {
     super.initState();
-    _ownsViewModel = widget.viewModel == null;
-    _viewModel =
-        widget.viewModel ??
-        AnalyticsDashboardViewModel(
-          dataSource: widget.dataSource,
-          initialPeriod: widget.initialPeriod,
-          clock: widget.clock,
-        );
-    if (_ownsViewModel) {
-      unawaited(_viewModel.load());
+    if (_useLegacyViewModel) {
+      _ownsLegacyViewModel = widget.viewModel == null;
+      _legacyViewModel =
+          widget.viewModel ??
+          AnalyticsDashboardViewModel(
+            dataSource: widget.dataSource,
+            initialPeriod: widget.initialPeriod,
+            clock: widget.clock,
+          );
+      if (_ownsLegacyViewModel) {
+        unawaited(_legacyViewModel!.load());
+      }
+    } else {
+      _ownsProvider = widget.provider == null;
+      _provider =
+          widget.provider ??
+          AnalyticsProvider(
+            repository: widget.repository,
+            initialPeriod: _toPeriodType(widget.initialPeriod),
+            clock: widget.clock,
+          );
+      if (_ownsProvider) {
+        unawaited(_provider!.load());
+      }
     }
   }
 
   @override
   void dispose() {
-    if (_ownsViewModel) {
-      _viewModel.dispose();
+    if (_ownsProvider) {
+      _provider?.dispose();
+    }
+    if (_ownsLegacyViewModel) {
+      _legacyViewModel?.dispose();
     }
     super.dispose();
+  }
+
+  static PeriodType _toPeriodType(AnalyticsPeriod period) {
+    return switch (period) {
+      AnalyticsPeriod.weekly => PeriodType.week,
+      AnalyticsPeriod.monthly => PeriodType.month,
+      AnalyticsPeriod.yearly => PeriodType.year,
+    };
   }
 
   Future<void> _openIncomeAnalytics() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => IncomeAnalyticsScreen(
-          dataSource: _viewModel.dataSource,
-          initialPeriod: _viewModel.selectedPeriod,
-          clock: _viewModel.clock,
-          onNavTabSelected: widget.onNavTabSelected,
-        ),
+        builder: (BuildContext context) => _useLegacyViewModel
+            ? IncomeAnalyticsScreen(
+                dataSource: _legacyViewModel!.dataSource,
+                initialPeriod: _legacyViewModel!.selectedPeriod,
+                clock: _legacyViewModel!.clock,
+                onNavTabSelected: widget.onNavTabSelected,
+              )
+            : IncomeAnalyticsScreen(
+                provider: _provider,
+                onNavTabSelected: widget.onNavTabSelected,
+              ),
       ),
     );
   }
@@ -115,12 +162,17 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   Future<void> _openExpenseAnalytics() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => ExpenseAnalyticsScreen(
-          dataSource: _viewModel.dataSource,
-          initialPeriod: _viewModel.selectedPeriod,
-          clock: _viewModel.clock,
-          onNavTabSelected: widget.onNavTabSelected,
-        ),
+        builder: (BuildContext context) => _useLegacyViewModel
+            ? ExpenseAnalyticsScreen(
+                dataSource: _legacyViewModel!.dataSource,
+                initialPeriod: _legacyViewModel!.selectedPeriod,
+                clock: _legacyViewModel!.clock,
+                onNavTabSelected: widget.onNavTabSelected,
+              )
+            : ExpenseAnalyticsScreen(
+                provider: _provider,
+                onNavTabSelected: widget.onNavTabSelected,
+              ),
       ),
     );
   }
@@ -128,10 +180,28 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   Future<void> _openGoalSavingsAnalytics() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => GoalSavingsAnalyticsScreen(
-          dataSource: _viewModel.dataSource,
-          initialPeriod: _viewModel.selectedPeriod,
-          clock: _viewModel.clock,
+        builder: (BuildContext context) => _useLegacyViewModel
+            ? GoalSavingsAnalyticsScreen(
+                dataSource: _legacyViewModel!.dataSource,
+                initialPeriod: _legacyViewModel!.selectedPeriod,
+                clock: _legacyViewModel!.clock,
+                onNavTabSelected: widget.onNavTabSelected,
+              )
+            : GoalSavingsAnalyticsScreen(
+                provider: _provider,
+                onNavTabSelected: widget.onNavTabSelected,
+              ),
+      ),
+    );
+  }
+
+  Future<void> _openAnomalyAnalysis() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => AnomalyAnalysisScreen(
+          provider: _provider,
+          repository: widget.repository,
+          clock: widget.clock,
           onNavTabSelected: widget.onNavTabSelected,
         ),
       ),
@@ -148,6 +218,10 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Listenable listenable = _useLegacyViewModel
+        ? _legacyViewModel!
+        : _provider!;
+
     return Scaffold(
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.analytics,
@@ -155,10 +229,56 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       ),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: _viewModel,
+          listenable: listenable,
           builder: (BuildContext context, Widget? child) {
-            final AnalyticsDashboardSummary summary = _viewModel.summary;
-            final String currency = _viewModel.currencyCode;
+            final AnalyticsPeriod selectedPeriod;
+            final bool isLoading;
+            final String? errorMessage;
+            final String currency;
+            final int totalIncomeMinor;
+            final int totalExpenseMinor;
+            final int totalGoalSavingsMinor;
+            final List<IncomeExpensePairPoint> series;
+            final bool hasChartData;
+            final String chartRangeLabel;
+            final VoidCallback onRetry;
+            final ValueChanged<AnalyticsPeriod> onPeriodSelected;
+            final ValueChanged<String> onBucketSelected;
+
+            if (_useLegacyViewModel) {
+              final AnalyticsDashboardViewModel vm = _legacyViewModel!;
+              selectedPeriod = vm.selectedPeriod;
+              isLoading = vm.isLoading;
+              errorMessage = vm.errorMessage;
+              currency = vm.currencyCode;
+              totalIncomeMinor = vm.summary.totalIncomeMinor;
+              totalExpenseMinor = vm.summary.totalExpenseMinor;
+              totalGoalSavingsMinor = vm.summary.totalGoalSavingsMinor;
+              series = vm.incomeVsExpenseSeries;
+              hasChartData = vm.hasChartData;
+              chartRangeLabel = vm.chartRangeLabel;
+              onRetry = () => unawaited(vm.load());
+              onPeriodSelected = (AnalyticsPeriod p) =>
+                  unawaited(vm.selectPeriod(p));
+              onBucketSelected = vm.selectBucket;
+            } else {
+              final AnalyticsProvider p = _provider!;
+              selectedPeriod = p.selectedUiPeriod;
+              isLoading = p.isLoading;
+              errorMessage = p.errorMessage;
+              currency = p.currencyCode;
+              totalIncomeMinor = p.dashboardIncomeAmount;
+              totalExpenseMinor = p.dashboardExpenseAmount;
+              totalGoalSavingsMinor = p.dashboardGoalSavingsAmount;
+              series = p.incomeVsExpenseSeries;
+              hasChartData = p.hasDashboardChartData;
+              chartRangeLabel = p.chartRangeLabel;
+              onRetry = () => unawaited(p.load());
+              onPeriodSelected = (AnalyticsPeriod period) =>
+                  unawaited(p.selectUiPeriod(period));
+              onBucketSelected = (String key) =>
+                  unawaited(p.selectPeriodKey(key));
+            }
 
             return CustomScrollView(
               slivers: [
@@ -182,27 +302,25 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: AnalyticsPeriodSelector(
-                      selectedPeriod: _viewModel.selectedPeriod,
-                      onPeriodSelected: (AnalyticsPeriod period) {
-                        unawaited(_viewModel.selectPeriod(period));
-                      },
+                      selectedPeriod: selectedPeriod,
+                      onPeriodSelected: onPeriodSelected,
                     ),
                   ),
                 ),
-                if (_viewModel.isLoading)
+                if (isLoading)
                   const SliverPadding(
                     padding: EdgeInsets.all(AppSpacing.xl),
                     sliver: SliverToBoxAdapter(
                       child: Center(child: CircularProgressIndicator()),
                     ),
                   )
-                else if (_viewModel.errorMessage != null)
+                else if (errorMessage != null)
                   SliverPadding(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     sliver: SliverToBoxAdapter(
                       child: _DashboardErrorCard(
-                        message: _viewModel.errorMessage!,
-                        onRetry: () => unawaited(_viewModel.load()),
+                        message: errorMessage,
+                        onRetry: onRetry,
                       ),
                     ),
                   )
@@ -223,7 +341,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                               currencyCode: currency,
                               formattedAmount:
                                   AnalyticsMoneyFormatter.formatAmount(
-                                    summary.totalIncomeMinor,
+                                    totalIncomeMinor,
                                   ),
                               backgroundColor: AnalyticsColors.incomeAccent,
                               onTap: _openIncomeAnalytics,
@@ -236,7 +354,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                               currencyCode: currency,
                               formattedAmount:
                                   AnalyticsMoneyFormatter.formatAmount(
-                                    summary.totalExpenseMinor,
+                                    totalExpenseMinor,
                                   ),
                               backgroundColor: AnalyticsColors.expenseKpiFill,
                               onTap: _openExpenseAnalytics,
@@ -249,7 +367,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                               currencyCode: currency,
                               formattedAmount:
                                   AnalyticsMoneyFormatter.formatAmount(
-                                    summary.totalGoalSavingsMinor,
+                                    totalGoalSavingsMinor,
                                   ),
                               backgroundColor: AnalyticsColors.goalAccent,
                               onTap: _openGoalSavingsAnalytics,
@@ -265,10 +383,10 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                     ),
                     sliver: SliverToBoxAdapter(
                       child: IncomeVsExpenseBarChartCard(
-                        series: _viewModel.incomeVsExpenseSeries,
-                        hasData: _viewModel.hasChartData,
-                        rangeLabel: _viewModel.chartRangeLabel,
-                        onBucketSelected: _viewModel.selectBucket,
+                        series: series,
+                        hasData: hasChartData,
+                        rangeLabel: chartRangeLabel,
+                        onBucketSelected: onBucketSelected,
                       ),
                     ),
                   ),
@@ -306,9 +424,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                             iconColor: AnalyticsColors.anomalyBannerFill,
                             onTap:
                                 widget.onOpenAnomalyDetection ??
-                                () => _showNotImplementedNotice(
-                                  'Anomaly Detection',
-                                ),
+                                _openAnomalyAnalysis,
                           ),
                           const SizedBox(height: 12),
                           AnalyticsActionBannerCard(

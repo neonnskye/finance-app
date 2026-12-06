@@ -62,15 +62,17 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              caption,
-              style: textTheme.labelSmall?.copyWith(
-                color: accentColor,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
+            if (caption.isNotEmpty) ...[
+              Text(
+                caption,
+                style: textTheme.labelSmall?.copyWith(
+                  color: accentColor,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.xs),
+            ],
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -124,8 +126,10 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           point.label,
-                          maxLines: 1,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
                           style: textTheme.labelSmall?.copyWith(
+                            height: 1.15,
                             color: point.isHighlighted
                                 ? accentColor
                                 : colorScheme.onSurfaceVariant,
@@ -220,8 +224,8 @@ class _AreaLinePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            accentColor.withValues(alpha: 0.28),
-            accentColor.withValues(alpha: 0.02),
+            accentColor.withValues(alpha: 0.40),
+            accentColor.withValues(alpha: 0.04),
           ],
         ).createShader(Rect.fromLTWH(0, topPadding, size.width, usableHeight));
       canvas.drawPath(fillPath, fillPaint);
@@ -233,7 +237,7 @@ class _AreaLinePainter extends CustomPainter {
       }
       final Paint linePaint = Paint()
         ..color = accentColor
-        ..strokeWidth = 2.4
+        ..strokeWidth = 2.8
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;

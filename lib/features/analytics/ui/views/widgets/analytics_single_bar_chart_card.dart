@@ -24,6 +24,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
     this.secondaryAmountText,
     this.progressRatio,
     this.progressColor,
+    this.valueLabelColor,
     this.highlightedValueLabelColor,
     this.highlightedAxisLabelColor,
   });
@@ -59,6 +60,9 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
 
   /// Highlighted bar fill color (for example, peak spend or latest period).
   final Color highlightedBarColor;
+
+  /// Label color above non-highlighted bars; defaults to [barColor].
+  final Color? valueLabelColor;
 
   /// Optional label color above highlighted bars; defaults to [highlightedBarColor].
   final Color? highlightedValueLabelColor;
@@ -145,7 +149,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
               _EmptyBarsPlaceholder(message: emptyMessage)
             else
               SizedBox(
-                height: 132,
+                height: 146,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -156,6 +160,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                           maxMinor: maxMinor,
                           barColor: barColor,
                           highlightedBarColor: highlightedBarColor,
+                          valueLabelColor: valueLabelColor ?? barColor,
                           highlightedValueLabelColor:
                               highlightedValueLabelColor ?? highlightedBarColor,
                           highlightedAxisLabelColor:
@@ -178,6 +183,7 @@ class _SingleBarColumn extends StatelessWidget {
     required this.maxMinor,
     required this.barColor,
     required this.highlightedBarColor,
+    required this.valueLabelColor,
     required this.highlightedValueLabelColor,
     required this.highlightedAxisLabelColor,
   });
@@ -186,6 +192,7 @@ class _SingleBarColumn extends StatelessWidget {
   final int maxMinor;
   final Color barColor;
   final Color highlightedBarColor;
+  final Color valueLabelColor;
   final Color highlightedValueLabelColor;
   final Color highlightedAxisLabelColor;
 
@@ -220,10 +227,8 @@ class _SingleBarColumn extends StatelessWidget {
                   fontSize: 10,
                   color: point.isHighlighted
                       ? highlightedValueLabelColor
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: point.isHighlighted
-                      ? FontWeight.w700
-                      : FontWeight.w500,
+                      : valueLabelColor,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             )
@@ -249,8 +254,10 @@ class _SingleBarColumn extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               point.label,
-              maxLines: 1,
+              maxLines: 2,
+              textAlign: TextAlign.center,
               style: textTheme.labelSmall?.copyWith(
+                height: 1.15,
                 color: point.isHighlighted
                     ? highlightedAxisLabelColor
                     : colorScheme.onSurfaceVariant,

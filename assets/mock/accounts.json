@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
+    "name": "Main Bank Account",
+    "type": "bank"
+  },
+  {
+    "id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
+    "name": "Cash Wallet",
+    "type": "cash"
+  }
+]

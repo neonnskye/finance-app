@@ -1,0 +1,603 @@
+{
+  "_readme": "Answer key. Months/weeks/years are grouped in Asia/Colombo local time (UTC+5:30), weeks start Monday. Money is in cents. expenses EXCLUDE goal_savings. savings = income - expenses.",
+  "monthly": {
+    "2025-12": {
+      "income": 49900096,
+      "expenses": 26801293,
+      "goal_savings": 2000000,
+      "by_category": {
+        "transportation": 2821927,
+        "custom": 13784625,
+        "grocery": 5902972,
+        "utilities": 1825946,
+        "food": 2465823
+      },
+      "income_by_method": {
+        "freelance": 4300000,
+        "salary": 45000000,
+        "interest": 600096
+      },
+      "savings": 23098803
+    },
+    "2026-01": {
+      "income": 49300000,
+      "expenses": 25844741,
+      "goal_savings": 2000000,
+      "by_category": {
+        "food": 2249002,
+        "custom": 13048983,
+        "transportation": 3002533,
+        "grocery": 5800411,
+        "utilities": 1743812
+      },
+      "income_by_method": {
+        "freelance": 4300000,
+        "salary": 45000000
+      },
+      "savings": 23455259
+    },
+    "2026-02": {
+      "income": 54600000,
+      "expenses": 26676902,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 13337187,
+        "transportation": 3909624,
+        "grocery": 6052914,
+        "utilities": 1791813,
+        "food": 1585364
+      },
+      "income_by_method": {
+        "freelance": 9600000,
+        "salary": 45000000
+      },
+      "savings": 27923098
+    },
+    "2026-03": {
+      "income": 51100017,
+      "expenses": 29248947,
+      "goal_savings": 3000000,
+      "by_category": {
+        "custom": 13552220,
+        "food": 2032262,
+        "transportation": 5935519,
+        "grocery": 5915040,
+        "utilities": 1813906
+      },
+      "income_by_method": {
+        "freelance": 5500000,
+        "salary": 45000000,
+        "interest": 600017
+      },
+      "savings": 21851070
+    },
+    "2026-04": {
+      "income": 53600000,
+      "expenses": 30251319,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 13006678,
+        "grocery": 10027324,
+        "food": 2468950,
+        "utilities": 1854625,
+        "transportation": 2893742
+      },
+      "income_by_method": {
+        "freelance": 7100000,
+        "gift": 1500000,
+        "salary": 45000000
+      },
+      "savings": 23348681
+    },
+    "2026-05": {
+      "income": 52500000,
+      "expenses": 27136102,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 13289521,
+        "grocery": 7120866,
+        "transportation": 3410532,
+        "utilities": 1744698,
+        "food": 1570485
+      },
+      "income_by_method": {
+        "freelance": 7500000,
+        "salary": 45000000
+      },
+      "savings": 25363898
+    },
+    "2026-06": {
+      "income": 48900009,
+      "expenses": 28700501,
+      "goal_savings": 3000000,
+      "by_category": {
+        "custom": 12959728,
+        "transportation": 4107837,
+        "food": 2889047,
+        "grocery": 6979902,
+        "utilities": 1763987
+      },
+      "income_by_method": {
+        "freelance": 3300000,
+        "salary": 45000000,
+        "interest": 600009
+      },
+      "savings": 20199508
+    },
+    "2026-07": {
+      "income": 50600000,
+      "expenses": 26577071,
+      "goal_savings": 2000000,
+      "by_category": {
+        "transportation": 3178060,
+        "custom": 12852559,
+        "grocery": 6622503,
+        "food": 2183895,
+        "utilities": 1740054
+      },
+      "income_by_method": {
+        "freelance": 5600000,
+        "salary": 45000000
+      },
+      "savings": 24022929
+    },
+    "2026-08": {
+      "income": 45000000,
+      "expenses": 27199792,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 13977512,
+        "grocery": 6773824,
+        "food": 1767479,
+        "utilities": 1864350,
+        "transportation": 2816627
+      },
+      "income_by_method": {
+        "salary": 45000000
+      },
+      "savings": 17800208
+    },
+    "2026-09": {
+      "income": 53800014,
+      "expenses": 27498851,
+      "goal_savings": 3000000,
+      "by_category": {
+        "custom": 13332770,
+        "transportation": 3957163,
+        "grocery": 6003078,
+        "food": 2404287,
+        "utilities": 1801553
+      },
+      "income_by_method": {
+        "freelance": 8300000,
+        "salary": 45000000,
+        "interest": 500014
+      },
+      "savings": 26301163
+    },
+    "2026-10": {
+      "income": 52900000,
+      "expenses": 30960253,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 14070589,
+        "grocery": 6819518,
+        "transportation": 4216486,
+        "food": 3514998,
+        "utilities": 2338662
+      },
+      "income_by_method": {
+        "freelance": 7900000,
+        "salary": 45000000
+      },
+      "savings": 21939747
+    },
+    "2026-11": {
+      "income": 55700000,
+      "expenses": 27152286,
+      "goal_savings": 2000000,
+      "by_category": {
+        "custom": 13327146,
+        "food": 1568252,
+        "transportation": 3586427,
+        "grocery": 6842533,
+        "utilities": 1827928
+      },
+      "income_by_method": {
+        "freelance": 10700000,
+        "salary": 45000000
+      },
+      "savings": 28547714
+    },
+    "2026-12": {
+      "income": 0,
+      "expenses": 13510220,
+      "goal_savings": 0,
+      "by_category": {
+        "custom": 12000000,
+        "food": 245095,
+        "grocery": 1120088,
+        "transportation": 145037
+      },
+      "income_by_method": {},
+      "savings": -13510220
+    }
+  },
+  "weekly": {
+    "2025-12-01": {
+      "income": 0,
+      "expenses": 14182654,
+      "goal_savings": 0,
+      "savings": -14182654
+    },
+    "2025-12-08": {
+      "income": 4300000,
+      "expenses": 6479806,
+      "goal_savings": 0,
+      "savings": -2179806
+    },
+    "2025-12-15": {
+      "income": 0,
+      "expenses": 3675138,
+      "goal_savings": 0,
+      "savings": -3675138
+    },
+    "2025-12-22": {
+      "income": 45600096,
+      "expenses": 2463695,
+      "goal_savings": 2000000,
+      "savings": 43136401
+    },
+    "2025-12-29": {
+      "income": 0,
+      "expenses": 14411368,
+      "goal_savings": 0,
+      "savings": -14411368
+    },
+    "2026-01-05": {
+      "income": 0,
+      "expenses": 3596148,
+      "goal_savings": 0,
+      "savings": -3596148
+    },
+    "2026-01-12": {
+      "income": 4300000,
+      "expenses": 2738288,
+      "goal_savings": 0,
+      "savings": 1561712
+    },
+    "2026-01-19": {
+      "income": 45000000,
+      "expenses": 4925733,
+      "goal_savings": 0,
+      "savings": 40074267
+    },
+    "2026-01-26": {
+      "income": 0,
+      "expenses": 12398850,
+      "goal_savings": 2000000,
+      "savings": -12398850
+    },
+    "2026-02-02": {
+      "income": 0,
+      "expenses": 4993121,
+      "goal_savings": 0,
+      "savings": -4993121
+    },
+    "2026-02-09": {
+      "income": 9600000,
+      "expenses": 2603131,
+      "goal_savings": 0,
+      "savings": 6996869
+    },
+    "2026-02-16": {
+      "income": 0,
+      "expenses": 4884832,
+      "goal_savings": 0,
+      "savings": -4884832
+    },
+    "2026-02-23": {
+      "income": 45000000,
+      "expenses": 14149554,
+      "goal_savings": 2000000,
+      "savings": 30850446
+    },
+    "2026-03-02": {
+      "income": 0,
+      "expenses": 5411833,
+      "goal_savings": 0,
+      "savings": -5411833
+    },
+    "2026-03-09": {
+      "income": 0,
+      "expenses": 5955949,
+      "goal_savings": 0,
+      "savings": -5955949
+    },
+    "2026-03-16": {
+      "income": 5500000,
+      "expenses": 4578465,
+      "goal_savings": 0,
+      "savings": 921535
+    },
+    "2026-03-23": {
+      "income": 45600017,
+      "expenses": 1123318,
+      "goal_savings": 3000000,
+      "savings": 44476699
+    },
+    "2026-03-30": {
+      "income": 3200000,
+      "expenses": 14681341,
+      "goal_savings": 0,
+      "savings": -11481341
+    },
+    "2026-04-06": {
+      "income": 3900000,
+      "expenses": 9078557,
+      "goal_savings": 0,
+      "savings": -5178557
+    },
+    "2026-04-13": {
+      "income": 1500000,
+      "expenses": 1875787,
+      "goal_savings": 0,
+      "savings": -375787
+    },
+    "2026-04-20": {
+      "income": 45000000,
+      "expenses": 3430877,
+      "goal_savings": 2000000,
+      "savings": 41569123
+    },
+    "2026-04-27": {
+      "income": 0,
+      "expenses": 14264135,
+      "goal_savings": 0,
+      "savings": -14264135
+    },
+    "2026-05-04": {
+      "income": 7500000,
+      "expenses": 4887964,
+      "goal_savings": 0,
+      "savings": 2612036
+    },
+    "2026-05-11": {
+      "income": 0,
+      "expenses": 3535696,
+      "goal_savings": 0,
+      "savings": -3535696
+    },
+    "2026-05-18": {
+      "income": 0,
+      "expenses": 3762430,
+      "goal_savings": 0,
+      "savings": -3762430
+    },
+    "2026-05-25": {
+      "income": 45000000,
+      "expenses": 1870634,
+      "goal_savings": 2000000,
+      "savings": 43129366
+    },
+    "2026-06-01": {
+      "income": 0,
+      "expenses": 17076986,
+      "goal_savings": 0,
+      "savings": -17076986
+    },
+    "2026-06-08": {
+      "income": 3300000,
+      "expenses": 5115014,
+      "goal_savings": 0,
+      "savings": -1815014
+    },
+    "2026-06-15": {
+      "income": 0,
+      "expenses": 2425707,
+      "goal_savings": 0,
+      "savings": -2425707
+    },
+    "2026-06-22": {
+      "income": 45600009,
+      "expenses": 4082794,
+      "goal_savings": 3000000,
+      "savings": 41517215
+    },
+    "2026-06-29": {
+      "income": 0,
+      "expenses": 14144499,
+      "goal_savings": 0,
+      "savings": -14144499
+    },
+    "2026-07-06": {
+      "income": 0,
+      "expenses": 6910040,
+      "goal_savings": 0,
+      "savings": -6910040
+    },
+    "2026-07-13": {
+      "income": 5600000,
+      "expenses": 3325391,
+      "goal_savings": 0,
+      "savings": 2274609
+    },
+    "2026-07-20": {
+      "income": 45000000,
+      "expenses": 1910667,
+      "goal_savings": 2000000,
+      "savings": 43089333
+    },
+    "2026-07-27": {
+      "income": 0,
+      "expenses": 12286474,
+      "goal_savings": 0,
+      "savings": -12286474
+    },
+    "2026-08-03": {
+      "income": 0,
+      "expenses": 3664377,
+      "goal_savings": 0,
+      "savings": -3664377
+    },
+    "2026-08-10": {
+      "income": 0,
+      "expenses": 3983505,
+      "goal_savings": 0,
+      "savings": -3983505
+    },
+    "2026-08-17": {
+      "income": 0,
+      "expenses": 4918539,
+      "goal_savings": 0,
+      "savings": -4918539
+    },
+    "2026-08-24": {
+      "income": 45000000,
+      "expenses": 2633371,
+      "goal_savings": 2000000,
+      "savings": 42366629
+    },
+    "2026-08-31": {
+      "income": 4400000,
+      "expenses": 13832322,
+      "goal_savings": 0,
+      "savings": -9432322
+    },
+    "2026-09-07": {
+      "income": 0,
+      "expenses": 5342148,
+      "goal_savings": 0,
+      "savings": -5342148
+    },
+    "2026-09-14": {
+      "income": 3900000,
+      "expenses": 3599696,
+      "goal_savings": 0,
+      "savings": 300304
+    },
+    "2026-09-21": {
+      "income": 45000000,
+      "expenses": 4724685,
+      "goal_savings": 3000000,
+      "savings": 40275315
+    },
+    "2026-09-28": {
+      "income": 500014,
+      "expenses": 14227250,
+      "goal_savings": 0,
+      "savings": -13727236
+    },
+    "2026-10-05": {
+      "income": 0,
+      "expenses": 7318837,
+      "goal_savings": 0,
+      "savings": -7318837
+    },
+    "2026-10-12": {
+      "income": 7900000,
+      "expenses": 5942527,
+      "goal_savings": 0,
+      "savings": 1957473
+    },
+    "2026-10-19": {
+      "income": 45000000,
+      "expenses": 1212936,
+      "goal_savings": 0,
+      "savings": 43787064
+    },
+    "2026-10-26": {
+      "income": 0,
+      "expenses": 14573507,
+      "goal_savings": 2000000,
+      "savings": -14573507
+    },
+    "2026-11-02": {
+      "income": 5300000,
+      "expenses": 5156101,
+      "goal_savings": 0,
+      "savings": 143899
+    },
+    "2026-11-09": {
+      "income": 0,
+      "expenses": 4442051,
+      "goal_savings": 0,
+      "savings": -4442051
+    },
+    "2026-11-16": {
+      "income": 5400000,
+      "expenses": 1729751,
+      "goal_savings": 0,
+      "savings": 3670249
+    },
+    "2026-11-23": {
+      "income": 45000000,
+      "expenses": 3509579,
+      "goal_savings": 2000000,
+      "savings": 41490421
+    },
+    "2026-11-30": {
+      "income": 0,
+      "expenses": 13510220,
+      "goal_savings": 0,
+      "savings": -13510220
+    }
+  },
+  "yearly": {
+    "2025": {
+      "income": 49900096,
+      "expenses": 26801293,
+      "goal_savings": 2000000,
+      "savings": 23098803
+    },
+    "2026": {
+      "income": 568000040,
+      "expenses": 320756985,
+      "goal_savings": 25000000,
+      "savings": 247243055
+    }
+  },
+  "planted_anomalies": [
+    {
+      "month": "2026-03",
+      "category": "transportation",
+      "merchant": "Auto Lanka Service",
+      "amount": 2800000
+    },
+    {
+      "month": "2026-04",
+      "category": "grocery",
+      "merchant": "Keells",
+      "amount": 3000000
+    },
+    {
+      "month": "2026-10",
+      "category": "food",
+      "merchant": "Pizza Hut",
+      "amount": 1700000
+    },
+    {
+      "month": "2026-10",
+      "category": "utilities",
+      "merchant": "CEB Electricity Bill",
+      "amount": 1300000
+    }
+  ],
+  "timezone_boundary_rows": [
+    {
+      "merchant": "New Year Dinner",
+      "utc_month": "2025-12",
+      "local_month": "2026-01"
+    },
+    {
+      "merchant": "PickMe",
+      "amount": 120000,
+      "utc_month": "2026-06",
+      "local_month": "2026-07"
+    }
+  ],
+  "special_cases": {
+    "no_freelance_income_month": "2026-08",
+    "partial_month": "2026-12 (days 1-4 only)"
+  }
+}
