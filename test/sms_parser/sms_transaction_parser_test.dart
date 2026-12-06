@@ -5,6 +5,7 @@ import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.d
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 
 MockSmsSample _sampleById(String id) {
   return MockSmsSamples.all.firstWhere(
@@ -408,5 +409,349 @@ void main() {
       expect(otpNotice.isFailure, isTrue);
       expect(otpNotice.transaction, isNull);
     });
+  });
+
+  group('SmsTransactionParser Phase 2C BOC and Commercial Bank parsing', () {
+    final DateTime receivedAt = DateTime(2026, 7, 16, 14, 45);
+    const SmsTransactionValidator validator = SmsTransactionValidator();
+
+    test('parses BOC Online Transfer Credit and ATM Withdrawal templates', () {
+      const String creditSms =
+          'Online Transfer Credit Rs 600.00 To A/C No XXXXXXXXXX906. '
+          'Balance available Rs 6074.13 - Thank you for banking with BOC';
+      final SmsParseResult creditResult = parser.parse(
+        sender: '+94771234567',
+        message: creditSms,
+      );
+
+      expect(creditResult.isSuccess, isTrue);
+      expect(creditResult.detection.format, SmsBankFormat.bankOfCeylon);
+      final ParsedSmsTransaction creditTx = creditResult.transaction!;
+      expect(creditTx.transactionType, SmsTransactionType.credit);
+      expect(creditTx.amountMinor, 60000);
+      expect(creditTx.currency, 'LKR');
+      expect(creditTx.accountReference, 'XXXXXXXXXX906');
+      expect(creditTx.availableBalanceMinor, 607413);
+      expect(creditTx.description, 'Online Transfer');
+      expect(validator.validate(creditTx).isValid, isTrue);
+
+      const String atmSms =
+          'ATM Withdrawal Rs 500.00 From A/C No XXXXXXXXXX906. '
+          'Balance available Rs 6069.13 - Thank you for banking with BOC';
+      final SmsParseResult atmResult = parser.parse(message: atmSms);
+
+      expect(atmResult.isSuccess, isTrue);
+      expect(atmResult.detection.format, SmsBankFormat.bankOfCeylon);
+      final ParsedSmsTransaction atmTx = atmResult.transaction!;
+      expect(atmTx.transactionType, SmsTransactionType.debit);
+      expect(atmTx.amountMinor, 50000);
+      expect(atmTx.currency, 'LKR');
+      expect(atmTx.accountReference, 'XXXXXXXXXX906');
+      expect(atmTx.availableBalanceMinor, 606913);
+      expect(atmTx.description, 'ATM Withdrawal');
+      expect(atmTx.occurredAt, isNull);
+      expect(validator.validate(atmTx).isValid, isTrue);
+
+      final SmsParseResult atmLiveResult = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'boc_atm_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: atmSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(atmLiveResult.isSuccess, isTrue);
+      expect(atmLiveResult.transaction!.description, 'ATM Withdrawal');
+      expect(atmLiveResult.transaction!.occurredAt, receivedAt);
+    });
+
+    test('parses Commercial Bank Annual Fee Debit and Incoming Credit', () {
+      const String annualFeeSms =
+          'SMS Alert Annual Fee Debit for Rs. 1,000.00 to 8016215074 at '
+          '16:01 at HEAD OFFICE';
+      final SmsParseResult feeParsed = parser.parse(message: annualFeeSms);
+
+      expect(feeParsed.isSuccess, isTrue);
+      expect(feeParsed.detection.format, SmsBankFormat.commercialBankOfCeylon);
+      final ParsedSmsTransaction feeTx = feeParsed.transaction!;
+      expect(feeTx.transactionType, SmsTransactionType.debit);
+      expect(feeTx.amountMinor, 100000);
+      expect(feeTx.currency, 'LKR');
+      expect(feeTx.accountReference, '8016215074');
+      expect(feeTx.description, 'Annual Fee · HEAD OFFICE');
+      expect(feeTx.occurredAt, isNull);
+      expect(validator.validate(feeTx).isValid, isTrue);
+
+      final SmsParseResult feeLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'comb_fee_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000000',
+          body: annualFeeSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(feeLive.isSuccess, isTrue);
+      expect(feeLive.transaction!.occurredAt, DateTime(2026, 7, 16, 16, 1));
+
+      const String incomingCreditSms =
+          'Credit for Rs. 4,414.32 to 8016215074 at 01:03 at HEAD OFFICE';
+      final SmsParseResult creditParsed = parser.parse(
+        message: incomingCreditSms,
+      );
+      expect(creditParsed.isSuccess, isTrue);
+      expect(
+        creditParsed.transaction!.transactionType,
+        SmsTransactionType.credit,
+      );
+      expect(creditParsed.transaction!.amountMinor, 441432);
+      expect(creditParsed.transaction!.accountReference, '8016215074');
+      expect(creditParsed.transaction!.description, contains('HEAD OFFICE'));
+      expect(creditParsed.transaction!.occurredAt, isNull);
+
+      final SmsParseResult creditLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'comb_credit_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST',
+          body: incomingCreditSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(creditLive.isSuccess, isTrue);
+      expect(creditLive.transaction!.occurredAt, DateTime(2026, 7, 16, 1, 3));
+      expect(validator.validate(creditLive.transaction!).isValid, isTrue);
+    });
+
+    test('parses Commercial Bank Visa debit purchase with PM timestamp', () {
+      const String cardPurchaseSms =
+          'Dear Cardholder, Purchase at My Fees lk Visa Master COLOMBO 01 LK '
+          'for LKR 22,500.00 on 15/07/26 08:09 PM has been authorised on '
+          'your debit card ending #**.';
+
+      final SmsParseResult result = parser.parse(message: cardPurchaseSms);
+      expect(result.isSuccess, isTrue);
+      expect(result.detection.format, SmsBankFormat.commercialBankOfCeylon);
+      final ParsedSmsTransaction tx = result.transaction!;
+      expect(tx.transactionType, SmsTransactionType.debit);
+      expect(tx.amountMinor, 2250000);
+      expect(tx.currency, 'LKR');
+      expect(tx.accountReference, '#**');
+      expect(tx.occurredAt, DateTime(2026, 7, 15, 20, 9));
+      expect(tx.description, 'My Fees lk · COLOMBO 01 LK');
+      expect(tx.description.toLowerCase(), isNot(contains('visa')));
+      expect(tx.description.toLowerCase(), isNot(contains('master')));
+      expect(validator.validate(tx).isValid, isTrue);
+    });
+
+    test('rejects Commercial Bank OTP and attempted transfer approval', () {
+      const String otpAttemptSms =
+          'ComBank Digital-Transfer to Other Banks LKR 10,552.00 attempted. '
+          'Please use code ** to approve. Do NOT share this number with '
+          'anyone. ***';
+
+      final SmsParseResult direct = parser.parse(message: otpAttemptSms);
+      expect(direct.isFailure, isTrue);
+      expect(direct.detection.format, SmsBankFormat.commercialBankOfCeylon);
+      expect(direct.failureReason, SmsParseFailureReason.nonTransactionMessage);
+
+      final SmsParseResult live = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'comb_otp_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'COMBANK',
+          body: otpAttemptSms,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(live.isFailure, isTrue);
+      expect(live.transaction, isNull);
+    });
+
+    test('rejects unfamiliar templates, conflicting sender/body, and '
+        'unimplemented Phase 2D banks without generic fallback', () {
+      final SmsParseResult unfamiliarBoc = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'boc_unfamiliar',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'BOC: Payment of 1,000.00 LKR received from Keells Loyalty. '
+              'Avl Bal: LKR 5,000.00.',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(unfamiliarBoc.isFailure, isTrue);
+      expect(unfamiliarBoc.detection.format, SmsBankFormat.bankOfCeylon);
+      expect(
+        unfamiliarBoc.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+
+      final SmsParseResult conflictResult = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'conflict_boc_comb',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'SMS Alert Annual Fee Debit for Rs. 1,000.00 to 8016215074 at '
+              '16:01 at HEAD OFFICE',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(conflictResult.isFailure, isTrue);
+      expect(conflictResult.detection.hasConflict, isTrue);
+      expect(
+        conflictResult.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+
+      final SmsParseResult hnbAlert = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'hnb_deferred',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'HNB',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:SUPER MART, LK,Amount(Approx.):4530.00 LKR,'
+              'Av.Bal:7792.66 LKR,Date:16.11.26,Time:20:33, Hot Line:0112462462',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(hnbAlert.isFailure, isTrue);
+      expect(hnbAlert.detection.format, SmsBankFormat.hattonNationalBank);
+      expect(
+        hnbAlert.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+    });
+
+    test(
+      'rejects Sampath Vishwa OTP without producing a transaction and defers '
+      "People's Bank, PABC, and Seylan alerts without generic fallback",
+      () {
+        const String sampathOtp =
+            'Sampath Vishwa OTP [REDACTED] to transfer LKR 500.00';
+        final SmsParseResult sampathDirect = parser.parse(message: sampathOtp);
+        expect(sampathDirect.isFailure, isTrue);
+        expect(sampathDirect.detection.format, SmsBankFormat.sampathBank);
+        expect(
+          sampathDirect.failureReason,
+          SmsParseFailureReason.nonTransactionMessage,
+        );
+        expect(sampathDirect.transaction, isNull);
+
+        final SmsParseResult sampathLive = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'sampath_otp_live',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000001',
+            body: sampathOtp,
+            receivedAt: receivedAt,
+          ),
+        );
+        expect(sampathLive.isFailure, isTrue);
+        expect(sampathLive.detection.format, SmsBankFormat.sampathBank);
+        expect(
+          sampathLive.failureReason,
+          SmsParseFailureReason.nonTransactionMessage,
+        );
+        expect(sampathLive.transaction, isNull);
+
+        final List<({String id, SmsBankFormat expectedFormat, String body})>
+        deferredCases = [
+          (
+            id: 'pb_deferred',
+            expectedFormat: SmsBankFormat.peoplesBank,
+            body:
+                'Dear Sir/Madam, Your A/C 053-2001****18 has been debited by '
+                'Rs. 530.00 (ATM @13:55 04/09/2026 at KATUBEDDA).'
+                '[Av_Bal: Rs. 91063.63 as of SMS]',
+          ),
+          (
+            id: 'pabc_deferred',
+            expectedFormat: SmsBankFormat.panAsiaBank,
+            body:
+                'Yr A/C **1000 Debited  Rs. 3,935.00:'
+                '[CEFTOUT/6010/0004681906/shoe rack and ba/CFT] on 23-11 '
+                '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222',
+          ),
+          (
+            id: 'seylan_deferred',
+            expectedFormat: SmsBankFormat.seylanBank,
+            body:
+                'Your Account 036012815850120 was debited by LKR 9,500.00 '
+                'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
+                'SEYLAN SMS ALERT',
+          ),
+        ];
+
+        for (final item in deferredCases) {
+          final SmsParseResult direct = parser.parse(message: item.body);
+          expect(direct.isFailure, isTrue, reason: item.id);
+          expect(direct.detection.format, item.expectedFormat, reason: item.id);
+          expect(
+            direct.failureReason,
+            SmsParseFailureReason.unsupportedBankFormat,
+            reason: item.id,
+          );
+          expect(direct.transaction, isNull, reason: item.id);
+
+          final SmsParseResult live = parser.parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: item.id,
+              packageName: 'com.google.android.apps.messaging',
+              sender: '+94770000002',
+              body: item.body,
+              receivedAt: receivedAt,
+            ),
+          );
+          expect(live.isFailure, isTrue, reason: item.id);
+          expect(live.detection.format, item.expectedFormat, reason: item.id);
+          expect(
+            live.failureReason,
+            SmsParseFailureReason.unsupportedBankFormat,
+            reason: item.id,
+          );
+          expect(live.transaction, isNull, reason: item.id);
+        }
+      },
+    );
+
+    test(
+      'rejects Commercial Bank card purchase with invalid calendar date',
+      () {
+        const String invalidDatePurchase =
+            'Dear Cardholder, Purchase at My Fees lk Visa Master COLOMBO 01 LK '
+            'for LKR 22,500.00 on 31/02/26 08:09 PM has been authorised on '
+            'your debit card ending #**.';
+
+        final SmsParseResult direct = parser.parse(
+          message: invalidDatePurchase,
+        );
+        expect(direct.isFailure, isTrue);
+        expect(direct.detection.format, SmsBankFormat.commercialBankOfCeylon);
+        expect(
+          direct.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+        expect(direct.transaction, isNull);
+
+        final SmsParseResult live = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'comb_invalid_date',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000003',
+            body: invalidDatePurchase,
+            receivedAt: receivedAt,
+          ),
+        );
+        expect(live.isFailure, isTrue);
+        expect(live.detection.format, SmsBankFormat.commercialBankOfCeylon);
+        expect(live.failureReason, SmsParseFailureReason.unsupportedBankFormat);
+        expect(live.transaction, isNull);
+      },
+    );
   });
 }

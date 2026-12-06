@@ -203,7 +203,7 @@ void main() {
                 IncomingSmsNotification(
                   notificationKey: 'lakh_${testCase.rawAmount}',
                   packageName: 'com.google.android.apps.messaging',
-                  sender: 'BOC',
+                  sender: 'Keells',
                   body:
                       'Payment of ${testCase.rawAmount} LKR received from '
                       'Keells Loyalty. Avl Bal: LKR 1,00,000.25.',
@@ -291,7 +291,7 @@ void main() {
           IncomingSmsNotification(
             notificationKey: 'malformed_suffix_${body.hashCode}',
             packageName: 'com.android.mms',
-            sender: 'BOC',
+            sender: 'Keells',
             body: body,
             receivedAt: DateTime(2026, 12, 5, 12, 5),
           ),

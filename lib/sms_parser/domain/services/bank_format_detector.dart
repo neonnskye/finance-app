@@ -56,6 +56,88 @@ class BankFormatDetector {
         ),
       ],
     ),
+    _BankSignature(
+      format: SmsBankFormat.commercialBankOfCeylon,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(
+          r'\bcommercial\s+bank(?:\s+of\s+ceylon)?\b',
+          caseSensitive: false,
+        ),
+        RegExp(r'\bcombank\s+digital\b', caseSensitive: false),
+        RegExp(
+          r'^(?:SMS\s+Alert\s+.*?\bDebit|\bCredit)\s+for\s+(?:Rs\.?|LKR)\s*[0-9,]+(?:\.[0-9]{2})?\s+to\s+\d{6,}\s+at\s+\d{2}:\d{2}\s+at\s+HEAD\s+OFFICE\b',
+          caseSensitive: false,
+        ),
+        RegExp(
+          r'\bDear\s+Cardholder,\s+Purchase\s+at\s+.+?\s+for\s+(?:LKR|USD|Rs\.?)\s*[0-9,]+(?:\.[0-9]{2})?\s+on\s+\d{2}/\d{2}/\d{2}\s+\d{2}:\d{2}\s+(?:AM|PM)\s+has\s+been\s+authorised\s+on\s+your\s+debit\s+card\s+ending\s+#',
+          caseSensitive: false,
+        ),
+      ],
+    ),
+    _BankSignature(
+      format: SmsBankFormat.hattonNationalBank,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(r'\bhatton\s+national(?:\s+bank)?\b', caseSensitive: false),
+        RegExp(r'\bHNB\s+SMS\s+ALERT\b', caseSensitive: false),
+        RegExp(r'\bHot\s*Line\s*:\s*0112462462\b', caseSensitive: false),
+        RegExp(
+          r'\b(?:Debit|Credit)\s+account\s*:[^,]+,\s*Location\s*:[^,]+.*,\s*Av\.Bal\s*:[^,]+,\s*Date\s*:\s*\d{2}\.\d{2}\.\d{2}\s*,\s*Time\s*:\s*\d{2}:\d{2}\b',
+          caseSensitive: false,
+        ),
+      ],
+    ),
+    _BankSignature(
+      format: SmsBankFormat.peoplesBank,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(r"\bpeople'?s\s+(?:bank|wave)\b", caseSensitive: false),
+        RegExp(
+          r'\bCall\s*Centre\s+1961\b|\bCall\s+1961\b',
+          caseSensitive: false,
+        ),
+        RegExp(
+          r'\bDear\s+Sir/Madam,\s+Your\s+A/C\s+[0-9A-Za-z*.-]+\s+has\s+been\s+(?:Credited|debited)\s+by\s+(?:Rs\.?|LKR)\s*[0-9,]+(?:\.[0-9]{2})?\s*\((?:CDM|ATM)\s+@\d{2}:\d{2}\s+\d{2}/\d{2}/\d{4}\s+at\s+.+?\)\.\[Av_Bal:',
+          caseSensitive: false,
+        ),
+      ],
+    ),
+    _BankSignature(
+      format: SmsBankFormat.sampathBank,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(r'\bsampath\s+(?:bank|vishwa)\b', caseSensitive: false),
+      ],
+    ),
+    _BankSignature(
+      format: SmsBankFormat.panAsiaBank,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(
+          r'\bpan\s+asia\s+bank(?:ing\s+corporation)?\b',
+          caseSensitive: false,
+        ),
+        RegExp(r'(?:^|[\s\-])0114667222\b'),
+        RegExp(
+          r'\bYr\s+A/C\s+\*{2,}\d+\s+(?:Debited|Credited)\s+(?:Rs\.?|LKR)\s*[0-9,]+(?:\.[0-9]{2})?:\[[^\]]+\]\s+on\s+\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\b',
+          caseSensitive: false,
+        ),
+      ],
+    ),
+    _BankSignature(
+      format: SmsBankFormat.seylanBank,
+      senderAliases: {},
+      contentPatterns: [
+        RegExp(r'\bSEYLAN\s+SMS\s+ALERT\b', caseSensitive: false),
+        RegExp(
+          r'\bSeylan\s+(?:Online|Mobile)\s+Banking\b',
+          caseSensitive: false,
+        ),
+        RegExp(r'\bSeylan\s+Bank\b', caseSensitive: false),
+        RegExp(r'\+94112008888\b'),
+      ],
+    ),
   ];
 
   /// Detects the bank SMS format for a [MockSmsSample].
@@ -82,7 +164,7 @@ class BankFormatDetector {
         contentMatch != null &&
         senderMatch.format != contentMatch.format) {
       // Conflicting sender and body signatures cannot be trusted automatically.
-      return const BankFormatDetectionResult.unknown();
+      return const BankFormatDetectionResult.conflict();
     }
 
     if (senderMatch != null && contentMatch != null) {

@@ -1,9 +1,15 @@
-/// Supported fictional bank SMS formats recognized by the parser.
+/// Supported bank SMS formats recognized by the parser.
 enum SmsBankFormat {
   lankaCrestBank(bankName: 'Lanka Crest Bank'),
   serendibTrust(bankName: 'Serendib Trust'),
   ceylonHorizonBank(bankName: 'Ceylon Horizon Bank'),
   bankOfCeylon(bankName: 'Bank of Ceylon (BOC)'),
+  commercialBankOfCeylon(bankName: 'Commercial Bank of Ceylon (COMB)'),
+  hattonNationalBank(bankName: 'Hatton National Bank (HNB)'),
+  peoplesBank(bankName: "People's Bank (PB)"),
+  sampathBank(bankName: 'Sampath Bank (SAMP)'),
+  panAsiaBank(bankName: 'Pan Asia Banking Corporation (PABC)'),
+  seylanBank(bankName: 'Seylan Bank'),
   unknown(bankName: 'Unknown Bank');
 
   const SmsBankFormat({required this.bankName});
@@ -26,6 +32,7 @@ class BankFormatDetectionResult {
     required this.matchSource,
     required this.confidence,
     this.matchedClues = const [],
+    this.hasConflict = false,
   }) : assert(
          confidence >= 0.0 && confidence <= 1.0,
          'confidence must be between 0.0 and 1.0',
@@ -36,7 +43,16 @@ class BankFormatDetectionResult {
     : format = SmsBankFormat.unknown,
       matchSource = BankFormatMatchSource.none,
       confidence = 0.0,
-      matchedClues = const [];
+      matchedClues = const [],
+      hasConflict = false;
+
+  /// Result when sender and message body identify conflicting banks.
+  const BankFormatDetectionResult.conflict()
+    : format = SmsBankFormat.unknown,
+      matchSource = BankFormatMatchSource.none,
+      confidence = 0.0,
+      matchedClues = const [],
+      hasConflict = true;
 
   /// Identified bank format, or [SmsBankFormat.unknown].
   final SmsBankFormat format;
@@ -50,6 +66,9 @@ class BankFormatDetectionResult {
   /// Diagnostic labels describing the clues that matched (for example,
   /// `'sender:LANKACREST'`).
   final List<String> matchedClues;
+
+  /// Whether sender and message body matched different banks.
+  final bool hasConflict;
 
   /// Display name of the detected bank.
   String get bankName => format.bankName;

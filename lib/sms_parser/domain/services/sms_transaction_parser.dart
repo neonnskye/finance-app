@@ -144,7 +144,37 @@ class SmsTransactionParser {
     caseSensitive: false,
   );
   static final RegExp _nonCompletedOrPromoPattern = RegExp(
-    r'\b(?:payment\s+reminder|due\s+(?:on|by)|upcoming\s+(?:bill|payment)|scheduled\s+for|txn\s+failed|payment\s+failed|transaction\s+declined|declined|unsuccessful|insufficient\s+funds|promo\s+code|discount\s+of|cashback\s+offer|get\s+(?:rs\.?|lkr|usd|\$)\s*[0-9,.]+\s+off)\b',
+    r'\b(?:payment\s+reminder|due\s+(?:on|by)|upcoming\s+(?:bill|payment)|scheduled\s+for|txn\s+failed|payment\s+failed|transaction\s+declined|declined|unsuccessful|insufficient\s+funds|promo\s+code|discount\s+of|cashback\s+offer|get\s+(?:rs\.?|lkr|usd|\$)\s*[0-9,.]+\s+off|e-statement)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _nonCompletedAttemptOrLoginPattern = RegExp(
+    r'\b(?:attempted|use\s+code|to\s+approve|do\s+not\s+share\s+(?:this\s+number|otp|pin|code)|logged\s+in|log\s*in\s+alert|sign[\s-]?in|card\s+blocked|has\s+been\s+blocked)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _bocTransactionPattern = RegExp(
+    r'^(Online\s+Transfer\s+(Credit|Debit)|ATM\s+Withdrawal)\s+(Rs\.?|LKR)\s*(\S+?)(?=\.?(?:\s|$))\.?(?:\s+(To|From)\s+(?:A\/C|Acct|Account)(?:\s+No\.?)?\s+([*•X0-9-]+?)(?=\.?(?:\s|$))\.?)?(?:\s*\.?\s*Balance\s+available\s+(?:(Rs\.?|LKR)\s*)?(\S+?)(?=\.?(?:\s|$|-))\.?)?(?:\s*(?:-\s*)?Thank\s+you\s+for\s+banking\s+with\s+BOC\.?)?\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _bocHeaderCheckPattern = RegExp(
+    r'^(?:Online\s+Transfer\s+(?:Credit|Debit)|ATM\s+Withdrawal)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _combAnnualOrNamedDebitPattern = RegExp(
+    r'^SMS\s+Alert\s+(.+?)\s+Debit\s+for\s+(Rs\.?|LKR|USD)\s*([^\s]+)\s+to\s+(\d{6,20})\s+at\s+(\d{1,2}:\d{2})\s+at\s+(.+?)\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _combCardPurchasePattern = RegExp(
+    r'^Dear\s+Cardholder,\s+Purchase\s+at\s+(.+?)\s+for\s+(LKR|USD|Rs\.?)\s*([^\s]+)\s+on\s+(\d{1,2})/(\d{1,2})/(\d{2,4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)\s+has\s+been\s+authori[sz]ed\s+on\s+your\s+debit\s+card\s+ending\s+(#?[*•X0-9]{2,})\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _combIncomingCreditPattern = RegExp(
+    r'^Credit\s+for\s+(Rs\.?|LKR|USD)\s*([^\s]+)\s+to\s+(\d{6,20})\s+at\s+(\d{1,2}:\d{2})\s+at\s+(.+?)\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _combCardNetworkSplitPattern = RegExp(
+    r'^(.*?)\s+(?:Visa(?:\s+Master(?:card)?)?|Master\s*Card|Mastercard)(?:\s+(.*))?$',
     caseSensitive: false,
   );
 
@@ -211,11 +241,11 @@ class SmsTransactionParser {
     return parse(sender: sample.sender, message: sample.message);
   }
 
-  /// Parses an incoming live [IncomingSmsNotification] from any sender
-  /// (banks, merchants, shops, payment services, or phone numbers).
+  /// Parses an incoming live [IncomingSmsNotification].
   ///
-  /// Rejects non-transactional alerts (OTPs, promos, balance-only updates,
-  /// failed/declined notices, or messages without clear debit/credit intent).
+  /// Rejects non-transactional alerts (OTPs, reminders, failed notices,
+  /// promotions, unimplemented banks, conflicting sender/body pairs, or
+  /// unfamiliar templates for verified banks).
   SmsParseResult parseIncomingNotification(
     IncomingSmsNotification notification,
   ) {
@@ -233,8 +263,578 @@ class SmsTransactionParser {
       message: rawSms,
     );
 
-    if (_otpOrSecurityCodePattern.hasMatch(rawSms) ||
-        _nonCompletedOrPromoPattern.hasMatch(rawSms)) {
+    return _parseDetectedMessage(
+      rawSms: rawSms,
+      detection: detection,
+      idKey: '${notification.notificationKey}|${notification.sender}',
+      sender: notification.sender,
+      fallbackTimestamp: notification.effectiveTimestamp,
+      isLiveNotification: true,
+    );
+  }
+
+  /// Parses an SMS [message] with an optional [sender] ID.
+  SmsParseResult parse({String? sender, required String message}) {
+    final String rawSms = message.trim();
+    if (rawSms.isEmpty) {
+      return const SmsParseResult.failure(
+        detection: BankFormatDetectionResult.unknown(),
+        failureReason: SmsParseFailureReason.emptyInput,
+        errorMessage: 'SMS message is empty.',
+      );
+    }
+
+    final BankFormatDetectionResult detection = formatDetector.detect(
+      sender: sender,
+      message: rawSms,
+    );
+
+    return _parseDetectedMessage(
+      rawSms: rawSms,
+      detection: detection,
+      idKey: sender ?? '',
+      sender: sender,
+      fallbackTimestamp: null,
+      isLiveNotification: false,
+    );
+  }
+
+  SmsParseResult _parseDetectedMessage({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required String? sender,
+    required DateTime? fallbackTimestamp,
+    required bool isLiveNotification,
+  }) {
+    if (detection.hasConflict) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Sender ID and SMS body identify conflicting banks.',
+      );
+    }
+
+    switch (detection.format) {
+      case SmsBankFormat.bankOfCeylon:
+        return _parseBankOfCeylon(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+          fallbackTimestamp: fallbackTimestamp,
+        );
+      case SmsBankFormat.commercialBankOfCeylon:
+        return _parseCommercialBank(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+          fallbackTimestamp: fallbackTimestamp,
+        );
+      case SmsBankFormat.lankaCrestBank:
+      case SmsBankFormat.serendibTrust:
+      case SmsBankFormat.ceylonHorizonBank:
+        return _parseLegacyBankMessage(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+          fallbackTimestamp: fallbackTimestamp,
+          isLiveNotification: isLiveNotification,
+        );
+      case SmsBankFormat.hattonNationalBank:
+      case SmsBankFormat.peoplesBank:
+      case SmsBankFormat.sampathBank:
+      case SmsBankFormat.panAsiaBank:
+      case SmsBankFormat.seylanBank:
+        if (_isNonTransactionMessage(rawSms)) {
+          return SmsParseResult.failure(
+            detection: detection,
+            failureReason: SmsParseFailureReason.nonTransactionMessage,
+            errorMessage:
+                '${detection.bankName} notification is an OTP, attempt, '
+                'reminder, failed notice, or promotion.',
+          );
+        }
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage:
+              'Transaction parsing for ${detection.bankName} is not enabled '
+              'yet.',
+        );
+      case SmsBankFormat.unknown:
+        if (!isLiveNotification) {
+          return SmsParseResult.failure(
+            detection: detection,
+            failureReason: SmsParseFailureReason.unsupportedBankFormat,
+            errorMessage:
+                'Unrecognized bank SMS format. Only supported bank alerts can '
+                'be parsed.',
+          );
+        }
+        return _parseOpenSenderNotification(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+          sender: sender ?? '',
+          fallbackTimestamp: fallbackTimestamp!,
+        );
+    }
+  }
+
+  SmsParseResult _parseBankOfCeylon({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required DateTime? fallbackTimestamp,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Bank of Ceylon message is an OTP, notice, failed alert, or '
+            'promotion.',
+      );
+    }
+
+    final RegExpMatch? match = _bocTransactionPattern.firstMatch(rawSms);
+    if (match == null) {
+      final bool looksLikeMissingAmount =
+          _bocHeaderCheckPattern.hasMatch(rawSms) &&
+          !_amountCurrencyPattern.hasMatch(rawSms);
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: looksLikeMissingAmount
+            ? SmsParseFailureReason.missingAmount
+            : SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: looksLikeMissingAmount
+            ? 'Could not extract a valid Bank of Ceylon transaction amount.'
+            : 'Message does not match a supported Bank of Ceylon transaction '
+                  'template.',
+      );
+    }
+
+    final String actionHeader = match.group(1)!;
+    final String? directionToken = match.group(2)?.toLowerCase();
+    final String currencyToken = match.group(3)!;
+    final String rawAmount = match.group(4)!;
+    final String? preposition = match.group(5)?.toLowerCase();
+    final String? rawAccountRef = match.group(6)?.trim();
+    final String? balanceCurrencyToken = match.group(7);
+    final String? rawBalance = match.group(8);
+
+    final bool isAtmWithdrawal = actionHeader.toLowerCase().startsWith('atm');
+    final SmsTransactionType transactionType =
+        (!isAtmWithdrawal && directionToken == 'credit')
+        ? SmsTransactionType.credit
+        : SmsTransactionType.debit;
+
+    if ((transactionType == SmsTransactionType.credit &&
+            preposition == 'from') ||
+        (transactionType == SmsTransactionType.debit && preposition == 'to')) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Bank of Ceylon transfer direction does not match account clause.',
+      );
+    }
+
+    final ({double amount, int amountMinor, String currency})? money =
+        _parseMoneyTokens(rawCurrency: currencyToken, rawAmount: rawAmount);
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid Bank of Ceylon amount.',
+      );
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _parseNonNegativeBalance(
+          balanceCurrencyToken,
+          rawBalance,
+          fallbackCurrency: money.currency,
+        );
+
+    final String description = isAtmWithdrawal
+        ? 'ATM Withdrawal'
+        : 'Online Transfer';
+    final String? accountReference =
+        (rawAccountRef != null && rawAccountRef.isNotEmpty)
+        ? rawAccountRef
+        : null;
+
+    final double confidence = _computeConfidence(
+      detectionConfidence: detection.confidence,
+      transactionType: transactionType,
+      accountReference: accountReference,
+      occurredAt: fallbackTimestamp,
+    );
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: fallbackTimestamp,
+        rawSms: rawSms,
+        confidence: confidence,
+      ),
+    );
+  }
+
+  SmsParseResult _parseCommercialBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required DateTime? fallbackTimestamp,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Commercial Bank notification is an OTP approval, transfer '
+            'attempt, notice, or promotion.',
+      );
+    }
+
+    final RegExpMatch? namedDebitMatch = _combAnnualOrNamedDebitPattern
+        .firstMatch(rawSms);
+    if (namedDebitMatch != null) {
+      final String label = _cleanDescription(namedDebitMatch.group(1)!);
+      final ({double amount, int amountMinor, String currency})? money =
+          _parseMoneyTokens(
+            rawCurrency: namedDebitMatch.group(2),
+            rawAmount: namedDebitMatch.group(3),
+          );
+      if (money == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingAmount,
+          errorMessage: 'Could not extract a valid Commercial Bank amount.',
+        );
+      }
+
+      final String accountReference = namedDebitMatch.group(4)!.trim();
+      final ({int hour, int minute})? time = _parseHourMinute24(
+        namedDebitMatch.group(5)!,
+      );
+      if (time == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage: 'Invalid timestamp in Commercial Bank debit alert.',
+        );
+      }
+      final String location = _cleanDescription(namedDebitMatch.group(6)!);
+      if (label.isEmpty) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingDescription,
+          errorMessage: 'Missing Commercial Bank debit description.',
+        );
+      }
+
+      final String description = location.isNotEmpty
+          ? '$label · $location'
+          : label;
+      final DateTime? occurredAt = _combineNotificationDateWithTime(
+        fallbackTimestamp,
+        time.hour,
+        time.minute,
+      );
+
+      return SmsParseResult.success(
+        detection: detection,
+        transaction: ParsedSmsTransaction(
+          id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+          transactionType: SmsTransactionType.debit,
+          amount: money.amount,
+          amountMinor: money.amountMinor,
+          currency: money.currency,
+          bankName: detection.bankName,
+          bankFormat: detection.format,
+          accountReference: accountReference,
+          availableBalance: null,
+          availableBalanceMinor: null,
+          description: description,
+          occurredAt: occurredAt,
+          rawSms: rawSms,
+          confidence: _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: SmsTransactionType.debit,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          ),
+        ),
+      );
+    }
+
+    final RegExpMatch? cardPurchaseMatch = _combCardPurchasePattern.firstMatch(
+      rawSms,
+    );
+    if (cardPurchaseMatch != null) {
+      final String description = _formatCombMerchantAndLocation(
+        cardPurchaseMatch.group(1)!,
+      );
+      if (description.isEmpty) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingDescription,
+          errorMessage: 'Missing merchant name in Commercial Bank card alert.',
+        );
+      }
+
+      final ({double amount, int amountMinor, String currency})? money =
+          _parseMoneyTokens(
+            rawCurrency: cardPurchaseMatch.group(2),
+            rawAmount: cardPurchaseMatch.group(3),
+          );
+      if (money == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingAmount,
+          errorMessage:
+              'Could not extract a valid Commercial Bank card purchase amount.',
+        );
+      }
+
+      final DateTime? occurredAt = _parseDayMonthYearTime12h(
+        dayRaw: cardPurchaseMatch.group(4)!,
+        monthRaw: cardPurchaseMatch.group(5)!,
+        yearRaw: cardPurchaseMatch.group(6)!,
+        hourRaw: cardPurchaseMatch.group(7)!,
+        minuteRaw: cardPurchaseMatch.group(8)!,
+        meridiemRaw: cardPurchaseMatch.group(9)!,
+      );
+      if (occurredAt == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage: 'Invalid date or time in Commercial Bank card alert.',
+        );
+      }
+
+      final String? cardReference = cardPurchaseMatch.group(10)?.trim();
+      final String? accountReference =
+          (cardReference != null && cardReference.isNotEmpty)
+          ? cardReference
+          : null;
+
+      return SmsParseResult.success(
+        detection: detection,
+        transaction: ParsedSmsTransaction(
+          id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+          transactionType: SmsTransactionType.debit,
+          amount: money.amount,
+          amountMinor: money.amountMinor,
+          currency: money.currency,
+          bankName: detection.bankName,
+          bankFormat: detection.format,
+          accountReference: accountReference,
+          availableBalance: null,
+          availableBalanceMinor: null,
+          description: description,
+          occurredAt: occurredAt,
+          rawSms: rawSms,
+          confidence: _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: SmsTransactionType.debit,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          ),
+        ),
+      );
+    }
+
+    final RegExpMatch? incomingCreditMatch = _combIncomingCreditPattern
+        .firstMatch(rawSms);
+    if (incomingCreditMatch != null) {
+      final ({double amount, int amountMinor, String currency})? money =
+          _parseMoneyTokens(
+            rawCurrency: incomingCreditMatch.group(1),
+            rawAmount: incomingCreditMatch.group(2),
+          );
+      if (money == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.missingAmount,
+          errorMessage:
+              'Could not extract a valid Commercial Bank credit amount.',
+        );
+      }
+
+      final String accountReference = incomingCreditMatch.group(3)!.trim();
+      final ({int hour, int minute})? time = _parseHourMinute24(
+        incomingCreditMatch.group(4)!,
+      );
+      if (time == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage: 'Invalid timestamp in Commercial Bank credit alert.',
+        );
+      }
+      final String location = _cleanDescription(incomingCreditMatch.group(5)!);
+      final String description = location.isNotEmpty
+          ? 'Incoming Credit · $location'
+          : 'Incoming Credit';
+      final DateTime? occurredAt = _combineNotificationDateWithTime(
+        fallbackTimestamp,
+        time.hour,
+        time.minute,
+      );
+
+      return SmsParseResult.success(
+        detection: detection,
+        transaction: ParsedSmsTransaction(
+          id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+          transactionType: SmsTransactionType.credit,
+          amount: money.amount,
+          amountMinor: money.amountMinor,
+          currency: money.currency,
+          bankName: detection.bankName,
+          bankFormat: detection.format,
+          accountReference: accountReference,
+          availableBalance: null,
+          availableBalanceMinor: null,
+          description: description,
+          occurredAt: occurredAt,
+          rawSms: rawSms,
+          confidence: _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: SmsTransactionType.credit,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          ),
+        ),
+      );
+    }
+
+    return SmsParseResult.failure(
+      detection: detection,
+      failureReason: SmsParseFailureReason.unsupportedBankFormat,
+      errorMessage:
+          'Message does not match a supported Commercial Bank transaction '
+          'template.',
+    );
+  }
+
+  SmsParseResult _parseLegacyBankMessage({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required DateTime? fallbackTimestamp,
+    required bool isLiveNotification,
+  }) {
+    if (isLiveNotification && _isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Notification is an OTP, reminder, failed notice, or promotion.',
+      );
+    }
+
+    final String workingText = isLiveNotification
+        ? _stripNonTransactionClausesSafely(rawSms)
+        : _stripNonTransactionClauses(rawSms);
+    final ({double amount, int amountMinor, String currency})? money =
+        _extractAmountAndCurrency(workingText, allowSuffix: isLiveNotification);
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid transaction amount.',
+      );
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _extractAvailableBalance(rawSms, fallbackCurrency: money.currency);
+
+    final SmsTransactionType transactionType = _extractTransactionType(
+      workingText,
+      allowCreditPhraseOverride: isLiveNotification,
+    );
+    if (isLiveNotification && transactionType == SmsTransactionType.unknown) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unknownTransactionType,
+        errorMessage:
+            'Notification does not clearly indicate a debit or credit.',
+      );
+    }
+
+    final String? accountReference = _extractAccountReference(workingText);
+    final DateTime? occurredAt =
+        _extractOccurredAt(workingText) ??
+        (isLiveNotification ? fallbackTimestamp : null);
+    final String? extractedDescription = _extractDescription(
+      workingText,
+      includeForPattern: isLiveNotification,
+    );
+    if (!isLiveNotification &&
+        (extractedDescription == null || extractedDescription.isEmpty)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingDescription,
+        errorMessage:
+            'Could not extract a reliable merchant or transaction description.',
+      );
+    }
+
+    final String description =
+        (extractedDescription != null && extractedDescription.isNotEmpty)
+        ? extractedDescription
+        : '${detection.bankName} ${transactionType.label}';
+
+    final double confidence = _computeConfidence(
+      detectionConfidence: detection.confidence,
+      transactionType: transactionType,
+      accountReference: accountReference,
+      occurredAt: occurredAt,
+    );
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: confidence,
+      ),
+    );
+  }
+
+  SmsParseResult _parseOpenSenderNotification({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required String sender,
+    required DateTime fallbackTimestamp,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -270,13 +870,10 @@ class SmsTransactionParser {
       );
     }
 
-    final String sourceName = detection.isRecognized
-        ? detection.bankName
-        : _resolveOpenSenderSourceName(notification.sender);
-
+    final String sourceName = _resolveOpenSenderSourceName(sender);
     final String? accountReference = _extractAccountReference(workingText);
     final DateTime occurredAt =
-        _extractOccurredAt(workingText) ?? notification.effectiveTimestamp;
+        _extractOccurredAt(workingText) ?? fallbackTimestamp;
     final String? extractedDescription = _extractDescription(
       workingText,
       includeForPattern: true,
@@ -286,134 +883,148 @@ class SmsTransactionParser {
         ? extractedDescription
         : '$sourceName ${transactionType.label}';
 
-    final double confidence = detection.isRecognized
-        ? _computeConfidence(
-            detectionConfidence: detection.confidence,
-            transactionType: transactionType,
-            accountReference: accountReference,
-            occurredAt: occurredAt,
-          )
-        : _computeOpenSenderConfidence(
-            hasExplicitDescription: extractedDescription != null,
-            accountReference: accountReference,
-            hasSender: notification.sender.trim().isNotEmpty,
-          );
-
-    final String id = (idGenerator ?? _defaultIdGenerator)(
-      '${notification.notificationKey}|${notification.sender}',
-      rawSms,
-    );
-
-    final ParsedSmsTransaction transaction = ParsedSmsTransaction(
-      id: id,
-      transactionType: transactionType,
-      amount: money.amount,
-      amountMinor: money.amountMinor,
-      currency: money.currency,
-      bankName: sourceName,
-      bankFormat: detection.format,
+    final double confidence = _computeOpenSenderConfidence(
+      hasExplicitDescription: extractedDescription != null,
       accountReference: accountReference,
-      availableBalance: availableBalance?.major,
-      availableBalanceMinor: availableBalance?.minor,
-      description: description,
-      occurredAt: occurredAt,
-      rawSms: rawSms,
-      confidence: confidence,
+      hasSender: sender.trim().isNotEmpty,
     );
 
     return SmsParseResult.success(
       detection: detection,
-      transaction: transaction,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: sourceName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: confidence,
+      ),
     );
   }
 
-  /// Parses an SMS [message] with an optional [sender] ID.
-  SmsParseResult parse({String? sender, required String message}) {
-    final String rawSms = message.trim();
-    if (rawSms.isEmpty) {
-      return const SmsParseResult.failure(
-        detection: BankFormatDetectionResult.unknown(),
-        failureReason: SmsParseFailureReason.emptyInput,
-        errorMessage: 'SMS message is empty.',
-      );
+  static bool _isNonTransactionMessage(String rawSms) {
+    return _otpOrSecurityCodePattern.hasMatch(rawSms) ||
+        _nonCompletedOrPromoPattern.hasMatch(rawSms) ||
+        _nonCompletedAttemptOrLoginPattern.hasMatch(rawSms);
+  }
+
+  static ({double major, int minor})? _parseNonNegativeBalance(
+    String? currencyToken,
+    String? rawAmount, {
+    required String fallbackCurrency,
+  }) {
+    if (rawAmount == null || rawAmount.trim().startsWith('-')) {
+      return null;
     }
-
-    final BankFormatDetectionResult detection = formatDetector.detect(
-      sender: sender,
-      message: rawSms,
-    );
-    if (!detection.isRecognized) {
-      return SmsParseResult.failure(
-        detection: detection,
-        failureReason: SmsParseFailureReason.unsupportedBankFormat,
-        errorMessage:
-            'Unrecognized bank SMS format. Only supported bank alerts can be '
-            'parsed.',
-      );
+    final Currency balanceCurrency =
+        Currency.tryFromToken(currencyToken) ??
+        Currency.tryFromToken(fallbackCurrency) ??
+        Currency.lkr;
+    final int? amountMinor = balanceCurrency.tryParseMinorUnits(rawAmount);
+    if (amountMinor == null || amountMinor < 0) {
+      return null;
     }
+    return (
+      major: balanceCurrency.toMajorDouble(amountMinor),
+      minor: amountMinor,
+    );
+  }
 
-    final String workingText = _stripNonTransactionClauses(rawSms);
-    final ({double amount, int amountMinor, String currency})? money =
-        _extractAmountAndCurrency(workingText);
-    if (money == null) {
-      return SmsParseResult.failure(
-        detection: detection,
-        failureReason: SmsParseFailureReason.missingAmount,
-        errorMessage: 'Could not extract a valid transaction amount.',
-      );
+  static ({int hour, int minute})? _parseHourMinute24(String rawTime) {
+    final List<String> parts = rawTime.split(':');
+    if (parts.length != 2) {
+      return null;
     }
-
-    final ({double major, int minor})? availableBalance =
-        _extractAvailableBalance(rawSms, fallbackCurrency: money.currency);
-
-    final SmsTransactionType transactionType = _extractTransactionType(
-      workingText,
-    );
-    final String? accountReference = _extractAccountReference(workingText);
-    final DateTime? occurredAt = _extractOccurredAt(workingText);
-    final String? description = _extractDescription(workingText);
-    if (description == null || description.isEmpty) {
-      return SmsParseResult.failure(
-        detection: detection,
-        failureReason: SmsParseFailureReason.missingDescription,
-        errorMessage:
-            'Could not extract a reliable merchant or transaction description.',
-      );
+    final int? hour = int.tryParse(parts[0]);
+    final int? minute = int.tryParse(parts[1]);
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
+      return null;
     }
+    return (hour: hour, minute: minute);
+  }
 
-    final double confidence = _computeConfidence(
-      detectionConfidence: detection.confidence,
-      transactionType: transactionType,
-      accountReference: accountReference,
-      occurredAt: occurredAt,
+  static DateTime? _combineNotificationDateWithTime(
+    DateTime? notificationDate,
+    int hour,
+    int minute,
+  ) {
+    if (notificationDate == null) {
+      return null;
+    }
+    return DateTime(
+      notificationDate.year,
+      notificationDate.month,
+      notificationDate.day,
+      hour,
+      minute,
     );
+  }
 
-    final String id = (idGenerator ?? _defaultIdGenerator)(
-      sender ?? '',
-      rawSms,
+  static DateTime? _parseDayMonthYearTime12h({
+    required String dayRaw,
+    required String monthRaw,
+    required String yearRaw,
+    required String hourRaw,
+    required String minuteRaw,
+    required String meridiemRaw,
+  }) {
+    final int? day = int.tryParse(dayRaw);
+    final int? month = int.tryParse(monthRaw);
+    final int? parsedYear = int.tryParse(yearRaw);
+    final int? hour12 = int.tryParse(hourRaw);
+    final int? minute = int.tryParse(minuteRaw);
+    if (day == null ||
+        month == null ||
+        parsedYear == null ||
+        hour12 == null ||
+        minute == null ||
+        hour12 < 1 ||
+        hour12 > 12 ||
+        minute < 0 ||
+        minute > 59) {
+      return null;
+    }
+    final int year = yearRaw.length == 2 ? 2000 + parsedYear : parsedYear;
+    final bool isPm = meridiemRaw.toUpperCase() == 'PM';
+    final int hour24 = isPm
+        ? (hour12 == 12 ? 12 : hour12 + 12)
+        : (hour12 == 12 ? 0 : hour12);
+    return _buildValidDateTime(
+      year: year,
+      month: month,
+      day: day,
+      hour: hour24,
+      minute: minute,
+      second: 0,
     );
+  }
 
-    final ParsedSmsTransaction transaction = ParsedSmsTransaction(
-      id: id,
-      transactionType: transactionType,
-      amount: money.amount,
-      amountMinor: money.amountMinor,
-      currency: money.currency,
-      bankName: detection.bankName,
-      bankFormat: detection.format,
-      accountReference: accountReference,
-      availableBalance: availableBalance?.major,
-      availableBalanceMinor: availableBalance?.minor,
-      description: description,
-      occurredAt: occurredAt,
-      rawSms: rawSms,
-      confidence: confidence,
+  static String _formatCombMerchantAndLocation(String raw) {
+    final RegExpMatch? networkMatch = _combCardNetworkSplitPattern.firstMatch(
+      raw.trim(),
     );
-
-    return SmsParseResult.success(
-      detection: detection,
-      transaction: transaction,
-    );
+    if (networkMatch == null) {
+      return _cleanDescription(raw);
+    }
+    final String merchant = _cleanDescription(networkMatch.group(1) ?? '');
+    final String location = _cleanDescription(networkMatch.group(2) ?? '');
+    if (merchant.isNotEmpty && location.isNotEmpty) {
+      return '$merchant · $location';
+    }
+    return merchant.isNotEmpty ? merchant : location;
   }
 
   static ({double major, int minor})? _extractAvailableBalance(
