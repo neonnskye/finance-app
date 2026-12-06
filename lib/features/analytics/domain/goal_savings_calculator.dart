@@ -83,10 +83,16 @@ class GoalSavingsCalculator {
 
     final Map<String, Map<String, int>> monthlyByGoal = {};
     final Map<String, int> totalsByGoal = {};
+    final String? defaultSingleGoalId = goals.length == 1
+        ? goals.single.id
+        : null;
 
     for (final ExpenseEntry entry in expenses) {
-      final String? goalId = entry.goalId;
-      if (goalId == null || !goalSavingsIds.contains(entry.categoryId)) {
+      if (!goalSavingsIds.contains(entry.categoryId)) {
+        continue;
+      }
+      final String? goalId = entry.goalId ?? defaultSingleGoalId;
+      if (goalId == null) {
         continue;
       }
       totalsByGoal[goalId] = (totalsByGoal[goalId] ?? 0) + entry.amount;

@@ -10,8 +10,13 @@ Future<String> loadMockJsonFromDisk(String assetPath) async {
 }
 
 /// Creates a [MockAnalyticsDataSource] backed by `assets/mock/*.json` on disk.
-MockAnalyticsDataSource createDiskMockDataSource() {
-  return MockAnalyticsDataSource(loadString: loadMockJsonFromDisk);
+MockAnalyticsDataSource createDiskMockDataSource({
+  bool useSyntheticGoalSavings = includeSyntheticGoalSavings,
+}) {
+  return MockAnalyticsDataSource(
+    loadString: loadMockJsonFromDisk,
+    useSyntheticGoalSavings: useSyntheticGoalSavings,
+  );
 }
 
 /// Loads and decodes `assets/mock/expected_results.json` from disk.

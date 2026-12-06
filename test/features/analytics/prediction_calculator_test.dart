@@ -4,6 +4,7 @@ import 'package:finance_app/features/analytics/data/models/category_model.dart';
 import 'package:finance_app/features/analytics/data/models/expense_entry.dart';
 import 'package:finance_app/features/analytics/data/sources/mock_analytics_data_source.dart';
 import 'package:finance_app/features/analytics/domain/prediction_calculator.dart';
+import 'package:finance_app/features/analytics/ui/providers/analytics_reference_date_provider.dart';
 
 import 'helpers/mock_disk_loader.dart';
 
@@ -79,52 +80,73 @@ void main() {
       expect(result.predictedAmount, 0);
     });
 
-    test('excludes partial current month (December 2026) and goal_savings from mock data', () async {
+    test('excludes current partial month (December 2025) and goal_savings from mock data', () async {
       final MockAnalyticsDataSource source = createDiskMockDataSource();
+      final DateTime? latestUtc = await source.getLatestTransactionDateUtc();
+      expect(latestUtc, isNotNull);
+      final DateTime referenceUtc =
+          AnalyticsReferenceDateProvider.referenceDateForLatestUtc(latestUtc!);
+
       final List<ExpenseEntry> mockExpenses = await source.getExpenses(
         DateTime.utc(2020, 1, 1),
         DateTime.utc(2030, 1, 1),
       );
       final List<CategoryModel> mockCategories = await source.getCategories();
 
-      // Predicting 2026-12 must use full months 2026-06..2026-11 (6 months) and
-      // ignore partial 2026-12 rows.
+      // Data ends 2025-12-28 (not last day of month), so predicting 2025-12
+      // uses full months 2025-06..2025-11 and ignores 2025-12 rows.
       final PredictionReport report = calculator.predict(
         expenses: mockExpenses,
         categories: mockCategories,
-        referenceUtc: DateTime.utc(2026, 12, 4, 10, 0),
+        referenceUtc: referenceUtc,
         lookbackMonths: 6,
       );
 
-      expect(report.targetMonthKey, '2026-12');
+      expect(report.targetMonthKey, '2025-12');
       expect(report.overall.method, PredictionMethod.linearRegression);
       expect(report.overall.monthsUsed, 6);
       expect(report.overall.predictedAmount, greaterThan(0));
       expect(report.byCategory.containsKey('goal_savings'), isFalse);
       expect(report.byCategory.keys.toSet(), <String>{
-        'custom',
+        'shopping',
         'food',
         'grocery',
         'transportation',
         'utilities',
       });
 
-      // Verify identical result if we strip December 2026 rows completely.
-      final List<ExpenseEntry> withoutDec2026 = mockExpenses
+      // Verify identical result if we strip December 2025 rows completely.
+      final List<ExpenseEntry> withoutDec2025 = mockExpenses
           .where(
             (ExpenseEntry e) =>
-                e.spentAt.isBefore(DateTime.utc(2026, 11, 30, 18, 30)),
+                e.spentAt.isBefore(DateTime.utc(2025, 11, 30, 18, 30)),
           )
           .toList(growable: false);
       final PredictionReport strippedReport = calculator.predict(
-        expenses: withoutDec2026,
+        expenses: withoutDec2025,
         categories: mockCategories,
-        referenceUtc: DateTime.utc(2026, 12, 4, 10, 0),
+        referenceUtc: referenceUtc,
         lookbackMonths: 6,
       );
       expect(
         report.overall.predictedAmount,
         strippedReport.overall.predictedAmount,
+      );
+    });
+
+    test('AnalyticsReferenceDateProvider advances to 1st of next month when data ends on last day of month', () {
+      // Dec 28 -> stays Dec 28
+      final DateTime midMonth = DateTime.utc(2025, 12, 28, 6, 30);
+      expect(
+        AnalyticsReferenceDateProvider.referenceDateForLatestUtc(midMonth),
+        midMonth,
+      );
+
+      // Dec 31 Colombo noon (2025-12-31T06:30:00Z) -> advances to Jan 1 2026 Colombo
+      final DateTime endOfDec = DateTime.utc(2025, 12, 31, 6, 30);
+      expect(
+        AnalyticsReferenceDateProvider.referenceDateForLatestUtc(endOfDec),
+        DateTime.utc(2025, 12, 31, 18, 30),
       );
     });
   });

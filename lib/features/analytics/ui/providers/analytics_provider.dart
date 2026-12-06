@@ -10,7 +10,9 @@ import '../../domain/grouping_calculator.dart';
 import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
+import '../../domain/prediction_calculator.dart';
 import '../../domain/summary_calculator.dart';
+import 'analytics_reference_date_provider.dart';
 
 /// Selectable period item displayed in the Anomaly Analysis dropdown.
 class AnomalyPeriodOption {
@@ -54,6 +56,7 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Creates an [AnalyticsProvider].
   AnalyticsProvider({
     AnalyticsRepository? repository,
+    AnalyticsReferenceDateProvider? referenceDateProvider,
     PeriodType initialPeriod = PeriodType.month,
     DateTime? initialReferenceUtc,
     DateTime Function()? clock,
@@ -64,16 +67,26 @@ class AnalyticsProvider extends ChangeNotifier {
            AnalyticsRepository(
              dataSource: AnalyticsDataSourceProvider.instance,
            ),
+       _referenceDateProvider =
+           referenceDateProvider ?? analyticsReferenceDateProvider,
        _selectedPeriod = initialPeriod,
        _anomalyPeriod = initialPeriod,
        _clock = clock,
-       _windowAnchorUtc = (initialReferenceUtc ?? (clock ?? DateTime.now)())
-           .toUtc();
+       _hasExplicitReferenceDate = initialReferenceUtc != null || clock != null,
+       _windowAnchorUtc =
+           (initialReferenceUtc ??
+                   (clock ??
+                       (referenceDateProvider ?? analyticsReferenceDateProvider)
+                           .currentSync)())
+               .toUtc();
 
   /// Repository supplying calculated analytics data.
   final AnalyticsRepository repository;
 
+  final AnalyticsReferenceDateProvider _referenceDateProvider;
+
   final DateTime Function()? _clock;
+  final bool _hasExplicitReferenceDate;
 
   /// Currency display code (money calculations remain integer cents).
   final String currencyCode;
@@ -91,6 +104,8 @@ class AnalyticsProvider extends ChangeNotifier {
   bool _isDisposed = false;
 
   PeriodSummary _summary = PeriodSummary.empty;
+  PeriodTrends? _trends;
+  PredictionReport? _predictionReport;
   List<PeriodGroupedSummary> _periodSeries = const <PeriodGroupedSummary>[];
   List<CategoryTotal> _categoryBreakdown = const <CategoryTotal>[];
   List<IncomeMethodTotal> _incomeByMethod = const <IncomeMethodTotal>[];
@@ -129,8 +144,18 @@ class AnalyticsProvider extends ChangeNotifier {
       _selectedPeriodKey ??
       PeriodHelper.keyForUtc(_windowAnchorUtc, _selectedPeriod);
 
+  /// Active reference date (UTC) driving Weekly/Monthly/Yearly views, bar
+  /// charts, trends, predictions, and anomaly windows.
+  DateTime get referenceDateUtc => _windowAnchorUtc;
+
   /// Selected period summary (integer cents).
   PeriodSummary get summary => _summary;
+
+  /// Period-over-period trends computed at [referenceDateUtc].
+  PeriodTrends? get trends => _trends;
+
+  /// Next-month expense prediction computed at [referenceDateUtc].
+  PredictionReport? get predictionReport => _predictionReport;
 
   /// Total goal savings across the active displayed [periodSeries] window
   /// (integer cents).
@@ -867,6 +892,12 @@ class AnalyticsProvider extends ChangeNotifier {
     _notifyIfActive();
 
     try {
+      if (!_hasExplicitReferenceDate) {
+        _windowAnchorUtc = await _referenceDateProvider.resolve(
+          dataSource: repository.dataSource,
+        );
+      }
+
       final List<PeriodGroupedSummary> series = await repository
           .getPeriodSeries(
             _selectedPeriod,
@@ -895,6 +926,13 @@ class AnalyticsProvider extends ChangeNotifier {
         _selectedPeriod,
         activeRefUtc,
       );
+      final PeriodTrends nextTrends = await repository.getTrends(
+        _selectedPeriod,
+        activeRefUtc,
+      );
+      final PredictionReport nextPrediction = await repository.getPrediction(
+        _windowAnchorUtc,
+      );
       final List<CategoryTotal> nextCategories = await repository
           .getCategoryBreakdown(_selectedPeriod, activeRefUtc);
       final List<IncomeMethodTotal> nextMethods = await repository
@@ -913,6 +951,8 @@ class AnalyticsProvider extends ChangeNotifier {
       _periodSeries = series;
       _selectedPeriodKey = activeKey;
       _summary = nextSummary;
+      _trends = nextTrends;
+      _predictionReport = nextPrediction;
       _categoryBreakdown = nextCategories;
       _incomeByMethod = nextMethods;
       _goalProgress = nextGoals;
@@ -924,21 +964,29 @@ class AnalyticsProvider extends ChangeNotifier {
         preferredKey: _selectedAnomalyPeriodKey,
       );
 
-      if (_selectedIncomeMethod != null &&
-          !incomeWindowByMethod.any(
+      final List<IncomeMethodTotal> availableMethods = incomeWindowByMethod;
+      if (_selectedIncomeMethod == null ||
+          !availableMethods.any(
             (IncomeMethodTotal m) => m.method == _selectedIncomeMethod,
           )) {
-        _selectedIncomeMethod = null;
+        _selectedIncomeMethod = availableMethods.isNotEmpty
+            ? availableMethods.first.method
+            : null;
       }
-      if (_selectedExpenseCategory != null &&
-          !expenseWindowByCategory.any(
+
+      final List<CategoryTotal> availableExpenseCats = expenseWindowByCategory;
+      if (_selectedExpenseCategory == null ||
+          !availableExpenseCats.any(
             (CategoryTotal c) => c.categoryName == _selectedExpenseCategory,
           )) {
-        _selectedExpenseCategory = null;
+        _selectedExpenseCategory = availableExpenseCats.isNotEmpty
+            ? availableExpenseCats.first.categoryName
+            : null;
       }
-      if (_selectedGoalId != null &&
+
+      if (_selectedGoalId == null ||
           !nextGoals.any((GoalProgress g) => g.goal.id == _selectedGoalId)) {
-        _selectedGoalId = null;
+        _selectedGoalId = nextGoals.isNotEmpty ? nextGoals.first.goal.id : null;
       }
     } catch (_) {
       _errorMessage = 'Unable to load analytics data.';
@@ -995,27 +1043,30 @@ class AnalyticsProvider extends ChangeNotifier {
     await load();
   }
 
-  /// Filters Income Analytics to [method], or `null` for all methods.
+  /// Filters Income Analytics to [method] (ignores `null`, since `All (N)` is
+  /// an indicator pill only).
   void selectIncomeMethod(String? method) {
-    if (_selectedIncomeMethod == method) {
+    if (method == null || _selectedIncomeMethod == method) {
       return;
     }
     _selectedIncomeMethod = method;
     _notifyIfActive();
   }
 
-  /// Filters Expense Analytics to [categoryName], or `null` for all categories.
+  /// Filters Expense Analytics to [categoryName] (ignores `null`, since
+  /// `All (N)` is an indicator pill only).
   void selectExpenseCategory(String? categoryName) {
-    if (_selectedExpenseCategory == categoryName) {
+    if (categoryName == null || _selectedExpenseCategory == categoryName) {
       return;
     }
     _selectedExpenseCategory = categoryName;
     _notifyIfActive();
   }
 
-  /// Filters Goal Savings Analytics to [goalId], or `null` for all goals.
+  /// Filters Goal Savings Analytics to [goalId] (ignores `null`, since
+  /// `All (N)` is an indicator pill only).
   void selectGoal(String? goalId) {
-    if (_selectedGoalId == goalId) {
+    if (goalId == null || _selectedGoalId == goalId) {
       return;
     }
     _selectedGoalId = goalId;
@@ -1073,12 +1124,17 @@ class AnalyticsProvider extends ChangeNotifier {
     await selectAnomalyPeriodKey(monthKey);
   }
 
-  /// Filters Anomaly Analysis to [categoryName], or `null` for all categories.
+  /// Toggles the Anomaly Analysis category filter for [categoryName].
+  ///
+  /// Ignores `null` (`All (N)` is an indicator pill only); tapping the
+  /// already-selected category clears the filter back to all categories.
   void selectAnomalyCategory(String? categoryName) {
-    if (_selectedAnomalyCategory == categoryName) {
+    if (categoryName == null) {
       return;
     }
-    _selectedAnomalyCategory = categoryName;
+    _selectedAnomalyCategory = _selectedAnomalyCategory == categoryName
+        ? null
+        : categoryName;
     _notifyIfActive();
   }
 
@@ -1146,6 +1202,7 @@ class AnalyticsProvider extends ChangeNotifier {
       'interest' => const Color(0xFF38BDF8),
       'gift' => const Color(0xFFF59E0B),
       'custom' => const Color(0xFFF4F6F8),
+      'shopping' => const Color(0xFFEC4899),
       'grocery' => const Color(0xFFFF5C6C),
       'food' => const Color(0xFFF59E0B),
       'utilities' => const Color(0xFF38BDF8),

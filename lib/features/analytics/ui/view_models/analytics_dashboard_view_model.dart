@@ -6,6 +6,7 @@ import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_series.dart';
 import '../../domain/models/analytics_transaction.dart';
 import '../../domain/services/analytics_period_service.dart';
+import '../providers/analytics_reference_date_provider.dart';
 
 /// State holder for the Financial Analytics Dashboard screen.
 class AnalyticsDashboardViewModel extends ChangeNotifier {
@@ -23,7 +24,8 @@ class AnalyticsDashboardViewModel extends ChangeNotifier {
   /// Period bucketing and timezone conversion service.
   final AnalyticsPeriodService periodService;
 
-  /// Optional clock used for deterministic tests; defaults to `DateTime.now`.
+  /// Optional clock used for deterministic tests; defaults to
+  /// [analyticsReferenceDateProvider].
   final DateTime Function()? clock;
 
   AnalyticsPeriod _selectedPeriod;
@@ -81,7 +83,8 @@ class AnalyticsDashboardViewModel extends ChangeNotifier {
     _notifyIfActive();
 
     try {
-      final DateTime nowLocal = (clock ?? DateTime.now)();
+      final DateTime nowLocal =
+          (clock ?? analyticsReferenceDateProvider.currentSync)();
       final List<AnalyticsPeriodBucket> nextBuckets = periodService
           .buildBuckets(period: _selectedPeriod, referenceLocal: nowLocal);
       final String currency = await _dataSource.getPrimaryCurrencyCode();

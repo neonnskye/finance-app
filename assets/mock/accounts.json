@@ -1,12 +1,17 @@
 [
   {
-    "id": "ae431a5f-e0c2-5ef2-9edc-54ad401b9055",
-    "name": "Main Bank Account",
-    "type": "bank"
+    "id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "name": "Checking Account",
+    "type": "checking"
   },
   {
-    "id": "c7c8a016-c472-5817-88df-10b41b7be0e0",
-    "name": "Cash Wallet",
-    "type": "cash"
+    "id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "name": "Credit Account",
+    "type": "credit"
+  },
+  {
+    "id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "name": "Savings Account",
+    "type": "savings"
   }
 ]

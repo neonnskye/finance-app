@@ -25,4 +25,8 @@ abstract class AnalyticsDataSource {
 
   /// Returns all accounts.
   Future<List<AccountModel>> getAccounts();
+
+  /// Returns the latest transaction timestamp (UTC) across income and expenses,
+  /// or `null` when no transactions exist.
+  Future<DateTime?> getLatestTransactionDateUtc();
 }

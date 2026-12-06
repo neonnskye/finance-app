@@ -157,9 +157,9 @@ void main() {
     );
   });
 
-  group('AnomalyDetector — planted anomalies in mock dataset', () {
+  group('AnomalyDetector — statistical spikes in mock dataset', () {
     test(
-      'detects all 4 planted anomalies with their flagged transactions',
+      'detects all statistical spikes recorded in expected_results.json',
       () async {
         final MockAnalyticsDataSource source = createDiskMockDataSource();
         final List<ExpenseEntry> expenses = await source.getExpenses(
@@ -167,67 +167,44 @@ void main() {
           DateTime.utc(2030, 1, 1),
         );
         final List<CategoryModel> mockCategories = await source.getCategories();
+        final Map<String, Object?> expected = await loadExpectedResults();
+        final List<Object?> expectedSpikes =
+            expected['detected_spikes']! as List<Object?>;
 
         final List<SpendingAnomaly> anomalies = detector.detect(
           expenses: expenses,
           categories: mockCategories,
         );
 
-        SpendingAnomaly findAnomaly(String monthKey, String category) {
-          return anomalies.firstWhere(
+        expect(expectedSpikes, isNotEmpty);
+        expect(anomalies.length, expectedSpikes.length);
+
+        for (final Object? rawSpike in expectedSpikes) {
+          final Map<String, Object?> spike = rawSpike! as Map<String, Object?>;
+          final String month = spike['month']! as String;
+          final String category = spike['category']! as String;
+
+          final SpendingAnomaly matched = anomalies.firstWhere(
             (SpendingAnomaly a) =>
-                a.monthKey == monthKey && a.categoryName == category,
+                a.monthKey == month && a.categoryName == category,
+          );
+          expect(matched.actual, spike['actual']);
+          expect(matched.expected, spike['expected']);
+          expect(
+            matched.isCategoryTotalAnomalous,
+            spike['is_category_total_anomalous'],
+          );
+          expect(matched.flaggedTransactions, isNotEmpty);
+          expect(
+            matched.flaggedTransactions.any(
+              (ExpenseEntry e) =>
+                  e.merchant == spike['top_merchant'] &&
+                  e.amount == spike['top_amount'],
+            ),
+            isTrue,
+            reason: 'Expected top spike transaction in $month ($category)',
           );
         }
-
-        // 1. 2026-03 transportation: Auto Lanka Service 28,000.00 (2,800,000)
-        final SpendingAnomaly marTransport = findAnomaly(
-          '2026-03',
-          'transportation',
-        );
-        expect(marTransport.isCategoryTotalAnomalous, isTrue);
-        expect(
-          marTransport.flaggedTransactions.any(
-            (ExpenseEntry e) =>
-                e.merchant == 'Auto Lanka Service' && e.amount == 2800000,
-          ),
-          isTrue,
-        );
-
-        // 2. 2026-04 grocery: Keells 30,000.00 (3,000,000)
-        final SpendingAnomaly aprGrocery = findAnomaly('2026-04', 'grocery');
-        expect(aprGrocery.isCategoryTotalAnomalous, isTrue);
-        expect(
-          aprGrocery.flaggedTransactions.any(
-            (ExpenseEntry e) => e.merchant == 'Keells' && e.amount == 3000000,
-          ),
-          isTrue,
-        );
-
-        // 3. 2026-10 food: Pizza Hut 17,000.00 (1,700,000)
-        final SpendingAnomaly octFood = findAnomaly('2026-10', 'food');
-        expect(octFood.isCategoryTotalAnomalous, isTrue);
-        expect(
-          octFood.flaggedTransactions.any(
-            (ExpenseEntry e) =>
-                e.merchant == 'Pizza Hut' && e.amount == 1700000,
-          ),
-          isTrue,
-        );
-
-        // 4. 2026-10 utilities: CEB Electricity Bill 13,000.00 (1,300,000)
-        final SpendingAnomaly octUtilities = findAnomaly(
-          '2026-10',
-          'utilities',
-        );
-        expect(octUtilities.isCategoryTotalAnomalous, isTrue);
-        expect(
-          octUtilities.flaggedTransactions.any(
-            (ExpenseEntry e) =>
-                e.merchant.contains('CEB') && e.amount == 1300000,
-          ),
-          isTrue,
-        );
       },
     );
   });

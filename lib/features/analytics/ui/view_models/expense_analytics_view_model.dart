@@ -5,6 +5,7 @@ import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_series.dart';
 import '../../domain/models/analytics_transaction.dart';
 import '../../domain/services/analytics_period_service.dart';
+import '../providers/analytics_reference_date_provider.dart';
 
 /// State holder for the Expense Analytics screen.
 class ExpenseAnalyticsViewModel extends ChangeNotifier {
@@ -57,7 +58,7 @@ class ExpenseAnalyticsViewModel extends ChangeNotifier {
   /// Dynamic header period badge label (for example, `'Monthly : 2026'`).
   String get periodBadgeLabel => periodService.formatPeriodBadge(
     period: _selectedPeriod,
-    referenceLocal: (clock ?? DateTime.now)(),
+    referenceLocal: (clock ?? analyticsReferenceDateProvider.currentSync)(),
   );
 
   /// Total expense across all categories for the active window.
@@ -143,7 +144,8 @@ class ExpenseAnalyticsViewModel extends ChangeNotifier {
     _notifyIfActive();
 
     try {
-      final DateTime nowLocal = (clock ?? DateTime.now)();
+      final DateTime nowLocal =
+          (clock ?? analyticsReferenceDateProvider.currentSync)();
       final List<AnalyticsPeriodBucket> nextBuckets = periodService
           .buildBuckets(period: _selectedPeriod, referenceLocal: nowLocal);
       final String currency = await _dataSource.getPrimaryCurrencyCode();

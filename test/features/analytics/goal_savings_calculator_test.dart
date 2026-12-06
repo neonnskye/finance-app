@@ -34,6 +34,15 @@ void main() {
       ),
     ];
 
+    test('handles empty goals and empty goal savings cleanly', () {
+      final List<GoalProgress> result = calculator.calculate(
+        goals: const <GoalModel>[],
+        expenses: const <ExpenseEntry>[],
+        categories: categories,
+      );
+      expect(result, isEmpty);
+    });
+
     test('handles empty expenses cleanly', () {
       final List<GoalProgress> result = calculator.calculate(
         goals: goals,
@@ -114,6 +123,94 @@ void main() {
       },
     );
 
+    test('treats category name savings identically to goal_savings and attributes null goalId to single goal', () {
+      const List<CategoryModel> savingsCategories = <CategoryModel>[
+        CategoryModel(id: 'c-food', name: 'food'),
+        CategoryModel(id: 'c-sav', name: 'savings'),
+      ];
+      final List<GoalModel> singleGoal = <GoalModel>[
+        GoalModel(
+          id: 'g-only',
+          name: 'Savings Goal',
+          targetAmount: 500000,
+          deadline: DateTime.utc(2025, 12, 31, 6, 30),
+          createdAt: DateTime.utc(2025, 1, 1, 6, 30),
+        ),
+      ];
+      final List<ExpenseEntry> expenses = <ExpenseEntry>[
+        ExpenseEntry(
+          id: 's1',
+          accountId: 'a1',
+          categoryId: 'c-sav',
+          merchant: 'Goal Allocation',
+          amount: 125000,
+          spentAt: DateTime.utc(2025, 6, 15, 6, 30),
+        ),
+        ExpenseEntry(
+          id: 'f1',
+          accountId: 'a1',
+          categoryId: 'c-food',
+          merchant: 'Cafe',
+          amount: 45000,
+          spentAt: DateTime.utc(2025, 6, 16, 6, 30),
+        ),
+      ];
+
+      final List<GoalProgress> result = calculator.calculate(
+        goals: singleGoal,
+        expenses: expenses,
+        categories: savingsCategories,
+      );
+      expect(result.length, 1);
+      expect(result.single.totalContributed, 125000);
+      expect(result.single.remainingAmount, 375000);
+      expect(result.single.progressRatio, closeTo(0.25, 0.0001));
+    });
+
+    test('treats category name savings identically to goal_savings and attributes null goalId to single goal', () {
+      const List<CategoryModel> savingsCategories = <CategoryModel>[
+        CategoryModel(id: 'c-food', name: 'food'),
+        CategoryModel(id: 'c-sav', name: 'savings'),
+      ];
+      final List<GoalModel> singleGoal = <GoalModel>[
+        GoalModel(
+          id: 'g-only',
+          name: 'Savings Goal',
+          targetAmount: 500000,
+          deadline: DateTime.utc(2025, 12, 31, 6, 30),
+          createdAt: DateTime.utc(2025, 1, 1, 6, 30),
+        ),
+      ];
+      final List<ExpenseEntry> expenses = <ExpenseEntry>[
+        ExpenseEntry(
+          id: 's1',
+          accountId: 'a1',
+          categoryId: 'c-sav',
+          merchant: 'Goal Allocation',
+          amount: 125000,
+          spentAt: DateTime.utc(2025, 6, 15, 6, 30),
+        ),
+        ExpenseEntry(
+          id: 'f1',
+          accountId: 'a1',
+          categoryId: 'c-food',
+          merchant: 'Cafe',
+          amount: 45000,
+          spentAt: DateTime.utc(2025, 6, 16, 6, 30),
+        ),
+      ];
+
+      final List<GoalProgress> result = calculator.calculate(
+        goals: singleGoal,
+        expenses: expenses,
+        categories: savingsCategories,
+      );
+      expect(result.length, 1);
+      expect(result.single.totalContributed, 125000);
+      expect(result.single.remainingAmount, 375000);
+      expect(result.single.progressRatio, closeTo(0.25, 0.0001));
+    });
+
     test(
       'total contributions across mock goals match yearly goal_savings sum',
       () async {
@@ -131,16 +228,22 @@ void main() {
           categories: mockCategories,
         );
 
+        final Map<String, Object?> expected = await loadExpectedResults();
+        final Map<String, Object?> yearly =
+            expected['yearly']! as Map<String, Object?>;
+        int expectedYearlyGoalSavings = 0;
+        for (final Object? entry in yearly.values) {
+          expectedYearlyGoalSavings +=
+              (entry! as Map<String, Object?>)['goal_savings']! as int;
+        }
+
         final int totalAcrossGoals = progress.fold<int>(
           0,
           (int sum, GoalProgress p) => sum + p.totalContributed,
         );
-        // 2025 goal_savings (2,000,000) + 2026 goal_savings (25,000,000)
-        expect(totalAcrossGoals, 27000000);
-        expect(
-          progress.every((GoalProgress p) => p.totalContributed > 0),
-          isTrue,
-        );
+        expect(mockGoals.length, 1);
+        expect(mockGoals.single.name, 'Savings Goal');
+        expect(totalAcrossGoals, expectedYearlyGoalSavings);
       },
     );
   });

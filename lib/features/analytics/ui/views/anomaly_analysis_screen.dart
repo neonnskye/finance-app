@@ -627,6 +627,7 @@ class _FlaggedTransactionTile extends StatelessWidget {
       'utilities' => Icons.bolt_rounded,
       'food' => Icons.restaurant_rounded,
       'grocery' => Icons.shopping_cart_rounded,
+      'shopping' => Icons.shopping_bag_rounded,
       'transportation' => Icons.directions_car_rounded,
       _ => Icons.receipt_long_rounded,
     };

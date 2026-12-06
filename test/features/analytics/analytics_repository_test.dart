@@ -16,7 +16,7 @@ void main() {
   group('DriftAnalyticsDataSource placeholder', () {
     test('throws UnimplementedError for all methods', () {
       const DriftAnalyticsDataSource drift = DriftAnalyticsDataSource();
-      final DateTime now = DateTime.utc(2026, 10, 1);
+      final DateTime now = DateTime.utc(2025, 10, 1);
       expect(
         () => drift.getIncome(now, now),
         throwsA(isA<UnimplementedError>()),
@@ -28,75 +28,79 @@ void main() {
       expect(drift.getGoals, throwsA(isA<UnimplementedError>()));
       expect(drift.getCategories, throwsA(isA<UnimplementedError>()));
       expect(drift.getAccounts, throwsA(isA<UnimplementedError>()));
+      expect(
+        drift.getLatestTransactionDateUtc,
+        throwsA(isA<UnimplementedError>()),
+      );
     });
   });
 
   group('AnalyticsRepository with MockAnalyticsDataSource', () {
     late AnalyticsRepository repository;
+    late Map<String, Object?> expected;
 
-    setUp(() {
+    setUp(() async {
       final MockAnalyticsDataSource source = createDiskMockDataSource();
       repository = AnalyticsRepository(dataSource: source);
+      expected = await loadExpectedResults();
     });
 
-    test('getSummary, getCategoryBreakdown, and getIncomeByMethod match Oct 2026 answer key', () async {
-      final DateTime oct2026 = DateTime.utc(2026, 10, 15, 6, 0);
+    test('getSummary, getCategoryBreakdown, and getIncomeByMethod match answer key', () async {
+      final Map<String, Object?> monthly =
+          expected['monthly']! as Map<String, Object?>;
+      final Map<String, Object?> novExpected =
+          monthly['2025-11']! as Map<String, Object?>;
+      final DateTime nov2025 = DateTime.utc(2025, 11, 15, 6, 30);
 
       final PeriodSummary summary = await repository.getSummary(
         PeriodType.month,
-        oct2026,
+        nov2025,
       );
-      expect(summary.totalIncome, 52900000);
-      expect(summary.totalExpenses, 30960253);
-      expect(summary.totalGoalSavings, 2000000);
-      expect(summary.netSavings, 21939747);
+      expect(summary.totalIncome, novExpected['income']);
+      expect(summary.totalExpenses, novExpected['expenses']);
+      expect(summary.totalGoalSavings, novExpected['goal_savings']);
+      expect(summary.netSavings, novExpected['savings']);
 
       final List<CategoryTotal> breakdown = await repository
-          .getCategoryBreakdown(PeriodType.month, oct2026);
+          .getCategoryBreakdown(PeriodType.month, nov2025);
       final Map<String, int> breakdownMap = {
         for (final CategoryTotal item in breakdown)
           item.categoryName: item.totalAmount,
       };
-      expect(breakdownMap, <String, int>{
-        'custom': 14070589,
-        'grocery': 6819518,
-        'transportation': 4216486,
-        'food': 3514998,
-        'utilities': 2338662,
-      });
+      expect(breakdownMap, novExpected['by_category']);
 
       final List<IncomeMethodTotal> methods = await repository
-          .getIncomeByMethod(PeriodType.month, oct2026);
-      expect(
-        {for (final IncomeMethodTotal m in methods) m.method: m.totalAmount},
-        <String, int>{'salary': 45000000, 'freelance': 7900000},
-      );
+          .getIncomeByMethod(PeriodType.month, nov2025);
+      expect({
+        for (final IncomeMethodTotal m in methods) m.method: m.totalAmount,
+      }, novExpected['income_by_method']);
     });
 
     test('getMonthlySeries, getGoalProgress, getPrediction, and getAnomalies return expected data', () async {
-      final DateTime nov2026 = DateTime.utc(2026, 11, 15, 6, 0);
+      final DateTime dec2025 = DateTime.utc(2025, 12, 28, 6, 30);
 
       final List<PeriodGroupedSummary> series = await repository
-          .getMonthlySeries(6, referenceDate: nov2026);
+          .getMonthlySeries(6, referenceDate: dec2025);
       expect(series.length, 6);
-      expect(series.first.periodKey, '2026-06');
-      expect(series.last.periodKey, '2026-11');
+      expect(series.first.periodKey, '2025-07');
+      expect(series.last.periodKey, '2025-12');
 
       final List<GoalProgress> goals = await repository.getGoalProgress();
-      expect(goals.length, 3);
+      expect(goals.length, 1);
+      expect(goals.single.goal.name, 'Savings Goal');
 
       final PredictionReport prediction = await repository.getPrediction(
-        DateTime.utc(2026, 12, 2),
+        dec2025,
       );
-      expect(prediction.targetMonthKey, '2026-12');
+      expect(prediction.targetMonthKey, '2025-12');
       expect(prediction.overall.method, PredictionMethod.linearRegression);
 
-      final List<SpendingAnomaly> octAnomalies = await repository.getAnomalies(
-        targetMonthKey: '2026-10',
+      final List<SpendingAnomaly> julyAnomalies = await repository.getAnomalies(
+        targetMonthKey: '2025-07',
       );
       expect(
-        octAnomalies.map((SpendingAnomaly a) => a.categoryName),
-        containsAll(<String>['food', 'utilities']),
+        julyAnomalies.map((SpendingAnomaly a) => a.categoryName),
+        contains('shopping'),
       );
     });
   });

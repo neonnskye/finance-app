@@ -1,23 +1,9 @@
 [
   {
-    "id": "9ec8e03d-e0c7-5828-ba59-1a270998cc16",
-    "name": "Emergency Fund",
-    "target_amount": 60000000,
-    "deadline": "2027-12-31T00:00:00Z",
-    "created_at": "2025-11-30T18:30:00Z"
-  },
-  {
-    "id": "e9e0662d-02cd-5725-8131-eed63f03cbfb",
-    "name": "New Laptop",
-    "target_amount": 25000000,
-    "deadline": "2027-06-30T00:00:00Z",
-    "created_at": "2025-11-30T18:30:00Z"
-  },
-  {
-    "id": "1b25f57d-52ff-52f0-a9f0-715c85d8fa6e",
-    "name": "Vacation Fund",
-    "target_amount": 15000000,
-    "deadline": "2027-03-31T00:00:00Z",
-    "created_at": "2025-11-30T18:30:00Z"
+    "id": "bd53ca35-c291-55e1-85f1-b06f372efd05",
+    "name": "Savings Goal",
+    "target_amount": 500000,
+    "deadline": "2025-12-31T06:30:00Z",
+    "created_at": "2025-01-01T06:30:00Z"
   }
 ]

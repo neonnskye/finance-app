@@ -11,6 +11,7 @@ import 'package:finance_app/features/analytics/data/sources/analytics_data_sourc
 import 'package:finance_app/features/analytics/domain/period.dart';
 import 'package:finance_app/features/analytics/ui/formatters/analytics_money_formatter.dart';
 import 'package:finance_app/features/analytics/ui/providers/analytics_provider.dart';
+import 'package:finance_app/features/analytics/ui/providers/analytics_reference_date_provider.dart';
 import 'package:finance_app/features/analytics/ui/views/analytics_dashboard_screen.dart';
 import 'package:finance_app/features/analytics/ui/views/expense_analytics_screen.dart';
 import 'package:finance_app/features/analytics/ui/views/goal_savings_analytics_screen.dart';
@@ -40,6 +41,9 @@ class _EmptyBackendDataSource implements AnalyticsDataSource {
   @override
   Future<List<IncomeEntry>> getIncome(DateTime fromUtc, DateTime toUtc) async =>
       const <IncomeEntry>[];
+
+  @override
+  Future<DateTime?> getLatestTransactionDateUtc() async => null;
 }
 
 Widget _wrapApp(Widget home) {
@@ -53,25 +57,39 @@ Widget _wrapApp(Widget home) {
 
 void main() {
   testWidgets(
-    'Dashboard shows exact single-month KPIs and Income/Expense/Goal screens show full 6-period totals and breakdowns',
+    'Dashboard auto-resolves dataset reference date and matches answer key across Monthly, Income, Expense, and Goal screens',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      final Map<String, Object?> expected = await loadExpectedResults();
+      final Map<String, Object?> expectedMonthly =
+          expected['monthly']! as Map<String, Object?>;
+      final Map<String, Object?> novExpected =
+          expectedMonthly['2025-11']! as Map<String, Object?>;
+      final Map<String, Object?> yearlyExpected =
+          (expected['yearly']! as Map<String, Object?>)['2025']!
+              as Map<String, Object?>;
+
       final AnalyticsRepository repository = AnalyticsRepository(
         dataSource: createDiskMockDataSource(),
       );
+      final AnalyticsReferenceDateProvider refProvider =
+          AnalyticsReferenceDateProvider();
+      addTearDown(refProvider.dispose);
+
+      // No hardcoded initialReferenceUtc: automatically resolves from dataset (2025-12-28).
       final AnalyticsProvider provider = AnalyticsProvider(
         repository: repository,
+        referenceDateProvider: refProvider,
         initialPeriod: PeriodType.month,
-        initialReferenceUtc: DateTime.utc(2026, 10, 15, 6, 0),
       );
       addTearDown(provider.dispose);
       await provider.load();
 
-      // 1. Dashboard KPIs default to the 6-month window totals (consistent with
-      //    Income Analytics & Expense Analytics), and tapping a bar inspects
-      //    that single month's exact expected_results.json values.
+      expect(provider.referenceDateUtc, DateTime.utc(2025, 12, 28, 6, 30));
+      expect(provider.selectedPeriodKey, '2025-12');
+
       await tester.pumpWidget(
         _wrapApp(AnalyticsDashboardScreen(provider: provider)),
       );
@@ -97,15 +115,31 @@ void main() {
         findsOneWidget,
       );
 
-      // Tap Oct bar -> switches Dashboard KPIs to exact Oct 2026 single-month values:
-      // income: 52900000 -> 529,000, expenses: 30960253 -> 309,602.53, goal_savings: 2000000 -> 20,000
-      await tester.tap(find.text('Oct'));
+      // Tap Nov bar -> switches Dashboard KPIs to exact Nov 2025 answer-key values.
+      await tester.tap(find.text('Nov'));
       await tester.pumpAndSettle();
-      expect(find.text('529,000'), findsOneWidget);
-      expect(find.text('309,602.53'), findsOneWidget);
-      expect(find.text('20,000'), findsOneWidget);
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(novExpected['income']! as int),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(novExpected['expenses']! as int),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(
+            novExpected['goal_savings']! as int,
+          ),
+        ),
+        findsOneWidget,
+      );
 
-      // 2. Navigate to Income Analytics (6-month May–Oct total + all streams)
+      // 2. Navigate to Income Analytics (6-month Jul–Dec 2025 total + streams)
       final String expectedIncome6Mo = AnalyticsMoneyFormatter.formatWithCode(
         provider.incomeWindowTotal,
         'LKR',
@@ -114,16 +148,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Income Analytics'), findsOneWidget);
-      expect(find.text('Monthly : Oct 2026'), findsOneWidget);
-      expect(find.text(expectedIncome6Mo), findsNWidgets(2));
+      expect(find.text('Monthly : Nov 2025'), findsOneWidget);
+      // Appears 3 times: hero card, middle card, and the sole 'Salary' stream row.
+      expect(find.text(expectedIncome6Mo), findsNWidgets(3));
       expect(find.text('Salary'), findsWidgets);
-      expect(find.text('Freelance'), findsWidgets);
-      expect(find.text('Interest'), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
 
-      // 3. Navigate to Expense Analytics (6-month May–Oct total, excludes goal_savings)
+      // 3. Navigate to Expense Analytics (6-month total, excludes goal_savings)
       final String expectedExpense6Mo = AnalyticsMoneyFormatter.formatWithCode(
         provider.expenseWindowTotal,
         'LKR',
@@ -132,31 +165,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Expense Analytics'), findsOneWidget);
-      expect(find.text(expectedExpense6Mo), findsNWidgets(2));
+      expect(find.text(expectedExpense6Mo), findsOneWidget);
       expect(find.text('All Expenses Streams'), findsOneWidget);
-      expect(find.text('Custom'), findsWidgets);
+      expect(find.text('Custom'), findsNothing);
+      expect(find.text('Shopping'), findsWidgets);
       expect(find.text('Grocery'), findsWidgets);
       expect(find.text('Transportation'), findsWidgets);
       expect(find.text('Food'), findsWidgets);
       expect(find.text('Utilities'), findsWidgets);
       expect(find.text('Goal Savings'), findsNothing);
 
+      // Tapping 'All (5)' does nothing (non-clickable indicator pill).
+      final String? activeCategoryBefore = provider.selectedExpenseCategory;
+      expect(activeCategoryBefore, isNotNull);
+      await tester.tap(find.text('All (5)'));
+      await tester.pumpAndSettle();
+      expect(provider.selectedExpenseCategory, activeCategoryBefore);
+
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
 
-      // 4. Navigate to Goal Savings Analytics (270,000 total across 3 goals)
+      // 4. Navigate to Goal Savings Analytics (single 'Savings Goal' from CSV,
+      //    zero synthetic contribution transactions)
+      final String expectedGoalTotal = AnalyticsMoneyFormatter.formatWithCode(
+        yearlyExpected['goal_savings']! as int,
+        'LKR',
+      );
       await tester.tap(find.text('Goal Savings'));
       await tester.pumpAndSettle();
 
       expect(find.text('Goal Savings Analytics'), findsOneWidget);
-      expect(find.text('LKR 270,000'), findsNWidgets(2));
-      expect(find.text('All (3)'), findsOneWidget);
-      expect(find.text('Emergency Fund'), findsWidgets);
+      // Appears twice: hero card total and the sole 'Savings Goal' card.
+      expect(find.text(expectedGoalTotal), findsNWidgets(2));
+      expect(find.text('All (1)'), findsOneWidget);
+      expect(find.text('Savings Goal'), findsWidgets);
+      expect(provider.selectedGoalId, isNotNull);
     },
   );
 
   testWidgets(
-    'Weekly mode labels horizontal axis Week 1..Week 6 with month in brackets and shows non-zero Income Analytics on Dec 6',
+    'Weekly mode uses dataset reference date, labels Week 1..Week 6 with month, and shows non-zero Income Analytics',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -164,10 +212,14 @@ void main() {
       final AnalyticsRepository repository = AnalyticsRepository(
         dataSource: createDiskMockDataSource(),
       );
+      final AnalyticsReferenceDateProvider refProvider =
+          AnalyticsReferenceDateProvider();
+      addTearDown(refProvider.dispose);
+
       final AnalyticsProvider provider = AnalyticsProvider(
         repository: repository,
+        referenceDateProvider: refProvider,
         initialPeriod: PeriodType.week,
-        initialReferenceUtc: DateTime.utc(2026, 12, 5, 19, 0), // Dec 6 Colombo
       );
       addTearDown(provider.dispose);
       await provider.load();
@@ -178,32 +230,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      // Weekly Dashboard KPIs default to non-zero 6-week window totals:
-      // Income 557,000 and Goal Savings 40,000 (Oct 26 week 20k + Nov 23 week 20k)
-      expect(find.text('557,000'), findsOneWidget);
-      expect(find.text('40,000'), findsOneWidget);
-      expect(find.text('Week 1\n(Oct)'), findsOneWidget);
-      expect(find.text('Week 2\n(Nov)'), findsOneWidget);
-      expect(find.text('Week 3\n(Nov)'), findsOneWidget);
-      expect(find.text('Week 4\n(Nov)'), findsOneWidget);
-      expect(find.text('Week 5\n(Nov)'), findsOneWidget);
+      expect(provider.incomeWindowTotal, greaterThan(0));
+      expect(provider.goalSavingsWindowTotal, 0);
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(provider.incomeWindowTotal),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Week 1\n(Nov)'), findsOneWidget);
       expect(find.text('Week 6\n(Dec)'), findsOneWidget);
 
-      // Tap Week 5 (Nov) -> 2026-11-23 week has 450,000 income & 20,000 goal savings
-      await tester.tap(find.text('Week 5\n(Nov)'));
-      await tester.pumpAndSettle();
-      expect(find.text('450,000'), findsOneWidget);
-      expect(find.text('20,000'), findsOneWidget);
-
-      // Open Income Analytics in Weekly mode: shows 6-week total (557,000) & streams
+      // Open Income Analytics in Weekly mode: shows 6-week total & Salary stream
+      final String expectedWeeklyIncome =
+          AnalyticsMoneyFormatter.formatWithCode(
+            provider.incomeWindowTotal,
+            'LKR',
+          );
       await tester.tap(find.text('Income'));
       await tester.pumpAndSettle();
-      expect(find.text('LKR 557,000'), findsNWidgets(2));
-      expect(find.text('All (2)'), findsOneWidget);
+      // Appears 3 times: hero card, middle card, and the sole 'Salary' stream row.
+      expect(find.text(expectedWeeklyIncome), findsNWidgets(3));
       expect(find.text('Salary'), findsWidgets);
-      expect(find.text('Freelance'), findsWidgets);
-      expect(find.text('LKR 450,000'), findsOneWidget);
-      expect(find.text('LKR 107,000'), findsOneWidget);
     },
   );
 
@@ -218,7 +266,7 @@ void main() {
     );
     final AnalyticsProvider emptyProvider = AnalyticsProvider(
       repository: emptyRepo,
-      initialReferenceUtc: DateTime.utc(2026, 10, 15, 6, 0),
+      initialReferenceUtc: DateTime.utc(2025, 10, 15, 6, 30),
     );
     addTearDown(emptyProvider.dispose);
     await emptyProvider.load();
@@ -257,9 +305,18 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      final Map<String, Object?> expected = await loadExpectedResults();
+      final Map<String, Object?> decExpected =
+          (expected['monthly']! as Map<String, Object?>)['2025-12']!
+              as Map<String, Object?>;
+
+      final AnalyticsReferenceDateProvider refProvider =
+          AnalyticsReferenceDateProvider();
+      addTearDown(refProvider.dispose);
+
       final AnalyticsProvider rootBundleProvider = AnalyticsProvider(
+        referenceDateProvider: refProvider,
         initialPeriod: PeriodType.month,
-        initialReferenceUtc: DateTime.utc(2026, 11, 15, 6, 0),
       );
       addTearDown(rootBundleProvider.dispose);
       await tester.runAsync(() => rootBundleProvider.load());
@@ -269,16 +326,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Default view shows 6-month window totals; selecting Nov shows exact Nov 2026 single-month totals
-      // (income 55700000, expenses 27152286, goal_savings 2000000)
       expect(tester.takeException(), isNull);
       await tester.runAsync(
-        () => rootBundleProvider.selectPeriodKey('2026-11'),
+        () => rootBundleProvider.selectPeriodKey('2025-12'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('557,000'), findsOneWidget);
-      expect(find.text('271,522.86'), findsOneWidget);
-      expect(find.text('20,000'), findsOneWidget);
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(decExpected['income']! as int),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(decExpected['expenses']! as int),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatAmount(
+            decExpected['goal_savings']! as int,
+          ),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

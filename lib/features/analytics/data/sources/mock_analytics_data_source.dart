@@ -12,6 +12,13 @@ import 'analytics_data_source.dart';
 /// Function signature for loading a JSON asset string by path.
 typedef AnalyticsJsonLoader = Future<String> Function(String assetPath);
 
+/// Master toggle controlling whether [MockAnalyticsDataSource] merges a
+/// separate synthetic goal-savings file (`goal_savings_synthetic.json`).
+///
+/// Disabled by default so no synthetic transactions are invented when the
+/// dataset contains no savings rows.
+const bool includeSyntheticGoalSavings = false;
+
 /// Mock implementation of [AnalyticsDataSource] backed by `assets/mock/*.json`.
 ///
 /// Parses each JSON file once and caches the parsed lists in memory.
@@ -23,12 +30,17 @@ class MockAnalyticsDataSource implements AnalyticsDataSource {
   MockAnalyticsDataSource({
     AnalyticsJsonLoader? loadString,
     this.basePath = 'assets/mock',
+    this.useSyntheticGoalSavings = includeSyntheticGoalSavings,
   }) : _loadString = loadString ?? rootBundle.loadString;
 
   final AnalyticsJsonLoader _loadString;
 
   /// Base asset directory containing the mock JSON files.
   final String basePath;
+
+  /// Whether to load and merge `goal_savings_synthetic.json` (defaults to
+  /// [includeSyntheticGoalSavings]).
+  final bool useSyntheticGoalSavings;
 
   Future<void>? _initFuture;
   List<IncomeEntry> _income = const [];
@@ -58,7 +70,15 @@ class MockAnalyticsDataSource implements AnalyticsDataSource {
     final List<ExpenseEntry> parsedExpenses = _decodeList(
       rawFiles[1],
       ExpenseEntry.fromJson,
-    )..sort(_compareExpenseAscending);
+    );
+
+    if (useSyntheticGoalSavings) {
+      final String syntheticRaw = await _loadString(
+        '$basePath/goal_savings_synthetic.json',
+      );
+      parsedExpenses.addAll(_decodeList(syntheticRaw, ExpenseEntry.fromJson));
+    }
+    parsedExpenses.sort(_compareExpenseAscending);
 
     _income = List.unmodifiable(parsedIncome);
     _expenses = List.unmodifiable(parsedExpenses);
@@ -116,6 +136,22 @@ class MockAnalyticsDataSource implements AnalyticsDataSource {
   Future<List<AccountModel>> getAccounts() async {
     await _ensureLoaded();
     return _accounts;
+  }
+
+  @override
+  Future<DateTime?> getLatestTransactionDateUtc() async {
+    await _ensureLoaded();
+    DateTime? latest;
+    if (_income.isNotEmpty) {
+      latest = _income.last.receivedAt;
+    }
+    if (_expenses.isNotEmpty) {
+      final DateTime lastExpense = _expenses.last.spentAt;
+      if (latest == null || lastExpense.isAfter(latest)) {
+        latest = lastExpense;
+      }
+    }
+    return latest;
   }
 
   static List<T> _decodeList<T>(

@@ -257,49 +257,81 @@ void main() {
         }
       });
 
-      test('verifies timezone boundary rows, Aug 2026 no-freelance, and Dec 2026 partial month', () {
-        // 1. Timezone-boundary rows exist and bucket to next Colombo month.
-        final ExpenseEntry newYearDinner = allExpenses.firstWhere(
-          (ExpenseEntry e) => e.merchant == 'New Year Dinner',
-        );
-        expect(newYearDinner.spentAt, DateTime.utc(2025, 12, 31, 18, 50));
-        expect(
-          PeriodHelper.keyForUtc(newYearDinner.spentAt, PeriodType.month),
-          '2026-01',
-        );
+      test('verifies hand-made UTC+05:30 timezone boundary rows bucket to next Colombo month', () {
+        final List<ExpenseEntry> boundaryExpenses = <ExpenseEntry>[
+          ExpenseEntry(
+            id: 'tz-1',
+            accountId: 'a1',
+            categoryId: categories.first.id,
+            merchant: 'Boundary Dec 31',
+            amount: 150000,
+            spentAt: DateTime.utc(
+              2025,
+              12,
+              31,
+              18,
+              50,
+            ), // Jan 1 2026 00:20+05:30
+          ),
+          ExpenseEntry(
+            id: 'tz-2',
+            accountId: 'a1',
+            categoryId: categories.first.id,
+            merchant: 'Boundary Jun 30',
+            amount: 120000,
+            spentAt: DateTime.utc(2026, 6, 30, 19, 0), // Jul 1 2026 00:30+05:30
+          ),
+        ];
 
-        final ExpenseEntry june30PickMe = allExpenses.firstWhere(
-          (ExpenseEntry e) =>
-              e.merchant == 'PickMe' &&
-              e.spentAt == DateTime.utc(2026, 6, 30, 19, 0),
-        );
-        expect(june30PickMe.amount, 120000);
-        expect(
-          PeriodHelper.keyForUtc(june30PickMe.spentAt, PeriodType.month),
-          '2026-07',
-        );
-
-        // 2. August 2026 has no freelance income.
-        final List<PeriodGroupedSummary> monthly = calculator.groupByPeriod(
+        final List<PeriodGroupedSummary> grouped = calculator.groupByPeriod(
           periodType: PeriodType.month,
-          income: allIncome,
-          expenses: allExpenses,
+          income: const <IncomeEntry>[],
+          expenses: boundaryExpenses,
           categories: categories,
         );
-        final PeriodGroupedSummary aug2026 = monthly.firstWhere(
-          (PeriodGroupedSummary m) => m.periodKey == '2026-08',
-        );
-        expect(aug2026.incomeByMethod.containsKey('freelance'), isFalse);
-        expect(aug2026.incomeByMethod, <String, int>{'salary': 45000000});
+        final Map<String, PeriodGroupedSummary> byKey = {
+          for (final PeriodGroupedSummary item in grouped) item.periodKey: item,
+        };
 
-        // 3. Partial month December 2026 has 0 income, 0 goal_savings, negative savings.
-        final PeriodGroupedSummary dec2026 = monthly.firstWhere(
-          (PeriodGroupedSummary m) => m.periodKey == '2026-12',
+        expect(byKey.keys.toSet(), <String>{'2026-01', '2026-07'});
+        expect(byKey['2026-01']!.summary.totalExpenses, 150000);
+        expect(byKey['2026-07']!.summary.totalExpenses, 120000);
+      });
+
+      test('treats savings category identically to goal_savings and excludes it from expenses', () {
+        const List<CategoryModel> savingsCategories = <CategoryModel>[
+          CategoryModel(id: 'c-food', name: 'food'),
+          CategoryModel(id: 'c-sav', name: 'savings'),
+        ];
+        final List<ExpenseEntry> mixed = <ExpenseEntry>[
+          ExpenseEntry(
+            id: 'e-food',
+            accountId: 'a1',
+            categoryId: 'c-food',
+            merchant: 'Cafe',
+            amount: 10000,
+            spentAt: DateTime.utc(2025, 5, 10, 6, 30),
+          ),
+          ExpenseEntry(
+            id: 'e-sav',
+            accountId: 'a1',
+            categoryId: 'c-sav',
+            merchant: 'Goal Allocation',
+            amount: 25000,
+            spentAt: DateTime.utc(2025, 5, 12, 6, 30),
+          ),
+        ];
+
+        final List<PeriodGroupedSummary> grouped = calculator.groupByPeriod(
+          periodType: PeriodType.month,
+          income: const <IncomeEntry>[],
+          expenses: mixed,
+          categories: savingsCategories,
         );
-        expect(dec2026.summary.totalIncome, 0);
-        expect(dec2026.summary.totalExpenses, 13510220);
-        expect(dec2026.summary.totalGoalSavings, 0);
-        expect(dec2026.summary.netSavings, -13510220);
+        expect(grouped.length, 1);
+        expect(grouped.single.summary.totalExpenses, 10000);
+        expect(grouped.single.summary.totalGoalSavings, 25000);
+        expect(grouped.single.expensesByCategory, <String, int>{'food': 10000});
       });
     },
   );

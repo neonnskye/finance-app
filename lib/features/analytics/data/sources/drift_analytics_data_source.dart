@@ -38,4 +38,9 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
   Future<List<AccountModel>> getAccounts() {
     throw UnimplementedError(_message);
   }
+
+  @override
+  Future<DateTime?> getLatestTransactionDateUtc() {
+    throw UnimplementedError(_message);
+  }
 }

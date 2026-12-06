@@ -31,11 +31,14 @@ enum AnalyticsCategoryName {
     return null;
   }
 
-  /// Returns `true` when [name] is the special `goal_savings` category.
+  /// Returns `true` when [name] represents goal savings (`goal_savings` or
+  /// `savings`).
   static bool isGoalSavingsName(String? name) {
     if (name == null) {
       return false;
     }
-    return name.trim().toLowerCase() == AnalyticsCategoryName.goalSavings.key;
+    final String normalized = name.trim().toLowerCase();
+    return normalized == AnalyticsCategoryName.goalSavings.key ||
+        normalized == 'savings';
   }
 }
