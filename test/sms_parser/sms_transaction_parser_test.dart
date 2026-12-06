@@ -626,89 +626,49 @@ void main() {
       );
     });
 
-    test(
-      'rejects Sampath Vishwa OTP without producing a transaction and defers '
-      'PABC and Seylan alerts without generic fallback',
-      () {
-        const String sampathOtp =
-            'Sampath Vishwa OTP [REDACTED] to transfer LKR 500.00';
-        final SmsParseResult sampathDirect = parser.parse(message: sampathOtp);
-        expect(sampathDirect.isFailure, isTrue);
-        expect(sampathDirect.detection.format, SmsBankFormat.sampathBank);
-        expect(
-          sampathDirect.failureReason,
-          SmsParseFailureReason.nonTransactionMessage,
-        );
-        expect(sampathDirect.transaction, isNull);
+    test('rejects Sampath Vishwa OTP and defers Sampath alerts without '
+        'generic fallback', () {
+      const String sampathOtp =
+          'Sampath Vishwa OTP [REDACTED] to transfer LKR 500.00';
+      final SmsParseResult sampathDirect = parser.parse(message: sampathOtp);
+      expect(sampathDirect.isFailure, isTrue);
+      expect(sampathDirect.detection.format, SmsBankFormat.sampathBank);
+      expect(
+        sampathDirect.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+      expect(sampathDirect.transaction, isNull);
 
-        final SmsParseResult sampathLive = parser.parseIncomingNotification(
-          IncomingSmsNotification(
-            notificationKey: 'sampath_otp_live',
-            packageName: 'com.google.android.apps.messaging',
-            sender: '+94770000001',
-            body: sampathOtp,
-            receivedAt: receivedAt,
-          ),
-        );
-        expect(sampathLive.isFailure, isTrue);
-        expect(sampathLive.detection.format, SmsBankFormat.sampathBank);
-        expect(
-          sampathLive.failureReason,
-          SmsParseFailureReason.nonTransactionMessage,
-        );
-        expect(sampathLive.transaction, isNull);
+      final SmsParseResult sampathLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'sampath_otp_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000001',
+          body: sampathOtp,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(sampathLive.isFailure, isTrue);
+      expect(sampathLive.detection.format, SmsBankFormat.sampathBank);
+      expect(
+        sampathLive.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+      expect(sampathLive.transaction, isNull);
 
-        final List<({String id, SmsBankFormat expectedFormat, String body})>
-        deferredCases = [
-          (
-            id: 'pabc_deferred',
-            expectedFormat: SmsBankFormat.panAsiaBank,
-            body:
-                'Yr A/C **1000 Debited  Rs. 3,935.00:'
-                '[CEFTOUT/6010/0004681906/shoe rack and ba/CFT] on 23-11 '
-                '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222',
-          ),
-          (
-            id: 'seylan_deferred',
-            expectedFormat: SmsBankFormat.seylanBank,
-            body:
-                'Your Account 036012815850120 was debited by LKR 9,500.00 '
-                'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
-                'SEYLAN SMS ALERT',
-          ),
-        ];
-
-        for (final item in deferredCases) {
-          final SmsParseResult direct = parser.parse(message: item.body);
-          expect(direct.isFailure, isTrue, reason: item.id);
-          expect(direct.detection.format, item.expectedFormat, reason: item.id);
-          expect(
-            direct.failureReason,
-            SmsParseFailureReason.unsupportedBankFormat,
-            reason: item.id,
-          );
-          expect(direct.transaction, isNull, reason: item.id);
-
-          final SmsParseResult live = parser.parseIncomingNotification(
-            IncomingSmsNotification(
-              notificationKey: item.id,
-              packageName: 'com.google.android.apps.messaging',
-              sender: '+94770000002',
-              body: item.body,
-              receivedAt: receivedAt,
-            ),
-          );
-          expect(live.isFailure, isTrue, reason: item.id);
-          expect(live.detection.format, item.expectedFormat, reason: item.id);
-          expect(
-            live.failureReason,
-            SmsParseFailureReason.unsupportedBankFormat,
-            reason: item.id,
-          );
-          expect(live.transaction, isNull, reason: item.id);
-        }
-      },
-    );
+      const String sampathTransferBody =
+          'Sampath Bank: Your A/C ****1122 debited Rs. 2,500.00.';
+      final SmsParseResult sampathDeferred = parser.parse(
+        message: sampathTransferBody,
+      );
+      expect(sampathDeferred.isFailure, isTrue);
+      expect(sampathDeferred.detection.format, SmsBankFormat.sampathBank);
+      expect(
+        sampathDeferred.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+      expect(sampathDeferred.transaction, isNull);
+    });
 
     test(
       'rejects Commercial Bank card purchase with invalid calendar date',
@@ -995,6 +955,285 @@ void main() {
         expect(tx.description, contains('8**095'));
         expect(tx.description, contains('2609221687633134'));
         expect(validator.validate(tx).isValid, isTrue);
+      },
+    );
+  });
+
+  group('SmsTransactionParser Phase 2E PABC and Seylan Bank parsing', () {
+    const SmsTransactionValidator validator = SmsTransactionValidator();
+
+    test('parses PABC CEFTOUT debit and interest credit with optional balance '
+        'and notification-year resolution', () {
+      const String ceftDebitSms =
+          'Yr A/C **1000 Debited  Rs. 3,935.00:'
+          '[CEFTOUT/6010/0004681906/shoe rack and ba/CFT] on 23-11 '
+          '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222';
+
+      final SmsParseResult ceftDirect = parser.parse(message: ceftDebitSms);
+      expect(ceftDirect.isSuccess, isTrue);
+      expect(ceftDirect.detection.format, SmsBankFormat.panAsiaBank);
+      final ParsedSmsTransaction ceftTx = ceftDirect.transaction!;
+      expect(ceftTx.transactionType, SmsTransactionType.debit);
+      expect(ceftTx.amountMinor, 393500);
+      expect(ceftTx.currency, 'LKR');
+      expect(ceftTx.accountReference, '**1000');
+      expect(ceftTx.availableBalanceMinor, 2139456);
+      expect(
+        ceftTx.description,
+        'CEFTOUT/6010/0004681906/shoe rack and ba/CFT',
+      );
+      expect(ceftTx.occurredAt, isNull);
+      expect(validator.validate(ceftTx).isValid, isTrue);
+
+      final SmsParseResult ceftLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pabc_ceft_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000030',
+          body: ceftDebitSms,
+          receivedAt: DateTime(2026, 11, 23, 20, 56, 45),
+        ),
+      );
+      expect(ceftLive.isSuccess, isTrue);
+      expect(
+        ceftLive.transaction!.occurredAt,
+        DateTime(2026, 11, 23, 20, 56, 40),
+      );
+
+      const String interestCreditSms =
+          'Yr A/C **1000 Credited  Rs. 411.92:'
+          '[203011001000:Int.Pd:06-11-2026 to 20-11-2026] on 21-11 01:48:36\n'
+          '-0114667222';
+
+      final SmsParseResult interestDirect = parser.parse(
+        message: interestCreditSms,
+      );
+      expect(interestDirect.isSuccess, isTrue);
+      expect(interestDirect.detection.format, SmsBankFormat.panAsiaBank);
+      final ParsedSmsTransaction intTx = interestDirect.transaction!;
+      expect(intTx.transactionType, SmsTransactionType.credit);
+      expect(intTx.amountMinor, 41192);
+      expect(intTx.accountReference, '**1000');
+      expect(intTx.availableBalanceMinor, isNull);
+      expect(intTx.description, '203011001000:Int.Pd:06-11-2026 to 20-11-2026');
+      expect(intTx.occurredAt, isNull);
+
+      final SmsParseResult interestLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pabc_int_live',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000031',
+          body: interestCreditSms,
+          receivedAt: DateTime(2026, 11, 21, 1, 49),
+        ),
+      );
+      expect(interestLive.isSuccess, isTrue);
+      expect(
+        interestLive.transaction!.occurredAt,
+        DateTime(2026, 11, 21, 1, 48, 36),
+      );
+    });
+
+    test('prefers PABC inner transaction timestamp over notification timestamp and '
+        'resolves year-boundary alerts accurately', () {
+      const String crtrAtmCreditSms =
+          'Yr A/C **1000 Credited  Rs. 6,000.00:'
+          '[CRTR/000000184785/24-11-2026 11:20:56/ATM] on 24-11 11:24:04\n'
+          'As of available bal :Rs. 27,394.56 -0114667222';
+
+      final SmsParseResult direct = parser.parse(message: crtrAtmCreditSms);
+      expect(direct.isSuccess, isTrue);
+      expect(direct.detection.format, SmsBankFormat.panAsiaBank);
+      final ParsedSmsTransaction tx = direct.transaction!;
+      expect(tx.transactionType, SmsTransactionType.credit);
+      expect(tx.amountMinor, 600000);
+      expect(tx.availableBalanceMinor, 2739456);
+      expect(tx.accountReference, '**1000');
+      expect(tx.description, 'CRTR/000000184785/24-11-2026 11:20:56/ATM');
+      expect(tx.occurredAt, DateTime(2026, 11, 24, 11, 20, 56));
+      expect(validator.validate(tx).isValid, isTrue);
+
+      // Dec 31 transaction delivered on Jan 1 must resolve to previous year.
+      const String dec31Sms =
+          'Yr A/C **1000 Debited  Rs. 1,250.00:[POS/YEAREND] on 31-12 '
+          '23:59:50\nAs of available bal :Rs. 10,000.00 -0114667222';
+      final SmsParseResult dec31Result = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pabc_year_back',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000032',
+          body: dec31Sms,
+          receivedAt: DateTime(2027, 1, 1, 0, 0, 15),
+        ),
+      );
+      expect(dec31Result.isSuccess, isTrue);
+      expect(
+        dec31Result.transaction!.occurredAt,
+        DateTime(2026, 12, 31, 23, 59, 50),
+      );
+
+      // Jan 1 transaction with device clock still on Dec 31 resolves forward.
+      const String jan1Sms =
+          'Yr A/C **1000 Debited  Rs. 250.00:[POS/NEWYEAR] on 01-01 '
+          '00:00:10\n-0114667222';
+      final SmsParseResult jan1Result = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'pabc_year_forward',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000033',
+          body: jan1Sms,
+          receivedAt: DateTime(2026, 12, 31, 23, 59, 55),
+        ),
+      );
+      expect(jan1Result.isSuccess, isTrue);
+      expect(
+        jan1Result.transaction!.occurredAt,
+        DateTime(2027, 1, 1, 0, 0, 10),
+      );
+    });
+
+    test(
+      'parses Seylan Bank debit with full account number and AM/PM timestamp',
+      () {
+        const String seylanDebitSms =
+            'Your Account 036012815850120 was debited by LKR 9,500.00 '
+            'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
+            'SEYLAN SMS ALERT';
+
+        final SmsParseResult direct = parser.parse(message: seylanDebitSms);
+        expect(direct.isSuccess, isTrue);
+        expect(direct.detection.format, SmsBankFormat.seylanBank);
+        final ParsedSmsTransaction tx = direct.transaction!;
+        expect(tx.transactionType, SmsTransactionType.debit);
+        expect(tx.amountMinor, 950000);
+        expect(tx.currency, 'LKR');
+        expect(tx.accountReference, '036012815850120');
+        expect(tx.availableBalanceMinor, isNull);
+        expect(tx.description, 'IB CEFTS');
+        expect(tx.occurredAt, DateTime(2024, 1, 31, 13, 37, 45));
+        expect(validator.validate(tx).isValid, isTrue);
+
+        final SmsParseResult live = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'seylan_debit_live',
+            packageName: 'com.google.android.apps.messaging',
+            sender: 'TEST',
+            body: seylanDebitSms,
+            receivedAt: DateTime(2024, 1, 31, 13, 38),
+          ),
+        );
+        expect(live.isSuccess, isTrue);
+        expect(live.transaction!.occurredAt, DateTime(2024, 1, 31, 13, 37, 45));
+        expect(live.transaction!.accountReference, '036012815850120');
+      },
+    );
+
+    test(
+      'rejects Seylan Bank app update, login notifications, invalid dates, '
+      'malformed amounts, unfamiliar templates, and sender/body conflicts',
+      () {
+        const String seylanUpdateSms =
+            'Dear Valued Customer, We kindly request you to update your Seylan '
+            'Mobile Banking Android app today to guarantee uninterrupted '
+            'service. Your cooperation is greatly appreciated. Please visit '
+            'the Google Play Store to complete the update. Thank you!';
+        final SmsParseResult updateResult = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'seylan_update',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000034',
+            body: seylanUpdateSms,
+            receivedAt: DateTime(2024, 5, 28, 12, 0),
+          ),
+        );
+        expect(updateResult.isFailure, isTrue);
+        expect(updateResult.detection.format, SmsBankFormat.seylanBank);
+        expect(
+          updateResult.failureReason,
+          SmsParseFailureReason.nonTransactionMessage,
+        );
+        expect(updateResult.transaction, isNull);
+
+        const String seylanLoginSms =
+            'Dear MASTER SILVA, You have logged in to Seylan Online '
+            'Banking/Mobile Banking at 18:44 Hrs. (+5.30 GMT) on 2024-05-28 '
+            'Not you? Call us on +94112008888';
+        final SmsParseResult loginResult = parser.parse(
+          message: seylanLoginSms,
+        );
+        expect(loginResult.isFailure, isTrue);
+        expect(loginResult.detection.format, SmsBankFormat.seylanBank);
+        expect(
+          loginResult.failureReason,
+          SmsParseFailureReason.nonTransactionMessage,
+        );
+        expect(loginResult.transaction, isNull);
+
+        final SmsParseResult invalidSeylanDate = parser.parse(
+          message:
+              'Your Account 036012815850120 was debited by LKR 9,500.00 '
+              'DEBIT - IB CEFTS on 31/02/2024 01:37:45 PM. Thank you. '
+              'SEYLAN SMS ALERT',
+        );
+        expect(invalidSeylanDate.isFailure, isTrue);
+        expect(
+          invalidSeylanDate.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+
+        final SmsParseResult malformedPabcAmount = parser.parse(
+          message:
+              'Yr A/C **1000 Debited  Rs. 1,00.00:[CEFTOUT/1] on 23-11 '
+              '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222',
+        );
+        expect(malformedPabcAmount.isFailure, isTrue);
+        expect(malformedPabcAmount.detection.format, SmsBankFormat.panAsiaBank);
+        expect(
+          malformedPabcAmount.failureReason,
+          SmsParseFailureReason.missingAmount,
+        );
+
+        final SmsParseResult invalidPabcDate = parser.parse(
+          message:
+              'Yr A/C **1000 Credited  Rs. 6,000.00:'
+              '[CRTR/000000184785/31-02-2026 11:20:56/ATM] on 24-11 11:24:04\n'
+              'As of available bal :Rs. 27,394.56 -0114667222',
+        );
+        expect(invalidPabcDate.isFailure, isTrue);
+        expect(
+          invalidPabcDate.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+
+        final SmsParseResult unfamiliarPabc = parser.parse(
+          message:
+              'Pan Asia Bank: Your fee notice of Rs. 500.00 is ready. '
+              '-0114667222',
+        );
+        expect(unfamiliarPabc.isFailure, isTrue);
+        expect(unfamiliarPabc.detection.format, SmsBankFormat.panAsiaBank);
+        expect(
+          unfamiliarPabc.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+
+        final SmsParseResult pabcConflict = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'pabc_conflict',
+            packageName: 'com.google.android.apps.messaging',
+            sender: 'BOC',
+            body:
+                'Yr A/C **1000 Debited  Rs. 3,935.00:[CEFTOUT/6010] on 23-11 '
+                '20:56:40\n-0114667222',
+            receivedAt: DateTime(2026, 11, 23, 21, 0),
+          ),
+        );
+        expect(pabcConflict.isFailure, isTrue);
+        expect(pabcConflict.detection.hasConflict, isTrue);
+        expect(
+          pabcConflict.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
       },
     );
   });

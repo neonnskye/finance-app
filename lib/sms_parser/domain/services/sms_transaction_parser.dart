@@ -148,7 +148,7 @@ class SmsTransactionParser {
     caseSensitive: false,
   );
   static final RegExp _nonCompletedAttemptOrLoginPattern = RegExp(
-    r"\b(?:attempted|use\s+code|to\s+approve|don'?t\s+share\s+this|do\s+not\s+share\s+(?:this\s+number|otp|pin|code)|logged\s+in|log\s*in\s+alert|sign[\s-]?in|card\s+blocked|has\s+been\s+blocked)\b",
+    r"\b(?:attempted|use\s+code|to\s+approve|don'?t\s+share\s+this|do\s+not\s+share\s+(?:this\s+number|otp|pin|code)|logged\s+in|log\s*in\s+alert|sign[\s-]?in|card\s+blocked|has\s+been\s+blocked|update\s+your\s+.{0,40}\bapp|complete\s+the\s+update|google\s+play\s+store)\b",
     caseSensitive: false,
   );
 
@@ -190,6 +190,19 @@ class SmsTransactionParser {
 
   static final RegExp _peoplesBankLankaPayPattern = RegExp(
     r'^LANKAPAY\s*-\s*ONLINE\s+Transfer\s+of\s+(LKR|USD|Rs\.?)\s*([^\s]+)\s+to\s+(?:A/C|Acct|Account)\s+([^\s]+)\s+on\s+(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})\s+Ref\s+([A-Za-z0-9-]+)\s+is\s+successful\.\s+Call\s*Centre\s+1961\.?\s*$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _pabcTransactionPattern = RegExp(
+    r'^Yr\s+A/C\s+([*•X0-9-]+)\s+(Debited|Credited)\s+(Rs\.?|LKR|USD)\s*([^\s:]+)\s*:\s*\[([^\]]+)\]\s+on\s+(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})(?:\s+As\s+of\s+available\s+bal\s*:\s*(?:(Rs\.?|LKR|USD)\s*)?([^\s-]+))?(?:\s*-?\s*0114667222)?\s*[.!?]?\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _pabcInnerTimestampPattern = RegExp(
+    r'(?:^|/|\s)(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})(?:/|\s|$)',
+  );
+
+  static final RegExp _seylanTransactionPattern = RegExp(
+    r'^Your\s+Account\s+([0-9A-Za-z*.-]+)\s+was\s+(debited|credited)\s+by\s+(LKR|USD|Rs\.?)\s*([^\s]+)\s+(.+?)\s+on\s+(\d{2})/(\d{2})/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s*(AM|PM)\.\s*Thank\s+you\.\s+SEYLAN\s+SMS\s+ALERT\.?\s*$',
     caseSensitive: false,
   );
 
@@ -367,9 +380,20 @@ class SmsTransactionParser {
           detection: detection,
           idKey: idKey,
         );
-      case SmsBankFormat.sampathBank:
       case SmsBankFormat.panAsiaBank:
+        return _parsePanAsiaBank(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+          fallbackTimestamp: fallbackTimestamp,
+        );
       case SmsBankFormat.seylanBank:
+        return _parseSeylanBank(
+          rawSms: rawSms,
+          detection: detection,
+          idKey: idKey,
+        );
+      case SmsBankFormat.sampathBank:
         if (_isNonTransactionMessage(rawSms)) {
           return SmsParseResult.failure(
             detection: detection,
@@ -1117,6 +1141,299 @@ class SmsTransactionParser {
     return _cleanDescription(collapsed.replaceAll(RegExp(r'\s*,\s*'), ', '));
   }
 
+  SmsParseResult _parsePanAsiaBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+    required DateTime? fallbackTimestamp,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Pan Asia Bank notification is an OTP, notice, failed alert, or '
+            'promotion.',
+      );
+    }
+
+    final RegExpMatch? match = _pabcTransactionPattern.firstMatch(rawSms);
+    if (match == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Message does not match a supported Pan Asia Bank transaction '
+            'template.',
+      );
+    }
+
+    final String accountReference = match.group(1)!.trim();
+    final SmsTransactionType transactionType =
+        match.group(2)!.toLowerCase() == 'credited'
+        ? SmsTransactionType.credit
+        : SmsTransactionType.debit;
+
+    final ({double amount, int amountMinor, String currency})? money =
+        _parseMoneyTokens(
+          rawCurrency: match.group(3),
+          rawAmount: match.group(4),
+        );
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid Pan Asia Bank amount.',
+      );
+    }
+
+    final String description = match.group(5)!.trim();
+    if (description.isEmpty) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingDescription,
+        errorMessage: 'Missing transaction description in Pan Asia Bank alert.',
+      );
+    }
+
+    final int? outerDay = int.tryParse(match.group(6)!);
+    final int? outerMonth = int.tryParse(match.group(7)!);
+    final int? outerHour = int.tryParse(match.group(8)!);
+    final int? outerMinute = int.tryParse(match.group(9)!);
+    final int? outerSecond = int.tryParse(match.group(10)!);
+    if (outerDay == null ||
+        outerMonth == null ||
+        outerHour == null ||
+        outerMinute == null ||
+        outerSecond == null ||
+        _buildValidDateTime(
+              year: 2024,
+              month: outerMonth,
+              day: outerDay,
+              hour: outerHour,
+              minute: outerMinute,
+              second: outerSecond,
+            ) ==
+            null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Invalid notification date or time in Pan Asia Bank alert.',
+      );
+    }
+
+    DateTime? occurredAt;
+    final RegExpMatch? innerMatch = _pabcInnerTimestampPattern.firstMatch(
+      description,
+    );
+    if (innerMatch != null) {
+      final int? innerDay = int.tryParse(innerMatch.group(1)!);
+      final int? innerMonth = int.tryParse(innerMatch.group(2)!);
+      final int? innerYear = int.tryParse(innerMatch.group(3)!);
+      final int? innerHour = int.tryParse(innerMatch.group(4)!);
+      final int? innerMinute = int.tryParse(innerMatch.group(5)!);
+      final int? innerSecond = int.tryParse(innerMatch.group(6)!);
+      occurredAt =
+          (innerDay != null &&
+              innerMonth != null &&
+              innerYear != null &&
+              innerHour != null &&
+              innerMinute != null &&
+              innerSecond != null)
+          ? _buildValidDateTime(
+              year: innerYear,
+              month: innerMonth,
+              day: innerDay,
+              hour: innerHour,
+              minute: innerMinute,
+              second: innerSecond,
+            )
+          : null;
+      if (occurredAt == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage:
+              'Invalid transaction date or time in Pan Asia Bank description.',
+        );
+      }
+    } else if (fallbackTimestamp != null) {
+      occurredAt = _resolveYearBoundaryDateTime(
+        referenceTimestamp: fallbackTimestamp,
+        day: outerDay,
+        month: outerMonth,
+        hour: outerHour,
+        minute: outerMinute,
+        second: outerSecond,
+      );
+      if (occurredAt == null) {
+        return SmsParseResult.failure(
+          detection: detection,
+          failureReason: SmsParseFailureReason.unsupportedBankFormat,
+          errorMessage:
+              'Notification date is not valid around the reference year in '
+              'Pan Asia Bank alert.',
+        );
+      }
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _parseNonNegativeBalance(
+          match.group(11),
+          match.group(12),
+          fallbackCurrency: money.currency,
+        );
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: _computeConfidence(
+          detectionConfidence: detection.confidence,
+          transactionType: transactionType,
+          accountReference: accountReference,
+          occurredAt: occurredAt,
+        ),
+      ),
+    );
+  }
+
+  SmsParseResult _parseSeylanBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+  }) {
+    if (_isNonTransactionMessage(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Seylan Bank notification is an OTP, login alert, app update, '
+            'notice, or promotion.',
+      );
+    }
+
+    final RegExpMatch? match = _seylanTransactionPattern.firstMatch(rawSms);
+    if (match == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Message does not match a supported Seylan Bank transaction '
+            'template.',
+      );
+    }
+
+    final String accountReference = match.group(1)!.trim();
+    final SmsTransactionType transactionType =
+        match.group(2)!.toLowerCase() == 'credited'
+        ? SmsTransactionType.credit
+        : SmsTransactionType.debit;
+
+    final ({double amount, int amountMinor, String currency})? money =
+        _parseMoneyTokens(
+          rawCurrency: match.group(3),
+          rawAmount: match.group(4),
+        );
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid Seylan Bank amount.',
+      );
+    }
+
+    final String rawChannelDescription = match.group(5)!.trim();
+    final bool contradictsDebit =
+        transactionType == SmsTransactionType.credit &&
+        RegExp(
+          r'^DEBIT\b',
+          caseSensitive: false,
+        ).hasMatch(rawChannelDescription);
+    final bool contradictsCredit =
+        transactionType == SmsTransactionType.debit &&
+        RegExp(
+          r'^CREDIT\b',
+          caseSensitive: false,
+        ).hasMatch(rawChannelDescription);
+    if (contradictsDebit || contradictsCredit) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Seylan Bank transaction direction is inconsistent.',
+      );
+    }
+
+    final String description = _cleanDescription(
+      rawChannelDescription.replaceFirst(
+        RegExp(r'^(?:DEBIT|CREDIT)\s*-\s*', caseSensitive: false),
+        '',
+      ),
+    );
+    if (description.isEmpty) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingDescription,
+        errorMessage: 'Missing description in Seylan Bank alert.',
+      );
+    }
+
+    final DateTime? occurredAt = _parseDayMonthYearTime12h(
+      dayRaw: match.group(6)!,
+      monthRaw: match.group(7)!,
+      yearRaw: match.group(8)!,
+      hourRaw: match.group(9)!,
+      minuteRaw: match.group(10)!,
+      secondRaw: match.group(11)!,
+      meridiemRaw: match.group(12)!,
+    );
+    if (occurredAt == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Invalid date or time in Seylan Bank alert.',
+      );
+    }
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: null,
+        availableBalanceMinor: null,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: _computeConfidence(
+          detectionConfidence: detection.confidence,
+          transactionType: transactionType,
+          accountReference: accountReference,
+          occurredAt: occurredAt,
+        ),
+      ),
+    );
+  }
+
   SmsParseResult _parseLegacyBankMessage({
     required String rawSms,
     required BankFormatDetectionResult detection,
@@ -1359,12 +1676,48 @@ class SmsTransactionParser {
     );
   }
 
+  static DateTime? _resolveYearBoundaryDateTime({
+    required DateTime referenceTimestamp,
+    required int day,
+    required int month,
+    required int hour,
+    required int minute,
+    required int second,
+  }) {
+    DateTime? best;
+    Duration? bestDelta;
+    for (final int candidateYear in <int>[
+      referenceTimestamp.year,
+      referenceTimestamp.year - 1,
+      referenceTimestamp.year + 1,
+    ]) {
+      final DateTime? candidate = _buildValidDateTime(
+        year: candidateYear,
+        month: month,
+        day: day,
+        hour: hour,
+        minute: minute,
+        second: second,
+      );
+      if (candidate == null) {
+        continue;
+      }
+      final Duration delta = candidate.difference(referenceTimestamp).abs();
+      if (best == null || delta < bestDelta!) {
+        best = candidate;
+        bestDelta = delta;
+      }
+    }
+    return best;
+  }
+
   static DateTime? _parseDayMonthYearTime12h({
     required String dayRaw,
     required String monthRaw,
     required String yearRaw,
     required String hourRaw,
     required String minuteRaw,
+    String secondRaw = '0',
     required String meridiemRaw,
   }) {
     final int? day = int.tryParse(dayRaw);
@@ -1372,15 +1725,19 @@ class SmsTransactionParser {
     final int? parsedYear = int.tryParse(yearRaw);
     final int? hour12 = int.tryParse(hourRaw);
     final int? minute = int.tryParse(minuteRaw);
+    final int? second = int.tryParse(secondRaw);
     if (day == null ||
         month == null ||
         parsedYear == null ||
         hour12 == null ||
         minute == null ||
+        second == null ||
         hour12 < 1 ||
         hour12 > 12 ||
         minute < 0 ||
-        minute > 59) {
+        minute > 59 ||
+        second < 0 ||
+        second > 59) {
       return null;
     }
     final int year = yearRaw.length == 2 ? 2000 + parsedYear : parsedYear;
@@ -1394,7 +1751,7 @@ class SmsTransactionParser {
       day: day,
       hour: hour24,
       minute: minute,
-      second: 0,
+      second: second,
     );
   }
 

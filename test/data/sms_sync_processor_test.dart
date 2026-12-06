@@ -816,4 +816,152 @@ void main() {
       },
     );
   });
+
+  group('Phase 2E PABC and Seylan Bank sync and account matching', () {
+    test(
+      'auto-syncs mapped PABC debit cleanly, holds unmapped Seylan heuristic '
+      'for review, and skips Seylan non-transaction notices',
+      () async {
+        await accountRepository.addAccount(
+          const Account(
+            id: 'acc_pabc_1000',
+            name: 'Pan Asia Bank',
+            subtitle: 'Savings ****1000',
+            color: Color(0xFF0F766E),
+            balanceMinor: 5000000,
+            currency: Currency.lkr,
+          ),
+        );
+        await accountRepository.addAccount(
+          const Account(
+            id: 'acc_seylan_0120',
+            name: 'Seylan Bank',
+            subtitle: 'Savings ****0120',
+            color: Color(0xFF1D4ED8),
+            balanceMinor: 2000000,
+            currency: Currency.lkr,
+          ),
+        );
+        await accountRepository.addAccount(
+          const Account(
+            id: 'acc_cash_0120',
+            name: 'Cash on Hand',
+            subtitle: 'Wallet 0120',
+            color: Color(0xFF16A34A),
+            balanceMinor: 100000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+        );
+        await mappingRepository.upsertMapping(
+          SmsAccountMapping(
+            id: 'map_pabc_1000',
+            bankFormat: SmsBankFormat.panAsiaBank.name,
+            accountReferenceNormalized: '**1000',
+            accountId: 'acc_pabc_1000',
+            allowAutoSync: true,
+            createdAt: baseTime,
+          ),
+        );
+        await settingsRepository.saveSettings(
+          SmsSyncSettings(
+            isEnabled: true,
+            syncMode: SmsSyncMode.autoSync,
+            bocEnabled: true,
+            showPostRecordAlerts: true,
+            rawSmsRetentionDays: 30,
+            updatedAt: baseTime,
+          ),
+        );
+
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'seylan_update_skip',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000040',
+            body:
+                'Dear Valued Customer, We kindly request you to update your '
+                'Seylan Mobile Banking Android app today to guarantee '
+                'uninterrupted service. Your cooperation is greatly '
+                'appreciated. Please visit the Google Play Store to complete '
+                'the update. Thank you!',
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_seylan_update_skip',
+          ),
+        );
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'seylan_login_skip',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000041',
+            body:
+                'Dear MASTER SILVA, You have logged in to Seylan Online '
+                'Banking/Mobile Banking at 18:44 Hrs. (+5.30 GMT) on '
+                '2024-05-28 Not you? Call us on +94112008888',
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_seylan_login_skip',
+          ),
+        );
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'pabc_ceft_auto',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000042',
+            body:
+                'Yr A/C **1000 Debited  Rs. 3,935.00:'
+                '[CEFTOUT/6010/0004681906/shoe rack and ba/CFT] on 23-11 '
+                '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222',
+            receivedAt: DateTime(2026, 11, 23, 20, 56, 45),
+            exactFingerprint: 'fp_pabc_ceft_auto',
+          ),
+        );
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: 'seylan_debit_review',
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000043',
+            body:
+                'Your Account 036012815850120 was debited by LKR 9,500.00 '
+                'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
+                'SEYLAN SMS ALERT',
+            receivedAt: DateTime(2024, 1, 31, 13, 38),
+            exactFingerprint: 'fp_seylan_debit_review',
+          ),
+        );
+
+        final SmsSyncCycleResult result = await processor.processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_phase2e',
+        );
+        expect(result.incomingClaimed, 4);
+        expect(result.incomingSkipped, 2);
+        expect(result.autoRecorded, 1);
+        expect(result.pendingSaved, 1);
+
+        // PABC exact-mapped debit commits atomically by exact minor units.
+        final Account? pabcAccount = await accountRepository.getAccountById(
+          'acc_pabc_1000',
+        );
+        expect(pabcAccount!.balanceMinor, 5000000 - 393500);
+
+        // Seylan debit heuristic-matches Seylan bank account (ignoring cash
+        // wallet with matching 0120 digits) and holds in pending review.
+        final List<PendingSmsTransaction> pending = await pendingRepository
+            .getPendingTransactions(status: PendingSmsStatus.pending);
+        expect(pending, hasLength(1));
+        expect(pending.single.bankFormat, SmsBankFormat.seylanBank.name);
+        expect(pending.single.matchedAccountId, 'acc_seylan_0120');
+        expect(
+          pending.single.matchConfidence,
+          AccountMatchConfidence.heuristic,
+        );
+        expect(pending.single.amountMinor, 950000);
+        expect(
+          (await accountRepository.getAccountById('acc_cash_0120'))!
+              .balanceMinor,
+          100000,
+        );
+      },
+    );
+  });
 }
