@@ -7,6 +7,7 @@ import 'package:finance_app/features/analytics/domain/anomaly_detector.dart';
 import 'package:finance_app/features/analytics/domain/goal_savings_calculator.dart';
 import 'package:finance_app/features/analytics/domain/grouping_calculator.dart';
 import 'package:finance_app/features/analytics/domain/period.dart';
+import 'package:finance_app/features/analytics/domain/prediction_calculator.dart';
 import 'package:finance_app/features/analytics/domain/summary_calculator.dart';
 
 import 'helpers/mock_disk_loader.dart';
@@ -75,7 +76,7 @@ void main() {
       }, novExpected['income_by_method']);
     });
 
-    test('getMonthlySeries, getGoalProgress, and getAnomalies return expected data', () async {
+    test('getMonthlySeries, getGoalProgress, getPrediction, and getAnomalies return expected data', () async {
       final DateTime dec2025 = DateTime.utc(2025, 12, 28, 6, 30);
 
       final List<PeriodGroupedSummary> series = await repository
@@ -87,6 +88,12 @@ void main() {
       final List<GoalProgress> goals = await repository.getGoalProgress();
       expect(goals.length, 1);
       expect(goals.single.goal.name, 'Savings Goal');
+
+      final PredictionReport prediction = await repository.getPrediction(
+        dec2025,
+      );
+      expect(prediction.targetMonthKey, '2025-12');
+      expect(prediction.overall.method, PredictionMethod.linearRegression);
 
       final List<SpendingAnomaly> julyAnomalies = await repository.getAnomalies(
         targetMonthKey: '2025-07',

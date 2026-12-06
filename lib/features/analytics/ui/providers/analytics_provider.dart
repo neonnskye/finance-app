@@ -10,6 +10,7 @@ import '../../domain/grouping_calculator.dart';
 import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
+import '../../domain/prediction_calculator.dart';
 import '../../domain/summary_calculator.dart';
 import 'analytics_reference_date_provider.dart';
 
@@ -104,6 +105,7 @@ class AnalyticsProvider extends ChangeNotifier {
 
   PeriodSummary _summary = PeriodSummary.empty;
   PeriodTrends? _trends;
+  PredictionReport? _predictionReport;
   List<PeriodGroupedSummary> _periodSeries = const <PeriodGroupedSummary>[];
   List<CategoryTotal> _categoryBreakdown = const <CategoryTotal>[];
   List<IncomeMethodTotal> _incomeByMethod = const <IncomeMethodTotal>[];
@@ -151,6 +153,9 @@ class AnalyticsProvider extends ChangeNotifier {
 
   /// Period-over-period trends computed at [referenceDateUtc].
   PeriodTrends? get trends => _trends;
+
+  /// Next-month expense prediction computed at [referenceDateUtc].
+  PredictionReport? get predictionReport => _predictionReport;
 
   /// Total goal savings across the active displayed [periodSeries] window
   /// (integer cents).
@@ -925,6 +930,9 @@ class AnalyticsProvider extends ChangeNotifier {
         _selectedPeriod,
         activeRefUtc,
       );
+      final PredictionReport nextPrediction = await repository.getPrediction(
+        _windowAnchorUtc,
+      );
       final List<CategoryTotal> nextCategories = await repository
           .getCategoryBreakdown(_selectedPeriod, activeRefUtc);
       final List<IncomeMethodTotal> nextMethods = await repository
@@ -944,6 +952,7 @@ class AnalyticsProvider extends ChangeNotifier {
       _selectedPeriodKey = activeKey;
       _summary = nextSummary;
       _trends = nextTrends;
+      _predictionReport = nextPrediction;
       _categoryBreakdown = nextCategories;
       _incomeByMethod = nextMethods;
       _goalProgress = nextGoals;
