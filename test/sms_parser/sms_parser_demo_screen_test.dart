@@ -16,6 +16,11 @@ Widget _buildApp(SmsParserDemoViewModel viewModel) {
   );
 }
 
+Future<void> _scrollToAndSettle(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final DateTime fixedNow = DateTime(2026, 11, 25, 12, 0);
 
@@ -37,8 +42,13 @@ void main() {
 
     expect(find.text('Extracted Transaction'), findsOneWidget);
     expect(find.text('LKR 4,850.00'), findsOneWidget);
+    await _scrollToAndSettle(
+      tester,
+      find.text('Ready for Review Stage', skipOffstage: false),
+    );
     expect(find.text('Ready for Review Stage'), findsOneWidget);
 
+    await _scrollToAndSettle(tester, find.text('Reset', skipOffstage: false));
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
 
@@ -80,6 +90,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
       expect(find.text('Total confirmed transactions: 0'), findsOneWidget);
       expect(find.text('0 Transactions'), findsOneWidget);
       expect(find.text('No confirmed transactions yet'), findsOneWidget);
@@ -118,6 +129,10 @@ void main() {
       expect(find.text('2 Transactions'), findsOneWidget);
       expect(find.text('LKR Totals'), findsOneWidget);
       expect(find.text('USD Totals'), findsOneWidget);
+      await _scrollToAndSettle(
+        tester,
+        find.textContaining('Lanka Crest Bank (****4102)', skipOffstage: false),
+      );
       expect(find.text('Confirmed Transactions (2)'), findsOneWidget);
       expect(
         find.textContaining('Lanka Crest Bank (****4102)'),
@@ -125,7 +140,10 @@ void main() {
       );
       expect(find.text('No confirmed transactions yet'), findsNothing);
 
-      await tester.ensureVisible(find.byTooltip('Remove Green Valley Mart'));
+      await _scrollToAndSettle(
+        tester,
+        find.byTooltip('Remove Green Valley Mart', skipOffstage: false),
+      );
       await tester.tap(find.byTooltip('Remove Green Valley Mart'));
       await tester.pumpAndSettle();
 
@@ -135,7 +153,10 @@ void main() {
       expect(find.text('LKR Totals'), findsNothing);
       expect(find.text('USD Totals'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Clear All'));
+      await _scrollToAndSettle(
+        tester,
+        find.text('Clear All', skipOffstage: false),
+      );
       await tester.tap(find.text('Clear All'));
       await tester.pumpAndSettle();
 
@@ -147,7 +168,10 @@ void main() {
       expect(find.text('Total confirmed transactions: 1'), findsOneWidget);
       expect(find.text('Confirmed Transactions (1)'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Clear All'));
+      await _scrollToAndSettle(
+        tester,
+        find.text('Clear All', skipOffstage: false),
+      );
       await tester.tap(find.text('Clear All'));
       await tester.pumpAndSettle();
 
@@ -171,21 +195,42 @@ void main() {
       await tester.pumpWidget(_buildApp(viewModel));
 
       for (int attempt = 0; attempt < 2; attempt++) {
-        await tester.ensureVisible(find.text('Parse SMS'));
+        await _scrollToAndSettle(
+          tester,
+          find.text('Parse SMS', skipOffstage: false),
+        );
         await tester.tap(find.text('Parse SMS'));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Review & Edit'));
+        await _scrollToAndSettle(
+          tester,
+          find.text('Review & Edit', skipOffstage: false),
+        );
         await tester.tap(find.text('Review & Edit'));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Confirm Transaction'));
+        await _scrollToAndSettle(
+          tester,
+          find.text('Confirm Transaction', skipOffstage: false),
+        );
         await tester.tap(find.text('Confirm Transaction'));
         await tester.pumpAndSettle();
+        if (find.byType(SnackBar).evaluate().isNotEmpty) {
+          await tester.drag(find.byType(SnackBar), const Offset(0, 100));
+          await tester.pumpAndSettle();
+        }
       }
 
       expect(viewModel.confirmedCount, 2);
+      await _scrollToAndSettle(
+        tester,
+        find.text('Total confirmed transactions: 2', skipOffstage: false),
+      );
       expect(find.text('Total confirmed transactions: 2'), findsOneWidget);
+      await _scrollToAndSettle(
+        tester,
+        find.text('Confirmed Transactions (2)', skipOffstage: false),
+      );
       expect(find.text('Confirmed Transactions (2)'), findsOneWidget);
     },
   );
@@ -205,11 +250,17 @@ void main() {
 
     final ParsedSmsTransaction firstParsed = viewModel.parsedTransaction!;
 
-    await tester.ensureVisible(find.text('Review & Edit'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Review & Edit', skipOffstage: false),
+    );
     await tester.tap(find.text('Review & Edit'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Confirm Transaction'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Confirm Transaction', skipOffstage: false),
+    );
     await tester.tap(find.text('Confirm Transaction'));
     await tester.pumpAndSettle();
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 import 'package:finance_app/sms_parser/ui/view_models/sms_parser_demo_view_model.dart';
@@ -42,9 +43,13 @@ void main() {
   final DateTime fixedNow = DateTime(2026, 11, 25, 12, 0);
 
   SmsParserDemoViewModel createViewModel({SmsTransactionParser? parser}) {
+    final FakeSmsNotificationSource notificationSource =
+        FakeSmsNotificationSource();
+    addTearDown(notificationSource.dispose);
     return SmsParserDemoViewModel(
       parser: parser ?? const SmsTransactionParser(),
       validator: SmsTransactionValidator(clock: () => fixedNow),
+      notificationSource: notificationSource,
     );
   }
 

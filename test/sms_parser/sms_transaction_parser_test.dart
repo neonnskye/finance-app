@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
+import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
@@ -221,6 +222,191 @@ void main() {
       );
       final SmsParseResult custom = customParser.parseSample(sample);
       expect(custom.transaction!.id, 'custom_id_001');
+    });
+  });
+
+  group('SmsTransactionParser Bank of Ceylon (BOC) format', () {
+    const String bocPrimarySms =
+        'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+        'Balance available Rs 5779.13 - Thank you for banking with BOC';
+
+    test('extracts amount, available balance, debit type, account ref, '
+        'description, and bank from primary BOC SMS', () {
+      final SmsParseResult result = parser.parse(
+        sender: 'BOC',
+        message: bocPrimarySms,
+      );
+
+      expect(result.isSuccess, isTrue);
+      final ParsedSmsTransaction tx = result.transaction!;
+      expect(tx.bankName, 'Bank of Ceylon (BOC)');
+      expect(tx.transactionType, SmsTransactionType.debit);
+      expect(tx.amount, 2700.0);
+      expect(tx.currency, 'LKR');
+      expect(tx.description, 'Online Transfer');
+      expect(tx.accountReference, 'XXXXXXXXXX906');
+      expect(tx.availableBalance, 5779.13);
+      expect(tx.rawSms, bocPrimarySms);
+    });
+
+    test('does not mistake available balance for transaction amount', () {
+      final SmsParseResult missingTxnAmount = parser.parse(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs --- From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+
+      expect(missingTxnAmount.isFailure, isTrue);
+      expect(missingTxnAmount.transaction, isNull);
+      expect(
+        missingTxnAmount.failureReason,
+        SmsParseFailureReason.missingAmount,
+      );
+    });
+
+    test('handles BOC SMS with missing account reference', () {
+      final SmsParseResult result = parser.parse(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs 2700.00. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+
+      expect(result.isSuccess, isTrue);
+      final ParsedSmsTransaction tx = result.transaction!;
+      expect(tx.bankName, 'Bank of Ceylon (BOC)');
+      expect(tx.transactionType, SmsTransactionType.debit);
+      expect(tx.amount, 2700.0);
+      expect(tx.availableBalance, 5779.13);
+      expect(tx.accountReference, isNull);
+      expect(tx.description, 'Online Transfer');
+    });
+
+    test('rejects malformed amounts in BOC SMS', () {
+      final SmsParseResult zeroAmount = parser.parse(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs 0.00 From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+      expect(zeroAmount.isFailure, isTrue);
+      expect(zeroAmount.failureReason, SmsParseFailureReason.missingAmount);
+
+      final SmsParseResult alphaAmount = parser.parse(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs abc From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+      expect(alphaAmount.isFailure, isTrue);
+      expect(alphaAmount.failureReason, SmsParseFailureReason.missingAmount);
+    });
+  });
+
+  group('SmsTransactionParser account reference extraction', () {
+    final DateTime receivedAt = DateTime(2026, 12, 5, 10, 30);
+
+    test('extracts masked card network references and existing formats', () {
+      final List<({String sender, String body, String expectedRef})> cases = [
+        (
+          sender: 'PickMe',
+          body: 'PickMe: Paid LKR 890.00 for your ride via Visa ****4102.',
+          expectedRef: '****4102',
+        ),
+        (
+          sender: 'ShopPay',
+          body: 'ShopPay: Paid LKR 1,250.00 via Mastercard ****1234.',
+          expectedRef: '****1234',
+        ),
+        (
+          sender: 'FoodHub',
+          body: 'FoodHub: Charged USD 18.50 on Master Card ****5678.',
+          expectedRef: '****5678',
+        ),
+        (
+          sender: 'AirBook',
+          body: 'AirBook: Paid USD 120.00 using Amex ****9012.',
+          expectedRef: '****9012',
+        ),
+        (
+          sender: 'LANKACREST',
+          body: 'Lanka Crest Bank: A/C ****4102 debited by LKR 500.00 at Tea Stop.',
+          expectedRef: '****4102',
+        ),
+        (
+          sender: 'SERENDIB',
+          body: 'Serendib Trust: Your Acct XX-7890 credited Rs. 1,000.00 - Bonus.',
+          expectedRef: 'XX-7890',
+        ),
+        (
+          sender: 'BOC',
+          body:
+              'Online Transfer Debit Rs 2700.00 From Account No XXXXXXXXXX906.',
+          expectedRef: 'XXXXXXXXXX906',
+        ),
+        (
+          sender: 'LANKACREST',
+          body: 'Lanka Crest Bank: Purchase of USD 15.00 on Card •••• 6541 at Cafe.',
+          expectedRef: '•••• 6541',
+        ),
+      ];
+
+      for (final item in cases) {
+        final SmsParseResult result = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: 'k_${item.expectedRef}',
+            packageName: 'com.google.android.apps.messaging',
+            sender: item.sender,
+            body: item.body,
+            receivedAt: receivedAt,
+          ),
+        );
+        expect(result.isSuccess, isTrue, reason: item.body);
+        expect(
+          result.transaction!.accountReference,
+          item.expectedRef,
+          reason: item.body,
+        );
+      }
+    });
+
+    test('excludes ordinary reference numbers, unmasked tokens, and OTPs', () {
+      final SmsParseResult refResult = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'k_ref_only',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'PickMe',
+          body: 'PickMe: Paid LKR 890.00 for your ride Ref #LC90421.',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(refResult.isSuccess, isTrue);
+      expect(refResult.transaction!.accountReference, isNull);
+
+      final SmsParseResult unmaskedCard = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'k_unmasked',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'ShopPay',
+          body: 'ShopPay: Paid LKR 500.00 via Visa 4102 at City Store.',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(unmaskedCard.isSuccess, isTrue);
+      expect(unmaskedCard.transaction!.accountReference, isNull);
+
+      final SmsParseResult otpNotice = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'k_otp_excluded',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: 'Your OTP for Visa ****4102 payment of LKR 5,000.00 is 482910.',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(otpNotice.isFailure, isTrue);
+      expect(otpNotice.transaction, isNull);
     });
   });
 }

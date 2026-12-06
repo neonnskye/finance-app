@@ -20,6 +20,11 @@ Widget _buildApp(SmsParserDemoViewModel viewModel) {
   );
 }
 
+Future<void> _scrollToAndSettle(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final DateTime fixedNow = DateTime(2026, 11, 25, 12, 0);
 
@@ -36,7 +41,10 @@ void main() {
     await tester.tap(find.text('Parse SMS'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Review & Edit'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Review & Edit', skipOffstage: false),
+    );
     await tester.tap(find.text('Review & Edit'));
     await tester.pumpAndSettle();
 
@@ -55,6 +63,13 @@ void main() {
     await tester.pump();
 
     expect(find.text('Reset'), findsOneWidget);
+    await _scrollToAndSettle(
+      tester,
+      find.text(
+        'Resolve all validation errors before confirming this transaction.',
+        skipOffstage: false,
+      ),
+    );
     expect(
       find.text(
         'Resolve all validation errors before confirming this transaction.',
@@ -65,17 +80,36 @@ void main() {
     final Finder confirmButton = find.widgetWithText(
       FilledButton,
       'Confirm Transaction',
+      skipOffstage: false,
     );
-    await tester.ensureVisible(confirmButton);
-    expect(tester.widget<FilledButton>(confirmButton).onPressed, isNull);
+    await _scrollToAndSettle(tester, confirmButton);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Confirm Transaction'),
+          )
+          .onPressed,
+      isNull,
+    );
 
+    await _scrollToAndSettle(
+      tester,
+      find.widgetWithText(TextField, 'Amount', skipOffstage: false),
+    );
     await tester.enterText(find.widgetWithText(TextField, 'Amount'), '5200.00');
     await tester.pump();
 
-    await tester.ensureVisible(confirmButton);
-    expect(tester.widget<FilledButton>(confirmButton).onPressed, isNotNull);
+    await _scrollToAndSettle(tester, confirmButton);
+    final Finder visibleConfirmButton = find.widgetWithText(
+      FilledButton,
+      'Confirm Transaction',
+    );
+    expect(
+      tester.widget<FilledButton>(visibleConfirmButton).onPressed,
+      isNotNull,
+    );
 
-    await tester.tap(confirmButton);
+    await tester.tap(visibleConfirmButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Transaction Confirmed'), findsOneWidget);
@@ -172,7 +206,10 @@ void main() {
 
     expect(find.text('Not set (missing)'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Pick Date'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Pick Date', skipOffstage: false),
+    );
     await tester.tap(find.text('Pick Date'));
     await tester.pumpAndSettle();
 
@@ -198,11 +235,14 @@ void main() {
     await tester.tap(find.text('Parse SMS'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Review & Edit'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Review & Edit', skipOffstage: false),
+    );
     await tester.tap(find.text('Review & Edit'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Cancel'));
+    await _scrollToAndSettle(tester, find.text('Cancel', skipOffstage: false));
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -226,7 +266,10 @@ void main() {
     await tester.tap(find.text('Parse SMS'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Review & Edit'));
+    await _scrollToAndSettle(
+      tester,
+      find.text('Review & Edit', skipOffstage: false),
+    );
     await tester.tap(find.text('Review & Edit'));
     await tester.pumpAndSettle();
 

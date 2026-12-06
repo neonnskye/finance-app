@@ -41,6 +41,21 @@ class BankFormatDetector {
         RegExp(r'\bceylon\s+horizon\s+bank\b', caseSensitive: false),
       ],
     ),
+    _BankSignature(
+      format: SmsBankFormat.bankOfCeylon,
+      senderAliases: {'BOC', 'BANKOFCEYLON', 'BOCLANKA', 'BOCSMS'},
+      contentPatterns: [
+        RegExp(r'\bbank\s+of\s+ceylon\b', caseSensitive: false),
+        RegExp(
+          r'\bthank\s+you\s+for\s+banking\s+with\s+boc\b',
+          caseSensitive: false,
+        ),
+        RegExp(
+          r'\bboc\b(?=\s*(?::|-|\balert\b|\bonline\b))',
+          caseSensitive: false,
+        ),
+      ],
+    ),
   ];
 
   /// Detects the bank SMS format for a [MockSmsSample].

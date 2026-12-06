@@ -36,6 +36,22 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.jvmArgs("-Xmx1g")
+                val javaExecOverride = providers.gradleProperty("testJavaExecutable").orNull
+                if (!javaExecOverride.isNullOrBlank()) {
+                    it.executable = javaExecOverride
+                }
+                it.testLogging {
+                    events("passed", "failed", "skipped")
+                }
+            }
+        }
+    }
 }
 
 kotlin {
@@ -46,4 +62,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

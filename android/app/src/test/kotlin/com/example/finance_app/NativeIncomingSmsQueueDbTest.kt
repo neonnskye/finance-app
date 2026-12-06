@@ -1,0 +1,2023 @@
+package com.example.finance_app
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.FlutterException
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
+import org.robolectric.Shadows
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
+class NativeIncomingSmsQueueDbTest {
+
+  private lateinit var context: Context
+  private lateinit var db: NativeIncomingSmsQueueDb
+
+  @Before
+  fun setUp() {
+    context = ApplicationProvider.getApplicationContext()
+    NotificationListenerBridge.detach()
+    NotificationListenerBridge.awaitDbExecutorForTesting()
+    NotificationListenerBridge.lastDbOperationThread = null
+    NativeIncomingSmsQueueDb.resetInstanceForTesting()
+    context.deleteDatabase(NativeIncomingSmsQueueDb.DATABASE_NAME)
+    db = NativeIncomingSmsQueueDb(context, "test_native_sms_queue.db")
+    db.writableDatabase.execSQL("DELETE FROM ${NativeIncomingSmsQueueDb.TABLE_INCOMING}")
+    db.writableDatabase.execSQL("DELETE FROM ${NativeIncomingSmsQueueDb.TABLE_ACTIONS}")
+    db.writableDatabase.execSQL(
+      "UPDATE ${NativeIncomingSmsQueueDb.TABLE_LEASE} SET owner_token = NULL, engine_kind = NULL, acquired_at_ms = NULL, expires_at_ms = NULL WHERE id = 1",
+    )
+  }
+
+  @After
+  fun tearDown() {
+    try {
+      NotificationListenerBridge.detach()
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      NotificationListenerBridge.lastDbOperationThread = null
+    } finally {
+      try {
+        if (::db.isInitialized) {
+          db.close()
+        }
+      } finally {
+        try {
+          NativeIncomingSmsQueueDb.resetInstanceForTesting()
+        } finally {
+          if (::context.isInitialized) {
+            try {
+              context.deleteDatabase("test_native_sms_queue.db")
+            } finally {
+              context.deleteDatabase(NativeIncomingSmsQueueDb.DATABASE_NAME)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun enqueueIncoming_deduplicatesIdenticalFingerprintAndRetainsDistinctMessages() {
+    val first = db.enqueueIncomingNotification(
+      notificationKey = "0|com.google.android.apps.messaging|1|null|1000",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.",
+      messageTimestampMs = 1_700_000_000_000L,
+      postTimeMs = 1_700_000_000_100L,
+      nowMs = 1_700_000_000_200L,
+    )
+    assertTrue(first.inserted)
+
+    // Same notification key, same messageTimestampMs, same body, different postTimeMs -> deduplicated.
+    val reposted = db.enqueueIncomingNotification(
+      notificationKey = "0|com.google.android.apps.messaging|1|null|1000",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.",
+      messageTimestampMs = 1_700_000_000_000L,
+      postTimeMs = 1_700_000_005_000L,
+      nowMs = 1_700_000_005_100L,
+    )
+    assertFalse(reposted.inserted)
+
+    // Identical sender + body at a different messageTimestampMs -> kept as distinct transaction.
+    val secondLegit = db.enqueueIncomingNotification(
+      notificationKey = "0|com.google.android.apps.messaging|1|null|1000#1",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.",
+      messageTimestampMs = 1_700_000_010_000L,
+      postTimeMs = 1_700_000_010_100L,
+      nowMs = 1_700_000_010_200L,
+    )
+    assertTrue(secondLegit.inserted)
+    assertEquals(2, db.getQueueDiagnostics(1_700_000_010_200L).queuedIncomingCount)
+  }
+
+  @Test
+  fun incomingRowsRemainQueuedOrProcessingUntilExplicitAck() {
+    val inserted = db.enqueueIncomingNotification(
+      notificationKey = "k1",
+      packageName = "com.android.mms",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 2700.00",
+      messageTimestampMs = 1000L,
+      postTimeMs = 1000L,
+      nowMs = 1000L,
+    )
+    assertTrue(inserted.inserted)
+
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "main_1",
+        nowMs = 1500L,
+      ),
+    )
+
+    val claimed = db.claimNextIncomingBatch(ownerToken = "main_1", limit = 10, nowMs = 2000L)
+    assertEquals(1, claimed.size)
+
+    // Wrong worker token cannot ack.
+    assertFalse(db.ackIncomingNotification(inserted.queueId, "other_worker"))
+    assertEquals(1, db.getQueueDiagnostics(2000L).processingIncomingCount)
+
+    // Matching worker token deletes only upon explicit ack.
+    assertTrue(db.ackIncomingNotification(inserted.queueId, "main_1"))
+    assertEquals(0, db.getQueueDiagnostics(2000L).processingIncomingCount)
+    assertEquals(0, db.getQueueDiagnostics(2000L).queuedIncomingCount)
+  }
+
+  @Test
+  fun nativeActionsEnforcePrimaryKeyMutualExclusionBetweenAcceptAndDismiss() {
+    val acceptWon = db.enqueueNativeAction(
+      pendingTxId = "pending_1",
+      actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+      notificationId = 42,
+      nowMs = 1000L,
+    )
+    val dismissLost = db.enqueueNativeAction(
+      pendingTxId = "pending_1",
+      actionType = NativeIncomingSmsQueueDb.ACTION_DISMISS,
+      notificationId = 42,
+      nowMs = 1001L,
+    )
+    assertTrue(acceptWon)
+    assertFalse(dismissLost)
+
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_1",
+        nowMs = 1500L,
+      ),
+    )
+
+    val claimed = db.claimNextNativeActions("bg_1", nowMs = 2000L)
+    assertEquals(1, claimed.size)
+    assertEquals(NativeIncomingSmsQueueDb.ACTION_ACCEPT, claimed[0]["actionType"])
+
+    val ackedNotificationId = db.ackNativeAction("pending_1", "bg_1")
+    assertEquals(42, ackedNotificationId)
+  }
+
+  @Test
+  fun staleProcessingLeasesRecoverAndSurfacePermanentFailuresAfterThreeAttempts() {
+    val enqueued = db.enqueueIncomingNotification(
+      notificationKey = "k_stale",
+      packageName = "com.android.mms",
+      sender = "BOC",
+      body = "Debit Rs 500.00",
+      messageTimestampMs = 1000L,
+      postTimeMs = 1000L,
+      nowMs = 1000L,
+    )
+
+    // Claim #1 -> crash (stale > 120_000 ms).
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_1",
+        nowMs = 2000L,
+      ),
+    )
+    assertEquals(1, db.claimNextIncomingBatch("bg_1", nowMs = 2000L).size)
+    val reclaimed1 = db.reclaimStaleLeases(nowMs = 2000L + 120_001L)
+    assertEquals(1, reclaimed1)
+    assertEquals(1, db.getQueueDiagnostics(nowMs = 122_001L).queuedIncomingCount)
+
+    // Claim #2 -> crash -> Claim #3 -> crash -> moves to failed at attempt 3.
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_2",
+        nowMs = 122_002L,
+      ),
+    )
+    assertEquals(1, db.claimNextIncomingBatch("bg_2", nowMs = 122_002L).size)
+    db.reclaimStaleLeases(nowMs = 242_003L)
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_3",
+        nowMs = 242_004L,
+      ),
+    )
+    assertEquals(1, db.claimNextIncomingBatch("bg_3", nowMs = 242_004L).size)
+    db.reclaimStaleLeases(nowMs = 362_005L)
+
+    val diagnostics = db.getQueueDiagnostics(nowMs = 362_005L)
+    assertEquals(0, diagnostics.queuedIncomingCount)
+    assertEquals(1, diagnostics.failedIncomingCount)
+    assertEquals(enqueued.queueId, diagnostics.failedIncomingItems[0]["queueId"])
+
+    // Manual retry restores it to queued cleanly.
+    assertEquals(1, db.retryFailedQueueItems(nowMs = 362_100L))
+    assertEquals(1, db.getQueueDiagnostics(nowMs = 362_100L).queuedIncomingCount)
+  }
+
+  @Test
+  fun syncLeasePreventsConcurrentHeadlessExecutionWhileMainActive() {
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "main_engine_1",
+        nowMs = 10_000L,
+      ),
+    )
+    assertFalse(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_engine_1",
+        nowMs = 20_000L,
+      ),
+    )
+
+    val snapshot = db.getActiveLeaseSnapshot(nowMs = 20_000L)
+    assertTrue(snapshot.isActive)
+    assertEquals(NativeIncomingSmsQueueDb.ENGINE_MAIN, snapshot.engineKind)
+
+    assertTrue(db.releaseSyncLease("main_engine_1"))
+    assertNull(db.getActiveLeaseSnapshot(nowMs = 20_001L).ownerToken)
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_HEADLESS,
+        ownerToken = "bg_engine_1",
+        nowMs = 20_002L,
+      ),
+    )
+  }
+
+  @Test
+  fun claimOperationsRequireActiveMatchingSyncLease() {
+    val inserted = db.enqueueIncomingNotification(
+      notificationKey = "k_lease_req",
+      packageName = "com.android.mms",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 900.00",
+      messageTimestampMs = 1000L,
+      postTimeMs = 1000L,
+      nowMs = 1000L,
+    )
+    assertTrue(inserted.inserted)
+    assertTrue(
+      db.enqueueNativeAction(
+        pendingTxId = "pending_lease_req",
+        actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+        notificationId = 99,
+        nowMs = 1000L,
+      ),
+    )
+
+    // 1. No active lease -> claiming returns empty and leaves rows queued.
+    assertTrue(db.claimNextIncomingBatch("worker_1", nowMs = 2000L).isEmpty())
+    assertTrue(db.claimNextNativeActions("worker_1", nowMs = 2000L).isEmpty())
+    val diagNoLease = db.getQueueDiagnostics(2000L)
+    assertEquals(1, diagNoLease.queuedIncomingCount)
+    assertEquals(1, diagNoLease.queuedActionCount)
+
+    // 2. Another owner holds the lease -> non-owner cannot claim.
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "worker_1",
+        nowMs = 2000L,
+      ),
+    )
+    assertTrue(db.claimNextIncomingBatch("worker_2", nowMs = 2500L).isEmpty())
+    assertTrue(db.claimNextNativeActions("worker_2", nowMs = 2500L).isEmpty())
+
+    // 3. Released lease -> former owner can no longer claim.
+    assertTrue(db.releaseSyncLease("worker_1"))
+    assertTrue(db.claimNextIncomingBatch("worker_1", nowMs = 2600L).isEmpty())
+    assertTrue(db.claimNextNativeActions("worker_1", nowMs = 2600L).isEmpty())
+
+    // 4. Expired lease -> claiming fails until lease is re-acquired.
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "worker_1",
+        nowMs = 3000L,
+      ),
+    )
+    val expiredAt = 3000L + NativeIncomingSmsQueueDb.LEASE_TTL_MS
+    assertTrue(db.claimNextIncomingBatch("worker_1", nowMs = expiredAt).isEmpty())
+    assertTrue(db.claimNextNativeActions("worker_1", nowMs = expiredAt).isEmpty())
+    assertFalse(db.getActiveLeaseSnapshot(expiredAt).isActive)
+
+    // Re-acquiring restores claim eligibility.
+    assertTrue(
+      db.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "worker_1",
+        nowMs = expiredAt,
+      ),
+    )
+    assertEquals(1, db.claimNextIncomingBatch("worker_1", nowMs = expiredAt).size)
+    assertEquals(1, db.claimNextNativeActions("worker_1", nowMs = expiredAt).size)
+  }
+
+  @Test
+  fun notificationActionIntentsAreDistinctPerActionAndTransactionId() {
+    val accept1 = NotificationListenerBridge.createAcceptIntent(context, "tx_1", 101)
+    val dismiss1 = NotificationListenerBridge.createDismissIntent(context, "tx_1", 101)
+    val review1 = NotificationListenerBridge.createDetectedReviewIntent(context, "tx_1", 101, null)
+    val view1 = NotificationListenerBridge.createViewDetailsIntent(context, "tx_1", 101)
+    val accept2 = NotificationListenerBridge.createAcceptIntent(context, "tx_2", 102)
+    val review2 = NotificationListenerBridge.createDetectedReviewIntent(context, "tx_2", 102, null)
+
+    val intents: List<Intent> = listOf(accept1, dismiss1, review1, view1, accept2, review2)
+    for (i in intents.indices) {
+      assertNotNull(intents[i].data)
+      for (j in i + 1 until intents.size) {
+        assertFalse(
+          "Intents $i and $j must not filterEquals",
+          intents[i].filterEquals(intents[j]),
+        )
+      }
+    }
+  }
+
+  @Test
+  fun workManagerScheduling_handlesFailureSafelyAndPreventsStacking() {
+    // 1. Safe when WorkManager is uninitialized: returns false without losing DB entries.
+    val enqueued = db.enqueueIncomingNotification(
+      notificationKey = "wm_fail_safe",
+      packageName = "com.android.mms",
+      sender = "BOC",
+      body = "Debit Rs 100.00",
+      messageTimestampMs = 1000L,
+      postTimeMs = 1000L,
+      nowMs = 1000L,
+    )
+    assertTrue(enqueued.inserted)
+    NotificationListenerBridge.consumeSyncRescheduleFlag()
+    assertFalse(NotificationListenerBridge.enqueueBackgroundSyncWork(context))
+    assertFalse(NotificationListenerBridge.scheduleRecoveryWatchdog(context))
+    assertEquals(1, db.getQueueDiagnostics(1000L).queuedIncomingCount)
+
+    // 2. Flag tracking for mid-run arrivals + single-chain WorkManager coordination.
+    NotificationListenerBridge.notifySyncWorkArrived()
+    assertTrue(NotificationListenerBridge.consumeSyncRescheduleFlag())
+    assertFalse(NotificationListenerBridge.consumeSyncRescheduleFlag())
+
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+
+    assertTrue(NotificationListenerBridge.scheduleRecoveryWatchdog(context))
+    val recoveryInfos = workManager
+      .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_RECOVERY_WORK_NAME)
+      .get()
+    assertEquals(1, recoveryInfos.size)
+    assertEquals(WorkInfo.State.ENQUEUED, recoveryInfos[0].state)
+
+    assertTrue(NotificationListenerBridge.enqueueBackgroundSyncWork(context))
+    assertTrue(NotificationListenerBridge.enqueueBackgroundSyncWork(context))
+
+    val recoveryAfterImmediate = workManager
+      .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_RECOVERY_WORK_NAME)
+      .get()
+    assertTrue(
+      recoveryAfterImmediate.isEmpty() ||
+        recoveryAfterImmediate.all { it.state == WorkInfo.State.CANCELLED },
+    )
+
+    val syncInfos = workManager
+      .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME)
+      .get()
+    assertEquals(1, syncInfos.size)
+  }
+
+  @Test
+  fun dismissNotificationWithoutExplicitIdCancelsBothDetectedAndAddedAlerts() {
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {}
+      override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+      override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) {}
+    }
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val detectedId = NotificationListenerBridge.notificationIdFor("tx_dual_cancel")
+      val addedId = NotificationListenerBridge.notificationIdFor("added:tx_dual_cancel")
+      assertTrue(detectedId != addedId)
+
+      manager.notify(detectedId, Notification.Builder(context, NotificationListenerBridge.CHANNEL_DETECTED_ID).build())
+      manager.notify(addedId, Notification.Builder(context, NotificationListenerBridge.CHANNEL_ADDED_ID).build())
+      val shadowManager = Shadows.shadowOf(manager)
+      assertEquals(2, shadowManager.allNotifications.size)
+
+      var replied = false
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "dismissTransactionConfirmationNotification",
+          mapOf("transactionId" to "tx_dual_cancel"),
+        ),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            replied = true
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+
+      assertTrue(replied)
+      assertEquals(0, shadowManager.allNotifications.size)
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun coldAndWarmStartNavigationIntentsNeverDeliverDuplicates() {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val emittedActions = mutableListOf<Map<*, *>>()
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {
+        if (channel == NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME && message != null) {
+          message.rewind()
+          val decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(message) as? Map<*, *>
+          if (decoded != null) {
+            emittedActions.add(decoded)
+          }
+        }
+      }
+
+      override fun send(
+        channel: String,
+        message: ByteBuffer?,
+        callback: BinaryMessenger.BinaryReply?,
+      ) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    fun consumePendingNav(): Map<*, *>? {
+      var consumed: Any? = null
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("consumePendingNavigationIntent", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            consumed = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+      return consumed as? Map<*, *>
+    }
+
+    fun attachActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME]
+      assertNotNull(handler)
+      val listenCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("listen", null))
+      listenCall.rewind()
+      handler!!.onMessage(listenCall) { }
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    fun cancelActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME] ?: return
+      val cancelCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("cancel", null))
+      cancelCall.rewind()
+      handler.onMessage(cancelCall) { }
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // 1. Cold start: consumePendingNavigationIntent() first -> EventChannel listen does not replay.
+      val coldIntent1 = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cold_1",
+        NotificationListenerBridge.notificationIdFor("tx_cold_1"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, coldIntent1)
+
+      val consumed1 = consumePendingNav()
+      assertNotNull(consumed1)
+      assertEquals("tx_cold_1", consumed1!!["transactionId"])
+      assertNull(consumePendingNav())
+
+      attachActionStream()
+      assertTrue(emittedActions.isEmpty())
+
+      // 2. Warm start while action stream is attached -> EventChannel receives once, pending nav stays null.
+      val warmIntent = NotificationListenerBridge.createViewDetailsIntent(
+        context,
+        "tx_warm_1",
+        NotificationListenerBridge.notificationIdFor("tx_warm_1"),
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, warmIntent)
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(1, emittedActions.size)
+      assertEquals("tx_warm_1", emittedActions[0]["transactionId"])
+      assertNull(consumePendingNav())
+
+      // 3. Cold start: EventChannel attaches first -> delivers once and clears pendingNavigationIntent.
+      emittedActions.clear()
+      cancelActionStream()
+      val coldIntent2 = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cold_2",
+        NotificationListenerBridge.notificationIdFor("tx_cold_2"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, coldIntent2)
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals("tx_cold_2", emittedActions[0]["transactionId"])
+      assertNull(consumePendingNav())
+    } finally {
+      consumePendingNav()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun multipleColdStartNavigationIntentsDiscardSupersededAndPreserveDistinctActions() {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val emittedActions = mutableListOf<Map<*, *>>()
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {
+        if (channel == NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME && message != null) {
+          message.rewind()
+          val decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(message) as? Map<*, *>
+          if (decoded != null) {
+            emittedActions.add(decoded)
+          }
+        }
+      }
+
+      override fun send(
+        channel: String,
+        message: ByteBuffer?,
+        callback: BinaryMessenger.BinaryReply?,
+      ) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    fun consumePendingNav(): Map<*, *>? {
+      var consumed: Any? = null
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("consumePendingNavigationIntent", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            consumed = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+      return consumed as? Map<*, *>
+    }
+
+    fun attachActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME]
+      assertNotNull(handler)
+      val listenCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("listen", null))
+      listenCall.rewind()
+      handler!!.onMessage(listenCall) { }
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    fun cancelActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME] ?: return
+      val cancelCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("cancel", null))
+      cancelCall.rewind()
+      handler.onMessage(cancelCall) { }
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // 1. Distinct non-navigation action ('dismiss') + two rapid cold-start navigation taps
+      //    before Flutter attaches, then consumePendingNavigationIntent() runs first.
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_dismiss_0",
+        actionType = NativeIncomingSmsQueueDb.ACTION_DISMISS,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_dismiss_0"),
+      )
+
+      val firstNav = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cold_superseded",
+        NotificationListenerBridge.notificationIdFor("tx_cold_superseded"),
+        null,
+      )
+      val secondNav = NotificationListenerBridge.createViewDetailsIntent(
+        context,
+        "tx_cold_latest",
+        NotificationListenerBridge.notificationIdFor("tx_cold_latest"),
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, firstNav)
+      NotificationListenerBridge.handleNotificationIntent(context, secondNav)
+
+      val consumed = consumePendingNav()
+      assertNotNull(consumed)
+      assertEquals("viewDetails", consumed!!["action"])
+      assertEquals("tx_cold_latest", consumed["transactionId"])
+      assertNull(consumePendingNav())
+
+      // Attaching the action stream must deliver ONLY the preserved dismiss action,
+      // never the superseded 'tx_cold_superseded' or already-consumed 'tx_cold_latest'.
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals(NativeIncomingSmsQueueDb.ACTION_DISMISS, emittedActions[0]["action"])
+      assertEquals("tx_dismiss_0", emittedActions[0]["transactionId"])
+
+      // 2. Two rapid cold-start navigation taps when EventChannel attaches first:
+      //    only the latest intent is delivered, and pendingNavigationIntent is cleared.
+      emittedActions.clear()
+      cancelActionStream()
+      val olderNav = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cold_older",
+        NotificationListenerBridge.notificationIdFor("tx_cold_older"),
+        null,
+      )
+      val newerNav = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cold_newer",
+        NotificationListenerBridge.notificationIdFor("tx_cold_newer"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, olderNav)
+      NotificationListenerBridge.handleNotificationIntent(context, newerNav)
+
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals("review", emittedActions[0]["action"])
+      assertEquals("tx_cold_newer", emittedActions[0]["transactionId"])
+      assertNull(consumePendingNav())
+    } finally {
+      consumePendingNav()
+      cancelActionStream()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun actionStreamCancellationAndDetachBeforeDrainPreserveQueuedActions() {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val emittedActions = mutableListOf<Map<*, *>>()
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {
+        if (channel == NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME && message != null) {
+          message.rewind()
+          val decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(message) as? Map<*, *>
+          if (decoded != null) {
+            emittedActions.add(decoded)
+          }
+        }
+      }
+
+      override fun send(
+        channel: String,
+        message: ByteBuffer?,
+        callback: BinaryMessenger.BinaryReply?,
+      ) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    fun consumePendingNav(): Map<*, *>? {
+      var consumed: Any? = null
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("consumePendingNavigationIntent", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            consumed = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+      return consumed as? Map<*, *>
+    }
+
+    fun postListenWithoutIdling() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME]
+      assertNotNull(handler)
+      val listenCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("listen", null))
+      listenCall.rewind()
+      handler!!.onMessage(listenCall) { }
+    }
+
+    fun cancelActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME] ?: return
+      val cancelCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("cancel", null))
+      cancelCall.rewind()
+      handler.onMessage(cancelCall) { }
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // 1. onListen() followed immediately by onCancel() before mainHandler runs:
+      //    nothing is emitted to the cancelled stream, and both dismiss + nav survive.
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_cancel_accept",
+        actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_cancel_accept"),
+      )
+      val cancelNavIntent = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_cancel_nav",
+        NotificationListenerBridge.notificationIdFor("tx_cancel_nav"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, cancelNavIntent)
+
+      postListenWithoutIdling()
+      cancelActionStream()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertTrue(emittedActions.isEmpty())
+
+      // Re-attaching must deliver both preserved actions once and clear pendingNavigationIntent.
+      postListenWithoutIdling()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(2, emittedActions.size)
+      assertEquals(NativeIncomingSmsQueueDb.ACTION_ACCEPT, emittedActions[0]["action"])
+      assertEquals("tx_cancel_accept", emittedActions[0]["transactionId"])
+      assertEquals("review", emittedActions[1]["action"])
+      assertEquals("tx_cancel_nav", emittedActions[1]["transactionId"])
+      assertNull(consumePendingNav())
+
+      // 2. onListen() followed immediately by detach() before mainHandler runs:
+      //    re-attaching preserves both pendingNavigationIntent and distinct dismiss action.
+      emittedActions.clear()
+      cancelActionStream()
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_detach_dismiss",
+        actionType = NativeIncomingSmsQueueDb.ACTION_DISMISS,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_detach_dismiss"),
+      )
+      val detachNavIntent = NotificationListenerBridge.createViewDetailsIntent(
+        context,
+        "tx_detach_nav",
+        NotificationListenerBridge.notificationIdFor("tx_detach_nav"),
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, detachNavIntent)
+
+      postListenWithoutIdling()
+      NotificationListenerBridge.detach()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertTrue(emittedActions.isEmpty())
+
+      NotificationListenerBridge.attach(context, messenger, null)
+      val consumedAfterDetach = consumePendingNav()
+      assertNotNull(consumedAfterDetach)
+      assertEquals("viewDetails", consumedAfterDetach!!["action"])
+      assertEquals("tx_detach_nav", consumedAfterDetach["transactionId"])
+      assertNull(consumePendingNav())
+
+      postListenWithoutIdling()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(1, emittedActions.size)
+      assertEquals(NativeIncomingSmsQueueDb.ACTION_DISMISS, emittedActions[0]["action"])
+      assertEquals("tx_detach_dismiss", emittedActions[0]["transactionId"])
+    } finally {
+      consumePendingNav()
+      cancelActionStream()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun dequeueDeliveryBoundaryPreservesUndeliveredAndNeverReplaysDeliveredActions() {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val emittedActions = mutableListOf<Map<*, *>>()
+    var throwOnNextSend = false
+    var cancelAfterFirstSend = false
+
+    fun cancelActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME] ?: return
+      val cancelCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("cancel", null))
+      cancelCall.rewind()
+      handler.onMessage(cancelCall) { }
+    }
+
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {
+        if (channel == NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME && message != null) {
+          if (throwOnNextSend) {
+            throwOnNextSend = false
+            throw IllegalStateException("Simulated EventSink handoff failure")
+          }
+          message.rewind()
+          val decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(message) as? Map<*, *>
+          if (decoded != null) {
+            emittedActions.add(decoded)
+          }
+          if (cancelAfterFirstSend) {
+            cancelAfterFirstSend = false
+            cancelActionStream()
+          }
+        }
+      }
+
+      override fun send(
+        channel: String,
+        message: ByteBuffer?,
+        callback: BinaryMessenger.BinaryReply?,
+      ) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    fun consumePendingNav(): Map<*, *>? {
+      var consumed: Any? = null
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("consumePendingNavigationIntent", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            consumed = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+      return consumed as? Map<*, *>
+    }
+
+    fun attachActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME]
+      assertNotNull(handler)
+      val listenCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("listen", null))
+      listenCall.rewind()
+      handler!!.onMessage(listenCall) { }
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_boundary_1",
+        actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_boundary_1"),
+      )
+      val navIntent = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_boundary_nav",
+        NotificationListenerBridge.notificationIdFor("tx_boundary_nav"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, navIntent)
+
+      // 1. Simulated sink failure on first item: nothing removed, next listener gets both.
+      throwOnNextSend = true
+      attachActionStream()
+      assertTrue(emittedActions.isEmpty())
+
+      // 2. Re-attach and cancel re-entrantly immediately after item 1 is handed off:
+      //    item 1 is removed (never replayed) while item 2 remains queued for next listener.
+      cancelActionStream()
+      cancelAfterFirstSend = true
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals("tx_boundary_1", emittedActions[0]["transactionId"])
+
+      // Next listener receives only the undelivered navigation intent, and item 1 is not replayed.
+      emittedActions.clear()
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals("review", emittedActions[0]["action"])
+      assertEquals("tx_boundary_nav", emittedActions[0]["transactionId"])
+      assertNull(consumePendingNav())
+    } finally {
+      consumePendingNav()
+      cancelActionStream()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun warmStartSupersedesOlderScheduledNavigationIntentAndPreservesDistinctActions() {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val emittedActions = mutableListOf<Map<*, *>>()
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {
+        if (channel == NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME && message != null) {
+          message.rewind()
+          val decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(message) as? Map<*, *>
+          if (decoded != null) {
+            emittedActions.add(decoded)
+          }
+        }
+      }
+
+      override fun send(
+        channel: String,
+        message: ByteBuffer?,
+        callback: BinaryMessenger.BinaryReply?,
+      ) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    fun consumePendingNav(): Map<*, *>? {
+      var consumed: Any? = null
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("consumePendingNavigationIntent", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            consumed = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+          override fun notImplemented() {}
+        },
+      )
+      return consumed as? Map<*, *>
+    }
+
+    fun attachActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME]
+      assertNotNull(handler)
+      val listenCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("listen", null))
+      listenCall.rewind()
+      handler!!.onMessage(listenCall) { }
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    fun cancelActionStream() {
+      val handler = handlers[NotificationListenerBridge.ACTION_EVENT_CHANNEL_NAME] ?: return
+      val cancelCall = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("cancel", null))
+      cancelCall.rewind()
+      handler.onMessage(cancelCall) { }
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      attachActionStream()
+      assertTrue(emittedActions.isEmpty())
+
+      // 1. Schedule navigation A, distinct accept, newer navigation B, and distinct dismiss
+      //    all before mainHandler drains.
+      val intentA = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_warm_superseded_a",
+        NotificationListenerBridge.notificationIdFor("tx_warm_superseded_a"),
+        null,
+      )
+      val intentB = NotificationListenerBridge.createViewDetailsIntent(
+        context,
+        "tx_warm_latest_b",
+        NotificationListenerBridge.notificationIdFor("tx_warm_latest_b"),
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, intentA)
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_warm_accept_preserved",
+        actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_warm_accept_preserved"),
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, intentB)
+      NotificationListenerBridge.onNotificationActionReceived(
+        context = context,
+        transactionId = "tx_warm_dismiss_preserved",
+        actionType = NativeIncomingSmsQueueDb.ACTION_DISMISS,
+        notificationId = NotificationListenerBridge.notificationIdFor("tx_warm_dismiss_preserved"),
+      )
+
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(3, emittedActions.size)
+      assertTrue(emittedActions.none { it["transactionId"] == "tx_warm_superseded_a" })
+      assertEquals(NativeIncomingSmsQueueDb.ACTION_ACCEPT, emittedActions[0]["action"])
+      assertEquals("tx_warm_accept_preserved", emittedActions[0]["transactionId"])
+      assertEquals("viewDetails", emittedActions[1]["action"])
+      assertEquals("tx_warm_latest_b", emittedActions[1]["transactionId"])
+      assertEquals(NativeIncomingSmsQueueDb.ACTION_DISMISS, emittedActions[2]["action"])
+      assertEquals("tx_warm_dismiss_preserved", emittedActions[2]["transactionId"])
+      assertNull(consumePendingNav())
+
+      // 2. Superseded scheduled navigation followed by stream cancellation before drain:
+      //    only the latest navigation intent recovers for the next listener.
+      emittedActions.clear()
+      val intentC = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_warm_superseded_c",
+        NotificationListenerBridge.notificationIdFor("tx_warm_superseded_c"),
+        null,
+      )
+      val intentD = NotificationListenerBridge.createDetectedReviewIntent(
+        context,
+        "tx_warm_latest_d",
+        NotificationListenerBridge.notificationIdFor("tx_warm_latest_d"),
+        null,
+      )
+      NotificationListenerBridge.handleNotificationIntent(context, intentC)
+      NotificationListenerBridge.handleNotificationIntent(context, intentD)
+      cancelActionStream()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertTrue(emittedActions.isEmpty())
+
+      attachActionStream()
+      assertEquals(1, emittedActions.size)
+      assertEquals("review", emittedActions[0]["action"])
+      assertEquals("tx_warm_latest_d", emittedActions[0]["transactionId"])
+      assertNull(consumePendingNav())
+    } finally {
+      consumePendingNav()
+      cancelActionStream()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun methodChannelDbOperationsExecuteOffMainThreadAndPreserveResultsAndErrors() {
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {}
+      override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+      override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) {}
+    }
+
+    class RecordingResult : MethodChannel.Result {
+      val callbackCount = AtomicInteger(0)
+      var hasSuccess = false
+      var successValue: Any? = null
+      var errorCode: String? = null
+      var errorMessage: String? = null
+      var notImplementedCalled = false
+
+      override fun success(result: Any?) {
+        callbackCount.incrementAndGet()
+        hasSuccess = true
+        successValue = result
+      }
+
+      override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+        callbackCount.incrementAndGet()
+        this.errorCode = errorCode
+        this.errorMessage = errorMessage
+      }
+
+      override fun notImplemented() {
+        callbackCount.incrementAndGet()
+        notImplementedCalled = true
+      }
+    }
+
+    // Detached call must still fail synchronously with UNAVAILABLE.
+    val detachedResult = RecordingResult()
+    NotificationListenerBridge.onMethodCall(
+      MethodCall("getQueueDiagnostics", null),
+      detachedResult,
+    )
+    assertEquals(1, detachedResult.callbackCount.get())
+    assertEquals("UNAVAILABLE", detachedResult.errorCode)
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // Main-thread operations remain synchronous and never use dbExecutor.
+      val syncCheckResult = RecordingResult()
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("areAppNotificationsEnabled", null),
+        syncCheckResult,
+      )
+      assertEquals(1, syncCheckResult.callbackCount.get())
+      assertTrue(syncCheckResult.hasSuccess)
+      assertNull(NotificationListenerBridge.lastDbOperationThread)
+
+      val unknownResult = RecordingResult()
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("unknownMethodName", null),
+        unknownResult,
+      )
+      assertEquals(1, unknownResult.callbackCount.get())
+      assertTrue(unknownResult.notImplementedCalled)
+      assertNull(NotificationListenerBridge.lastDbOperationThread)
+
+      // Seed singleton DB with one incoming message, one action, and a live notification.
+      val singletonDb = NativeIncomingSmsQueueDb.getInstance(context)
+      val enqueued = singletonDb.enqueueIncomingNotification(
+        notificationKey = "k_mc_async",
+        packageName = "com.android.mms",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 1500.00",
+        messageTimestampMs = 1000L,
+        postTimeMs = 1000L,
+        nowMs = 1000L,
+      )
+      assertTrue(enqueued.inserted)
+      val txId = "tx_mc_action"
+      val notifId = NotificationListenerBridge.notificationIdFor(txId)
+      assertTrue(
+        singletonDb.enqueueNativeAction(
+          pendingTxId = txId,
+          actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+          notificationId = notifId,
+          nowMs = 1000L,
+        ),
+      )
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      manager.notify(
+        notifId,
+        Notification.Builder(context, NotificationListenerBridge.CHANNEL_DETECTED_ID).build(),
+      )
+
+      // Block executor so we can verify non-blocking return and queued multi-request ordering.
+      val gate = CountDownLatch(1)
+      val blockerStarted = NotificationListenerBridge.enqueueDbBlockerForTesting(gate)
+      assertTrue(blockerStarted.await(5, TimeUnit.SECONDS))
+
+      val acquireResult = RecordingResult()
+      val claimIncomingResult = RecordingResult()
+      val diagnosticsResult = RecordingResult()
+      val invalidEngineResult = RecordingResult()
+      val emptyOwnerResult = RecordingResult()
+
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "acquireSyncLease",
+          mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_MAIN, "ownerToken" to "mc_main_1"),
+        ),
+        acquireResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("claimNextIncomingBatch", mapOf("ownerToken" to "mc_main_1", "limit" to 10)),
+        claimIncomingResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("getQueueDiagnostics", null),
+        diagnosticsResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "acquireSyncLease",
+          mapOf("engineKind" to "invalid_engine", "ownerToken" to "mc_main_2"),
+        ),
+        invalidEngineResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("claimNextIncomingBatch", mapOf("ownerToken" to "")),
+        emptyOwnerResult,
+      )
+
+      // Arg validation errors complete synchronously once; queued DB operations do not block main.
+      assertEquals(1, emptyOwnerResult.callbackCount.get())
+      assertEquals("INVALID_ARGS", emptyOwnerResult.errorCode)
+      assertEquals(0, acquireResult.callbackCount.get())
+      assertEquals(0, claimIncomingResult.callbackCount.get())
+      assertEquals(0, diagnosticsResult.callbackCount.get())
+      assertEquals(0, invalidEngineResult.callbackCount.get())
+
+      gate.countDown()
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(1, acquireResult.callbackCount.get())
+      assertEquals(true, acquireResult.successValue)
+
+      assertEquals(1, claimIncomingResult.callbackCount.get())
+      @Suppress("UNCHECKED_CAST")
+      val claimedIncoming = claimIncomingResult.successValue as List<Map<String, Any?>>
+      assertEquals(1, claimedIncoming.size)
+      assertEquals(enqueued.queueId, claimedIncoming[0]["queueId"])
+
+      assertEquals(1, diagnosticsResult.callbackCount.get())
+      @Suppress("UNCHECKED_CAST")
+      val diagMap = diagnosticsResult.successValue as Map<String, Any?>
+      assertEquals(1, diagMap["processingIncomingCount"])
+
+      // DB-thrown IllegalArgumentException propagates as INVALID_ARGS once.
+      assertEquals(1, invalidEngineResult.callbackCount.get())
+      assertEquals("INVALID_ARGS", invalidEngineResult.errorCode)
+      assertNotNull(invalidEngineResult.errorMessage)
+
+      // Verify ack + notification cancellation + release execute off main thread too.
+      val ackIncomingResult = RecordingResult()
+      val claimActionsResult = RecordingResult()
+      val ackActionResult = RecordingResult()
+      val releaseResult = RecordingResult()
+
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "ackIncomingNotification",
+          mapOf("queueId" to enqueued.queueId, "ownerToken" to "mc_main_1"),
+        ),
+        ackIncomingResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("claimNextNativeActions", mapOf("ownerToken" to "mc_main_1", "limit" to 10)),
+        claimActionsResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "ackNativeAction",
+          mapOf("pendingTxId" to txId, "ownerToken" to "mc_main_1", "cancelNotification" to true),
+        ),
+        ackActionResult,
+      )
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("releaseSyncLease", mapOf("ownerToken" to "mc_main_1")),
+        releaseResult,
+      )
+
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      val dbThread = NotificationListenerBridge.lastDbOperationThread
+      assertNotNull(dbThread)
+      assertNotSame(Looper.getMainLooper().thread, dbThread)
+      assertEquals("dhare-sms-queue-db", dbThread!!.name)
+
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(1, ackIncomingResult.callbackCount.get())
+      assertEquals(true, ackIncomingResult.successValue)
+      assertEquals(1, claimActionsResult.callbackCount.get())
+      @Suppress("UNCHECKED_CAST")
+      val claimedActions = claimActionsResult.successValue as List<Map<String, Any?>>
+      assertEquals(1, claimedActions.size)
+      assertEquals(1, ackActionResult.callbackCount.get())
+      assertEquals(true, ackActionResult.successValue)
+      assertEquals(0, Shadows.shadowOf(manager).allNotifications.size)
+      assertEquals(1, releaseResult.callbackCount.get())
+      assertEquals(true, releaseResult.successValue)
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun methodChannelDbOperationsDetachSafelyWithoutCallbacksOnInvalidEngine() {
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {}
+      override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+      override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) {}
+    }
+
+    val detachedResultCallbacks = AtomicInteger(0)
+    val inFlightResult = object : MethodChannel.Result {
+      override fun success(result: Any?) {
+        detachedResultCallbacks.incrementAndGet()
+      }
+      override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+        detachedResultCallbacks.incrementAndGet()
+      }
+      override fun notImplemented() {
+        detachedResultCallbacks.incrementAndGet()
+      }
+    }
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    val gate = CountDownLatch(1)
+    try {
+      val started = NotificationListenerBridge.enqueueDbBlockerForTesting(gate)
+      assertTrue(started.await(5, TimeUnit.SECONDS))
+
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("getQueueDiagnostics", null),
+        inFlightResult,
+      )
+      NotificationListenerBridge.detach()
+    } finally {
+      gate.countDown()
+    }
+
+    NotificationListenerBridge.awaitDbExecutorForTesting()
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(0, detachedResultCallbacks.get())
+
+    // Re-attaching allocates a fresh executor and completes subsequent DB calls cleanly.
+    val reattachedCount = AtomicInteger(0)
+    var reattachedDiag: Any? = null
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("getQueueDiagnostics", null),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            reattachedCount.incrementAndGet()
+            reattachedDiag = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+            reattachedCount.incrementAndGet()
+          }
+          override fun notImplemented() {
+            reattachedCount.incrementAndGet()
+          }
+        },
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(1, reattachedCount.get())
+      assertTrue(reattachedDiag is Map<*, *>)
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun attachHeadlessReplacesAndInvalidatesPriorHeadlessEngineSafely() {
+    class TestMessenger : BinaryMessenger {
+      val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+      val clearedChannels = mutableListOf<String>()
+
+      override fun send(channel: String, message: ByteBuffer?) {}
+      override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+
+      override fun setMessageHandler(
+        channel: String,
+        handler: BinaryMessenger.BinaryMessageHandler?,
+      ) {
+        if (handler == null) {
+          handlers.remove(channel)
+          clearedChannels.add(channel)
+        } else {
+          handlers[channel] = handler
+        }
+      }
+    }
+
+    data class BinaryOutcome(
+      val callbackCount: AtomicInteger = AtomicInteger(0),
+      var successValue: Any? = null,
+      var errorCode: String? = null,
+    )
+
+    fun invokeHandler(
+      handler: BinaryMessenger.BinaryMessageHandler,
+      method: String,
+      args: Any?,
+    ): BinaryOutcome {
+      val outcome = BinaryOutcome()
+      val callBytes = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, args))
+      callBytes.rewind()
+      handler.onMessage(callBytes) { replyBytes ->
+        outcome.callbackCount.incrementAndGet()
+        if (replyBytes != null) {
+          replyBytes.rewind()
+          try {
+            outcome.successValue = StandardMethodCodec.INSTANCE.decodeEnvelope(replyBytes)
+          } catch (e: FlutterException) {
+            outcome.errorCode = e.code
+          }
+        }
+      }
+      return outcome
+    }
+
+    val messengerA = TestMessenger()
+    val messengerB = TestMessenger()
+    val messengerMain = TestMessenger()
+    val completedA = AtomicInteger(0)
+    var completedBArgs: Triple<Boolean, Int, String?>? = null
+
+    NotificationListenerBridge.attachHeadless(
+      context = context,
+      messenger = messengerA,
+      workerToken = "worker_A",
+    ) { _, _, _ -> completedA.incrementAndGet() }
+
+    val savedMethodHandlerA = messengerA.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]
+    val savedControlHandlerA =
+      messengerA.handlers[NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME]
+    assertNotNull(savedMethodHandlerA)
+    assertNotNull(savedControlHandlerA)
+
+    // Hold DB executor so engine A has an in-flight DB request when engine B replaces it.
+    val gate = CountDownLatch(1)
+    val inFlightAOutcome: BinaryOutcome
+    try {
+      val blockerStarted = NotificationListenerBridge.enqueueDbBlockerForTesting(gate)
+      assertTrue(blockerStarted.await(5, TimeUnit.SECONDS))
+
+      inFlightAOutcome = invokeHandler(
+        savedMethodHandlerA!!,
+        "acquireSyncLease",
+        mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "ownerToken" to "worker_A"),
+      )
+
+      // Attach headless engine B directly without detaching A first.
+      NotificationListenerBridge.attachHeadless(
+        context = context,
+        messenger = messengerB,
+        workerToken = "worker_B",
+      ) { success, processedCount, error ->
+        completedBArgs = Triple(success, processedCount, error)
+      }
+    } finally {
+      gate.countDown()
+    }
+
+    // 1. A's channels on messengerA were unregistered.
+    assertNull(messengerA.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME])
+    assertNull(messengerA.handlers[NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME])
+    assertTrue(messengerA.clearedChannels.contains(NotificationListenerBridge.METHOD_CHANNEL_NAME))
+    assertTrue(
+      messengerA.clearedChannels.contains(NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME),
+    )
+
+    // 2. Old worker token cannot detach B.
+    NotificationListenerBridge.detachHeadless("worker_A")
+    assertNotNull(messengerB.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME])
+    assertNotNull(messengerB.handlers[NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME])
+
+    // Drain A's in-flight task -> must not deliver stale reply after replacement.
+    NotificationListenerBridge.awaitDbExecutorForTesting()
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(0, inFlightAOutcome.callbackCount.get())
+
+    // 3. Direct calls on A's saved method/control handlers must be rejected as UNAVAILABLE.
+    val staleMethodCallOnA = invokeHandler(savedMethodHandlerA, "getQueueDiagnostics", null)
+    assertEquals(1, staleMethodCallOnA.callbackCount.get())
+    assertEquals("UNAVAILABLE", staleMethodCallOnA.errorCode)
+
+    val staleGetContextOnA = invokeHandler(savedControlHandlerA!!, "getWorkerContext", null)
+    assertEquals(1, staleGetContextOnA.callbackCount.get())
+    assertEquals("UNAVAILABLE", staleGetContextOnA.errorCode)
+
+    val staleCompleteOnA = invokeHandler(
+      savedControlHandlerA,
+      "reportBackgroundSyncComplete",
+      mapOf("workerToken" to "worker_B", "processedCount" to 9, "success" to true),
+    )
+    assertEquals(1, staleCompleteOnA.callbackCount.get())
+    assertEquals("UNAVAILABLE", staleCompleteOnA.errorCode)
+    assertEquals(0, completedA.get())
+    assertNull(completedBArgs)
+
+    // Release worker_A's in-flight lease cleanly so we can also assert B acquires & releases its own lease.
+    val singletonDb = NativeIncomingSmsQueueDb.getInstance(context)
+    assertTrue(singletonDb.releaseSyncLease("worker_A"))
+
+    try {
+      // 4. B can execute DB and control requests, even across main engine attach/detach.
+      val methodHandlerB = messengerB.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val controlHandlerB =
+        messengerB.handlers[NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME]!!
+
+      NotificationListenerBridge.attach(context, messengerMain, null)
+      assertTrue(NotificationListenerBridge.isMainEngineAttached())
+      NotificationListenerBridge.detach()
+      assertFalse(NotificationListenerBridge.isMainEngineAttached())
+
+      // Verify B survived main detach cleanly and executes DB + control channel operations.
+      val acquireB = invokeHandler(
+        methodHandlerB,
+        "acquireSyncLease",
+        mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "ownerToken" to "worker_B"),
+      )
+      val diagB = invokeHandler(methodHandlerB, "getQueueDiagnostics", null)
+      val releaseB = invokeHandler(
+        methodHandlerB,
+        "releaseSyncLease",
+        mapOf("ownerToken" to "worker_B"),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(1, acquireB.callbackCount.get())
+      assertEquals(true, acquireB.successValue)
+      assertEquals(1, diagB.callbackCount.get())
+      assertTrue(diagB.successValue is Map<*, *>)
+      assertEquals(1, releaseB.callbackCount.get())
+      assertEquals(true, releaseB.successValue)
+
+      val contextB = invokeHandler(controlHandlerB, "getWorkerContext", null)
+      assertEquals(1, contextB.callbackCount.get())
+      @Suppress("UNCHECKED_CAST")
+      val contextMapB = contextB.successValue as Map<*, *>
+      assertEquals("worker_B", contextMapB["workerToken"])
+
+      val completeB = invokeHandler(
+        controlHandlerB,
+        "reportBackgroundSyncComplete",
+        mapOf("workerToken" to "worker_B", "processedCount" to 2, "success" to true),
+      )
+      assertEquals(1, completeB.callbackCount.get())
+      assertEquals(true, completeB.successValue)
+      assertEquals(Triple(true, 2, null), completedBArgs)
+    } finally {
+      NotificationListenerBridge.detachHeadless("worker_B")
+      NotificationListenerBridge.detach()
+    }
+    assertNull(messengerB.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME])
+  }
+
+  @Test
+  fun rapidDetachAndReattachPreservesDbOperationOrdering() {
+    val messenger = object : BinaryMessenger {
+      override fun send(channel: String, message: ByteBuffer?) {}
+      override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+      override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) {}
+    }
+
+    val singletonDb = NativeIncomingSmsQueueDb.getInstance(context)
+    assertTrue(
+      singletonDb.acquireSyncLease(
+        engineKind = NativeIncomingSmsQueueDb.ENGINE_MAIN,
+        ownerToken = "main_1",
+      ),
+    )
+
+    val release1Callbacks = AtomicInteger(0)
+    val acquire2Callbacks = AtomicInteger(0)
+    var acquire2Success: Any? = null
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    val gate = CountDownLatch(1)
+    try {
+      val started = NotificationListenerBridge.enqueueDbBlockerForTesting(gate)
+      assertTrue(started.await(5, TimeUnit.SECONDS))
+
+      // Engine 1 queues releaseSyncLease, then detaches before DB thread runs it.
+      NotificationListenerBridge.onMethodCall(
+        MethodCall("releaseSyncLease", mapOf("ownerToken" to "main_1")),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) { release1Callbacks.incrementAndGet() }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+            release1Callbacks.incrementAndGet()
+          }
+          override fun notImplemented() { release1Callbacks.incrementAndGet() }
+        },
+      )
+      NotificationListenerBridge.detach()
+
+      // Engine 2 immediately attaches and requests acquireSyncLease before gate opens.
+      NotificationListenerBridge.attach(context, messenger, null)
+      NotificationListenerBridge.onMethodCall(
+        MethodCall(
+          "acquireSyncLease",
+          mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_MAIN, "ownerToken" to "main_2"),
+        ),
+        object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            acquire2Callbacks.incrementAndGet()
+            acquire2Success = result
+          }
+          override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+            acquire2Callbacks.incrementAndGet()
+          }
+          override fun notImplemented() { acquire2Callbacks.incrementAndGet() }
+        },
+      )
+    } finally {
+      gate.countDown()
+    }
+
+    NotificationListenerBridge.awaitDbExecutorForTesting()
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+    // Engine 1's stale callback is suppressed, yet FIFO ordering ensured release ran before acquire2.
+    assertEquals(0, release1Callbacks.get())
+    assertEquals(1, acquire2Callbacks.get())
+    assertEquals(true, acquire2Success)
+    NotificationListenerBridge.detach()
+  }
+
+  private class RecordingBinaryMessenger : BinaryMessenger {
+    val handlers = mutableMapOf<String, BinaryMessenger.BinaryMessageHandler?>()
+    val clearedChannels = mutableListOf<String>()
+
+    override fun send(channel: String, message: ByteBuffer?) {}
+    override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {}
+
+    override fun setMessageHandler(
+      channel: String,
+      handler: BinaryMessenger.BinaryMessageHandler?,
+    ) {
+      if (handler == null) {
+        handlers.remove(channel)
+        clearedChannels.add(channel)
+      } else {
+        handlers[channel] = handler
+      }
+    }
+  }
+
+  private data class EncodedCallOutcome(
+    val callbackCount: AtomicInteger = AtomicInteger(0),
+    var successValue: Any? = null,
+    var errorCode: String? = null,
+    var errorMessage: String? = null,
+  )
+
+  private fun invokeEncodedHandler(
+    handler: BinaryMessenger.BinaryMessageHandler,
+    method: String,
+    args: Any?,
+  ): EncodedCallOutcome {
+    val outcome = EncodedCallOutcome()
+    val callBytes = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, args))
+    callBytes.rewind()
+    handler.onMessage(callBytes) { replyBytes ->
+      outcome.callbackCount.incrementAndGet()
+      if (replyBytes != null) {
+        replyBytes.rewind()
+        try {
+          outcome.successValue = StandardMethodCodec.INSTANCE.decodeEnvelope(replyBytes)
+        } catch (e: FlutterException) {
+          outcome.errorCode = e.code
+          outcome.errorMessage = e.message
+        }
+      }
+    }
+    return outcome
+  }
+
+  @Test
+  fun staleMainEngineMethodHandlerIsRejectedAfterDetachAndReattach() {
+    val messengerA = RecordingBinaryMessenger()
+    val messengerB = RecordingBinaryMessenger()
+
+    NotificationListenerBridge.attach(context, messengerA, null)
+    val savedHandlerA = messengerA.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+    NotificationListenerBridge.detach()
+    assertTrue(messengerA.clearedChannels.contains(NotificationListenerBridge.METHOD_CHANNEL_NAME))
+
+    NotificationListenerBridge.attach(context, messengerB, null)
+    try {
+      val staleResultA = invokeEncodedHandler(savedHandlerA, "getQueueDiagnostics", null)
+      assertEquals(1, staleResultA.callbackCount.get())
+      assertEquals("UNAVAILABLE", staleResultA.errorCode)
+
+      val handlerB = messengerB.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val resultB = invokeEncodedHandler(handlerB, "getQueueDiagnostics", null)
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(1, resultB.callbackCount.get())
+      assertTrue(resultB.successValue is Map<*, *>)
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun simultaneousMainAndHeadlessEnginesIsolateSelectiveDetach() {
+    val messengerMain = RecordingBinaryMessenger()
+    val messengerHeadless = RecordingBinaryMessenger()
+
+    // 1. Both attached -> detach only main -> main callback suppressed, headless succeeds.
+    NotificationListenerBridge.attach(context, messengerMain, null)
+    NotificationListenerBridge.attachHeadless(
+      context = context,
+      messenger = messengerHeadless,
+      workerToken = "worker_dual_1",
+    ) { _, _, _ -> }
+
+    try {
+      val mainHandler = messengerMain.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val headlessHandler =
+        messengerHeadless.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+
+      val gate1 = CountDownLatch(1)
+      val mainOutcome1: EncodedCallOutcome
+      val headlessOutcome1: EncodedCallOutcome
+      try {
+        assertTrue(NotificationListenerBridge.enqueueDbBlockerForTesting(gate1).await(5, TimeUnit.SECONDS))
+        mainOutcome1 = invokeEncodedHandler(mainHandler, "getQueueDiagnostics", null)
+        headlessOutcome1 = invokeEncodedHandler(headlessHandler, "getQueueDiagnostics", null)
+        NotificationListenerBridge.detach()
+      } finally {
+        gate1.countDown()
+      }
+
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(0, mainOutcome1.callbackCount.get())
+      assertEquals(1, headlessOutcome1.callbackCount.get())
+      assertTrue(headlessOutcome1.successValue is Map<*, *>)
+
+      // 2. Re-attach main -> detach only headless -> headless suppressed, main succeeds.
+      val messengerMain2 = RecordingBinaryMessenger()
+      NotificationListenerBridge.attach(context, messengerMain2, null)
+      val mainHandler2 = messengerMain2.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+
+      val gate2 = CountDownLatch(1)
+      val mainOutcome2: EncodedCallOutcome
+      val headlessOutcome2: EncodedCallOutcome
+      try {
+        assertTrue(NotificationListenerBridge.enqueueDbBlockerForTesting(gate2).await(5, TimeUnit.SECONDS))
+        mainOutcome2 = invokeEncodedHandler(mainHandler2, "getQueueDiagnostics", null)
+        headlessOutcome2 = invokeEncodedHandler(headlessHandler, "getQueueDiagnostics", null)
+        NotificationListenerBridge.detachHeadless("worker_dual_1")
+      } finally {
+        gate2.countDown()
+      }
+
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(0, headlessOutcome2.callbackCount.get())
+      assertEquals(1, mainOutcome2.callbackCount.get())
+      assertTrue(mainOutcome2.successValue is Map<*, *>)
+    } finally {
+      NotificationListenerBridge.detachHeadless("worker_dual_1")
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun remainingMethodChannelDbBranchesAndGenericDbErrorWorkOffMainThread() {
+    val messenger = RecordingBinaryMessenger()
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val singletonDb = NativeIncomingSmsQueueDb.getInstance(context)
+      val enqueued = singletonDb.enqueueIncomingNotification(
+        notificationKey = "k_branches",
+        packageName = "com.android.mms",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 800.00",
+        messageTimestampMs = 1000L,
+        postTimeMs = 1000L,
+        nowMs = 1000L,
+      )
+      assertTrue(enqueued.inserted)
+      assertTrue(
+        singletonDb.enqueueNativeAction(
+          pendingTxId = "tx_branches_fail",
+          actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+          notificationId = 55,
+          nowMs = 1000L,
+        ),
+      )
+
+      val acquireOutcome = invokeEncodedHandler(
+        handler,
+        "acquireSyncLease",
+        mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_MAIN, "ownerToken" to "main_br"),
+      )
+      val renewValidOutcome = invokeEncodedHandler(
+        handler,
+        "renewSyncLease",
+        mapOf("ownerToken" to "main_br"),
+      )
+      val renewBlankOutcome = invokeEncodedHandler(
+        handler,
+        "renewSyncLease",
+        mapOf("ownerToken" to "   "),
+      )
+      val claimIncomingOutcome = invokeEncodedHandler(
+        handler,
+        "claimNextIncomingBatch",
+        mapOf("ownerToken" to "main_br", "limit" to 10),
+      )
+      val claimActionsOutcome = invokeEncodedHandler(
+        handler,
+        "claimNextNativeActions",
+        mapOf("ownerToken" to "main_br", "limit" to 10),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(true, acquireOutcome.successValue)
+      assertEquals(true, renewValidOutcome.successValue)
+      assertEquals(false, renewBlankOutcome.successValue)
+      assertEquals(1, (claimIncomingOutcome.successValue as List<*>).size)
+      assertEquals(1, (claimActionsOutcome.successValue as List<*>).size)
+
+      val failIncomingOutcome = invokeEncodedHandler(
+        handler,
+        "failIncomingNotification",
+        mapOf(
+          "queueId" to enqueued.queueId,
+          "ownerToken" to "main_br",
+          "error" to "Simulated incoming failure",
+        ),
+      )
+      val failActionOutcome = invokeEncodedHandler(
+        handler,
+        "failNativeAction",
+        mapOf(
+          "pendingTxId" to "tx_branches_fail",
+          "ownerToken" to "main_br",
+          "error" to "Simulated action failure",
+        ),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(true, failIncomingOutcome.successValue)
+      assertEquals(true, failActionOutcome.successValue)
+
+      // Make one processing incoming row stale and one action row permanently failed for MethodChannel recovery.
+      singletonDb.writableDatabase.execSQL(
+        "UPDATE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} SET status = ?, processing_started_at_ms = 0, worker_token = ? WHERE id = ?",
+        arrayOf<Any>(NativeIncomingSmsQueueDb.STATUS_PROCESSING, "stale_worker", enqueued.queueId),
+      )
+      singletonDb.writableDatabase.execSQL(
+        "UPDATE ${NativeIncomingSmsQueueDb.TABLE_ACTIONS} SET status = ? WHERE pending_tx_id = ?",
+        arrayOf(NativeIncomingSmsQueueDb.STATUS_FAILED, "tx_branches_fail"),
+      )
+
+      val reclaimOutcome = invokeEncodedHandler(handler, "reclaimStaleLeases", null)
+      val retryFailedOutcome = invokeEncodedHandler(handler, "retryFailedQueueItems", null)
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(1, reclaimOutcome.callbackCount.get())
+      assertEquals(1, reclaimOutcome.successValue)
+      assertEquals(1, retryFailedOutcome.callbackCount.get())
+      assertEquals(1, retryFailedOutcome.successValue)
+
+      // Trigger an unexpected SQLiteException to verify generic DB_ERROR propagation.
+      singletonDb.writableDatabase.execSQL(
+        "DROP TABLE ${NativeIncomingSmsQueueDb.TABLE_INCOMING}",
+      )
+      val dbErrorOutcome = invokeEncodedHandler(handler, "getQueueDiagnostics", null)
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      assertEquals(1, dbErrorOutcome.callbackCount.get())
+      assertEquals("DB_ERROR", dbErrorOutcome.errorCode)
+      assertNotNull(dbErrorOutcome.errorMessage)
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun headlessControlHandlerValidatesFailureMismatchedTokenAndDetach() {
+    val messenger = RecordingBinaryMessenger()
+    val recordedCompletions = mutableListOf<Triple<Boolean, Int, String?>>()
+
+    NotificationListenerBridge.attachHeadless(
+      context = context,
+      messenger = messenger,
+      workerToken = "worker_ctrl",
+    ) { success, processedCount, error ->
+      recordedCompletions.add(Triple(success, processedCount, error))
+    }
+
+    try {
+      val controlHandler =
+        messenger.handlers[NotificationListenerBridge.BACKGROUND_CONTROL_CHANNEL_NAME]!!
+
+      // Mismatched worker tokens return false without firing completion callback.
+      val mismatchComplete = invokeEncodedHandler(
+        controlHandler,
+        "reportBackgroundSyncComplete",
+        mapOf("workerToken" to "wrong_token", "processedCount" to 3, "success" to true),
+      )
+      val mismatchFailure = invokeEncodedHandler(
+        controlHandler,
+        "reportBackgroundSyncFailure",
+        mapOf("workerToken" to "wrong_token", "error" to "Should be ignored"),
+      )
+      assertEquals(false, mismatchComplete.successValue)
+      assertEquals(false, mismatchFailure.successValue)
+      assertTrue(recordedCompletions.isEmpty())
+
+      // Matching token failure call delivers exact failure details.
+      val validFailure = invokeEncodedHandler(
+        controlHandler,
+        "reportBackgroundSyncFailure",
+        mapOf("workerToken" to "worker_ctrl", "error" to "Worker timeout"),
+      )
+      assertEquals(true, validFailure.successValue)
+      assertEquals(listOf(Triple(false, 0, "Worker timeout")), recordedCompletions)
+
+      // Detaching invalidates saved control handler atomically with UNAVAILABLE.
+      NotificationListenerBridge.detachHeadless("worker_ctrl")
+      val detachedComplete = invokeEncodedHandler(
+        controlHandler,
+        "reportBackgroundSyncComplete",
+        mapOf("workerToken" to "worker_ctrl", "processedCount" to 1, "success" to true),
+      )
+      assertEquals(1, detachedComplete.callbackCount.get())
+      assertEquals("UNAVAILABLE", detachedComplete.errorCode)
+    } finally {
+      NotificationListenerBridge.detachHeadless("worker_ctrl")
+    }
+  }
+
+  @Test
+  fun anyAttachedScopeRemainsValidWhileAtLeastOneOriginatingEngineStaysAttached() {
+    val messengerMain = RecordingBinaryMessenger()
+    val messengerHeadless = RecordingBinaryMessenger()
+
+    NotificationListenerBridge.attach(context, messengerMain, null)
+    NotificationListenerBridge.attachHeadless(
+      context = context,
+      messenger = messengerHeadless,
+      workerToken = "worker_any_scope",
+    ) { _, _, _ -> }
+
+    try {
+      val stillAttachedOutcomes = AtomicInteger(0)
+      val gate1 = CountDownLatch(1)
+      try {
+        assertTrue(NotificationListenerBridge.enqueueDbBlockerForTesting(gate1).await(5, TimeUnit.SECONDS))
+        NotificationListenerBridge.onMethodCall(
+          MethodCall("getQueueDiagnostics", null),
+          object : MethodChannel.Result {
+            override fun success(result: Any?) { stillAttachedOutcomes.incrementAndGet() }
+            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+            override fun notImplemented() {}
+          },
+        )
+        // Detaching only main while headless remains attached keeps direct ANY_ATTACHED call eligible.
+        NotificationListenerBridge.detach()
+      } finally {
+        gate1.countDown()
+      }
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(1, stillAttachedOutcomes.get())
+
+      // Detaching the remaining headless engine suppresses direct ANY_ATTACHED callback.
+      val allDetachedOutcomes = AtomicInteger(0)
+      val gate2 = CountDownLatch(1)
+      try {
+        assertTrue(NotificationListenerBridge.enqueueDbBlockerForTesting(gate2).await(5, TimeUnit.SECONDS))
+        NotificationListenerBridge.onMethodCall(
+          MethodCall("getQueueDiagnostics", null),
+          object : MethodChannel.Result {
+            override fun success(result: Any?) { allDetachedOutcomes.incrementAndGet() }
+            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+              allDetachedOutcomes.incrementAndGet()
+            }
+            override fun notImplemented() { allDetachedOutcomes.incrementAndGet() }
+          },
+        )
+        NotificationListenerBridge.detachHeadless("worker_any_scope")
+      } finally {
+        gate2.countDown()
+      }
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(0, allDetachedOutcomes.get())
+    } finally {
+      NotificationListenerBridge.detachHeadless("worker_any_scope")
+      NotificationListenerBridge.detach()
+    }
+  }
+}

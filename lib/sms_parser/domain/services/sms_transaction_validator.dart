@@ -35,6 +35,7 @@ class SmsTransactionValidator {
   const SmsTransactionValidator({
     this.clock,
     this.lowConfidenceThreshold = 0.75,
+    this.requireKnownBankName = true,
   });
 
   /// Optional clock provider used for future-date checks; defaults to
@@ -43,6 +44,9 @@ class SmsTransactionValidator {
 
   /// Confidence below this threshold raises a review warning.
   final double lowConfidenceThreshold;
+
+  /// Whether [validate] restricts `bankName` to the predefined fictional banks.
+  final bool requireKnownBankName;
 
   static const Set<String> _supportedCurrencies = {'LKR', 'USD'};
 
@@ -64,11 +68,24 @@ class SmsTransactionValidator {
   static final RegExp _punctuationOnlyPattern = RegExp(r'^[^a-zA-Z0-9]+$');
 
   /// Validates [transaction] and returns an immutable [SmsValidationResult].
-  SmsValidationResult validate(ParsedSmsTransaction transaction) {
+  ///
+  /// When [allowUnrecognizedBank] is `true` (or [requireKnownBankName] is
+  /// `false`), any non-empty bank, merchant, or sender name other than
+  /// `'Unknown Bank'` is accepted.
+  SmsValidationResult validate(
+    ParsedSmsTransaction transaction, {
+    bool? allowUnrecognizedBank,
+  }) {
     final List<String> errors = [];
     final List<String> warnings = [];
+    final bool enforceKnownBank =
+        !(allowUnrecognizedBank ?? !requireKnownBankName);
 
-    _validateRequiredFields(transaction, errors);
+    _validateRequiredFields(
+      transaction,
+      errors,
+      enforceKnownBank: enforceKnownBank,
+    );
     _validateTransactionType(transaction.transactionType, errors);
     _validateAmount(transaction.amount, errors);
     _validateDateTime(transaction.occurredAt, warnings);
@@ -80,8 +97,9 @@ class SmsTransactionValidator {
 
   void _validateRequiredFields(
     ParsedSmsTransaction transaction,
-    List<String> errors,
-  ) {
+    List<String> errors, {
+    required bool enforceKnownBank,
+  }) {
     if (transaction.id.trim().isEmpty) {
       errors.add('Transaction ID must not be empty.');
     }
@@ -90,8 +108,13 @@ class SmsTransactionValidator {
       errors.add('Currency "${transaction.currency}" is not supported.');
     }
 
-    if (!_recognizedBankNames.contains(transaction.bankName.trim())) {
-      errors.add('Bank name "${transaction.bankName}" is not recognized.');
+    final String bankName = transaction.bankName.trim();
+    if (enforceKnownBank) {
+      if (!_recognizedBankNames.contains(bankName)) {
+        errors.add('Bank name "${transaction.bankName}" is not recognized.');
+      }
+    } else if (bankName.isEmpty || bankName.toLowerCase() == 'unknown bank') {
+      errors.add('Bank or sender name must not be empty.');
     }
 
     if (_isMeaninglessDescription(transaction.description)) {

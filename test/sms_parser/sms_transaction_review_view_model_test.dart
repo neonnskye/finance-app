@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 import 'package:finance_app/sms_parser/ui/view_models/sms_parser_demo_view_model.dart';
 import 'package:finance_app/sms_parser/ui/view_models/sms_transaction_review_view_model.dart';
@@ -202,8 +203,12 @@ void main() {
       expect(reviewViewModel.amountInput, '4850.00');
       expect(reviewViewModel.isConfirmed, isFalse);
 
+      final FakeSmsNotificationSource notificationSource =
+          FakeSmsNotificationSource();
+      addTearDown(notificationSource.dispose);
       final SmsParserDemoViewModel demoViewModel = SmsParserDemoViewModel(
         validator: validator,
+        notificationSource: notificationSource,
       );
       addTearDown(demoViewModel.dispose);
       demoViewModel.parseSelectedSample();

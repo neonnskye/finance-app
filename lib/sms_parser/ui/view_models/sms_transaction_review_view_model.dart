@@ -10,15 +10,22 @@ class SmsTransactionReviewViewModel extends ChangeNotifier {
   SmsTransactionReviewViewModel({
     required this.originalTransaction,
     this.validator = const SmsTransactionValidator(),
+    this.allowUnrecognizedBank = false,
   }) : _draftTransaction = originalTransaction,
        _amountInput = _formatInitialAmount(originalTransaction.amount),
-       _validationResult = validator.validate(originalTransaction);
+       _validationResult = validator.validate(
+         originalTransaction,
+         allowUnrecognizedBank: allowUnrecognizedBank,
+       );
 
   /// Unedited transaction produced by the parser; `rawSms` is always read-only.
   final ParsedSmsTransaction originalTransaction;
 
   /// Validator used to revalidate the draft after edits.
   final SmsTransactionValidator validator;
+
+  /// Whether non-fictional bank, merchant, or sender names are accepted.
+  final bool allowUnrecognizedBank;
 
   ParsedSmsTransaction _draftTransaction;
   String _amountInput;
@@ -132,7 +139,10 @@ class SmsTransactionReviewViewModel extends ChangeNotifier {
 
   /// Explicitly re-runs validation on [draftTransaction].
   SmsValidationResult revalidate() {
-    _validationResult = validator.validate(_draftTransaction);
+    _validationResult = validator.validate(
+      _draftTransaction,
+      allowUnrecognizedBank: allowUnrecognizedBank,
+    );
     if (!_validationResult.isValid) {
       _isConfirmed = false;
     }
@@ -146,7 +156,10 @@ class SmsTransactionReviewViewModel extends ChangeNotifier {
     _draftTransaction = originalTransaction;
     _amountInput = _formatInitialAmount(originalTransaction.amount);
     _isConfirmed = false;
-    _validationResult = validator.validate(_draftTransaction);
+    _validationResult = validator.validate(
+      _draftTransaction,
+      allowUnrecognizedBank: allowUnrecognizedBank,
+    );
     _notifyIfActive();
   }
 
@@ -168,7 +181,10 @@ class SmsTransactionReviewViewModel extends ChangeNotifier {
     // Always preserve the original raw SMS verbatim.
     _draftTransaction = nextDraft.copyWith(rawSms: originalTransaction.rawSms);
     _isConfirmed = false;
-    _validationResult = validator.validate(_draftTransaction);
+    _validationResult = validator.validate(
+      _draftTransaction,
+      allowUnrecognizedBank: allowUnrecognizedBank,
+    );
     _notifyIfActive();
   }
 

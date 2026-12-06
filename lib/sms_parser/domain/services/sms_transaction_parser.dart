@@ -1,4 +1,6 @@
+import '../../../domain/models/currency.dart';
 import '../../data/mock_sms_samples.dart';
+import '../models/incoming_sms_notification.dart';
 import '../models/parsed_sms_transaction.dart';
 import '../models/sms_bank_format.dart';
 import 'bank_format_detector.dart';
@@ -7,6 +9,8 @@ import 'bank_format_detector.dart';
 enum SmsParseFailureReason {
   emptyInput,
   unsupportedBankFormat,
+  nonTransactionMessage,
+  unknownTransactionType,
   missingAmount,
   missingDescription,
 }
@@ -79,8 +83,26 @@ class SmsTransactionParser {
   /// Optional custom ID generator for parsed transactions.
   final SmsTransactionIdGenerator? idGenerator;
 
+  // Supports ungrouped digits, international 3-digit grouping, and Sri Lankan
+  // 2/3-digit grouping while avoiding partial prefix matches on malformed
+  // numbers (e.g. "1,00.00", "1,00,00.00", "1,2345.00", or "10.1.2").
+  static const String _amountNumberPattern =
+      r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.[0-9]+)?(?![0-9]|\.[0-9]|,[0-9,.])';
+
+  static final RegExp _availableBalancePattern = RegExp(
+    r'\b(?:Avl\.?\s*Bal|Available\s+Balance|Balance\s+available|Bal(?:ance)?)\b[:\s]*(?:(LKR|USD|Rs\.?|\$)\s*)?('
+    '$_amountNumberPattern'
+    r')',
+    caseSensitive: false,
+  );
+  static final RegExp _balanceClausePattern = RegExp(
+    r'\b(?:Avl\.?\s*Bal|Available\s+Balance|Balance\s+available|Bal(?:ance)?)\b[:\s]*(?:(?:LKR|USD|Rs\.?|\$)\s*)?(?:'
+    '$_amountNumberPattern'
+    r'|[-–—]+)?',
+    caseSensitive: false,
+  );
   static final RegExp _balanceTailPattern = RegExp(
-    r'\b(?:Avl\.?\s*Bal|Available\s+Balance|Bal(?:ance)?)\b[:\s].*$',
+    r'\b(?:Avl\.?\s*Bal|Available\s+Balance|Balance\s+available|Bal(?:ance)?)\b[:\s].*$',
     caseSensitive: false,
   );
   static final RegExp _referenceTailPattern = RegExp(
@@ -93,21 +115,41 @@ class SmsTransactionParser {
   );
 
   static final RegExp _amountCurrencyPattern = RegExp(
-    r'(?:\b(LKR|USD|Rs\.?)|(\$))\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)',
+    r'(?:\b(LKR|USD|Rs\.?)|(\$))\s*('
+    '$_amountNumberPattern'
+    r')',
+    caseSensitive: false,
+  );
+  static final RegExp _suffixAmountCurrencyPattern = RegExp(
+    r'(?<![0-9.,])\b('
+    '$_amountNumberPattern'
+    r')\s*(LKR|USD|Rs\.?)\b',
     caseSensitive: false,
   );
 
   static final RegExp _creditKeywordPattern = RegExp(
-    r'\b(?:credited|credit(?!\s+card)|incoming\s+transfer|received|deposited|deposit|refund)\b',
+    r'\b(?:credited|credit(?!\s+card)|incoming\s+transfer|received|deposited|deposit|refund(?:ed)?|cashback\s+credited)\b',
     caseSensitive: false,
   );
   static final RegExp _debitKeywordPattern = RegExp(
-    r'\b(?:debited|debit|withdrawal|withdrawn|pos\s+purchase|purchase|bill\s+payment|payment|paid|spent|charged)\b',
+    r'\b(?:debited|debit|deducted|withdrawal|withdrawn|pos\s+purchase|purchased|purchase|bill\s+payment|payment|paid|spent|charged)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _explicitCreditPhrasePattern = RegExp(
+    r'\b(?:payment|amount|transfer|funds?)\s+received\b|\bpayment\s+of\b.*\breceived\b',
+    caseSensitive: false,
+  );
+  static final RegExp _otpOrSecurityCodePattern = RegExp(
+    r'\b(?:your\s+otp|otp\s+is|otp\b|one[\s-]?time\s+(?:password|pin|passcode)|verification\s+code|security\s+code|auth(?:entication)?\s+code|login\s+code|cvv)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _nonCompletedOrPromoPattern = RegExp(
+    r'\b(?:payment\s+reminder|due\s+(?:on|by)|upcoming\s+(?:bill|payment)|scheduled\s+for|txn\s+failed|payment\s+failed|transaction\s+declined|declined|unsuccessful|insufficient\s+funds|promo\s+code|discount\s+of|cashback\s+offer|get\s+(?:rs\.?|lkr|usd|\$)\s*[0-9,.]+\s+off)\b',
     caseSensitive: false,
   );
 
   static final RegExp _maskedAccountPattern = RegExp(
-    r'\b(?:A\/C|Acct|Account|Card)\s+([*•X]{2,}(?:[\s\-]?[*•X0-9]+)*\d{3,4})\b',
+    r'\b(?:A\/C|Acct|Account|(?:Visa|Master\s*Card|Mastercard|Amex)(?:\s+Card)?|Card)(?:\s+(?:No\.?|Number|#):?)?\s+([*•X]{2,}(?:[\s\-]?[*•X0-9]+)*\d{3,4})\b',
     caseSensitive: false,
   );
   static final RegExp _endingCardPattern = RegExp(
@@ -137,7 +179,15 @@ class SmsTransactionParser {
     caseSensitive: false,
   );
   static final RegExp _fromSenderPattern = RegExp(
-    r'\b(?:received\s+)?from\s+(.+?)(?=\s+on\s+\d{1,4}[-/]|[.!?]|$)',
+    r'\b(?:received\s+)?from\s+(?!(?:A\/C|Acct|Account|Card)\b)(.+?)(?=\s+on\s+\d{1,4}[-/]|[.!?]|$)',
+    caseSensitive: false,
+  );
+  static final RegExp _leadingActionDescriptionPattern = RegExp(
+    r'^(?:(?:Bank\s+of\s+Ceylon(?:\s*\(BOC\))?|BOC|Lanka\s+Crest\s+Bank|Serendib\s+Trust|Ceylon\s+Horizon\s+Bank)\s*[:\-]\s*)?(.+?)\s+(?:Debit|Credit)\s+(?:LKR|USD|Rs\.?|\$)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _forPurposePattern = RegExp(
+    r'\bfor\s+(.+?)(?=\s+(?:via|using|on\s+\d{1,4}[-/])|[.!?]|$)',
     caseSensitive: false,
   );
 
@@ -159,6 +209,122 @@ class SmsTransactionParser {
   /// Parses a [MockSmsSample] into an [SmsParseResult].
   SmsParseResult parseSample(MockSmsSample sample) {
     return parse(sender: sample.sender, message: sample.message);
+  }
+
+  /// Parses an incoming live [IncomingSmsNotification] from any sender
+  /// (banks, merchants, shops, payment services, or phone numbers).
+  ///
+  /// Rejects non-transactional alerts (OTPs, promos, balance-only updates,
+  /// failed/declined notices, or messages without clear debit/credit intent).
+  SmsParseResult parseIncomingNotification(
+    IncomingSmsNotification notification,
+  ) {
+    final String rawSms = notification.body.trim();
+    if (rawSms.isEmpty) {
+      return const SmsParseResult.failure(
+        detection: BankFormatDetectionResult.unknown(),
+        failureReason: SmsParseFailureReason.emptyInput,
+        errorMessage: 'SMS message is empty.',
+      );
+    }
+
+    final BankFormatDetectionResult detection = formatDetector.detect(
+      sender: notification.sender,
+      message: rawSms,
+    );
+
+    if (_otpOrSecurityCodePattern.hasMatch(rawSms) ||
+        _nonCompletedOrPromoPattern.hasMatch(rawSms)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Notification is an OTP, reminder, failed notice, or promotion.',
+      );
+    }
+
+    final String workingText = _stripNonTransactionClausesSafely(rawSms);
+    final ({double amount, int amountMinor, String currency})? money =
+        _extractAmountAndCurrency(workingText, allowSuffix: true);
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid transaction amount.',
+      );
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _extractAvailableBalance(rawSms, fallbackCurrency: money.currency);
+
+    final SmsTransactionType transactionType = _extractTransactionType(
+      workingText,
+      allowCreditPhraseOverride: true,
+    );
+    if (transactionType == SmsTransactionType.unknown) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unknownTransactionType,
+        errorMessage:
+            'Notification does not clearly indicate a debit or credit.',
+      );
+    }
+
+    final String sourceName = detection.isRecognized
+        ? detection.bankName
+        : _resolveOpenSenderSourceName(notification.sender);
+
+    final String? accountReference = _extractAccountReference(workingText);
+    final DateTime occurredAt =
+        _extractOccurredAt(workingText) ?? notification.effectiveTimestamp;
+    final String? extractedDescription = _extractDescription(
+      workingText,
+      includeForPattern: true,
+    );
+    final String description =
+        (extractedDescription != null && extractedDescription.isNotEmpty)
+        ? extractedDescription
+        : '$sourceName ${transactionType.label}';
+
+    final double confidence = detection.isRecognized
+        ? _computeConfidence(
+            detectionConfidence: detection.confidence,
+            transactionType: transactionType,
+            accountReference: accountReference,
+            occurredAt: occurredAt,
+          )
+        : _computeOpenSenderConfidence(
+            hasExplicitDescription: extractedDescription != null,
+            accountReference: accountReference,
+            hasSender: notification.sender.trim().isNotEmpty,
+          );
+
+    final String id = (idGenerator ?? _defaultIdGenerator)(
+      '${notification.notificationKey}|${notification.sender}',
+      rawSms,
+    );
+
+    final ParsedSmsTransaction transaction = ParsedSmsTransaction(
+      id: id,
+      transactionType: transactionType,
+      amount: money.amount,
+      amountMinor: money.amountMinor,
+      currency: money.currency,
+      bankName: sourceName,
+      bankFormat: detection.format,
+      accountReference: accountReference,
+      availableBalance: availableBalance?.major,
+      availableBalanceMinor: availableBalance?.minor,
+      description: description,
+      occurredAt: occurredAt,
+      rawSms: rawSms,
+      confidence: confidence,
+    );
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: transaction,
+    );
   }
 
   /// Parses an SMS [message] with an optional [sender] ID.
@@ -187,9 +353,8 @@ class SmsTransactionParser {
     }
 
     final String workingText = _stripNonTransactionClauses(rawSms);
-    final ({double amount, String currency})? money = _extractAmountAndCurrency(
-      workingText,
-    );
+    final ({double amount, int amountMinor, String currency})? money =
+        _extractAmountAndCurrency(workingText);
     if (money == null) {
       return SmsParseResult.failure(
         detection: detection,
@@ -197,6 +362,9 @@ class SmsTransactionParser {
         errorMessage: 'Could not extract a valid transaction amount.',
       );
     }
+
+    final ({double major, int minor})? availableBalance =
+        _extractAvailableBalance(rawSms, fallbackCurrency: money.currency);
 
     final SmsTransactionType transactionType = _extractTransactionType(
       workingText,
@@ -229,9 +397,13 @@ class SmsTransactionParser {
       id: id,
       transactionType: transactionType,
       amount: money.amount,
+      amountMinor: money.amountMinor,
       currency: money.currency,
       bankName: detection.bankName,
+      bankFormat: detection.format,
       accountReference: accountReference,
+      availableBalance: availableBalance?.major,
+      availableBalanceMinor: availableBalance?.minor,
       description: description,
       occurredAt: occurredAt,
       rawSms: rawSms,
@@ -244,53 +416,131 @@ class SmsTransactionParser {
     );
   }
 
+  static ({double major, int minor})? _extractAvailableBalance(
+    String rawSms, {
+    String? fallbackCurrency,
+  }) {
+    final RegExpMatch? match = _availableBalancePattern.firstMatch(rawSms);
+    final String? rawAmount = match?.group(2);
+    if (rawAmount == null) {
+      return null;
+    }
+    final Currency balanceCurrency =
+        Currency.tryFromToken(match?.group(1)) ??
+        Currency.tryFromToken(fallbackCurrency) ??
+        Currency.lkr;
+    final int? amountMinor = balanceCurrency.tryParseMinorUnits(rawAmount);
+    if (amountMinor == null || amountMinor < 0) {
+      return null;
+    }
+    return (
+      major: balanceCurrency.toMajorDouble(amountMinor),
+      minor: amountMinor,
+    );
+  }
+
   static String _stripNonTransactionClauses(String rawSms) {
     return rawSms
+        .replaceAll(_balanceClausePattern, '')
         .replaceFirst(_balanceTailPattern, '')
         .replaceFirst(_referenceTailPattern, '')
         .replaceFirst(_trailingNoticePattern, '')
         .trim();
   }
 
-  static ({double amount, String currency})? _extractAmountAndCurrency(
-    String workingText,
-  ) {
+  static String _stripNonTransactionClausesSafely(String rawSms) {
+    final String withoutBalanceAndRef = rawSms
+        .replaceAll(_balanceClausePattern, '')
+        .replaceFirst(_balanceTailPattern, '')
+        .replaceFirst(_referenceTailPattern, '')
+        .trim();
+    final String withoutNotice = withoutBalanceAndRef
+        .replaceFirst(_trailingNoticePattern, '')
+        .trim();
+    if (withoutNotice.isNotEmpty &&
+        _extractAmountAndCurrency(withoutNotice, allowSuffix: true) != null) {
+      return withoutNotice;
+    }
+    return withoutBalanceAndRef;
+  }
+
+  static ({double amount, int amountMinor, String currency})?
+  _extractAmountAndCurrency(String workingText, {bool allowSuffix = false}) {
     final RegExpMatch? match = _amountCurrencyPattern.firstMatch(workingText);
-    if (match == null) {
-      return null;
+    if (match != null) {
+      final String? rawCurrency = match.group(1) ?? match.group(2);
+      final String? rawAmount = match.group(3);
+      final ({double amount, int amountMinor, String currency})? parsed =
+          _parseMoneyTokens(rawCurrency: rawCurrency, rawAmount: rawAmount);
+      if (parsed != null) {
+        return parsed;
+      }
     }
 
-    final String? rawCurrency = match.group(1) ?? match.group(2);
-    final String? rawAmount = match.group(3);
+    if (allowSuffix) {
+      final RegExpMatch? suffixMatch = _suffixAmountCurrencyPattern.firstMatch(
+        workingText,
+      );
+      if (suffixMatch != null) {
+        return _parseMoneyTokens(
+          rawCurrency: suffixMatch.group(2),
+          rawAmount: suffixMatch.group(1),
+        );
+      }
+    }
+
+    return null;
+  }
+
+  static ({double amount, int amountMinor, String currency})?
+  _parseMoneyTokens({
+    required String? rawCurrency,
+    required String? rawAmount,
+  }) {
     if (rawCurrency == null || rawAmount == null) {
       return null;
     }
 
-    final String? currency = _normalizeCurrency(rawCurrency);
-    if (currency == null) {
+    final Currency? resolvedCurrency = _normalizeCurrency(rawCurrency);
+    if (resolvedCurrency == null) {
       return null;
     }
 
-    final double? amount = double.tryParse(rawAmount.replaceAll(',', ''));
-    if (amount == null || amount <= 0) {
+    final int? amountMinor = resolvedCurrency.tryParsePositiveMinorUnits(
+      rawAmount,
+    );
+    if (amountMinor == null) {
       return null;
     }
 
-    return (amount: amount, currency: currency);
+    return (
+      amount: resolvedCurrency.toMajorDouble(amountMinor),
+      amountMinor: amountMinor,
+      currency: resolvedCurrency.code,
+    );
   }
 
-  static String? _normalizeCurrency(String rawCurrency) {
-    final String token = rawCurrency.trim().toUpperCase();
-    if (token == 'LKR' || token == 'RS' || token == 'RS.') {
-      return 'LKR';
-    }
-    if (token == 'USD' || token == r'$') {
-      return 'USD';
+  static Currency? _normalizeCurrency(String rawCurrency) {
+    final Currency? parsed = Currency.tryFromToken(rawCurrency);
+    if (parsed == Currency.lkr || parsed == Currency.usd) {
+      return parsed;
     }
     return null;
   }
 
-  static SmsTransactionType _extractTransactionType(String workingText) {
+  static SmsTransactionType _extractTransactionType(
+    String workingText, {
+    bool allowCreditPhraseOverride = false,
+  }) {
+    if (allowCreditPhraseOverride &&
+        _explicitCreditPhrasePattern.hasMatch(workingText) &&
+        !RegExp(
+          r'\b(?:debited|withdrawn|spent|charged)\b',
+          caseSensitive: false,
+        ).hasMatch(workingText)) {
+      return SmsTransactionType.credit;
+    }
+
     final bool hasCredit = _creditKeywordPattern.hasMatch(workingText);
     final bool hasDebit = _debitKeywordPattern.hasMatch(workingText);
 
@@ -390,12 +640,17 @@ class SmsTransactionParser {
     return candidate;
   }
 
-  static String? _extractDescription(String workingText) {
+  static String? _extractDescription(
+    String workingText, {
+    bool includeForPattern = false,
+  }) {
     final List<RegExp> patterns = [
       _dashDescriptionPattern,
       _atMerchantPattern,
       _toPayeePattern,
       _fromSenderPattern,
+      _leadingActionDescriptionPattern,
+      if (includeForPattern) _forPurposePattern,
     ];
 
     for (final RegExp pattern in patterns) {
@@ -404,13 +659,40 @@ class SmsTransactionParser {
       if (raw != null) {
         final String cleaned = _cleanDescription(raw);
         if (cleaned.isNotEmpty &&
-            cleaned.toLowerCase() != 'merchant unavailable') {
+            cleaned.toLowerCase() != 'merchant unavailable' &&
+            !RegExp(
+              r'^(?:A\/C|Acct|Account|Card)\b',
+              caseSensitive: false,
+            ).hasMatch(cleaned)) {
           return cleaned;
         }
       }
     }
 
     return null;
+  }
+
+  static String _resolveOpenSenderSourceName(String sender) {
+    final String trimmed = sender.trim();
+    return trimmed.isNotEmpty ? trimmed : 'SMS Notification';
+  }
+
+  static double _computeOpenSenderConfidence({
+    required bool hasExplicitDescription,
+    required String? accountReference,
+    required bool hasSender,
+  }) {
+    double score = 0.65;
+    if (hasSender) {
+      score += 0.05;
+    }
+    if (hasExplicitDescription) {
+      score += 0.10;
+    }
+    if (accountReference != null) {
+      score += 0.05;
+    }
+    return score.clamp(0.0, 1.0);
   }
 
   static String _cleanDescription(String raw) {

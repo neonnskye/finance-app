@@ -18,6 +18,7 @@ class SmsTransactionReviewScreen extends StatefulWidget {
     this.viewModel,
     this.transaction,
     this.validator = const SmsTransactionValidator(),
+    this.allowUnrecognizedBank = false,
   }) : assert(
          viewModel != null || transaction != null,
          'Either viewModel or transaction must be provided',
@@ -31,6 +32,9 @@ class SmsTransactionReviewScreen extends StatefulWidget {
 
   /// Validator used when creating an internal view model.
   final SmsTransactionValidator validator;
+
+  /// Whether non-fictional bank, merchant, or sender names are allowed.
+  final bool allowUnrecognizedBank;
 
   @override
   State<SmsTransactionReviewScreen> createState() =>
@@ -64,6 +68,7 @@ class _SmsTransactionReviewScreenState
         SmsTransactionReviewViewModel(
           originalTransaction: widget.transaction!,
           validator: widget.validator,
+          allowUnrecognizedBank: widget.allowUnrecognizedBank,
         );
 
     final ParsedSmsTransaction draft = _viewModel.draftTransaction;
@@ -428,13 +433,16 @@ class _RawSmsReferenceCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Original Raw SMS',
-                  style: textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    'Original Raw SMS',
+                    style: textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,

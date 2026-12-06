@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../ui/core/theme/app_theme.dart';
@@ -7,14 +9,17 @@ import '../../domain/services/sms_transaction_validator.dart';
 import '../view_models/sms_parser_demo_view_model.dart';
 import 'sms_transaction_review_screen.dart';
 import 'widgets/confirmed_transaction_card.dart';
+import 'widgets/live_sms_access_card.dart';
 import 'widgets/mock_sms_selector_card.dart';
 import 'widgets/parse_failure_card.dart';
 import 'widgets/parsed_transaction_card.dart';
+import 'widgets/pending_live_transactions_section.dart';
 import 'widgets/temporary_transaction_history_section.dart';
 import 'widgets/temporary_transactions_summary_card.dart';
 import 'widgets/validation_feedback_card.dart';
 
-/// Standalone demo screen for testing mock bank SMS parsing and validation.
+/// Standalone demo screen for testing mock bank SMS parsing and live incoming
+/// SMS notification detection and review.
 class SmsParserDemoScreen extends StatefulWidget {
   /// Creates an [SmsParserDemoScreen].
   ///
@@ -32,39 +37,101 @@ class SmsParserDemoScreen extends StatefulWidget {
 class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
   late final SmsParserDemoViewModel _viewModel;
   late final bool _ownsViewModel;
+  late final AppLifecycleListener _lifecycleListener;
+  bool _isReviewOpen = false;
 
   @override
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
     _viewModel = widget.viewModel ?? SmsParserDemoViewModel();
+    _viewModel.addListener(_handleViewModelChanged);
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        unawaited(_viewModel.refreshNotificationStatus());
+      },
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      unawaited(_viewModel.refreshNotificationStatus());
+      _schedulePendingReviewCheck();
+    });
   }
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
+    _viewModel.removeListener(_handleViewModelChanged);
     if (_ownsViewModel) {
       _viewModel.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _openReviewScreen(ParsedSmsTransaction transaction) async {
-    final ParsedSmsTransaction? confirmed = await Navigator.of(context)
-        .push<ParsedSmsTransaction>(
-          MaterialPageRoute<ParsedSmsTransaction>(
-            builder: (BuildContext context) => SmsTransactionReviewScreen(
-              transaction: transaction,
-              validator: _viewModel.validator,
-            ),
-          ),
-        );
+  void _handleViewModelChanged() {
+    if (!mounted) {
+      return;
+    }
+    _schedulePendingReviewCheck();
+  }
 
-    if (!mounted || confirmed == null) {
+  void _schedulePendingReviewCheck() {
+    if (_isReviewOpen || _viewModel.pendingReviewRequest == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isReviewOpen) {
+        return;
+      }
+      final PendingDetectedTransaction? request = _viewModel
+          .consumePendingReviewRequest();
+      if (request == null) {
+        return;
+      }
+      unawaited(
+        _openReviewScreen(request.transaction, allowUnrecognizedBank: true),
+      );
+    });
+  }
+
+  Future<void> _openReviewScreen(
+    ParsedSmsTransaction transaction, {
+    bool allowUnrecognizedBank = false,
+  }) async {
+    if (_isReviewOpen) {
+      return;
+    }
+    _isReviewOpen = true;
+    final ParsedSmsTransaction? confirmed;
+    try {
+      confirmed = await Navigator.of(context).push<ParsedSmsTransaction>(
+        MaterialPageRoute<ParsedSmsTransaction>(
+          builder: (BuildContext context) => SmsTransactionReviewScreen(
+            transaction: transaction,
+            validator: _viewModel.validator,
+            allowUnrecognizedBank: allowUnrecognizedBank,
+          ),
+        ),
+      );
+    } finally {
+      _isReviewOpen = false;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    if (confirmed == null) {
+      _schedulePendingReviewCheck();
       return;
     }
 
     final SmsAddTransactionStatus status = _viewModel
-        .confirmReviewedTransaction(confirmed);
+        .confirmReviewedTransaction(
+          confirmed,
+          allowUnrecognizedBank: allowUnrecognizedBank,
+        );
     final String message = switch (status) {
       SmsAddTransactionStatus.added =>
         'Transaction saved to temporary demo storage.',
@@ -76,6 +143,7 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+    _schedulePendingReviewCheck();
   }
 
   Future<void> _confirmClearAll() async {
@@ -138,9 +206,37 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                     AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.md,
-                    AppSpacing.md,
+                    AppSpacing.sm,
                   ),
                   sliver: SliverToBoxAdapter(child: _DemoHeader()),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: LiveSmsAccessCard(
+                      isNotificationAccessEnabled:
+                          _viewModel.isNotificationAccessEnabled,
+                      areAppNotificationsEnabled:
+                          _viewModel.areAppNotificationsEnabled,
+                      isChecking: _viewModel.isCheckingNotificationStatus,
+                      onOpenSettingsPressed: () {
+                        unawaited(_viewModel.openNotificationAccessSettings());
+                      },
+                      onRefreshPressed: () {
+                        unawaited(_viewModel.refreshNotificationStatus());
+                      },
+                      onRequestAppNotificationsPressed: () {
+                        unawaited(
+                          _viewModel.requestAppNotificationsPermission(),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.sm),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
@@ -222,6 +318,31 @@ class _SmsParserDemoScreenState extends State<SmsParserDemoScreen> {
                     horizontal: AppSpacing.md,
                   ),
                   sliver: SliverToBoxAdapter(
+                    child: PendingLiveTransactionsSection(
+                      isNotificationAccessEnabled:
+                          _viewModel.isNotificationAccessEnabled,
+                      pendingTransactions: _viewModel.pendingTransactions,
+                      ignoredNotificationCount:
+                          _viewModel.ignoredNotificationCount,
+                      onReviewTransaction:
+                          (PendingDetectedTransaction pending) =>
+                              _openReviewScreen(
+                                pending.transaction,
+                                allowUnrecognizedBank: true,
+                              ),
+                      onDismissTransaction:
+                          _viewModel.dismissPendingTransaction,
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.md),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
                     child: TemporaryTransactionsSummaryCard(
                       totalCount: _viewModel.confirmedCount,
                       summaries: _viewModel.currencySummaries,
@@ -286,7 +407,7 @@ class _DemoHeader extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Text(
-              'Mock Sandbox',
+              'Live + Mock',
               style: textTheme.labelMedium?.copyWith(
                 color: colorScheme.onSecondaryContainer,
                 fontWeight: FontWeight.w700,

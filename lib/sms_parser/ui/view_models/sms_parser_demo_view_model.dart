@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/mock_sms_samples.dart';
+import '../../domain/models/incoming_sms_notification.dart';
 import '../../domain/models/parsed_sms_transaction.dart';
+import '../../domain/services/sms_notification_source.dart';
 import '../../domain/services/sms_transaction_parser.dart';
 import '../../domain/services/sms_transaction_validator.dart';
 
@@ -39,6 +43,26 @@ class SmsCurrencySummary {
   final double totalCredit;
 }
 
+/// A live transaction detected from an incoming SMS notification that is
+/// awaiting explicit user Review or Dismiss before saving.
+class PendingDetectedTransaction {
+  /// Creates an immutable [PendingDetectedTransaction].
+  const PendingDetectedTransaction({
+    required this.notification,
+    required this.transaction,
+    required this.validationResult,
+  });
+
+  /// Source SMS notification payload.
+  final IncomingSmsNotification notification;
+
+  /// Parsed debit or credit transaction candidate.
+  final ParsedSmsTransaction transaction;
+
+  /// Validation outcome for [transaction].
+  final SmsValidationResult validationResult;
+}
+
 /// State holder for the standalone [SmsParserDemoScreen].
 class SmsParserDemoViewModel extends ChangeNotifier {
   /// Creates an [SmsParserDemoViewModel].
@@ -46,26 +70,52 @@ class SmsParserDemoViewModel extends ChangeNotifier {
     List<MockSmsSample> samples = MockSmsSamples.all,
     this.parser = const SmsTransactionParser(),
     this.validator = const SmsTransactionValidator(),
+    this._notificationSource = const MethodChannelSmsNotificationSource(),
   }) : assert(samples.isNotEmpty, 'samples must not be empty'),
        samples = List.unmodifiable(samples),
-       _selectedSample = samples.first;
+       _selectedSample = samples.first {
+    _incomingSubscription = _notificationSource.incomingNotifications.listen(
+      _handleIncomingNotification,
+      onError: (Object error) {},
+    );
+    _actionSubscription = _notificationSource.confirmationNotificationActions
+        .listen(_handleConfirmationAction, onError: (Object error) {});
+  }
 
   /// Predefined fictional SMS samples available for testing in the demo.
   final List<MockSmsSample> samples;
 
-  /// Parser service used to extract transaction details from the selected SMS.
+  /// Parser service used to extract transaction details from SMS messages.
   final SmsTransactionParser parser;
 
   /// Validator service used to check extracted transactions.
   final SmsTransactionValidator validator;
+
+  final SmsNotificationSource _notificationSource;
 
   MockSmsSample _selectedSample;
   SmsParseResult? _parseResult;
   SmsValidationResult? _validationResult;
   ParsedSmsTransaction? _lastConfirmedTransaction;
   final List<ParsedSmsTransaction> _confirmedTransactions = [];
+  final List<PendingDetectedTransaction> _pendingTransactions = [];
+  final Set<String> _seenNotificationFingerprints = <String>{};
+  final Set<String> _liveTransactionIds = <String>{};
+
+  PendingDetectedTransaction? _pendingReviewRequest;
+  IncomingSmsNotification? _lastIgnoredNotification;
+  int _ignoredNotificationCount = 0;
+
+  bool _isNotificationAccessEnabled = false;
+  bool _areAppNotificationsEnabled = false;
+  bool _isCheckingNotificationStatus = false;
+
   int _parseSequence = 0;
+  int _liveSequence = 0;
   bool _isDisposed = false;
+
+  StreamSubscription<IncomingSmsNotification>? _incomingSubscription;
+  StreamSubscription<SmsConfirmationNotificationAction>? _actionSubscription;
 
   /// Currently selected mock SMS sample.
   MockSmsSample get selectedSample => _selectedSample;
@@ -107,6 +157,36 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   /// Whether temporary storage contains at least one confirmed transaction.
   bool get hasConfirmedTransactions => _confirmedTransactions.isNotEmpty;
 
+  /// Whether Android Notification Listener access is currently enabled.
+  bool get isNotificationAccessEnabled => _isNotificationAccessEnabled;
+
+  /// Whether Dhare is currently allowed to post confirmation notifications.
+  bool get areAppNotificationsEnabled => _areAppNotificationsEnabled;
+
+  /// Whether notification permission status is currently being refreshed.
+  bool get isCheckingNotificationStatus => _isCheckingNotificationStatus;
+
+  /// Live detected transactions awaiting user Review or Dismiss (newest first).
+  List<PendingDetectedTransaction> get pendingTransactions =>
+      List.unmodifiable(_pendingTransactions);
+
+  /// Number of live detected transactions awaiting Review or Dismiss.
+  int get pendingTransactionCount => _pendingTransactions.length;
+
+  /// Number of incoming notifications ignored as non-transactional.
+  int get ignoredNotificationCount => _ignoredNotificationCount;
+
+  /// Most recent incoming notification ignored as non-transactional, if any.
+  IncomingSmsNotification? get lastIgnoredNotification =>
+      _lastIgnoredNotification;
+
+  /// Pending review request triggered by a Dhare confirmation notification.
+  PendingDetectedTransaction? get pendingReviewRequest => _pendingReviewRequest;
+
+  /// Returns whether [transactionId] originated from a live SMS notification.
+  bool isLiveTransactionId(String transactionId) =>
+      _liveTransactionIds.contains(transactionId.trim());
+
   /// Debit and credit totals grouped by currency so distinct currencies are
   /// never combined.
   List<SmsCurrencySummary> get currencySummaries {
@@ -144,6 +224,75 @@ class SmsParserDemoViewModel extends ChangeNotifier {
           );
         })
         .toList(growable: false);
+  }
+
+  /// Checks current Android Notification Access and app notification posting
+  /// status.
+  Future<void> refreshNotificationStatus() async {
+    if (_isDisposed) {
+      return;
+    }
+    _isCheckingNotificationStatus = true;
+    _notifyIfActive();
+
+    final bool accessEnabled = await _notificationSource
+        .isNotificationAccessEnabled();
+    final bool appNotificationsEnabled = await _notificationSource
+        .areAppNotificationsEnabled();
+
+    if (_isDisposed) {
+      return;
+    }
+    _isNotificationAccessEnabled = accessEnabled;
+    _areAppNotificationsEnabled = appNotificationsEnabled;
+    _isCheckingNotificationStatus = false;
+    _notifyIfActive();
+  }
+
+  /// Opens Android Notification Access system settings.
+  Future<bool> openNotificationAccessSettings() {
+    return _notificationSource.openNotificationAccessSettings();
+  }
+
+  /// Requests Android notification posting permission (API 33+) and refreshes
+  /// status.
+  Future<bool> requestAppNotificationsPermission() async {
+    final bool granted = await _notificationSource
+        .requestAppNotificationsPermission();
+    await refreshNotificationStatus();
+    return granted;
+  }
+
+  /// Consumes and clears the active [pendingReviewRequest], if one is queued.
+  PendingDetectedTransaction? consumePendingReviewRequest() {
+    final PendingDetectedTransaction? request = _pendingReviewRequest;
+    if (request == null) {
+      return null;
+    }
+    _pendingReviewRequest = null;
+    return request;
+  }
+
+  /// Dismisses a pending live transaction without saving it to temporary
+  /// storage and clears its Dhare system notification.
+  void dismissPendingTransaction(String transactionId) {
+    final String normalizedId = transactionId.trim();
+    final int previousCount = _pendingTransactions.length;
+    _pendingTransactions.removeWhere(
+      (PendingDetectedTransaction item) =>
+          item.transaction.id.trim() == normalizedId,
+    );
+    if (_pendingReviewRequest?.transaction.id.trim() == normalizedId) {
+      _pendingReviewRequest = null;
+    }
+    unawaited(
+      _notificationSource.dismissTransactionConfirmationNotification(
+        normalizedId,
+      ),
+    );
+    if (_pendingTransactions.length != previousCount) {
+      _notifyIfActive();
+    }
   }
 
   /// Selects a mock [sample] and clears any previous active parse/validation
@@ -188,9 +337,15 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   /// Validates and saves a reviewed [transaction] into the demo's temporary
   /// in-memory storage, preventing duplicates and rejecting invalid entries.
   SmsAddTransactionStatus confirmReviewedTransaction(
-    ParsedSmsTransaction transaction,
-  ) {
-    final SmsValidationResult validation = validator.validate(transaction);
+    ParsedSmsTransaction transaction, {
+    bool? allowUnrecognizedBank,
+  }) {
+    final bool allowOpenBank =
+        allowUnrecognizedBank ?? isLiveTransactionId(transaction.id);
+    final SmsValidationResult validation = validator.validate(
+      transaction,
+      allowUnrecognizedBank: allowOpenBank,
+    );
     if (!validation.isValid) {
       _validationResult = validation;
       _notifyIfActive();
@@ -202,6 +357,17 @@ class SmsParserDemoViewModel extends ChangeNotifier {
       _notifyIfActive();
       return SmsAddTransactionStatus.duplicate;
     }
+
+    final String normalizedId = transaction.id.trim();
+    _pendingTransactions.removeWhere(
+      (PendingDetectedTransaction item) =>
+          item.transaction.id.trim() == normalizedId,
+    );
+    unawaited(
+      _notificationSource.dismissTransactionConfirmationNotification(
+        normalizedId,
+      ),
+    );
 
     _validationResult = validation;
     _lastConfirmedTransaction = transaction;
@@ -249,6 +415,118 @@ class SmsParserDemoViewModel extends ChangeNotifier {
     _notifyIfActive();
   }
 
+  void _handleIncomingNotification(IncomingSmsNotification notification) {
+    if (_isDisposed) {
+      return;
+    }
+
+    final String fingerprint = _notificationFingerprint(notification);
+    if (!_seenNotificationFingerprints.add(fingerprint)) {
+      return;
+    }
+
+    final SmsParseResult result = parser.parseIncomingNotification(
+      notification,
+    );
+    if (result.isFailure || result.transaction == null) {
+      _ignoredNotificationCount += 1;
+      _lastIgnoredNotification = notification;
+      _notifyIfActive();
+      return;
+    }
+
+    _liveSequence += 1;
+    final ParsedSmsTransaction liveTransaction = result.transaction!.copyWith(
+      id: '${result.transaction!.id}_live_$_liveSequence',
+    );
+    final SmsValidationResult validation = validator.validate(
+      liveTransaction,
+      allowUnrecognizedBank: true,
+    );
+
+    if (!validation.isValid) {
+      _ignoredNotificationCount += 1;
+      _lastIgnoredNotification = notification;
+      _notifyIfActive();
+      return;
+    }
+
+    _liveTransactionIds.add(liveTransaction.id);
+    _pendingTransactions.insert(
+      0,
+      PendingDetectedTransaction(
+        notification: notification,
+        transaction: liveTransaction,
+        validationResult: validation,
+      ),
+    );
+    unawaited(
+      _notificationSource.showTransactionConfirmationNotification(
+        liveTransaction,
+      ),
+    );
+    _notifyIfActive();
+  }
+
+  void _handleConfirmationAction(SmsConfirmationNotificationAction action) {
+    if (_isDisposed) {
+      return;
+    }
+
+    final String transactionId = action.transactionId.trim();
+    if (transactionId.isEmpty) {
+      return;
+    }
+
+    switch (action.action) {
+      case SmsConfirmationActionType.accept:
+      case SmsConfirmationActionType.viewDetails:
+        return;
+      case SmsConfirmationActionType.dismiss:
+        dismissPendingTransaction(transactionId);
+      case SmsConfirmationActionType.review:
+        PendingDetectedTransaction? target;
+        for (final PendingDetectedTransaction item in _pendingTransactions) {
+          if (item.transaction.id.trim() == transactionId) {
+            target = item;
+            break;
+          }
+        }
+        if (target == null && action.transaction != null) {
+          final ParsedSmsTransaction fallbackTx = action.transaction!;
+          _liveTransactionIds.add(fallbackTx.id.trim());
+          target = PendingDetectedTransaction(
+            notification: IncomingSmsNotification(
+              notificationKey: fallbackTx.id,
+              packageName: 'com.example.finance_app',
+              sender: fallbackTx.bankName,
+              body: fallbackTx.rawSms,
+              receivedAt: fallbackTx.occurredAt ?? DateTime.now(),
+            ),
+            transaction: fallbackTx,
+            validationResult: validator.validate(
+              fallbackTx,
+              allowUnrecognizedBank: true,
+            ),
+          );
+        }
+        if (target != null) {
+          _pendingReviewRequest = target;
+          _notifyIfActive();
+        }
+    }
+  }
+
+  String _notificationFingerprint(IncomingSmsNotification notification) {
+    final String? nativeFingerprint = notification.exactFingerprint?.trim();
+    if (nativeFingerprint != null && nativeFingerprint.isNotEmpty) {
+      return nativeFingerprint;
+    }
+    return '${notification.notificationKey.trim()}|'
+        '${notification.effectiveTimestamp.millisecondsSinceEpoch}|'
+        '${notification.body.trim()}';
+  }
+
   bool _isDuplicate(ParsedSmsTransaction candidate) {
     final String candidateId = candidate.id.trim();
     return _confirmedTransactions.any(
@@ -265,6 +543,8 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    unawaited(_incomingSubscription?.cancel());
+    unawaited(_actionSubscription?.cancel());
     super.dispose();
   }
 }

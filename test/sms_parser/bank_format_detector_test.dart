@@ -151,5 +151,30 @@ void main() {
         SmsBankFormat.unknown,
       );
     });
+
+    test('detects Bank of Ceylon (BOC) from real SMS content and sender', () {
+      const String bocSms =
+          'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+          'Balance available Rs 5779.13 - Thank you for banking with BOC';
+
+      final BankFormatDetectionResult contentOnly = detector.detect(
+        message: bocSms,
+      );
+      expect(contentOnly.format, SmsBankFormat.bankOfCeylon);
+      expect(contentOnly.bankName, 'Bank of Ceylon (BOC)');
+      expect(contentOnly.isRecognized, isTrue);
+      expect(contentOnly.matchSource, BankFormatMatchSource.contentOnly);
+
+      final BankFormatDetectionResult senderAndContent = detector.detect(
+        sender: 'BOC',
+        message: bocSms,
+      );
+      expect(senderAndContent.format, SmsBankFormat.bankOfCeylon);
+      expect(
+        senderAndContent.matchSource,
+        BankFormatMatchSource.senderAndContent,
+      );
+      expect(senderAndContent.confidence, 1.0);
+    });
   });
 }

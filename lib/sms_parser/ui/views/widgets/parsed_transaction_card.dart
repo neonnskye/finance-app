@@ -88,6 +88,13 @@ class ParsedTransactionCard extends StatelessWidget {
                   : _dateFormatter.format(transaction.occurredAt!),
               isMissing: transaction.occurredAt == null,
             ),
+            if (transaction.availableBalance != null)
+              _DetailRow(
+                label: 'Available Balance',
+                value:
+                    '${transaction.currency} '
+                    '${_amountFormatter.format(transaction.availableBalance!)}',
+              ),
             const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

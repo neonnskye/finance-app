@@ -3,6 +3,7 @@ enum SmsBankFormat {
   lankaCrestBank(bankName: 'Lanka Crest Bank'),
   serendibTrust(bankName: 'Serendib Trust'),
   ceylonHorizonBank(bankName: 'Ceylon Horizon Bank'),
+  bankOfCeylon(bankName: 'Bank of Ceylon (BOC)'),
   unknown(bankName: 'Unknown Bank');
 
   const SmsBankFormat({required this.bankName});
