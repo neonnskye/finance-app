@@ -155,12 +155,13 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final Currency? pendingCurrency = _pendingCurrency;
     if (pendingCurrency != null) {
       for (final Account account in widget.accounts) {
-        if (account.currency == pendingCurrency) {
+        if (!account.isPhysicalCashWallet &&
+            account.currency == pendingCurrency) {
           return account;
         }
       }
     }
-    return widget.accounts.first;
+    return null;
   }
 
   static String _formatEditableMinorAmount(int amountMinor, Currency currency) {

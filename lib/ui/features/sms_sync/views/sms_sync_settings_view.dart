@@ -741,7 +741,7 @@ class _MappingTile extends StatelessWidget {
         : 'Ref: ${mapping.accountReferenceNormalized}';
     final String accountLabel = linkedAccount == null
         ? 'Missing account (${mapping.accountId})'
-        : '${linkedAccount.name} (${linkedAccount.currency.code})';
+        : SupportedSyncBank.formatAccountLabel(linkedAccount);
 
     return ListTile(
       onTap: isBusy ? null : onEdit,

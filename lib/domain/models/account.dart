@@ -77,6 +77,35 @@ class Account {
       ? currency.toMajorDouble(_balanceMinor)
       : _legacyBalance!;
 
+  /// Whether this account represents physical cash (such as Cash on Hand)
+  /// rather than a bank or digital account.
+  ///
+  /// Legitimate bank accounts that were misclassified with [AccountType.cash]
+  /// remain eligible unless they carry physical cash/wallet naming cues.
+  bool get isPhysicalCashWallet {
+    final String lowerId = id.trim().toLowerCase();
+    final String lowerName = name.trim().toLowerCase();
+    final String lowerSubtitle = subtitle?.trim().toLowerCase() ?? '';
+    if (lowerId == 'acc_cash' ||
+        lowerName == 'cash on hand' ||
+        lowerName == 'cash' ||
+        lowerName == 'petty cash' ||
+        lowerName == 'cash wallet' ||
+        lowerName == 'physical wallet' ||
+        lowerSubtitle.contains('physical wallet')) {
+      return true;
+    }
+    if (type != AccountType.cash) {
+      return false;
+    }
+    final RegExp cashCue = RegExp(r'\b(?:cash|wallet|petty|pocket)\b');
+    final RegExp bankCue = RegExp(
+      r'\b(?:bank|savings|current|checking|cheque|card|boc|comb|hnb|pb|samp|sampath|seylan|pabc|ndb|dfcc|nsb|hsbc|ntb|account)\b',
+    );
+    final String combined = '$lowerName $lowerSubtitle';
+    return cashCue.hasMatch(combined) && !bankCue.hasMatch(combined);
+  }
+
   /// Returns a copy of this account with updated fields.
   Account copyWith({
     String? id,

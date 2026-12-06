@@ -643,11 +643,25 @@ void main() {
         expect(find.text(label), findsWidgets);
       }
 
-      // Select Commercial Bank of Ceylon (COMB) -> stores stable ID 'commercialBankOfCeylon'.
+      // Select Commercial Bank of Ceylon (COMB) -> does NOT auto-select an
+      // unrelated BOC/USD account when no matching Commercial Bank account exists.
       await tester.tap(find.text('Commercial Bank of Ceylon (COMB)').last);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField), 'acct 4102');
+      final FilledButton disabledSave = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save'),
+      );
+      expect(disabledSave.onPressed, isNull);
+
+      // Explicitly pick an account manually for custom mapping support.
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Bank of Ceylon · Savings •••• 0906 (LKR)').last,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField).last, 'acct 4102');
       await tester.tap(find.text('Allow Auto-Sync'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -746,6 +760,233 @@ void main() {
                 m.accountReferenceNormalized == 'XXXXXXXXXX906',
           );
       expect(bocMapping.bankFormat, 'bankOfCeylon');
+    },
+  );
+
+  testWidgets(
+    'Target Account hides Cash on Hand, preserves misclassified bank accounts and custom names, and distinguishes Savings vs Current',
+    (WidgetTester tester) async {
+      final _TestHarness harness = await _createHarness(
+        initialMappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_cash',
+            name: 'Cash on Hand',
+            subtitle: 'Physical Wallet (Daily)',
+            color: Color(0xFFB45309),
+            balanceMinor: 186000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+          Account(
+            id: 'acc_petty',
+            name: 'Petty Cash',
+            subtitle: 'Cash Wallet',
+            color: Color(0xFFB45309),
+            balanceMinor: 25000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+          Account(
+            id: 'acc_ndb_cash_bug',
+            name: 'NDB',
+            subtitle: 'Savings •••• 7711',
+            color: Color(0xFF0077C8),
+            balanceMinor: 350000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+          Account(
+            id: 'acc_com_savings',
+            name: 'Commercial Bank',
+            subtitle: 'Savings •••• 4821',
+            color: Color(0xFF0077C8),
+            balanceMinor: 895000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+          Account(
+            id: 'acc_com_current',
+            name: 'Commercial Bank',
+            subtitle: 'Current •••• 9014',
+            color: Color(0xFF0077C8),
+            balanceMinor: 420000,
+            currency: Currency.lkr,
+          ),
+          Account(
+            id: 'acc_sampath',
+            name: 'Sampath Bank',
+            subtitle: 'Vishwa Everyday •••• 1122',
+            color: Color(0xFFF59E0B),
+            balanceMinor: 240000,
+            currency: Currency.lkr,
+          ),
+          Account(
+            id: 'acc_custom',
+            name: 'Salary Hub',
+            color: Color(0xFF10B981),
+            balanceMinor: 150000,
+            currency: Currency.lkr,
+          ),
+        ],
+      );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      final Finder addBtn = find.widgetWithText(TextButton, 'Add');
+      await tester.scrollUntilVisible(
+        addBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(addBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      // Default Bank is Bank of Ceylon (BOC), which has no matching account.
+      // Must NOT auto-select an unrelated account or Cash on Hand.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      // Open Target Account dropdown and verify Cash on Hand & Petty Cash are excluded,
+      // while misclassified AccountType.cash bank accounts, subtitles, and custom names appear.
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Cash on Hand'), findsNothing);
+      expect(find.textContaining('Petty Cash'), findsNothing);
+      expect(find.text('NDB · Savings •••• 7711 (LKR)'), findsWidgets);
+      expect(
+        find.text('Commercial Bank · Savings •••• 4821 (LKR)'),
+        findsWidgets,
+      );
+      expect(
+        find.text('Commercial Bank · Current •••• 9014 (LKR)'),
+        findsWidgets,
+      );
+      expect(find.text('Salary Hub (LKR)'), findsWidgets);
+
+      // Close dropdown overlay cleanly by tapping outside/first item or picking custom account,
+      // then switch Bank to Sampath Bank (unique match -> auto-selected).
+      await tester.tap(find.text('Salary Hub (LKR)').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sampath Bank (SAMP)').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sampath Bank · Vishwa Everyday •••• 1122 (LKR)'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNotNull,
+      );
+
+      // Switch Bank to Commercial Bank of Ceylon (COMB) -> 2 accounts match (Savings & Current).
+      // Neither should be auto-selected; user must pick Savings vs Current explicitly.
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Commercial Bank of Ceylon (COMB)').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '2 matching accounts found. Select the Savings or Current account to link.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Commercial Bank · Current •••• 9014 (LKR)').last,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField).last, '****9014');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(harness.coordinator.mappings, hasLength(1));
+      expect(
+        harness.coordinator.mappings.single.bankFormat,
+        'commercialBankOfCeylon',
+      );
+      expect(harness.coordinator.mappings.single.accountId, 'acc_com_current');
+      expect(
+        find.textContaining('Commercial Bank · Current •••• 9014 (LKR)'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'shows empty guidance instead of Cash on Hand when only Cash on Hand exists',
+    (WidgetTester tester) async {
+      final _TestHarness harness = await _createHarness(
+        initialMappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_cash',
+            name: 'Cash on Hand',
+            subtitle: 'Physical Wallet (Daily)',
+            color: Color(0xFFB45309),
+            balanceMinor: 186000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+        ],
+      );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      final Finder addBtn = find.widgetWithText(TextButton, 'Add');
+      await tester.scrollUntilVisible(
+        addBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(addBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Cash on Hand cannot be used as a bank target'),
+        findsOneWidget,
+      );
     },
   );
 

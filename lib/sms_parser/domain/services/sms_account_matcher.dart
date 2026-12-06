@@ -211,7 +211,8 @@ class SmsAccountMatcher {
     final String lowerBankName = bankFormat.bankName.toLowerCase();
     final List<Account> candidates = accounts
         .where((Account account) {
-          if (account.currency != parsedCurrency) {
+          if (account.isPhysicalCashWallet ||
+              account.currency != parsedCurrency) {
             return false;
           }
           final String subtitle = account.subtitle?.trim() ?? '';

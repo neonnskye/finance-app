@@ -179,6 +179,27 @@ void main() {
       );
       expect(inactiveResult.status, SmsAccountMatchStatus.unmatched);
       expect(inactiveResult.confidence, AccountMatchConfidence.none);
+
+      // Heuristic matching must never silently assign an SMS to Cash on Hand.
+      final SmsAccountMatchResult cashIgnored = matcher.match(
+        bankFormat: SmsBankFormat.bankOfCeylon,
+        accountReference: '****0906',
+        transactionCurrency: 'LKR',
+        mappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_cash',
+            name: 'Cash on Hand',
+            subtitle: 'Physical Wallet 0906',
+            color: Color(0xFFB45309),
+            balanceMinor: 186000,
+            currency: Currency.lkr,
+            type: AccountType.cash,
+          ),
+        ],
+      );
+      expect(cashIgnored.status, SmsAccountMatchStatus.unmatched);
+      expect(cashIgnored.matchedAccountId, isNull);
     },
   );
 }

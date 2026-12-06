@@ -37,7 +37,7 @@ class SmsAccountMappingSheet extends StatefulWidget {
     this.initialMapping,
   });
 
-  /// Existing Dhare accounts available for linking.
+  /// Existing Dhare accounts available for inspection and linking.
   final List<Account> accounts;
 
   /// Optional existing mapping pre-filling the sheet for editing.
@@ -48,7 +48,12 @@ class SmsAccountMappingSheet extends StatefulWidget {
 }
 
 class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey<FormFieldState<String>> _targetAccountFieldKey =
+      GlobalKey<FormFieldState<String>>();
   final TextEditingController _referenceController = TextEditingController();
+
+  late final List<Account> _suitableAccounts;
   late String _selectedBankId;
   String? _selectedAccountId;
   bool _allowAutoSync = false;
@@ -58,6 +63,9 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
   @override
   void initState() {
     super.initState();
+    _suitableAccounts = SupportedSyncBank.suitableTargetAccounts(
+      widget.accounts,
+    );
     final SmsAccountMapping? initial = widget.initialMapping;
     final SupportedSyncBank? matchedBank = initial == null
         ? null
@@ -72,17 +80,43 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
   }
 
   String? _resolveInitialAccountId(SmsAccountMapping? initial) {
-    if (widget.accounts.isEmpty) {
+    if (_suitableAccounts.isEmpty) {
       return null;
     }
     if (initial != null) {
-      for (final Account acc in widget.accounts) {
+      for (final Account acc in _suitableAccounts) {
         if (acc.id == initial.accountId) {
           return acc.id;
         }
       }
+      return null;
     }
-    return widget.accounts.first.id;
+    return _resolveSuggestedAccountId(_selectedBankId);
+  }
+
+  /// Auto-selects only when a unique suitable account matches [bankFormatId].
+  ///
+  /// When 0 or >1 suitable accounts match (e.g., both Savings and Current),
+  /// returns `null` so an unrelated or unintended account is never picked
+  /// silently.
+  String? _resolveSuggestedAccountId(String bankFormatId) {
+    final List<Account> matches = SupportedSyncBank.matchingAccountsForBank(
+      bankFormatId: bankFormatId,
+      accounts: _suitableAccounts,
+    );
+    return matches.length == 1 ? matches.single.id : null;
+  }
+
+  void _onBankChanged(String? nextBankId) {
+    if (nextBankId == null || nextBankId == _selectedBankId) {
+      return;
+    }
+    final String? suggestedAccountId = _resolveSuggestedAccountId(nextBankId);
+    setState(() {
+      _selectedBankId = nextBankId;
+      _selectedAccountId = suggestedAccountId;
+    });
+    _targetAccountFieldKey.currentState?.didChange(suggestedAccountId);
   }
 
   @override
@@ -92,6 +126,9 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
   }
 
   void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
     final String? accountId = _selectedAccountId;
     if (accountId == null || accountId.isEmpty) {
       return;
@@ -116,6 +153,18 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
         ? 'Edit Bank Account'
         : 'Add Bank Account';
 
+    final List<Account> orderedAccounts =
+        SupportedSyncBank.orderedTargetAccounts(
+          bankFormatId: _selectedBankId,
+          accounts: _suitableAccounts,
+        );
+    final List<Account> matchingAccounts =
+        SupportedSyncBank.matchingAccountsForBank(
+          bankFormatId: _selectedBankId,
+          accounts: _suitableAccounts,
+        );
+    final String? helperNote = _buildSelectionHint(matchingAccounts);
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -123,7 +172,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
         AppSpacing.lg,
         bottomInset + AppSpacing.lg,
       ),
-      child: widget.accounts.isEmpty
+      child: _suitableAccounts.isEmpty
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,7 +186,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  'Create at least one account before linking bank SMS alerts.',
+                  'No suitable bank accounts found. Create a bank account before linking SMS alerts (Cash on Hand cannot be used as a bank target).',
                   style: textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -150,91 +199,113 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
               ],
             )
           : SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    sheetTitle,
-                    style: textTheme.titleLarge?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      sheetTitle,
+                      style: textTheme.titleLarge?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedBankId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Bank',
-                      border: OutlineInputBorder(),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedBankId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Bank',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: SupportedSyncBank.selectableBanks
+                          .map(
+                            (SupportedSyncBank bank) =>
+                                DropdownMenuItem<String>(
+                                  value: bank.id,
+                                  child: Text(bank.displayName),
+                                ),
+                          )
+                          .toList(growable: false),
+                      onChanged: _onBankChanged,
                     ),
-                    items: SupportedSyncBank.selectableBanks
-                        .map(
-                          (SupportedSyncBank bank) => DropdownMenuItem<String>(
-                            value: bank.id,
-                            child: Text(bank.displayName),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (String? value) {
-                      if (value != null) {
-                        setState(() => _selectedBankId = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedAccountId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Target Account',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: widget.accounts
-                        .map(
-                          (Account acc) => DropdownMenuItem<String>(
-                            value: acc.id,
-                            child: Text(
-                              '${acc.name} (${acc.currency.code})',
-                              overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      key: _targetAccountFieldKey,
+                      initialValue: _selectedAccountId,
+                      isExpanded: true,
+                      hint: const Text('Select target account'),
+                      decoration: InputDecoration(
+                        labelText: 'Target Account',
+                        helperText: helperNote,
+                        helperMaxLines: 2,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: orderedAccounts
+                          .map(
+                            (Account acc) => DropdownMenuItem<String>(
+                              value: acc.id,
+                              child: Text(
+                                SupportedSyncBank.formatAccountLabel(acc),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (String? value) {
-                      if (value != null) {
+                          )
+                          .toList(growable: false),
+                      validator: (String? value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please select a target bank account.';
+                        }
+                        return null;
+                      },
+                      onChanged: (String? value) {
                         setState(() => _selectedAccountId = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _referenceController,
-                    decoration: const InputDecoration(
-                      labelText: 'Account / Card Reference (optional)',
-                      hintText: 'e.g. XXXXXXXXXX906 or ****4102',
-                      helperText: 'Leave blank to use as the default account for this bank.',
-                      border: OutlineInputBorder(),
+                      },
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _allowAutoSync,
-                    onChanged: (bool value) {
-                      setState(() => _allowAutoSync = value);
-                    },
-                    title: const Text('Allow Auto-Sync'),
-                    subtitle: const Text(
-                      'Automatically record SMS alerts matching this rule when Auto-Sync mode is enabled.',
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _referenceController,
+                      decoration: const InputDecoration(
+                        labelText: 'Account / Card Reference (optional)',
+                        hintText: 'e.g. XXXXXXXXXX906 or ****4102',
+                        helperText: 'Use distinct references when linking multiple Savings/Current accounts for the same bank.',
+                        helperMaxLines: 2,
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(onPressed: _save, child: const Text('Save')),
-                ],
+                    const SizedBox(height: AppSpacing.sm),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _allowAutoSync,
+                      onChanged: (bool value) {
+                        setState(() => _allowAutoSync = value);
+                      },
+                      title: const Text('Allow Auto-Sync'),
+                      subtitle: const Text(
+                        'Automatically record SMS alerts matching this rule when Auto-Sync mode is enabled.',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton(
+                      onPressed: _selectedAccountId == null ? null : _save,
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
               ),
             ),
     );
+  }
+
+  String? _buildSelectionHint(List<Account> matchingAccounts) {
+    if (matchingAccounts.isEmpty) {
+      return 'No matching bank account auto-selected. Pick an account above or create one first.';
+    }
+    if (matchingAccounts.length > 1) {
+      return '${matchingAccounts.length} matching accounts found. Select the Savings or Current account to link.';
+    }
+    return null;
   }
 }
