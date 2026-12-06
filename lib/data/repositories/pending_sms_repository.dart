@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/models/pending_sms_transaction.dart';
+import '../../domain/models/transaction_record.dart';
 import '../database/app_database.dart';
 
 /// Persistence contract for parsed SMS transactions awaiting or resolved from
@@ -23,14 +24,16 @@ abstract interface class PendingSmsRepository {
   /// already existed.
   Future<bool> insertIfAbsent(PendingSmsTransaction pending);
 
-  /// Searches for a non-dismissed pending item matching transaction properties
-  /// within [window] of [occurredAt], excluding [excludeFingerprint].
+  /// Searches for a non-dismissed pending item or committed ledger transaction
+  /// matching transaction properties within [window] of [occurredAt],
+  /// excluding [excludeFingerprint].
   Future<PendingSmsTransaction?> findRecentSimilar({
     required String bankName,
     required String transactionType,
     required int amountMinor,
     required String currency,
     String? accountReference,
+    String? matchedAccountId,
     required DateTime occurredAt,
     required String excludeFingerprint,
     Duration window = const Duration(minutes: 5),
@@ -141,6 +144,7 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
     required int amountMinor,
     required String currency,
     String? accountReference,
+    String? matchedAccountId,
     required DateTime occurredAt,
     required String excludeFingerprint,
     Duration window = const Duration(minutes: 5),
@@ -176,7 +180,39 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
       ..limit(1);
 
     final PendingSmsTransactionEntry? match = await query.getSingleOrNull();
-    return match == null ? null : _fromEntry(match);
+    if (match != null) {
+      return _fromEntry(match);
+    }
+
+    final String trimmedAccountId = matchedAccountId?.trim() ?? '';
+    final SimpleSelectStatement<$TransactionEntriesTable, TransactionEntry>
+    ledgerQuery = _database.select(_database.transactionEntries)
+      ..where((TransactionEntries tbl) {
+        Expression<bool> predicate =
+            tbl.transactionType.equals(transactionType) &
+            tbl.amountMinor.equals(amountMinor) &
+            tbl.currency.equals(normalizedCurrency) &
+            tbl.occurredAt.isBetweenValues(minTime, maxTime) &
+            (tbl.smsDedupKey.isNull() |
+                tbl.smsDedupKey.equals(excludeFingerprint).not());
+        if (trimmedAccountId.isNotEmpty) {
+          predicate = predicate & tbl.accountId.equals(trimmedAccountId);
+        } else {
+          predicate = predicate & tbl.bankName.equals(bankName);
+          if (accountReference != null) {
+            predicate =
+                predicate &
+                (tbl.accountReference.isNull() |
+                    tbl.accountReference.equals(accountReference));
+          }
+        }
+        return predicate;
+      })
+      ..orderBy([(TransactionEntries tbl) => OrderingTerm.desc(tbl.occurredAt)])
+      ..limit(1);
+
+    final TransactionEntry? ledgerMatch = await ledgerQuery.getSingleOrNull();
+    return ledgerMatch == null ? null : _fromTransactionEntry(ledgerMatch);
   }
 
   @override
@@ -244,6 +280,29 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
     );
   }
 
+  PendingSmsTransaction _fromTransactionEntry(TransactionEntry entry) {
+    return PendingSmsTransaction(
+      id: entry.id,
+      exactFingerprint: entry.smsDedupKey ?? entry.id,
+      notificationKey: '',
+      sender: entry.bankName,
+      bankFormat: '',
+      bankName: entry.bankName,
+      transactionType: entry.transactionType,
+      amountMinor: entry.amountMinor,
+      currency: entry.currency,
+      accountReference: entry.accountReference,
+      availableBalanceMinor: entry.availableBalanceMinor,
+      description: entry.description,
+      occurredAt: DateTime.fromMillisecondsSinceEpoch(entry.occurredAt),
+      confidence: 1.0,
+      matchedAccountId: entry.accountId,
+      status: PendingSmsStatus.confirmed,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
+      resolvedAt: DateTime.fromMillisecondsSinceEpoch(entry.updatedAt),
+    );
+  }
+
   static List<String> _decodeStringList(String rawJson) {
     final Object? decoded = jsonDecode(rawJson);
     if (decoded is List<Object?>) {
@@ -256,10 +315,19 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
 /// In-memory [PendingSmsRepository] for unit tests.
 class InMemoryPendingSmsRepository implements PendingSmsRepository {
   /// Creates an [InMemoryPendingSmsRepository].
-  InMemoryPendingSmsRepository({List<PendingSmsTransaction>? initial})
-    : _items = List<PendingSmsTransaction>.of(initial ?? const []);
+  InMemoryPendingSmsRepository({
+    List<PendingSmsTransaction>? initial,
+    this._transactionsProvider,
+  }) : _items = List<PendingSmsTransaction>.of(initial ?? const []);
 
   final List<PendingSmsTransaction> _items;
+  List<TransactionRecord> Function()? _transactionsProvider;
+
+  /// Binds a live reader over [TransactionRecord] entries so duplicate checks
+  /// inspect committed manual and synced transactions in memory.
+  void attachTransactionsProvider(List<TransactionRecord> Function() provider) {
+    _transactionsProvider = provider;
+  }
 
   /// Direct access for paired in-memory repositories in tests.
   List<PendingSmsTransaction> get rawItems => _items;
@@ -310,6 +378,7 @@ class InMemoryPendingSmsRepository implements PendingSmsRepository {
     required int amountMinor,
     required String currency,
     String? accountReference,
+    String? matchedAccountId,
     required DateTime occurredAt,
     required String excludeFingerprint,
     Duration window = const Duration(minutes: 5),
@@ -329,6 +398,55 @@ class InMemoryPendingSmsRepository implements PendingSmsRepository {
           !item.occurredAt.isBefore(minTime) &&
           !item.occurredAt.isAfter(maxTime)) {
         return item;
+      }
+    }
+
+    final List<TransactionRecord>? ledger = _transactionsProvider?.call();
+    if (ledger == null || ledger.isEmpty) {
+      return null;
+    }
+
+    final String trimmedAccountId = matchedAccountId?.trim() ?? '';
+    for (final TransactionRecord tx in ledger) {
+      if (tx.smsDedupKey == excludeFingerprint ||
+          tx.transactionType.dbValue != transactionType ||
+          tx.amountMinor != amountMinor ||
+          tx.currency.trim().toUpperCase() != normalizedCurrency ||
+          tx.occurredAt.isBefore(minTime) ||
+          tx.occurredAt.isAfter(maxTime)) {
+        continue;
+      }
+      final bool accountMatches;
+      if (trimmedAccountId.isNotEmpty) {
+        accountMatches = tx.accountId == trimmedAccountId;
+      } else {
+        accountMatches =
+            tx.bankName == bankName &&
+            (accountReference == null ||
+                tx.accountReference == null ||
+                tx.accountReference == accountReference);
+      }
+      if (accountMatches) {
+        return PendingSmsTransaction(
+          id: tx.id,
+          exactFingerprint: tx.smsDedupKey ?? tx.id,
+          notificationKey: '',
+          sender: tx.bankName,
+          bankFormat: '',
+          bankName: tx.bankName,
+          transactionType: tx.transactionType.dbValue,
+          amountMinor: tx.amountMinor,
+          currency: tx.currency,
+          accountReference: tx.accountReference,
+          availableBalanceMinor: tx.availableBalanceMinor,
+          description: tx.description,
+          occurredAt: tx.occurredAt,
+          confidence: 1.0,
+          matchedAccountId: tx.accountId,
+          status: PendingSmsStatus.confirmed,
+          createdAt: tx.createdAt,
+          resolvedAt: tx.updatedAt,
+        );
       }
     }
     return null;

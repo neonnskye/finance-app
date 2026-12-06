@@ -12,10 +12,14 @@ class ProfileView extends StatelessWidget {
     super.key,
     required this.profileViewModel,
     required this.accountsViewModel,
+    this.onOpenTransactions,
+    this.onOpenSmsSync,
   });
 
   final ProfileViewModel profileViewModel;
   final AccountsViewModel accountsViewModel;
+  final VoidCallback? onOpenTransactions;
+  final VoidCallback? onOpenSmsSync;
 
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
@@ -117,10 +121,19 @@ class ProfileView extends StatelessWidget {
                             alpha: 0.6,
                           ),
                           title: 'Bank SMS Auto-Sync',
-                          subtitle: 'Auto-log transactions from bank SMS',
+                          subtitle: profileViewModel.smsSyncSubtitle,
                           subtitleColor: AppColors.lime,
-                          trailing: const _SetupPill(),
-                          onTap: () {},
+                          trailing: _StatusPill(
+                            label: profileViewModel.smsSyncStatusBadge,
+                            isActive: profileViewModel.isSmsSyncEnabled,
+                          ),
+                          onTap:
+                              onOpenSmsSync ??
+                              (profileViewModel.hasSmsSyncCoordinator
+                                  ? () => profileViewModel.setSmsSyncEnabled(
+                                      !profileViewModel.isSmsSyncEnabled,
+                                    )
+                                  : () {}),
                         ),
                         _SettingsRow(
                           icon: Icons.currency_exchange_rounded,
@@ -182,7 +195,7 @@ class ProfileView extends StatelessWidget {
                           title: 'Transaction History',
                           subtitle:
                               'Overall information of transaction History',
-                          onTap: () {},
+                          onTap: onOpenTransactions ?? () {},
                         ),
                       ],
                     ),
@@ -546,25 +559,33 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-class _SetupPill extends StatelessWidget {
-  const _SetupPill();
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.isActive});
+
+  final String label;
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool usePrimaryFill = isActive || label == 'Setup';
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.primary,
+        color: usePrimaryFill
+            ? colorScheme.primary
+            : colorScheme.surfaceContainerHighest,
         borderRadius: const BorderRadius.all(Radius.circular(999)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Text(
-          'Setup',
+          label,
           style: textTheme.labelMedium?.copyWith(
-            color: colorScheme.onPrimary,
+            color: usePrimaryFill
+                ? colorScheme.onPrimary
+                : colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w700,
           ),
         ),

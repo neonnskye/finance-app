@@ -1,11 +1,9 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
-import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/transaction_list_tile.dart';
 
 class RecentTransactionsSection extends StatelessWidget {
   const RecentTransactionsSection({
@@ -18,6 +16,8 @@ class RecentTransactionsSection extends StatelessWidget {
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
+    this.onViewAllPressed,
+    this.onTransactionTap,
   });
 
   final TransactionCategory selectedCategory;
@@ -28,6 +28,8 @@ class RecentTransactionsSection extends StatelessWidget {
   final String? errorMessage;
   final ValueChanged<TransactionCategory> onSelectCategory;
   final VoidCallback? onRetry;
+  final VoidCallback? onViewAllPressed;
+  final ValueChanged<TransactionRecord>? onTransactionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -37,12 +39,28 @@ class RecentTransactionsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Recent Categorized Transactions',
-          style: textTheme.titleMedium?.copyWith(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Recent Categorized Transactions',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (onViewAllPressed != null)
+              TextButton(
+                onPressed: onViewAllPressed,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('View All'),
+              ),
+          ],
         ),
         const SizedBox(height: 14),
         SingleChildScrollView(
@@ -76,7 +94,12 @@ class RecentTransactionsSection extends StatelessWidget {
           )
         else
           for (int i = 0; i < transactions.length; i++) ...[
-            _TransactionRow(transaction: transactions[i]),
+            TransactionListTile(
+              transaction: transactions[i],
+              onTap: onTransactionTap == null
+                  ? null
+                  : () => onTransactionTap!(transactions[i]),
+            ),
             if (i < transactions.length - 1)
               Divider(
                 height: 1,
@@ -318,107 +341,6 @@ class _CategoryFilterItem extends StatelessWidget {
           width: 40,
           height: 40,
           child: Icon(category.icon, size: 20, color: category.iconColor),
-        ),
-      ),
-    );
-  }
-}
-
-class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.transaction});
-
-  static final DateFormat _dateFormatter = DateFormat('dd MMM yyyy, hh:mm a');
-
-  final TransactionRecord transaction;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final Currency currency =
-        Currency.tryFromCode(transaction.currency) ?? Currency.lkr;
-    final bool isCredit =
-        transaction.transactionType == TransactionDirection.credit;
-    final String sign = isCredit ? '+' : '-';
-    final String formattedAmount =
-        '$sign${MoneyFormatter.formatWithCodeMinor(transaction.amountMinor, currency)}';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          _CategoryAvatar(category: transaction.category),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transaction.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${_dateFormatter.format(transaction.occurredAt)} · ${transaction.bankName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                formattedAmount,
-                style: textTheme.titleSmall?.copyWith(
-                  color: isCredit ? colorScheme.primary : colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                transaction.category.label,
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryAvatar extends StatelessWidget {
-  const _CategoryAvatar({required this.category});
-
-  final TransactionCategory category;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: category.badgeBackground,
-        shape: BoxShape.circle,
-        border: Border.all(color: category.accentColor, width: 1.5),
-      ),
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: Icon(category.icon, color: category.iconColor, size: 22),
         ),
       ),
     );

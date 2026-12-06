@@ -114,87 +114,81 @@ void main() {
       );
     });
 
-    test(
-      'effectiveTimestamp prioritizes messageTimestamp -> postTime -> receivedAt',
-      () {
-        final DateTime msgTime = DateTime(2026, 12, 5, 9, 0);
-        final DateTime postTime = DateTime(2026, 12, 5, 9, 5);
-        final DateTime receivedTime = DateTime(2026, 12, 5, 9, 10);
+    test('effectiveTimestamp prioritizes messageTimestamp -> postTime -> receivedAt', () {
+      final DateTime msgTime = DateTime(2026, 12, 5, 9, 0);
+      final DateTime postTime = DateTime(2026, 12, 5, 9, 5);
+      final DateTime receivedTime = DateTime(2026, 12, 5, 9, 10);
 
-        final IncomingSmsNotification withAll = IncomingSmsNotification(
-          notificationKey: 'k_all',
-          packageName: 'com.android.mms',
-          sender: 'BOC',
-          body: 'Debit Rs 100.00',
-          messageTimestamp: msgTime,
-          postTime: postTime,
-          receivedAt: receivedTime,
-        );
-        expect(withAll.effectiveTimestamp, msgTime);
+      final IncomingSmsNotification withAll = IncomingSmsNotification(
+        notificationKey: 'k_all',
+        packageName: 'com.android.mms',
+        sender: 'BOC',
+        body: 'Debit Rs 100.00',
+        messageTimestamp: msgTime,
+        postTime: postTime,
+        receivedAt: receivedTime,
+      );
+      expect(withAll.effectiveTimestamp, msgTime);
 
-        final IncomingSmsNotification withoutMessage = IncomingSmsNotification(
-          notificationKey: 'k_post',
-          packageName: 'com.android.mms',
-          sender: 'BOC',
-          body: 'Debit Rs 100.00',
-          postTime: postTime,
-          receivedAt: receivedTime,
-        );
-        expect(withoutMessage.effectiveTimestamp, postTime);
+      final IncomingSmsNotification withoutMessage = IncomingSmsNotification(
+        notificationKey: 'k_post',
+        packageName: 'com.android.mms',
+        sender: 'BOC',
+        body: 'Debit Rs 100.00',
+        postTime: postTime,
+        receivedAt: receivedTime,
+      );
+      expect(withoutMessage.effectiveTimestamp, postTime);
 
-        final IncomingSmsNotification receivedOnly = IncomingSmsNotification(
-          notificationKey: 'k_recv',
-          packageName: 'com.android.mms',
-          sender: 'BOC',
-          body: 'Debit Rs 100.00',
-          receivedAt: receivedTime,
-        );
-        expect(receivedOnly.effectiveTimestamp, receivedTime);
-      },
-    );
+      final IncomingSmsNotification receivedOnly = IncomingSmsNotification(
+        notificationKey: 'k_recv',
+        packageName: 'com.android.mms',
+        sender: 'BOC',
+        body: 'Debit Rs 100.00',
+        receivedAt: receivedTime,
+      );
+      expect(receivedOnly.effectiveTimestamp, receivedTime);
+    });
 
-    test(
-      'tryFromMap falls back to messageTimestampMs then postTimeMs when receivedAt is absent',
-      () {
-        final DateTime msgTime = DateTime(2026, 12, 5, 9, 0);
-        final DateTime postTime = DateTime(2026, 12, 5, 9, 5);
+    test('tryFromMap falls back to messageTimestampMs then postTimeMs when receivedAt is absent', () {
+      final DateTime msgTime = DateTime(2026, 12, 5, 9, 0);
+      final DateTime postTime = DateTime(2026, 12, 5, 9, 5);
 
-        final IncomingSmsNotification? fromMessageTs =
-            IncomingSmsNotification.tryFromMap(<Object?, Object?>{
-              'notificationKey': 'k_msg',
-              'packageName': 'com.android.mms',
-              'sender': 'BOC',
-              'body': 'Debit Rs 100.00',
-              'messageTimestampMs': msgTime.millisecondsSinceEpoch,
-              'postTimeMs': postTime.millisecondsSinceEpoch,
-            });
-        expect(fromMessageTs, isNotNull);
-        expect(fromMessageTs!.receivedAt, msgTime);
-        expect(fromMessageTs.effectiveTimestamp, msgTime);
-
-        final IncomingSmsNotification? fromPostTime =
-            IncomingSmsNotification.tryFromMap(<Object?, Object?>{
-              'notificationKey': 'k_post_only',
-              'packageName': 'com.android.mms',
-              'sender': 'BOC',
-              'body': 'Debit Rs 100.00',
-              'postTimeMs': postTime.millisecondsSinceEpoch,
-            });
-        expect(fromPostTime, isNotNull);
-        expect(fromPostTime!.receivedAt, postTime);
-        expect(fromPostTime.effectiveTimestamp, postTime);
-
-        expect(
+      final IncomingSmsNotification? fromMessageTs =
           IncomingSmsNotification.tryFromMap(<Object?, Object?>{
-            'notificationKey': 'k_no_ts',
+            'notificationKey': 'k_msg',
             'packageName': 'com.android.mms',
             'sender': 'BOC',
             'body': 'Debit Rs 100.00',
-          }),
-          isNull,
-        );
-      },
-    );
+            'messageTimestampMs': msgTime.millisecondsSinceEpoch,
+            'postTimeMs': postTime.millisecondsSinceEpoch,
+          });
+      expect(fromMessageTs, isNotNull);
+      expect(fromMessageTs!.receivedAt, msgTime);
+      expect(fromMessageTs.effectiveTimestamp, msgTime);
+
+      final IncomingSmsNotification? fromPostTime =
+          IncomingSmsNotification.tryFromMap(<Object?, Object?>{
+            'notificationKey': 'k_post_only',
+            'packageName': 'com.android.mms',
+            'sender': 'BOC',
+            'body': 'Debit Rs 100.00',
+            'postTimeMs': postTime.millisecondsSinceEpoch,
+          });
+      expect(fromPostTime, isNotNull);
+      expect(fromPostTime!.receivedAt, postTime);
+      expect(fromPostTime.effectiveTimestamp, postTime);
+
+      expect(
+        IncomingSmsNotification.tryFromMap(<Object?, Object?>{
+          'notificationKey': 'k_no_ts',
+          'packageName': 'com.android.mms',
+          'sender': 'BOC',
+          'body': 'Debit Rs 100.00',
+        }),
+        isNull,
+      );
+    });
   });
 
   group('MethodChannelSmsNotificationSource', () {

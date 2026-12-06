@@ -170,60 +170,61 @@ void main() {
       expect(edited.resolvedAmountMinor, 12345);
     });
 
-    test('parses international and Sri Lankan comma-grouped amounts in SMS', () {
-      const SmsTransactionParser parser = SmsTransactionParser();
-      final List<({String rawAmount, int expectedMinor})> cases = [
-        (rawAmount: '1,000.00', expectedMinor: 100000),
-        (rawAmount: '10,000.00', expectedMinor: 1000000),
-        (rawAmount: '1,00,000.00', expectedMinor: 10000000),
-        (rawAmount: '10,00,000.00', expectedMinor: 100000000),
-        (rawAmount: '1,00,00,000.50', expectedMinor: 1000000050),
-      ];
+    test(
+      'parses international and Sri Lankan comma-grouped amounts in SMS',
+      () {
+        const SmsTransactionParser parser = SmsTransactionParser();
+        final List<({String rawAmount, int expectedMinor})> cases = [
+          (rawAmount: '1,000.00', expectedMinor: 100000),
+          (rawAmount: '10,000.00', expectedMinor: 1000000),
+          (rawAmount: '1,00,000.00', expectedMinor: 10000000),
+          (rawAmount: '10,00,000.00', expectedMinor: 100000000),
+          (rawAmount: '1,00,00,000.50', expectedMinor: 1000000050),
+        ];
 
-      for (final ({String rawAmount, int expectedMinor}) testCase in cases) {
-        final SmsParseResult bankResult = parser.parse(
-          sender: 'BOC',
-          message:
-              'Online Transfer Debit Rs ${testCase.rawAmount} From A/C No '
-              'XXXXXXXXXX906. Balance available Rs 25,00,000.75 - Thank you '
-              'for banking with BOC',
-        );
-        expect(
-          bankResult.isSuccess,
-          isTrue,
-          reason: 'Failed parse() for ${testCase.rawAmount}',
-        );
-        expect(bankResult.transaction!.amountMinor, testCase.expectedMinor);
-        expect(bankResult.transaction!.availableBalanceMinor, 250000075);
+        for (final ({String rawAmount, int expectedMinor}) testCase in cases) {
+          final SmsParseResult bankResult = parser.parse(
+            sender: 'BOC',
+            message:
+                'Online Transfer Debit Rs ${testCase.rawAmount} From A/C No '
+                'XXXXXXXXXX906. Balance available Rs 25,00,000.75 - Thank you '
+                'for banking with BOC',
+          );
+          expect(
+            bankResult.isSuccess,
+            isTrue,
+            reason: 'Failed parse() for ${testCase.rawAmount}',
+          );
+          expect(bankResult.transaction!.amountMinor, testCase.expectedMinor);
+          expect(bankResult.transaction!.availableBalanceMinor, 250000075);
 
-        final SmsParseResult suffixLiveResult = parser
-            .parseIncomingNotification(
-              IncomingSmsNotification(
-                notificationKey: 'lakh_${testCase.rawAmount}',
-                packageName: 'com.google.android.apps.messaging',
-                sender: 'BOC',
-                body:
-                    'Payment of ${testCase.rawAmount} LKR received from '
-                    'Keells Loyalty. Avl Bal: LKR 1,00,000.25.',
-                receivedAt: DateTime(2026, 12, 5, 11, 0),
-              ),
-            );
-        expect(
-          suffixLiveResult.isSuccess,
-          isTrue,
-          reason: 'Failed suffix parseIncomingNotification() for '
-              '${testCase.rawAmount}',
-        );
-        expect(
-          suffixLiveResult.transaction!.amountMinor,
-          testCase.expectedMinor,
-        );
-        expect(
-          suffixLiveResult.transaction!.availableBalanceMinor,
-          10000025,
-        );
-      }
-    });
+          final SmsParseResult suffixLiveResult = parser
+              .parseIncomingNotification(
+                IncomingSmsNotification(
+                  notificationKey: 'lakh_${testCase.rawAmount}',
+                  packageName: 'com.google.android.apps.messaging',
+                  sender: 'BOC',
+                  body:
+                      'Payment of ${testCase.rawAmount} LKR received from '
+                      'Keells Loyalty. Avl Bal: LKR 1,00,000.25.',
+                  receivedAt: DateTime(2026, 12, 5, 11, 0),
+                ),
+              );
+          expect(
+            suffixLiveResult.isSuccess,
+            isTrue,
+            reason:
+                'Failed suffix parseIncomingNotification() for '
+                '${testCase.rawAmount}',
+          );
+          expect(
+            suffixLiveResult.transaction!.amountMinor,
+            testCase.expectedMinor,
+          );
+          expect(suffixLiveResult.transaction!.availableBalanceMinor, 10000025);
+        }
+      },
+    );
 
     test('handles trailing punctuation and rejects malformed comma/decimal SMS amounts', () {
       const SmsTransactionParser parser = SmsTransactionParser();
@@ -271,7 +272,10 @@ void main() {
             'Thank you for banking with BOC',
       ];
       for (final String body in malformedBodies) {
-        final SmsParseResult rejected = parser.parse(sender: 'BOC', message: body);
+        final SmsParseResult rejected = parser.parse(
+          sender: 'BOC',
+          message: body,
+        );
         expect(rejected.isFailure, isTrue, reason: 'Should reject: $body');
         expect(rejected.failureReason, SmsParseFailureReason.missingAmount);
       }
@@ -388,76 +392,76 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(viewModel.pendingTransactionCount, 1);
-      expect(viewModel.pendingTransactions.single.transaction.occurredAt, msgTime);
+      expect(
+        viewModel.pendingTransactions.single.transaction.occurredAt,
+        msgTime,
+      );
     });
 
-    test(
-      'SmsParserDemoViewModel reuses, trims, and normalizes notification fingerprints',
-      () async {
-        final FakeSmsNotificationSource fakeSource = FakeSmsNotificationSource(
-          initialAccessEnabled: true,
-        );
-        final SmsParserDemoViewModel viewModel = SmsParserDemoViewModel(
-          notificationSource: fakeSource,
-        );
-        addTearDown(() async {
-          viewModel.dispose();
-          await fakeSource.dispose();
-        });
+    test('SmsParserDemoViewModel reuses, trims, and normalizes notification fingerprints', () async {
+      final FakeSmsNotificationSource fakeSource = FakeSmsNotificationSource(
+        initialAccessEnabled: true,
+      );
+      final SmsParserDemoViewModel viewModel = SmsParserDemoViewModel(
+        notificationSource: fakeSource,
+      );
+      addTearDown(() async {
+        viewModel.dispose();
+        await fakeSource.dispose();
+      });
 
-        final DateTime msgTime = DateTime(2026, 12, 5, 10, 0);
+      final DateTime msgTime = DateTime(2026, 12, 5, 10, 0);
 
-        // Reuses exactFingerprint and trims surrounding whitespace.
-        fakeSource.emitNotification(
-          IncomingSmsNotification(
-            notificationKey: 'key_a',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 1,000.00 - Thank you for banking with BOC',
-            exactFingerprint: '  sha256_fp_1  ',
-            receivedAt: msgTime,
-          ),
-        );
-        fakeSource.emitNotification(
-          IncomingSmsNotification(
-            notificationKey: 'key_b',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 2,000.00 - Thank you for banking with BOC',
-            exactFingerprint: 'sha256_fp_1',
-            receivedAt: msgTime.add(const Duration(minutes: 1)),
-          ),
-        );
+      // Reuses exactFingerprint and trims surrounding whitespace.
+      fakeSource.emitNotification(
+        IncomingSmsNotification(
+          notificationKey: 'key_a',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 1,000.00 - Thank you for banking with BOC',
+          exactFingerprint: '  sha256_fp_1  ',
+          receivedAt: msgTime,
+        ),
+      );
+      fakeSource.emitNotification(
+        IncomingSmsNotification(
+          notificationKey: 'key_b',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 2,000.00 - Thank you for banking with BOC',
+          exactFingerprint: 'sha256_fp_1',
+          receivedAt: msgTime.add(const Duration(minutes: 1)),
+        ),
+      );
 
-        // Blank exactFingerprint falls back to trimmed (notificationKey, effectiveTimestamp, body).
-        fakeSource.emitNotification(
-          IncomingSmsNotification(
-            notificationKey: '  key_norm  ',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: '  Online Transfer Debit Rs 3,000.00 - Thank you for banking with BOC  ',
-            exactFingerprint: '   ',
-            receivedAt: msgTime,
-          ),
-        );
-        fakeSource.emitNotification(
-          IncomingSmsNotification(
-            notificationKey: 'key_norm',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 3,000.00 - Thank you for banking with BOC',
-            receivedAt: msgTime,
-          ),
-        );
+      // Blank exactFingerprint falls back to trimmed (notificationKey, effectiveTimestamp, body).
+      fakeSource.emitNotification(
+        IncomingSmsNotification(
+          notificationKey: '  key_norm  ',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: '  Online Transfer Debit Rs 3,000.00 - Thank you for banking with BOC  ',
+          exactFingerprint: '   ',
+          receivedAt: msgTime,
+        ),
+      );
+      fakeSource.emitNotification(
+        IncomingSmsNotification(
+          notificationKey: 'key_norm',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 3,000.00 - Thank you for banking with BOC',
+          receivedAt: msgTime,
+        ),
+      );
 
-        await Future<void>.delayed(Duration.zero);
-        expect(viewModel.pendingTransactionCount, 2);
-        expect(
-          viewModel.pendingTransactions.map((t) => t.transaction.amountMinor),
-          [300000, 100000],
-        );
-      },
-    );
+      await Future<void>.delayed(Duration.zero);
+      expect(viewModel.pendingTransactionCount, 2);
+      expect(
+        viewModel.pendingTransactions.map((t) => t.transaction.amountMinor),
+        [300000, 100000],
+      );
+    });
   });
 
   group('ParsedSmsTransaction.tryFromMap defensive numeric validation', () {

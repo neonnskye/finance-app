@@ -3,6 +3,15 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../data/database/app_database.dart';
+import '../../../data/repositories/account_repository.dart';
+import '../../../data/repositories/pending_sms_repository.dart';
+import '../../../data/repositories/sms_account_mapping_repository.dart';
+import '../../../data/repositories/sms_sync_settings_repository.dart';
+import '../../../data/repositories/transaction_repository.dart';
+import 'sms_notification_source.dart';
+import 'sms_sync_processor.dart';
+
 /// Platform channel used by the headless background isolate to exchange worker
 /// context and report deterministic completion or failure to native WorkManager.
 const MethodChannel smsBackgroundControlChannel = MethodChannel(
@@ -12,15 +21,47 @@ const MethodChannel smsBackgroundControlChannel = MethodChannel(
 /// Headless Dart entrypoint launched by `SmsSyncBackgroundWorker` via
 /// `WorkManager` when the main UI `FlutterEngine` is unavailable.
 ///
-/// Sub-Phase 3B.1 initializes the background Flutter binding/plugins and
-/// reports deterministic completion or failure back to Android without
-/// consuming or discarding queued notifications (full processing logic is wired
-/// in Sub-Phases 3B.2 and 3B.3).
+/// Opens [AppDatabase], runs [SmsSyncProcessor] to drain queued notifications
+/// and native actions into Drift, closes the database cleanly, and reports
+/// completion or failure back to Android.
 @pragma('vm:entry-point')
 Future<void> smsSyncBackgroundMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  await runBackgroundSyncCycle();
+
+  final AppDatabase database = AppDatabase();
+  try {
+    final SmsSyncProcessor processor = SmsSyncProcessor(
+      notificationSource: const MethodChannelSmsNotificationSource(),
+      settingsRepository: DriftSmsSyncSettingsRepository(database: database),
+      mappingRepository: DriftSmsAccountMappingRepository(database: database),
+      pendingSmsRepository: DriftPendingSmsRepository(database: database),
+      transactionRepository: DriftTransactionRepository(database: database),
+      accountRepository: DriftAccountRepository(database: database),
+    );
+    await runHeadlessSmsBackgroundSync(processor: processor);
+  } finally {
+    await database.close();
+  }
+}
+
+/// Executes a full headless background sync cycle using [processor] and
+/// [controlChannel].
+Future<bool> runHeadlessSmsBackgroundSync({
+  required SmsSyncProcessor processor,
+  MethodChannel controlChannel = smsBackgroundControlChannel,
+}) {
+  return runBackgroundSyncCycle(
+    controlChannel: controlChannel,
+    processor: (String workerToken) async {
+      final SmsSyncCycleResult result = await processor.processPendingQueue(
+        engineKind: SmsEngineKind.headless,
+        ownerToken: workerToken,
+        releaseLeaseOnFinish: false,
+      );
+      return result.processedCount;
+    },
+  );
 }
 
 /// Executes a single coordinated background worker handshake and completion

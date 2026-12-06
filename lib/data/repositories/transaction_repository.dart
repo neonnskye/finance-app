@@ -346,7 +346,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
     List<TransactionRecord>? initialTransactions,
   }) : _transactions = List<TransactionRecord>.of(
          initialTransactions ?? const [],
-       );
+       ) {
+    pendingSmsRepository.attachTransactionsProvider(() => _transactions);
+  }
 
   final InMemoryAccountRepository accountRepository;
   final InMemoryPendingSmsRepository pendingSmsRepository;

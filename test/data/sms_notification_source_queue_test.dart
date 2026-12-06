@@ -309,93 +309,88 @@ void main() {
       },
     );
 
-    test(
-      'drainRequests preserves shared and external handlers across listen/cancel',
-      () async {
-        final List<String> sharedCalls = [];
-        MethodChannelSmsNotificationSource.setSharedMethodCallHandler(
-          testMethodChannel,
-          (MethodCall call) async {
-            sharedCalls.add(call.method);
-            return 'handled:${call.method}';
-          },
-        );
+    test('drainRequests preserves shared and external handlers across listen/cancel', () async {
+      final List<String> sharedCalls = [];
+      MethodChannelSmsNotificationSource.setSharedMethodCallHandler(
+        testMethodChannel,
+        (MethodCall call) async {
+          sharedCalls.add(call.method);
+          return 'handled:${call.method}';
+        },
+      );
 
-        int drainCount = 0;
-        final sub = source.drainRequests.listen((_) {
-          drainCount += 1;
-        });
+      int drainCount = 0;
+      final sub = source.drainRequests.listen((_) {
+        drainCount += 1;
+      });
 
-        final ByteData drainMsg = const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('requestQueueDrain'),
-        );
-        final ByteData otherMsg = const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('customNativeCallback'),
-        );
+      final ByteData drainMsg = const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('requestQueueDrain'),
+      );
+      final ByteData otherMsg = const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('customNativeCallback'),
+      );
 
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(testMethodChannel.name, drainMsg, (_) {});
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(testMethodChannel.name, drainMsg, (_) {});
 
-        Object? otherReply;
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(testMethodChannel.name, otherMsg, (
-              ByteData? reply,
-            ) {
-              if (reply != null) {
-                otherReply = const StandardMethodCodec().decodeEnvelope(reply);
-              }
-            });
+      Object? otherReply;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(testMethodChannel.name, otherMsg, (
+            ByteData? reply,
+          ) {
+            if (reply != null) {
+              otherReply = const StandardMethodCodec().decodeEnvelope(reply);
+            }
+          });
 
-        await Future<void>.delayed(Duration.zero);
-        expect(drainCount, 1);
-        expect(sharedCalls, ['customNativeCallback']);
-        expect(otherReply, 'handled:customNativeCallback');
+      await Future<void>.delayed(Duration.zero);
+      expect(drainCount, 1);
+      expect(sharedCalls, ['customNativeCallback']);
+      expect(otherReply, 'handled:customNativeCallback');
 
-        // After cancelling drainRequests, shared handler remains active.
-        await sub.cancel();
-        Object? postCancelReply;
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(testMethodChannel.name, otherMsg, (
-              ByteData? reply,
-            ) {
-              if (reply != null) {
-                postCancelReply = const StandardMethodCodec().decodeEnvelope(
-                  reply,
-                );
-              }
-            });
-        expect(sharedCalls, ['customNativeCallback', 'customNativeCallback']);
-        expect(postCancelReply, 'handled:customNativeCallback');
+      // After cancelling drainRequests, shared handler remains active.
+      await sub.cancel();
+      Object? postCancelReply;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(testMethodChannel.name, otherMsg, (
+            ByteData? reply,
+          ) {
+            if (reply != null) {
+              postCancelReply = const StandardMethodCodec().decodeEnvelope(
+                reply,
+              );
+            }
+          });
+      expect(sharedCalls, ['customNativeCallback', 'customNativeCallback']);
+      expect(postCancelReply, 'handled:customNativeCallback');
 
-        // Also ensure cancelling never removes an external raw handler set
-        // directly on the channel while drainRequests was active.
-        MethodChannelSmsNotificationSource.setSharedMethodCallHandler(
-          testMethodChannel,
-          null,
-        );
-        final sub2 = source.drainRequests.listen((_) {});
-        final List<String> externalCalls = [];
-        testMethodChannel.setMethodCallHandler((MethodCall call) async {
-          externalCalls.add(call.method);
-          return 'external_ok';
-        });
-        await sub2.cancel();
+      // Also ensure cancelling never removes an external raw handler set
+      // directly on the channel while drainRequests was active.
+      MethodChannelSmsNotificationSource.setSharedMethodCallHandler(
+        testMethodChannel,
+        null,
+      );
+      final sub2 = source.drainRequests.listen((_) {});
+      final List<String> externalCalls = [];
+      testMethodChannel.setMethodCallHandler((MethodCall call) async {
+        externalCalls.add(call.method);
+        return 'external_ok';
+      });
+      await sub2.cancel();
 
-        Object? externalReply;
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(testMethodChannel.name, otherMsg, (
-              ByteData? reply,
-            ) {
-              if (reply != null) {
-                externalReply = const StandardMethodCodec().decodeEnvelope(
-                  reply,
-                );
-              }
-            });
-        expect(externalCalls, ['customNativeCallback']);
-        expect(externalReply, 'external_ok');
-      },
-    );
+      Object? externalReply;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(testMethodChannel.name, otherMsg, (
+            ByteData? reply,
+          ) {
+            if (reply != null) {
+              externalReply = const StandardMethodCodec().decodeEnvelope(reply);
+            }
+          });
+      expect(externalCalls, ['customNativeCallback']);
+      expect(externalReply, 'external_ok');
+    });
 
     test(
       'defensively validates negative counts and invalid notification IDs',
@@ -610,162 +605,155 @@ void main() {
       },
     );
 
-    test(
-      'enqueueIncomingForSync reuses trimmed exactFingerprint and avoids body collisions in fallback',
-      () async {
-        final FakeSmsNotificationSource fake = FakeSmsNotificationSource();
-        addTearDown(fake.dispose);
+    test('enqueueIncomingForSync reuses trimmed exactFingerprint and avoids body collisions in fallback', () async {
+      final FakeSmsNotificationSource fake = FakeSmsNotificationSource();
+      addTearDown(fake.dispose);
 
-        final DateTime ts = DateTime(2026, 12, 5, 11, 0);
+      final DateTime ts = DateTime(2026, 12, 5, 11, 0);
 
-        // Explicit exactFingerprint is trimmed and reused for dedup.
-        final IncomingSmsNotification explicitFirst = fake
-            .enqueueIncomingForSync(
-              IncomingSmsNotification(
-                notificationKey: 'k_exp_1',
-                packageName: 'com.android.mms',
-                sender: 'BOC',
-                body: 'Online Transfer Debit Rs 100.00',
-                exactFingerprint: '  native_sha256_abc  ',
-                receivedAt: ts,
-              ),
-              emitLiveEvent: false,
-            );
-        expect(explicitFirst.exactFingerprint, 'native_sha256_abc');
+      // Explicit exactFingerprint is trimmed and reused for dedup.
+      final IncomingSmsNotification explicitFirst = fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'k_exp_1',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 100.00',
+          exactFingerprint: '  native_sha256_abc  ',
+          receivedAt: ts,
+        ),
+        emitLiveEvent: false,
+      );
+      expect(explicitFirst.exactFingerprint, 'native_sha256_abc');
 
-        fake.enqueueIncomingForSync(
-          IncomingSmsNotification(
-            notificationKey: 'k_exp_2',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 200.00',
-            exactFingerprint: 'native_sha256_abc',
-            receivedAt: ts.add(const Duration(minutes: 1)),
+      fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'k_exp_2',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 200.00',
+          exactFingerprint: 'native_sha256_abc',
+          receivedAt: ts.add(const Duration(minutes: 1)),
+        ),
+        emitLiveEvent: false,
+      );
+
+      // Different bodies with identical notificationKey + timestamp must NOT collide.
+      final IncomingSmsNotification bodyA = fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'k_shared',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 500.00',
+          receivedAt: ts,
+        ),
+        emitLiveEvent: false,
+      );
+      final IncomingSmsNotification bodyB = fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'k_shared',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 750.00',
+          receivedAt: ts,
+        ),
+        emitLiveEvent: false,
+      );
+      expect(bodyA.exactFingerprint, isNot(equals(bodyB.exactFingerprint)));
+
+      // Untrimmed whitespace duplicate of bodyA is deduplicated.
+      fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: '  k_shared  ',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: '  Online Transfer Debit Rs 500.00  ',
+          receivedAt: ts,
+        ),
+        emitLiveEvent: false,
+      );
+
+      final NativeQueueDiagnostics diag = await fake.getQueueDiagnostics();
+      expect(diag.queuedIncomingCount, 3);
+    });
+
+    test('claim operations require active matching lease (unleased, non-owner, released, and expired)', () async {
+      DateTime now = DateTime(2026, 12, 5, 10, 0, 0);
+      final FakeSmsNotificationSource fake = FakeSmsNotificationSource(
+        clock: () => now,
+      );
+      addTearDown(fake.dispose);
+
+      fake.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'k_lease_1',
+          packageName: 'com.android.mms',
+          sender: 'BOC',
+          body: 'Online Transfer Debit Rs 1,200.00',
+          receivedAt: now,
+        ),
+        emitLiveEvent: false,
+      );
+      expect(
+        fake.enqueueNativeActionForSync(
+          NativePendingAction(
+            pendingTxId: 'p_lease_1',
+            actionType: NativeSmsActionType.accept,
+            notificationId: 21,
+            createdAt: now,
           ),
-          emitLiveEvent: false,
-        );
+        ),
+        isTrue,
+      );
 
-        // Different bodies with identical notificationKey + timestamp must NOT collide.
-        final IncomingSmsNotification bodyA = fake.enqueueIncomingForSync(
-          IncomingSmsNotification(
-            notificationKey: 'k_shared',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 500.00',
-            receivedAt: ts,
-          ),
-          emitLiveEvent: false,
-        );
-        final IncomingSmsNotification bodyB = fake.enqueueIncomingForSync(
-          IncomingSmsNotification(
-            notificationKey: 'k_shared',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 750.00',
-            receivedAt: ts,
-          ),
-          emitLiveEvent: false,
-        );
-        expect(bodyA.exactFingerprint, isNot(equals(bodyB.exactFingerprint)));
+      // 1. No active lease -> both claims return empty.
+      expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
+      expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
 
-        // Untrimmed whitespace duplicate of bodyA is deduplicated.
-        fake.enqueueIncomingForSync(
-          IncomingSmsNotification(
-            notificationKey: '  k_shared  ',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: '  Online Transfer Debit Rs 500.00  ',
-            receivedAt: ts,
-          ),
-          emitLiveEvent: false,
-        );
+      // 2. Another owner holds the lease -> non-owner returns empty.
+      expect(
+        await fake.acquireSyncLease(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'owner_a',
+        ),
+        isTrue,
+      );
+      expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_b'), isEmpty);
+      expect(await fake.claimNextNativeActions(ownerToken: 'owner_b'), isEmpty);
 
-        final NativeQueueDiagnostics diag = await fake.getQueueDiagnostics();
-        expect(diag.queuedIncomingCount, 3);
-      },
-    );
+      // 3. Released lease -> former owner returns empty.
+      expect(await fake.releaseSyncLease('owner_a'), isTrue);
+      expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
+      expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
 
-    test(
-      'claim operations require active matching lease (unleased, non-owner, released, and expired)',
-      () async {
-        DateTime now = DateTime(2026, 12, 5, 10, 0, 0);
-        final FakeSmsNotificationSource fake = FakeSmsNotificationSource(
-          clock: () => now,
-        );
-        addTearDown(fake.dispose);
+      // 4. Expired lease (120 seconds) -> returns empty until re-acquired.
+      expect(
+        await fake.acquireSyncLease(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'owner_a',
+        ),
+        isTrue,
+      );
+      now = now.add(const Duration(seconds: 120));
+      expect(fake.activeLeaseOwner, isNull);
+      expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
+      expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
 
-        fake.enqueueIncomingForSync(
-          IncomingSmsNotification(
-            notificationKey: 'k_lease_1',
-            packageName: 'com.android.mms',
-            sender: 'BOC',
-            body: 'Online Transfer Debit Rs 1,200.00',
-            receivedAt: now,
-          ),
-          emitLiveEvent: false,
-        );
-        expect(
-          fake.enqueueNativeActionForSync(
-            NativePendingAction(
-              pendingTxId: 'p_lease_1',
-              actionType: NativeSmsActionType.accept,
-              notificationId: 21,
-              createdAt: now,
-            ),
-          ),
-          isTrue,
-        );
-
-        // 1. No active lease -> both claims return empty.
-        expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
-        expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
-
-        // 2. Another owner holds the lease -> non-owner returns empty.
-        expect(
-          await fake.acquireSyncLease(
-            engineKind: SmsEngineKind.main,
-            ownerToken: 'owner_a',
-          ),
-          isTrue,
-        );
-        expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_b'), isEmpty);
-        expect(await fake.claimNextNativeActions(ownerToken: 'owner_b'), isEmpty);
-
-        // 3. Released lease -> former owner returns empty.
-        expect(await fake.releaseSyncLease('owner_a'), isTrue);
-        expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
-        expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
-
-        // 4. Expired lease (120 seconds) -> returns empty until re-acquired.
-        expect(
-          await fake.acquireSyncLease(
-            engineKind: SmsEngineKind.main,
-            ownerToken: 'owner_a',
-          ),
-          isTrue,
-        );
-        now = now.add(const Duration(seconds: 120));
-        expect(fake.activeLeaseOwner, isNull);
-        expect(await fake.claimNextIncomingBatch(ownerToken: 'owner_a'), isEmpty);
-        expect(await fake.claimNextNativeActions(ownerToken: 'owner_a'), isEmpty);
-
-        // Re-acquiring succeeds and allows claiming both queues.
-        expect(
-          await fake.acquireSyncLease(
-            engineKind: SmsEngineKind.main,
-            ownerToken: 'owner_a',
-          ),
-          isTrue,
-        );
-        expect(
-          await fake.claimNextIncomingBatch(ownerToken: 'owner_a'),
-          hasLength(1),
-        );
-        expect(
-          await fake.claimNextNativeActions(ownerToken: 'owner_a'),
-          hasLength(1),
-        );
-      },
-    );
+      // Re-acquiring succeeds and allows claiming both queues.
+      expect(
+        await fake.acquireSyncLease(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'owner_a',
+        ),
+        isTrue,
+      );
+      expect(
+        await fake.claimNextIncomingBatch(ownerToken: 'owner_a'),
+        hasLength(1),
+      );
+      expect(
+        await fake.claimNextNativeActions(ownerToken: 'owner_a'),
+        hasLength(1),
+      );
+    });
   });
 }
