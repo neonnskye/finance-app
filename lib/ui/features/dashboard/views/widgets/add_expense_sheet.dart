@@ -378,7 +378,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     size: 20,
                   ),
                   hintText: _isExpenseSelected
-                      ? 'Merchant or note (e.g., Pizza Hut Colombo)'
+                      ? 'Merchant'
                       : 'Monthly Base Salary • Dialog Axiata',
                   hintStyle: const TextStyle(
                     color: AppColors.darkOnSurfaceVariant,
