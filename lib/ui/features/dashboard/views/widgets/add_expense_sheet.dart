@@ -43,6 +43,9 @@ class AddExpenseSheet extends StatefulWidget {
 }
 
 class _AddExpenseSheetState extends State<AddExpenseSheet> {
+  static const Color _incomeAccent = Color(0xFF38BDF8);
+  static const Color _onIncomeAccent = Color(0xFF041E2E);
+
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _merchantController = TextEditingController();
 
@@ -51,6 +54,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   bool _isSaving = false;
   bool _isExpenseSelected = true;
   String? _errorText;
+
+  Color get _activeAccent =>
+      _isExpenseSelected ? AppColors.lime : _incomeAccent;
+
+  Color get _onActiveAccent =>
+      _isExpenseSelected ? AppColors.onLime : _onIncomeAccent;
+
+  List<TransactionCategory> get _visibleCategories => _isExpenseSelected
+      ? TransactionCategory.expenseCategories
+      : TransactionCategory.incomeCategories;
 
   Account? get _selectedAccount {
     if (widget.accounts.isEmpty) return null;
@@ -77,6 +90,17 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     super.dispose();
   }
 
+  void _setTransactionMode({required bool isExpense}) {
+    if (_isExpenseSelected == isExpense) return;
+    setState(() {
+      _isExpenseSelected = isExpense;
+      _selectedCategory = isExpense
+          ? TransactionCategory.dining
+          : TransactionCategory.salary;
+      _errorText = null;
+    });
+  }
+
   Future<void> _handleConfirm() async {
     final String rawAmount = _amountController.text.replaceAll(',', '').trim();
     final double? amount = double.tryParse(rawAmount);
@@ -88,7 +112,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
     final Account? account = _selectedAccount;
     if (account == null) {
-      setState(() => _errorText = 'Please select an account to pay from.');
+      setState(() => _errorText = 'Please select an account.');
       return;
     }
 
@@ -110,6 +134,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           accountId: account.id,
           currency: account.currency,
           createdAt: DateTime.now(),
+          type: _isExpenseSelected
+              ? TransactionType.expense
+              : TransactionType.income,
         ),
       );
       if (mounted) {
@@ -128,6 +155,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final Account? account = _selectedAccount;
     final String currencyCode =
     (account?.currency ?? Currency.lkr).name.toUpperCase();
+    final Color accent = _activeAccent;
+    final Color onAccent = _onActiveAccent;
+    final List<TransactionCategory> categories = _visibleCategories;
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets.bottom),
@@ -163,7 +193,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 ),
                 Expanded(
                   child: Text(
-                    'Add Transaction',
+                    _isExpenseSelected ? 'Add Transaction' : 'Record Inflow',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: AppColors.darkOnSurface,
@@ -175,7 +205,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            // Expense / Income Toggle Pill
             Center(
               child: Container(
                 padding: const EdgeInsets.all(4),
@@ -183,14 +212,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   color: AppColors.darkCardSurface,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: AppColors.lime.withValues(alpha: 0.6),
+                    color: accent.withValues(alpha: 0.6),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     GestureDetector(
-                      onTap: () => setState(() => _isExpenseSelected = true),
+                      onTap: () => _setTransactionMode(isExpense: true),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(
@@ -216,7 +245,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       ),
                     ),
                     GestureDetector(
-                      onTap: () => setState(() => _isExpenseSelected = false),
+                      onTap: () => _setTransactionMode(isExpense: false),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(
@@ -225,7 +254,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: !_isExpenseSelected
-                              ? AppColors.lime
+                              ? _incomeAccent
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -233,7 +262,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           'Income',
                           style: TextStyle(
                             color: !_isExpenseSelected
-                                ? AppColors.onLime
+                                ? _onIncomeAccent
                                 : AppColors.darkOnSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
@@ -252,16 +281,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 vertical: AppSpacing.lg,
               ),
               decoration: BoxDecoration(
-                color: AppColors.lime.withValues(alpha: 0.06),
+                color: accent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppColors.lime.withValues(alpha: 0.35),
+                  color: accent.withValues(alpha: 0.35),
                 ),
               ),
               child: Column(
                 children: [
                   Text(
-                    'Enter Amount Spent',
+                    _isExpenseSelected
+                        ? 'Enter Amount Spent'
+                        : 'Enter Income Received',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: AppColors.darkOnSurfaceVariant,
                     ),
@@ -273,10 +304,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        '$currencyCode ',
+                        _isExpenseSelected
+                            ? '$currencyCode '
+                            : '+$currencyCode ',
                         style:
                         Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: AppColors.lime,
+                          color: accent,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -292,7 +325,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                               .textTheme
                               .displaySmall
                               ?.copyWith(
-                            color: AppColors.lime,
+                            color: accent,
                             fontWeight: FontWeight.w800,
                           ),
                           decoration: InputDecoration(
@@ -301,7 +334,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                                 .textTheme
                                 .displaySmall
                                 ?.copyWith(
-                              color: AppColors.lime.withValues(alpha: 0.35),
+                              color: accent.withValues(alpha: 0.35),
                               fontWeight: FontWeight.w800,
                             ),
                             border: InputBorder.none,
@@ -314,7 +347,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Tap amount to enter with keypad',
+                    _isExpenseSelected
+                        ? 'Tap amount to enter with keypad'
+                        : 'Tap to edit amount with keypad',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: AppColors.darkOnSurfaceVariant,
                     ),
@@ -333,15 +368,19 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               child: TextField(
                 controller: _merchantController,
                 style: const TextStyle(color: AppColors.darkOnSurface),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: InputBorder.none,
                   icon: Icon(
-                    Icons.storefront_rounded,
-                    color: AppColors.lime,
+                    _isExpenseSelected
+                        ? Icons.storefront_rounded
+                        : Icons.work_outline_rounded,
+                    color: accent,
                     size: 20,
                   ),
-                  hintText: 'Merchant or note (e.g., Pizza Hut Colombo)',
-                  hintStyle: TextStyle(
+                  hintText: _isExpenseSelected
+                      ? 'Merchant or note (e.g., Pizza Hut Colombo)'
+                      : 'Monthly Base Salary • Dialog Axiata',
+                  hintStyle: const TextStyle(
                     color: AppColors.darkOnSurfaceVariant,
                     fontSize: 14,
                   ),
@@ -353,26 +392,20 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Select Category',
+                  _isExpenseSelected ? 'Select Category' : 'Income Category',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: AppColors.darkOnSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  'Required',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.lime,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: TransactionCategory.values.length,
+              itemCount: categories.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
                 mainAxisSpacing: 8,
@@ -380,12 +413,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 childAspectRatio: 1.15,
               ),
               itemBuilder: (BuildContext context, int index) {
-                final TransactionCategory category =
-                TransactionCategory.values[index];
+                final TransactionCategory category = categories[index];
                 final bool selected = category == _selectedCategory;
-                return _ExpenseCategoryTile(
+                return _TransactionCategoryTile(
                   category: category,
                   isSelected: selected,
+                  accentColor: accent,
                   onTap: () => setState(() => _selectedCategory = category),
                 );
               },
@@ -409,24 +442,26 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               child: FilledButton(
                 onPressed: _isSaving ? null : _handleConfirm,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.lime,
-                  foregroundColor: AppColors.onLime,
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 child: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    color: AppColors.onLime,
+                    color: onAccent,
                   ),
                 )
-                    : const Text(
-                  'Confirm & Add Transaction',
-                  style: TextStyle(
+                    : Text(
+                  _isExpenseSelected
+                      ? 'Confirm & Add Transaction'
+                      : 'Confirm & Record Income',
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -440,6 +475,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 
   Widget _buildAccountSelector(Account selectedAccount) {
+    final String prefix = _isExpenseSelected ? 'Pay from' : 'Deposit into';
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
@@ -482,7 +519,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Pay from ${acc.name}',
+                          '$prefix ${acc.name}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -518,15 +555,17 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 }
 
-class _ExpenseCategoryTile extends StatelessWidget {
-  const _ExpenseCategoryTile({
+class _TransactionCategoryTile extends StatelessWidget {
+  const _TransactionCategoryTile({
     required this.category,
     required this.isSelected,
+    required this.accentColor,
     required this.onTap,
   });
 
   final TransactionCategory category;
   final bool isSelected;
+  final Color accentColor;
   final VoidCallback onTap;
 
   @override
@@ -538,11 +577,11 @@ class _ExpenseCategoryTile extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.lime.withValues(alpha: 0.12)
+              ? accentColor.withValues(alpha: 0.14)
               : AppColors.darkCardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? AppColors.lime : AppColors.darkCardBorder,
+            color: isSelected ? accentColor : AppColors.darkCardBorder,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -567,9 +606,9 @@ class _ExpenseCategoryTile extends StatelessWidget {
                   ),
                 ),
                 if (isSelected)
-                  const Icon(
+                  Icon(
                     Icons.check_circle_rounded,
-                    color: AppColors.lime,
+                    color: accentColor,
                     size: 16,
                   ),
               ],
@@ -588,12 +627,12 @@ class _ExpenseCategoryTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  isSelected ? 'Selected' : 'Expense',
+                  isSelected ? 'Selected' : category.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: isSelected
-                        ? AppColors.lime
+                        ? accentColor
                         : AppColors.darkOnSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
