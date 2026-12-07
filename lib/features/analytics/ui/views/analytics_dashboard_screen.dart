@@ -14,6 +14,7 @@ import '../providers/analytics_provider.dart';
 import '../view_models/analytics_dashboard_view_model.dart';
 import 'anomaly_analysis_screen.dart';
 import 'expense_analytics_screen.dart';
+import 'expense_prediction_screen.dart';
 import 'goal_savings_analytics_screen.dart';
 import 'income_analytics_screen.dart';
 import 'widgets/analytics_action_banner_card.dart';
@@ -191,6 +192,19 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                 provider: _provider,
                 onNavTabSelected: widget.onNavTabSelected,
               ),
+      ),
+    );
+  }
+
+  Future<void> _openExpensePrediction() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ExpensePredictionScreen(
+          provider: _provider,
+          repository: widget.repository,
+          clock: widget.clock,
+          onNavTabSelected: widget.onNavTabSelected,
+        ),
       ),
     );
   }
@@ -408,9 +422,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                             iconColor: AnalyticsColors.expenseKpiFill,
                             onTap:
                                 widget.onOpenExpensePrediction ??
-                                () => _showNotImplementedNotice(
-                                  'Expenses Prediction',
-                                ),
+                                _openExpensePrediction,
                           ),
                           const SizedBox(height: 12),
                           AnalyticsActionBannerCard(

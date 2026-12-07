@@ -106,6 +106,10 @@ class AnalyticsProvider extends ChangeNotifier {
   PeriodSummary _summary = PeriodSummary.empty;
   PeriodTrends? _trends;
   PredictionReport? _predictionReport;
+  PredictionReport? _simulationPredictionReport;
+  List<PeriodGroupedSummary> _predictionPast5Months =
+      const <PeriodGroupedSummary>[];
+  String? _selectedPredictionCategory;
   List<PeriodGroupedSummary> _periodSeries = const <PeriodGroupedSummary>[];
   List<CategoryTotal> _categoryBreakdown = const <CategoryTotal>[];
   List<IncomeMethodTotal> _incomeByMethod = const <IncomeMethodTotal>[];
@@ -154,8 +158,109 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Period-over-period trends computed at [referenceDateUtc].
   PeriodTrends? get trends => _trends;
 
-  /// Next-month expense prediction computed at [referenceDateUtc].
+  /// Next-month expense prediction (OLS linear regression) computed at
+  /// [referenceDateUtc].
   PredictionReport? get predictionReport => _predictionReport;
+
+  /// Next-month expense prediction (Monte Carlo simulation with 90% range)
+  /// computed at [referenceDateUtc] across all completed prior months.
+  PredictionReport? get simulationPredictionReport =>
+      _simulationPredictionReport;
+
+  /// Selected category on Expenses Prediction Analysis (`null` = All Outflows).
+  String? get selectedPredictionCategory => _selectedPredictionCategory;
+
+  /// Available category keys for Expenses Prediction Analysis, sorted by
+  /// predicted spend descending.
+  List<String> get predictionCategories {
+    final PredictionReport? report = _simulationPredictionReport;
+    if (report == null) {
+      return const <String>[];
+    }
+    final List<MapEntry<String, ExpensePrediction>> entries =
+        report.byCategory.entries.toList()..sort((a, b) {
+          final int cmp = b.value.predictedAmount.compareTo(
+            a.value.predictedAmount,
+          );
+          return cmp != 0 ? cmp : a.key.compareTo(b.key);
+        });
+    return List.unmodifiable(
+      entries.map((MapEntry<String, ExpensePrediction> e) => e.key),
+    );
+  }
+
+  /// Active [ExpensePrediction] for [selectedPredictionCategory] (or overall
+  /// `All Outflows` when `null`).
+  ExpensePrediction? get activeSimulationPrediction {
+    final PredictionReport? report = _simulationPredictionReport;
+    if (report == null) {
+      return null;
+    }
+    final String? cat = _selectedPredictionCategory;
+    if (cat == null) {
+      return report.overall;
+    }
+    return report.byCategory[cat];
+  }
+
+  /// Target month short label with forecast marker (for example, `'Dec*'`).
+  String get predictionTargetMonthAxisLabel {
+    final String key =
+        _simulationPredictionReport?.targetMonthKey ??
+        PeriodHelper.keyForUtc(_windowAnchorUtc, PeriodType.month);
+    return '${PeriodHelper.labelForKey(key, PeriodType.month)}*';
+  }
+
+  /// Dynamic chart heading (for example, `'Past 5 Months vs. Dec Forecast'`).
+  String get predictionChartTitle {
+    final String key =
+        _simulationPredictionReport?.targetMonthKey ??
+        PeriodHelper.keyForUtc(_windowAnchorUtc, PeriodType.month);
+    final String shortMonth = PeriodHelper.labelForKey(key, PeriodType.month);
+    return 'Past 5 Months vs. $shortMonth Forecast';
+  }
+
+  /// Actual monthly expense totals for the last 5 completed months strictly
+  /// before the target forecast month, filtered by [selectedPredictionCategory].
+  List<AnalyticsTimePoint> get predictionActualPast5Bars {
+    final String? cat = _selectedPredictionCategory;
+    return _predictionPast5Months
+        .map((PeriodGroupedSummary item) {
+          final int amount = cat == null
+              ? item.summary.totalExpenses
+              : (item.expensesByCategory[cat] ?? 0);
+          return AnalyticsTimePoint(
+            bucketKey: item.periodKey,
+            label: item.label,
+            amountMinor: amount,
+            isHighlighted: false,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  /// Forecasted 6th bar point (Monte Carlo expected average for the target
+  /// month), or `null` when insufficient data exists.
+  AnalyticsTimePoint? get predictionForecastBar {
+    final ExpensePrediction? pred = activeSimulationPrediction;
+    if (pred == null || pred.method == PredictionMethod.insufficientData) {
+      return null;
+    }
+    return AnalyticsTimePoint(
+      bucketKey: pred.targetMonthKey,
+      label: predictionTargetMonthAxisLabel,
+      amountMinor: pred.predictedAmount,
+      isHighlighted: true,
+    );
+  }
+
+  /// Whether Expenses Prediction has at least one completed historical month.
+  bool get hasPredictionData {
+    final ExpensePrediction? pred = activeSimulationPrediction;
+    return pred != null &&
+        pred.method != PredictionMethod.insufficientData &&
+        pred.monthsUsed > 0;
+  }
 
   /// Total goal savings across the active displayed [periodSeries] window
   /// (integer cents).
@@ -933,6 +1038,19 @@ class AnalyticsProvider extends ChangeNotifier {
       final PredictionReport nextPrediction = await repository.getPrediction(
         _windowAnchorUtc,
       );
+      final PredictionReport nextSimulationPrediction = await repository
+          .getFinalizedPrediction(_windowAnchorUtc);
+      final List<PeriodRange> past5Ranges = PeriodHelper.lastNMonths(
+        _windowAnchorUtc,
+        5,
+        includeReferenceMonth: false,
+      );
+      final List<PeriodGroupedSummary> nextPast5 = past5Ranges.isEmpty
+          ? const <PeriodGroupedSummary>[]
+          : await repository.getMonthlySeries(
+              5,
+              referenceDate: past5Ranges.last.startUtc,
+            );
       final List<CategoryTotal> nextCategories = await repository
           .getCategoryBreakdown(_selectedPeriod, activeRefUtc);
       final List<IncomeMethodTotal> nextMethods = await repository
@@ -953,6 +1071,8 @@ class AnalyticsProvider extends ChangeNotifier {
       _summary = nextSummary;
       _trends = nextTrends;
       _predictionReport = nextPrediction;
+      _simulationPredictionReport = nextSimulationPrediction;
+      _predictionPast5Months = nextPast5;
       _categoryBreakdown = nextCategories;
       _incomeByMethod = nextMethods;
       _goalProgress = nextGoals;
@@ -987,6 +1107,12 @@ class AnalyticsProvider extends ChangeNotifier {
       if (_selectedGoalId == null ||
           !nextGoals.any((GoalProgress g) => g.goal.id == _selectedGoalId)) {
         _selectedGoalId = nextGoals.isNotEmpty ? nextGoals.first.goal.id : null;
+      }
+      if (_selectedPredictionCategory != null &&
+          !nextSimulationPrediction.byCategory.containsKey(
+            _selectedPredictionCategory,
+          )) {
+        _selectedPredictionCategory = null;
       }
     } catch (_) {
       _errorMessage = 'Unable to load analytics data.';
@@ -1122,6 +1248,16 @@ class AnalyticsProvider extends ChangeNotifier {
       _anomalyPeriod = PeriodType.month;
     }
     await selectAnomalyPeriodKey(monthKey);
+  }
+
+  /// Filters Expenses Prediction Analysis to [categoryName], or `null` for
+  /// `All Outflows` (overall total forecast).
+  void selectPredictionCategory(String? categoryName) {
+    if (_selectedPredictionCategory == categoryName) {
+      return;
+    }
+    _selectedPredictionCategory = categoryName;
+    _notifyIfActive();
   }
 
   /// Toggles the Anomaly Analysis category filter for [categoryName].

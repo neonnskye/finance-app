@@ -95,6 +95,20 @@ void main() {
       expect(prediction.targetMonthKey, '2025-12');
       expect(prediction.overall.method, PredictionMethod.linearRegression);
 
+      final PredictionReport finalized = await repository
+          .getFinalizedPrediction(dec2025);
+      expect(finalized.targetMonthKey, '2025-12');
+      expect(finalized.overall.method, PredictionMethod.shrunkLinearRegression);
+      expect(finalized.overall.monthsUsed, 11);
+      expect(finalized.overall.hasRange, isTrue);
+      expect(
+        finalized.overall.predictedAmount,
+        inInclusiveRange(
+          finalized.overall.rangeMin!,
+          finalized.overall.rangeMax!,
+        ),
+      );
+
       final List<SpendingAnomaly> julyAnomalies = await repository.getAnomalies(
         targetMonthKey: '2025-07',
       );
