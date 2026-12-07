@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:finance_app/data/repositories/account_repository.dart';
+import 'package:finance_app/data/repositories/transaction_repository.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -14,7 +15,10 @@ _createViewModels() async {
     accountRepository: InMemoryAccountRepository(),
   );
   await accounts.loadAccounts();
-  final DashboardViewModel dashboard = DashboardViewModel();
+  final DashboardViewModel dashboard = DashboardViewModel(
+    transactionRepository: InMemoryTransactionRepository(),
+  );
+  await dashboard.loadTransactions();
   return (dashboard: dashboard, accounts: accounts);
 }
 
@@ -32,10 +36,10 @@ Widget _app(DashboardViewModel dashboard, AccountsViewModel accounts) {
 
 void main() {
   testWidgets('renders dashboard hero, quick cards, and recent transactions', (
-    WidgetTester tester,
-  ) async {
+      WidgetTester tester,
+      ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-        await _createViewModels();
+    await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -48,7 +52,7 @@ void main() {
     expect(find.text('Active Budget Plan'), findsOneWidget);
     expect(find.text('Total Available Budget:'), findsOneWidget);
     expect(find.text('LKR 13,210'), findsOneWidget);
-    expect(find.text('Quick Add Budget'), findsOneWidget);
+    expect(find.text('Quick Add Transaction'), findsOneWidget);
     expect(find.text('Top Budget Goal'), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -64,10 +68,10 @@ void main() {
   });
 
   testWidgets('toggles balance visibility from the hero card eye button', (
-    WidgetTester tester,
-  ) async {
+      WidgetTester tester,
+      ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-        await _createViewModels();
+    await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -89,10 +93,10 @@ void main() {
   });
 
   testWidgets('navigates to Bank & Cash Balances when tapping an account box', (
-    WidgetTester tester,
-  ) async {
+      WidgetTester tester,
+      ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-        await _createViewModels();
+    await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -103,10 +107,13 @@ void main() {
     expect(find.text('Commercial Bank'), findsOneWidget);
     expect(find.text('Sampath Bank'), findsOneWidget);
 
-    await tester.tap(find.text('Quick Add Budget'));
+    await tester.tap(find.text('Quick Add Transaction'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Transaction'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Your Dashboard'), findsOneWidget);
-    expect(find.text('Bank & Cash Balances'), findsNothing);
 
     await tester.tap(find.text('Commercial Bank'));
     await tester.pumpAndSettle();
@@ -120,13 +127,13 @@ void main() {
   });
 
   testWidgets('fits a phone-sized viewport without overflow', (
-    WidgetTester tester,
-  ) async {
+      WidgetTester tester,
+      ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-        await _createViewModels();
+    await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();

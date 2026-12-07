@@ -24,7 +24,7 @@ class DashboardQuickCards extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _QuickAddBudgetCard(onTap: onQuickAddTap)),
+          Expanded(child: _QuickAddTransactionCard(onTap: onQuickAddTap)),
           const SizedBox(width: 12),
           Expanded(
             child: _TopBudgetGoalCard(
@@ -40,8 +40,8 @@ class DashboardQuickCards extends StatelessWidget {
   }
 }
 
-class _QuickAddBudgetCard extends StatelessWidget {
-  const _QuickAddBudgetCard({required this.onTap});
+class _QuickAddTransactionCard extends StatelessWidget {
+  const _QuickAddTransactionCard({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -81,7 +81,7 @@ class _QuickAddBudgetCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Quick Add Budget',
+                'Quick Add Transaction',
                 style: textTheme.titleSmall?.copyWith(
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
