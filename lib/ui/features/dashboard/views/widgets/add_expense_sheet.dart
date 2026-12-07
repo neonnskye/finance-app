@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../domain/models/account.dart';
@@ -307,8 +308,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         _isExpenseSelected
                             ? '$currencyCode '
                             : '+$currencyCode ',
-                        style:
-                        Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
                           color: accent,
                           fontWeight: FontWeight.w800,
                         ),
@@ -320,19 +321,20 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d{0,2}'),
+                            ),
+                          ],
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
+                          style: Theme.of(context).textTheme.displaySmall
                               ?.copyWith(
                             color: accent,
                             fontWeight: FontWeight.w800,
                           ),
                           decoration: InputDecoration(
                             hintText: '0.00',
-                            hintStyle: Theme.of(context)
-                                .textTheme
-                                .displaySmall
+                            hintStyle: Theme.of(context).textTheme.displaySmall
                                 ?.copyWith(
                               color: accent.withValues(alpha: 0.35),
                               fontWeight: FontWeight.w800,
@@ -388,18 +390,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _isExpenseSelected ? 'Select Category' : 'Income Category',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: AppColors.darkOnSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-
-              ],
+            Text(
+              _isExpenseSelected ? 'Select Category' : 'Income Category',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AppColors.darkOnSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             GridView.builder(
