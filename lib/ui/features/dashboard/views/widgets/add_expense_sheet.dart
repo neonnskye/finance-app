@@ -322,9 +322,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             decimal: true,
                           ),
                           inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d{0,2}'),
-                            ),
+                            _CommaNumberInputFormatter(),
                           ],
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.displaySmall
@@ -548,6 +546,75 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         ],
       ),
     );
+  }
+}
+
+class _CommaNumberInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue,
+      TextEditingValue newValue,
+      ) {
+    final String raw = newValue.text.replaceAll(',', '');
+    if (raw.isEmpty) {
+      return const TextEditingValue();
+    }
+
+    // Allow only digits and up to one decimal point with at most 2 decimal digits.
+    if (!RegExp(r'^\d*\.?\d{0,2}$').hasMatch(raw)) {
+      return oldValue;
+    }
+
+    final List<String> parts = raw.split('.');
+    String integerPart = parts[0];
+    final String? decimalPart = parts.length > 1 ? parts[1] : null;
+
+    // Strip leading zeros unless the value is just "0" or "0.xx".
+    if (integerPart.length > 1) {
+      integerPart = integerPart.replaceFirst(RegExp(r'^0+'), '');
+      if (integerPart.isEmpty) integerPart = '0';
+    }
+
+    final String formattedInt = _addCommas(integerPart);
+    final String formatted = decimalPart != null
+        ? '$formattedInt.$decimalPart'
+        : formattedInt;
+
+    // Preserve logical cursor offset (counting non-comma characters before cursor).
+    final int cursorIndex = newValue.selection.end.clamp(0, newValue.text.length);
+    final int nonCommaCharsBeforeCursor = newValue.text
+        .substring(0, cursorIndex)
+        .replaceAll(',', '')
+        .length;
+
+    int newCursorOffset = 0;
+    int counted = 0;
+    while (newCursorOffset < formatted.length &&
+        counted < nonCommaCharsBeforeCursor) {
+      if (formatted[newCursorOffset] != ',') {
+        counted++;
+      }
+      newCursorOffset++;
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: newCursorOffset),
+    );
+  }
+
+  static String _addCommas(String digits) {
+    if (digits.length <= 3) return digits;
+    final StringBuffer buffer = StringBuffer();
+    final int remainder = digits.length % 3;
+    if (remainder > 0) {
+      buffer.write(digits.substring(0, remainder));
+    }
+    for (int i = remainder; i < digits.length; i += 3) {
+      if (buffer.isNotEmpty) buffer.write(',');
+      buffer.write(digits.substring(i, i + 3));
+    }
+    return buffer.toString();
   }
 }
 
