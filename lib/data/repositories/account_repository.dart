@@ -8,6 +8,7 @@ import '../database/app_database.dart';
 abstract interface class AccountRepository {
   Future<List<Account>> getAccounts();
   Future<void> addAccount(Account account);
+  Future<void> updateAccount(Account account);
   Future<void> deleteAccount(String id);
 }
 
@@ -50,6 +51,31 @@ class DriftAccountRepository implements AccountRepository {
               createdAt: DateTime.now().millisecondsSinceEpoch,
             ),
           );
+    });
+  }
+
+  @override
+  Future<void> updateAccount(Account account) async {
+    await _database.transaction(() async {
+      if (account.isPrimary) {
+        await _database
+            .update(_database.accountEntries)
+            .write(const AccountEntriesCompanion(isPrimary: Value(false)));
+      }
+      await (_database.update(
+        _database.accountEntries,
+      )..where((AccountEntries tbl) => tbl.id.equals(account.id))).write(
+        AccountEntriesCompanion(
+          name: Value(account.name),
+          subtitle: Value(account.subtitle),
+          color: Value(account.color.toARGB32()),
+          balance: Value(account.balance),
+          currency: Value(account.currency.name),
+          type: Value(account.type.name),
+          transactionCount: Value(account.transactionCount),
+          isPrimary: Value(account.isPrimary),
+        ),
+      );
     });
   }
 
@@ -135,6 +161,23 @@ class InMemoryAccountRepository implements AccountRepository {
       }
     }
     _accounts.add(account);
+  }
+
+  @override
+  Future<void> updateAccount(Account account) async {
+    if (account.isPrimary) {
+      for (int i = 0; i < _accounts.length; i++) {
+        if (_accounts[i].isPrimary && _accounts[i].id != account.id) {
+          _accounts[i] = _accounts[i].copyWith(isPrimary: false);
+        }
+      }
+    }
+    final int index = _accounts.indexWhere(
+      (Account existing) => existing.id == account.id,
+    );
+    if (index != -1) {
+      _accounts[index] = account;
+    }
   }
 
   @override

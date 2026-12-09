@@ -21,6 +21,31 @@ abstract final class AppSizes {
   static const double addAccountTile = tapTarget * 2;
 }
 
+/// Apple-style squircle (continuous curvature) shape helpers.
+abstract final class AppShapes {
+  /// Multiplier converting a standard corner radius into an equivalent
+  /// [ContinuousRectangleBorder] radius.
+  static const double _squircleFactor = 2.0;
+
+  static ContinuousRectangleBorder squircle(
+    double radius, {
+    BorderSide side = BorderSide.none,
+  }) {
+    return ContinuousRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(radius * _squircleFactor)),
+      side: side,
+    );
+  }
+
+  static ContinuousRectangleBorder topSquircle(double radius) {
+    return ContinuousRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(radius * _squircleFactor),
+      ),
+    );
+  }
+}
+
 /// Brand color palette derived from the app's dark lime design system.
 abstract final class AppColors {
   static const Color lime = Color(0xFF95EE22);
@@ -69,17 +94,16 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
           : colorScheme.surfaceContainerLow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
     ),
+    dialogTheme: DialogThemeData(shape: AppShapes.squircle(AppSpacing.lg)),
     chipTheme: ChipThemeData(
       backgroundColor: colorScheme.secondaryContainer,
       side: BorderSide.none,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppSpacing.sm)),
-      ),
+      shape: AppShapes.squircle(AppSpacing.sm),
       labelStyle: textTheme.labelSmall?.copyWith(
         color: colorScheme.onSecondaryContainer,
         fontWeight: FontWeight.w600,

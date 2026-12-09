@@ -45,7 +45,7 @@ class BudgetHeroCard extends StatelessWidget {
 
     return Material(
       color: colorScheme.primary,
-      borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.lg)),
+      shape: AppShapes.squircle(AppSpacing.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

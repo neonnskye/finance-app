@@ -10,11 +10,13 @@ class DashboardAccountsStrip extends StatelessWidget {
     required this.accounts,
     required this.isBalanceVisible,
     required this.onAccountTap,
+    this.onAddAccountTap,
   });
 
   final List<Account> accounts;
   final bool isBalanceVisible;
   final VoidCallback onAccountTap;
+  final VoidCallback? onAddAccountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,7 @@ class DashboardAccountsStrip extends StatelessWidget {
             const SizedBox(width: 12),
         itemBuilder: (BuildContext context, int index) {
           if (index == accounts.length) {
-            return _ManageAccountsBox(onTap: onAccountTap);
+            return _ManageAccountsBox(onTap: onAddAccountTap ?? onAccountTap);
           }
           return _DashboardAccountBox(
             account: accounts[index],
@@ -66,8 +68,8 @@ class _DashboardAccountBox extends StatelessWidget {
 
     return Material(
       color: colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
         side: BorderSide(
           color: account.isPrimary
               ? colorScheme.primary
@@ -152,8 +154,8 @@ class _ManageAccountsBox extends StatelessWidget {
 
     return Material(
       color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

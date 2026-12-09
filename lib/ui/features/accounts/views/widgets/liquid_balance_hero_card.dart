@@ -28,9 +28,9 @@ class LiquidBalanceHeroCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.primary,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.lg)),
+        shape: AppShapes.squircle(AppSpacing.lg),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -101,9 +101,9 @@ class _BalanceBreakdownTile extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.primaryContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        shape: AppShapes.squircle(14),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(

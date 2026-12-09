@@ -24,11 +24,15 @@ class DashboardView extends StatelessWidget {
   final AccountsViewModel accountsViewModel;
   final ProfileViewModel? profileViewModel;
 
-  Future<void> _openAccountsScreen(BuildContext context) async {
+  Future<void> _openAccountsScreen(
+    BuildContext context, {
+    bool openAddAccount = false,
+  }) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => AccountsView(
           viewModel: accountsViewModel,
+          openAddAccountOnLoad: openAddAccount,
           onOpenProfile: profileViewModel == null
               ? null
               : () => _openProfileScreen(context),
@@ -76,18 +80,14 @@ class DashboardView extends StatelessWidget {
           builder: (BuildContext context, Widget? child) {
             return CustomScrollView(
               slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
+                const SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.md,
                     12,
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: _DashboardHeader(
-                      onProfileTap: () => _openProfileScreen(context),
-                    ),
-                  ),
+                  sliver: SliverToBoxAdapter(child: _DashboardHeader()),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -96,6 +96,8 @@ class DashboardView extends StatelessWidget {
                       accounts: accountsViewModel.accounts,
                       isBalanceVisible: dashboardViewModel.isBalanceVisible,
                       onAccountTap: () => _openAccountsScreen(context),
+                      onAddAccountTap: () =>
+                          _openAccountsScreen(context, openAddAccount: true),
                     ),
                   ),
                 ),
@@ -158,47 +160,21 @@ class DashboardView extends StatelessWidget {
 }
 
 class _DashboardHeader extends StatelessWidget {
-  const _DashboardHeader({this.onProfileTap});
-
-  final VoidCallback? onProfileTap;
+  const _DashboardHeader();
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Your Dashboard',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.headlineSmall?.copyWith(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Material(
-          color: colorScheme.surfaceContainerHigh,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onProfileTap,
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(
-                Icons.person_rounded,
-                color: colorScheme.primary,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      'Your Dashboard',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: textTheme.headlineSmall?.copyWith(
+        color: colorScheme.onSurface,
+        fontWeight: FontWeight.w700,
+      ),
     );
   }
 }

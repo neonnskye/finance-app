@@ -238,10 +238,12 @@ class _UserIdentityCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.primary, width: 1.25),
+        shape: AppShapes.squircle(
+          20,
+          side: BorderSide(color: colorScheme.primary, width: 1.25),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -314,10 +316,12 @@ class _ProfileStatsCard extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: colorScheme.outlineVariant),
+        shape: AppShapes.squircle(
+          AppSpacing.md,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -425,28 +429,26 @@ class _SettingsGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      shape: AppShapes.squircle(
+        20,
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        child: Column(
-          children: [
-            for (int i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i < children.length - 1)
-                Divider(
-                  height: 1,
-                  indent: 66,
-                  endIndent: AppSpacing.md,
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
-            ],
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(
+                height: 1,
+                indent: 66,
+                endIndent: AppSpacing.md,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -492,12 +494,14 @@ class _SettingsRow extends StatelessWidget {
           child: Row(
             children: [
               DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: iconBackground,
-                  borderRadius: const BorderRadius.all(Radius.circular(10)),
-                  border: iconBorderColor != null
-                      ? Border.all(color: iconBorderColor!)
-                      : null,
+                  shape: AppShapes.squircle(
+                    10,
+                    side: iconBorderColor != null
+                        ? BorderSide(color: iconBorderColor!)
+                        : BorderSide.none,
+                  ),
                 ),
                 child: SizedBox(
                   width: 38,
@@ -587,9 +591,9 @@ class _LogOutButton extends StatelessWidget {
 
     return Material(
       color: _logoutFill,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppSpacing.md)),
-        side: BorderSide(color: _logoutRed, width: 1.25),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
+        side: const BorderSide(color: _logoutRed, width: 1.25),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

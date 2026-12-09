@@ -5,9 +5,15 @@ import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class AccountCard extends StatelessWidget {
-  const AccountCard({super.key, required this.account, this.onDelete});
+  const AccountCard({
+    super.key,
+    required this.account,
+    this.onEdit,
+    this.onDelete,
+  });
 
   final Account account;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
@@ -19,83 +25,121 @@ class AccountCard extends StatelessWidget {
         ? colorScheme.primary.withValues(alpha: 0.35)
         : colorScheme.outlineVariant;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: borderColor),
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      shape: AppShapes.squircle(
+        AppSpacing.md,
+        side: BorderSide(color: borderColor),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: 14,
-        ),
-        child: Row(
-          children: [
-            _AccountIconBadge(account: account),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: 2,
-                    children: [
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onEdit,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 14,
+          ),
+          child: Row(
+            children: [
+              _AccountIconBadge(account: account),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          account.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (account.isPrimary) const _PrimaryTag(),
+                      ],
+                    ),
+                    if (account.subtitle != null) ...[
+                      const SizedBox(height: 2),
                       Text(
-                        account.name,
+                        account.subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      if (account.isPrimary) const _PrimaryTag(),
                     ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    MoneyFormatter.formatWithCode(
+                      account.balance,
+                      account.currency,
+                    ),
+                    style: textTheme.titleMedium?.copyWith(
+                      color: account.balance < 0
+                          ? colorScheme.error
+                          : colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  if (account.subtitle != null) ...[
+                  if (onEdit != null || onDelete != null) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      account.subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onEdit != null)
+                          IconButton(
+                            onPressed: onEdit,
+                            tooltip: 'Edit ${account.name}',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (onDelete != null)
+                          IconButton(
+                            onPressed: onDelete,
+                            tooltip: 'Delete ${account.name}',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              MoneyFormatter.formatWithCode(account.balance, account.currency),
-              style: textTheme.titleMedium?.copyWith(
-                color: account.balance < 0
-                    ? colorScheme.error
-                    : colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            if (onDelete != null) ...[
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: onDelete,
-                tooltip: 'Delete ${account.name}',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -112,10 +156,12 @@ class _AccountIconBadge extends StatelessWidget {
     final bool isCash = account.type == AccountType.cash;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: account.color.withValues(alpha: 0.18),
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
-        border: Border.all(color: account.color.withValues(alpha: 0.45)),
+        shape: AppShapes.squircle(
+          10,
+          side: BorderSide(color: account.color.withValues(alpha: 0.45)),
+        ),
       ),
       child: SizedBox(
         width: 42,
@@ -139,9 +185,9 @@ class _PrimaryTag extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.secondaryContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(6)),
+        shape: AppShapes.squircle(6),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -119,6 +119,30 @@ void main() {
     expect(find.text('Your Dashboard'), findsOneWidget);
   });
 
+  testWidgets('tapping Account box opens accounts page and Add Account sheet', (
+    WidgetTester tester,
+  ) async {
+    final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+        await _createViewModels();
+    addTearDown(() {
+      dashboard.dispose();
+      accounts.dispose();
+    });
+
+    await tester.pumpWidget(_app(dashboard, accounts));
+
+    await tester.scrollUntilVisible(
+      find.text('Account'),
+      200,
+      scrollable: find.byType(Scrollable).at(1),
+    );
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+    expect(find.text('Add Account'), findsOneWidget);
+  });
+
   testWidgets('fits a phone-sized viewport without overflow', (
     WidgetTester tester,
   ) async {

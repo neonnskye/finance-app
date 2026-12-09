@@ -7,6 +7,7 @@ import 'package:finance_app/data/repositories/account_repository.dart';
 import 'package:finance_app/domain/models/account.dart';
 import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/ui/core/formatters/money_formatter.dart';
+import 'package:finance_app/ui/core/formatters/thousands_separator_input_formatter.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/accounts/views/accounts_view.dart';
@@ -105,6 +106,11 @@ void main() {
       find.widgetWithText(TextFormField, 'Balance'),
       '5000',
     );
+    expect(find.text('5,000'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text('5,000.00'), findsOneWidget);
 
     final Finder saveButton = find.widgetWithText(FilledButton, 'Save Account');
     await tester.ensureVisible(saveButton);
@@ -143,6 +149,52 @@ void main() {
     expect(find.text('LKR 4,260'), findsOneWidget);
   });
 
+  testWidgets('edits an existing account and picks a custom color', (
+    WidgetTester tester,
+  ) async {
+    final AccountsViewModel viewModel = await _loadedViewModel();
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(_app(viewModel));
+
+    await tester.tap(find.byTooltip('Edit Commercial Bank'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Account'), findsOneWidget);
+    expect(find.text('8,950.00'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Account name'),
+      'ComBank Savings',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Balance'),
+      '10000',
+    );
+
+    final Finder customColorButton = find.byTooltip('Custom color');
+    await tester.ensureVisible(customColorButton);
+    await tester.tap(customColorButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pick Custom Color'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Select Color'));
+    await tester.pumpAndSettle();
+
+    final Finder saveChanges = find.widgetWithText(
+      FilledButton,
+      'Save Changes',
+    );
+    await tester.ensureVisible(saveChanges);
+    await tester.tap(saveChanges);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ComBank Savings'), findsOneWidget);
+    expect(find.text('Commercial Bank'), findsNothing);
+    expect(find.text('LKR 14,260'), findsOneWidget);
+  });
+
   testWidgets('fits a phone-sized viewport without overflow', (
     WidgetTester tester,
   ) async {
@@ -165,6 +217,38 @@ void main() {
     expect(MoneyFormatter.format(-42.25, Currency.eur), '€42.25');
     expect(MoneyFormatter.formatWithCode(13210, Currency.lkr), 'LKR 13,210');
     expect(MoneyFormatter.formatWithCode(-42.25, Currency.usd), '-USD 42.25');
+  });
+
+  test('ThousandsSeparatorInputFormatter formats and parses numbers', () {
+    const ThousandsSeparatorInputFormatter formatter =
+        ThousandsSeparatorInputFormatter();
+
+    TextEditingValue apply(String oldText, String newText) {
+      return formatter.formatEditUpdate(
+        TextEditingValue(
+          text: oldText,
+          selection: TextSelection.collapsed(offset: oldText.length),
+        ),
+        TextEditingValue(
+          text: newText,
+          selection: TextSelection.collapsed(offset: newText.length),
+        ),
+      );
+    }
+
+    expect(apply('', '1000').text, '1,000');
+    expect(apply('1,000', '1,000000').text, '1,000,000');
+    expect(apply('', '1845000.50').text, '1,845,000.50');
+    expect(apply('1,000.25', '1,000.259').text, '1,000.25');
+    expect(apply('', '-12500.25').text, '-12,500.25');
+    expect(apply('1,000', '1,000a').text, '1,000');
+    expect(ThousandsSeparatorInputFormatter.formatFixed(5000), '5,000.00');
+    expect(
+      ThousandsSeparatorInputFormatter.formatFixed(-12500.5),
+      '-12,500.50',
+    );
+    expect(ThousandsSeparatorInputFormatter.parse('1,845,000.50'), 1845000.5);
+    expect(ThousandsSeparatorInputFormatter.parse('-12,500.25'), -12500.25);
   });
 
   group('DriftAccountRepository', () {
@@ -210,6 +294,22 @@ void main() {
         (Account a) => a.id == 'acc_sampath',
       );
       expect(previousPrimary.isPrimary, isFalse);
+
+      await repository.updateAccount(
+        saved.copyWith(
+          name: 'HNB Priority',
+          balance: 420000,
+          color: const Color(0xFFFF00AA),
+        ),
+      );
+
+      final List<Account> afterUpdate = await repository.getAccounts();
+      final Account updated = afterUpdate.firstWhere(
+        (Account a) => a.id == 'acc_hnb',
+      );
+      expect(updated.name, 'HNB Priority');
+      expect(updated.balance, 420000);
+      expect(updated.color.toARGB32(), const Color(0xFFFF00AA).toARGB32());
 
       await repository.deleteAccount('acc_hnb');
       final List<Account> afterDelete = await repository.getAccounts();

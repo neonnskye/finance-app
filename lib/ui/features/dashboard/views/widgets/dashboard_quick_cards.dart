@@ -52,8 +52,8 @@ class _QuickAddBudgetCard extends StatelessWidget {
 
     return Material(
       color: colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
+      shape: AppShapes.squircle(
+        20,
         side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.25)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -124,10 +124,12 @@ class _TopBudgetGoalCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
+        shape: AppShapes.squircle(
+          20,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),

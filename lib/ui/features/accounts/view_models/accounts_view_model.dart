@@ -53,6 +53,33 @@ class AccountsViewModel extends ChangeNotifier {
     _notifyIfActive();
   }
 
+  Future<void> updateAccount({
+    required Account existing,
+    required String name,
+    required double balance,
+    required Currency currency,
+    required AccountType type,
+    required Color color,
+    String? subtitle,
+    bool isPrimary = false,
+  }) async {
+    final String trimmedSubtitle = subtitle?.trim() ?? '';
+    final Account updated = Account(
+      id: existing.id,
+      name: name.trim(),
+      subtitle: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
+      color: color,
+      balance: balance,
+      currency: currency,
+      type: type,
+      transactionCount: existing.transactionCount,
+      isPrimary: isPrimary,
+    );
+    await _accountRepository.updateAccount(updated);
+    _accounts = await _accountRepository.getAccounts();
+    _notifyIfActive();
+  }
+
   Future<void> deleteAccount(String id) async {
     await _accountRepository.deleteAccount(id);
     _accounts = await _accountRepository.getAccounts();

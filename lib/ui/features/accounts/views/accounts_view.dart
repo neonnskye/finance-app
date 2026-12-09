@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/account.dart';
@@ -9,11 +11,34 @@ import 'widgets/account_card.dart';
 import 'widgets/add_account_sheet.dart';
 import 'widgets/liquid_balance_hero_card.dart';
 
-class AccountsView extends StatelessWidget {
-  const AccountsView({super.key, required this.viewModel, this.onOpenProfile});
+class AccountsView extends StatefulWidget {
+  const AccountsView({
+    super.key,
+    required this.viewModel,
+    this.onOpenProfile,
+    this.openAddAccountOnLoad = false,
+  });
 
   final AccountsViewModel viewModel;
   final VoidCallback? onOpenProfile;
+  final bool openAddAccountOnLoad;
+
+  @override
+  State<AccountsView> createState() => _AccountsViewState();
+}
+
+class _AccountsViewState extends State<AccountsView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openAddAccountOnLoad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_openAddAccountSheet(context));
+        }
+      });
+    }
+  }
 
   Future<void> _openAddAccountSheet(BuildContext context) async {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
@@ -22,9 +47,7 @@ class AccountsView extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           backgroundColor: colorScheme.surfaceContainerHigh,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
+          shape: AppShapes.topSquircle(24),
           builder: (BuildContext context) => const AddAccountSheet(),
         );
 
@@ -32,7 +55,38 @@ class AccountsView extends StatelessWidget {
       return;
     }
 
-    await viewModel.addAccount(
+    await widget.viewModel.addAccount(
+      name: result.name,
+      subtitle: result.subtitle,
+      balance: result.balance,
+      currency: result.currency,
+      type: result.type,
+      color: result.color,
+      isPrimary: result.isPrimary,
+    );
+  }
+
+  Future<void> _openEditAccountSheet(
+    BuildContext context,
+    Account account,
+  ) async {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final AddAccountResult? result =
+        await showModalBottomSheet<AddAccountResult>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: colorScheme.surfaceContainerHigh,
+          shape: AppShapes.topSquircle(24),
+          builder: (BuildContext context) =>
+              AddAccountSheet(initialAccount: account),
+        );
+
+    if (result == null) {
+      return;
+    }
+
+    await widget.viewModel.updateAccount(
+      existing: account,
       name: result.name,
       subtitle: result.subtitle,
       balance: result.balance,
@@ -76,13 +130,14 @@ class AccountsView extends StatelessWidget {
     );
 
     if (confirmed ?? false) {
-      await viewModel.deleteAccount(account.id);
+      await widget.viewModel.deleteAccount(account.id);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final AccountsViewModel viewModel = widget.viewModel;
 
     return Scaffold(
       bottomNavigationBar: AppBottomNavBar(
@@ -91,7 +146,7 @@ class AccountsView extends StatelessWidget {
           if (tab == AppNavTab.overview) {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
           } else if (tab == AppNavTab.profile) {
-            onOpenProfile?.call();
+            widget.onOpenProfile?.call();
           }
         },
       ),
@@ -198,6 +253,8 @@ class AccountsView extends StatelessWidget {
                           final Account account = bankAccounts[index];
                           return AccountCard(
                             account: account,
+                            onEdit: () =>
+                                _openEditAccountSheet(context, account),
                             onDelete: () =>
                                 _confirmDeleteAccount(context, account),
                           );
@@ -236,6 +293,8 @@ class AccountsView extends StatelessWidget {
                           final Account account = cashAccounts[index];
                           return AccountCard(
                             account: account,
+                            onEdit: () =>
+                                _openEditAccountSheet(context, account),
                             onDelete: () =>
                                 _confirmDeleteAccount(context, account),
                           );
@@ -267,10 +326,12 @@ class _EmptyAccountsState extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: colorScheme.outlineVariant),
+        shape: AppShapes.squircle(
+          AppSpacing.md,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -327,8 +388,8 @@ class _AccountsHeader extends StatelessWidget {
       children: [
         Material(
           color: colorScheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          shape: AppShapes.squircle(
+            12,
             side: BorderSide(color: colorScheme.outlineVariant),
           ),
           clipBehavior: Clip.antiAlias,
@@ -356,8 +417,8 @@ class _AccountsHeader extends StatelessWidget {
         const SizedBox(width: 12),
         Material(
           color: colorScheme.secondaryContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          shape: AppShapes.squircle(
+            12,
             side: BorderSide(color: colorScheme.primary, width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
