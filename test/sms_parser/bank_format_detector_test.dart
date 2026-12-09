@@ -263,6 +263,35 @@ void main() {
       }
     });
 
+    test('detects Sampath Bank (SAMP) from confirmed completed transaction templates '
+        'and does not detect hotline number alone', () {
+      for (final String sampathCompleted in const [
+        'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 1,975.00 credited to AC 8122 for paari 04/11/2026 12:12:41 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 3,000.00 credited to AC 8122 for paari kandy 09/11/2026 11:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+      ]) {
+        final BankFormatDetectionResult result = detector.detect(
+          message: sampathCompleted,
+        );
+        expect(result.format, SmsBankFormat.sampathBank);
+        expect(result.bankName, 'Sampath Bank (SAMP)');
+        expect(result.isRecognized, isTrue);
+        expect(result.matchSource, BankFormatMatchSource.contentOnly);
+      }
+
+      for (final String nonSpecific in const [
+        'Please call 0112303050 for assistance.',
+        'To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49',
+      ]) {
+        expect(
+          detector.detect(message: nonSpecific).format,
+          SmsBankFormat.unknown,
+          reason: 'Should remain unknown: $nonSpecific',
+        );
+      }
+    });
+
     test(
       'detects Pan Asia Banking Corporation (PABC) from verified templates',
       () {
@@ -326,6 +355,15 @@ void main() {
             .detect(
               sender: 'BOC',
               message: 'Sampath Vishwa OTP [REDACTED] to transfer LKR 500.00',
+            )
+            .format,
+        SmsBankFormat.unknown,
+      );
+      expect(
+        detector
+            .detect(
+              sender: 'BOC',
+              message: 'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
             )
             .format,
         SmsBankFormat.unknown,

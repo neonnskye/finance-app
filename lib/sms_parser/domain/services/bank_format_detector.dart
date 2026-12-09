@@ -108,6 +108,10 @@ class BankFormatDetector {
       senderAliases: {},
       contentPatterns: [
         RegExp(r'\bsampath\s+(?:bank|vishwa)\b', caseSensitive: false),
+        RegExp(
+          r'^LKR\b.*?\b(?:debited\s+from\s+AC\b.*?\bvia\s+ATM\s+at\b|credited\s+to\s+AC\b.*?\bfor\b).*?\b\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2}\s+To\s+Inq\s+Call\s+0112303050\s+Get\s+protected\s*-\s*Do\s+not\s+Share\s+OTP$',
+          caseSensitive: false,
+        ),
       ],
     ),
     _BankSignature(

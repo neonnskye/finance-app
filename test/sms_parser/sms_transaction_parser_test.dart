@@ -1237,4 +1237,285 @@ void main() {
       },
     );
   });
+
+  group('SmsTransactionParser Phase 2F Sampath Bank parsing', () {
+    final SmsTransactionValidator validator = SmsTransactionValidator(
+      clock: () => DateTime(2026, 12, 9, 12, 0),
+    );
+    final DateTime fallbackReceivedAt = DateTime(2026, 11, 10, 15, 0);
+
+    test('parses Sampath ATM debit and single/multi-word credits via parse and '
+        'parseIncomingNotification with exact minor units and validation', () {
+      const String atmDebitSms =
+          'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+          '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+          '-Do not Share OTP';
+      const String singleWordCreditSms =
+          'LKR 1,975.00 credited to AC 8122 for paari '
+          '04/11/2026 12:12:41 To Inq Call 0112303050 Get protected '
+          '-Do not Share OTP';
+      const String multiWordCreditSms =
+          'LKR 3,000.00 credited to AC 8122 for paari kandy '
+          '09/11/2026 11:52:49 To Inq Call 0112303050 Get protected '
+          '-Do not Share OTP';
+
+      final List<
+        ({
+          String key,
+          String sms,
+          SmsTransactionType expectedType,
+          int expectedMinor,
+          String expectedDescription,
+          DateTime expectedOccurredAt,
+        })
+      >
+      cases = [
+        (
+          key: 'sampath_atm_debit',
+          sms: atmDebitSms,
+          expectedType: SmsTransactionType.debit,
+          expectedMinor: 143000,
+          expectedDescription: 'ATM · ICBS CASH SET',
+          expectedOccurredAt: DateTime(2026, 11, 3, 7, 52, 49),
+        ),
+        (
+          key: 'sampath_credit_single',
+          sms: singleWordCreditSms,
+          expectedType: SmsTransactionType.credit,
+          expectedMinor: 197500,
+          expectedDescription: 'paari',
+          expectedOccurredAt: DateTime(2026, 11, 4, 12, 12, 41),
+        ),
+        (
+          key: 'sampath_credit_multi',
+          sms: multiWordCreditSms,
+          expectedType: SmsTransactionType.credit,
+          expectedMinor: 300000,
+          expectedDescription: 'paari kandy',
+          expectedOccurredAt: DateTime(2026, 11, 9, 11, 52, 49),
+        ),
+      ];
+
+      for (final testCase in cases) {
+        final SmsParseResult direct = parser.parse(message: testCase.sms);
+        expect(direct.isSuccess, isTrue, reason: testCase.key);
+        expect(direct.detection.format, SmsBankFormat.sampathBank);
+        final ParsedSmsTransaction tx = direct.transaction!;
+        expect(tx.bankName, 'Sampath Bank (SAMP)');
+        expect(tx.bankFormat, SmsBankFormat.sampathBank);
+        expect(tx.transactionType, testCase.expectedType);
+        expect(tx.currency, 'LKR');
+        expect(tx.amountMinor, testCase.expectedMinor);
+        expect(tx.resolvedAmountMinor, testCase.expectedMinor);
+        expect(tx.accountReference, '8122');
+        expect(tx.description, testCase.expectedDescription);
+        expect(tx.occurredAt, testCase.expectedOccurredAt);
+        expect(tx.availableBalance, isNull);
+        expect(tx.availableBalanceMinor, isNull);
+        expect(tx.rawSms, testCase.sms);
+
+        final SmsValidationResult validation = validator.validate(tx);
+        expect(validation.isValid, isTrue, reason: testCase.key);
+        expect(validation.errors, isEmpty, reason: testCase.key);
+        expect(validation.warnings, isEmpty, reason: testCase.key);
+
+        final SmsParseResult live = parser.parseIncomingNotification(
+          IncomingSmsNotification(
+            notificationKey: testCase.key,
+            packageName: 'com.google.android.apps.messaging',
+            sender: '+94770000040',
+            body: testCase.sms,
+            receivedAt: fallbackReceivedAt,
+          ),
+        );
+        expect(live.isSuccess, isTrue, reason: '${testCase.key} live');
+        expect(live.detection.format, SmsBankFormat.sampathBank);
+        final ParsedSmsTransaction liveTx = live.transaction!;
+        expect(liveTx.amountMinor, testCase.expectedMinor);
+        expect(liveTx.accountReference, '8122');
+        expect(liveTx.description, testCase.expectedDescription);
+        expect(liveTx.occurredAt, testCase.expectedOccurredAt);
+        expect(liveTx.availableBalance, isNull);
+        expect(liveTx.availableBalanceMinor, isNull);
+        expect(liveTx.rawSms, testCase.sms);
+        expect(validator.validate(liveTx).isValid, isTrue);
+      }
+    });
+
+    test('rejects Sampath OTPs (with or without security footer), invalid amounts, '
+        'invalid dates/times, missing account refs, footer-only alerts, and '
+        'unfamiliar templates without generic fallback', () {
+      // OTP carrying the same security footer must still be rejected as OTP.
+      const String otpWithFooter =
+          'Sampath Vishwa OTP 482910 to transfer LKR 500.00 To Inq Call '
+          '0112303050 Get protected -Do not Share OTP';
+      final SmsParseResult otpDirect = parser.parse(message: otpWithFooter);
+      expect(otpDirect.isFailure, isTrue);
+      expect(otpDirect.detection.format, SmsBankFormat.sampathBank);
+      expect(
+        otpDirect.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+      expect(otpDirect.transaction, isNull);
+
+      final SmsParseResult otpLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'sampath_otp_with_footer',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000041',
+          body: otpWithFooter,
+          receivedAt: fallbackReceivedAt,
+        ),
+      );
+      expect(otpLive.isFailure, isTrue);
+      expect(otpLive.detection.format, SmsBankFormat.sampathBank);
+      expect(
+        otpLive.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+      expect(otpLive.transaction, isNull);
+
+      // Missing, malformed, zero, and negative amounts.
+      const List<String> invalidAmountBodies = [
+        'LKR debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 '
+            '07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR --- debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 '
+            '07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 1,00.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 '
+            '07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 0.00 credited to AC 8122 for paari 04/11/2026 12:12:41 To Inq '
+            'Call 0112303050 Get protected -Do not Share OTP',
+        'LKR -500.00 credited to AC 8122 for paari 04/11/2026 12:12:41 To Inq '
+            'Call 0112303050 Get protected -Do not Share OTP',
+        'LKR abc debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 '
+            '07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+      ];
+      for (final String body in invalidAmountBodies) {
+        final SmsParseResult rejected = parser.parse(message: body);
+        expect(rejected.isFailure, isTrue, reason: body);
+        expect(rejected.detection.format, SmsBankFormat.sampathBank);
+        expect(rejected.failureReason, SmsParseFailureReason.missingAmount);
+        expect(rejected.transaction, isNull);
+      }
+
+      // Invalid calendar dates and invalid 24h times.
+      const List<String> invalidDateTimeBodies = [
+        'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '31/02/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        'LKR 1,975.00 credited to AC 8122 for paari 32/11/2026 12:12:41 '
+            'To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 25:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        'LKR 3,000.00 credited to AC 8122 for paari kandy 09/11/2026 '
+            '11:60:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 3,000.00 credited to AC 8122 for paari kandy 09/11/2026 '
+            '11:52:60 To Inq Call 0112303050 Get protected -Do not Share OTP',
+      ];
+      for (final String body in invalidDateTimeBodies) {
+        final SmsParseResult rejected = parser.parse(message: body);
+        expect(rejected.isFailure, isTrue, reason: body);
+        expect(rejected.detection.format, SmsBankFormat.sampathBank);
+        expect(
+          rejected.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+        expect(rejected.transaction, isNull);
+      }
+
+      // Missing account reference.
+      const List<String> missingAccountBodies = [
+        'LKR 1,430.00 debited from AC  via ATM at ICBS CASH SET 03/11/2026 '
+            '07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        'LKR 1,975.00 credited to AC  for paari 04/11/2026 12:12:41 To Inq '
+            'Call 0112303050 Get protected -Do not Share OTP',
+      ];
+      for (final String body in missingAccountBodies) {
+        final SmsParseResult rejected = parser.parse(message: body);
+        expect(rejected.isFailure, isTrue, reason: body);
+        expect(rejected.detection.format, SmsBankFormat.sampathBank);
+        expect(
+          rejected.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+        expect(rejected.transaction, isNull);
+      }
+
+      // Security footer alone without a valid completed transaction.
+      const String footerOnly =
+          'To Inq Call 0112303050 Get protected -Do not Share OTP';
+      final SmsParseResult footerDirect = parser.parse(message: footerOnly);
+      expect(footerDirect.isFailure, isTrue);
+      expect(footerDirect.transaction, isNull);
+
+      final SmsParseResult footerLive = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'sampath_footer_only',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94770000042',
+          body: footerOnly,
+          receivedAt: fallbackReceivedAt,
+        ),
+      );
+      expect(footerLive.isFailure, isTrue);
+      expect(footerLive.transaction, isNull);
+
+      // Unfamiliar Sampath template and non-LKR / unconfirmed variations.
+      const List<String> unfamiliarSampathBodies = [
+        'Sampath Bank: Your A/C ****1122 debited Rs. 2,500.00.',
+        'Sampath Bank: Balance enquiry. To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        'Sampath Bank: USD 100.00 debited from AC 8122 via POS at Shop '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+      ];
+      for (final String body in unfamiliarSampathBodies) {
+        final SmsParseResult rejected = parser.parse(message: body);
+        expect(rejected.isFailure, isTrue, reason: body);
+        expect(rejected.detection.format, SmsBankFormat.sampathBank);
+        expect(
+          rejected.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+        expect(rejected.transaction, isNull);
+      }
+
+      // Confirmed-looking wording without the Sampath footer must not fall
+      // back to generic parsing.
+      final SmsParseResult noFooter = parser.parse(
+        message:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49',
+      );
+      expect(noFooter.isFailure, isTrue);
+      expect(noFooter.detection.format, SmsBankFormat.unknown);
+      expect(
+        noFooter.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+      expect(noFooter.transaction, isNull);
+
+      // Sender/body conflict with another bank is rejected without fallback.
+      final SmsParseResult conflict = parser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'sampath_conflict',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+              '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+              '-Do not Share OTP',
+          receivedAt: fallbackReceivedAt,
+        ),
+      );
+      expect(conflict.isFailure, isTrue);
+      expect(conflict.detection.hasConflict, isTrue);
+      expect(
+        conflict.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+      expect(conflict.transaction, isNull);
+    });
+  });
 }

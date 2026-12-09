@@ -206,6 +206,23 @@ class SmsTransactionParser {
     caseSensitive: false,
   );
 
+  static final RegExp _sampathSecurityFooterPattern = RegExp(
+    r'\s*To\s+Inq\s+Call\s+0112303050\s+Get\s+protected\s*-\s*Do\s+not\s+Share\s+OTP\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _sampathAtmDebitPattern = RegExp(
+    r'^(LKR)\s+([^\s]+)\s+debited\s+from\s+AC\s+((?=[*•X0-9-]*\d)[*•X0-9-]+)\s+via\s+ATM\s+at\s+(.+?)\s+(\d{2})/(\d{2})/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _sampathCreditPattern = RegExp(
+    r'^(LKR)\s+([^\s]+)\s+credited\s+to\s+AC\s+((?=[*•X0-9-]*\d)[*•X0-9-]+)\s+for\s+(.+?)\s+(\d{2})/(\d{2})/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s*$',
+    caseSensitive: false,
+  );
+  static final RegExp _sampathMissingAmountHeaderPattern = RegExp(
+    r'^LKR\s+(?:debited\s+from|credited\s+to)\b',
+    caseSensitive: false,
+  );
+
   static final RegExp _maskedAccountPattern = RegExp(
     r'\b(?:A\/C|Acct|Account|(?:Visa|Master\s*Card|Mastercard|Amex)(?:\s+Card)?|Card)(?:\s+(?:No\.?|Number|#):?)?\s+([*•X]{2,}(?:[\s\-]?[*•X0-9]+)*\d{3,4})\b',
     caseSensitive: false,
@@ -394,21 +411,10 @@ class SmsTransactionParser {
           idKey: idKey,
         );
       case SmsBankFormat.sampathBank:
-        if (_isNonTransactionMessage(rawSms)) {
-          return SmsParseResult.failure(
-            detection: detection,
-            failureReason: SmsParseFailureReason.nonTransactionMessage,
-            errorMessage:
-                '${detection.bankName} notification is an OTP, attempt, '
-                'reminder, failed notice, or promotion.',
-          );
-        }
-        return SmsParseResult.failure(
+        return _parseSampathBank(
+          rawSms: rawSms,
           detection: detection,
-          failureReason: SmsParseFailureReason.unsupportedBankFormat,
-          errorMessage:
-              'Transaction parsing for ${detection.bankName} is not enabled '
-              'yet.',
+          idKey: idKey,
         );
       case SmsBankFormat.unknown:
         if (!isLiveNotification) {
@@ -1405,6 +1411,149 @@ class SmsTransactionParser {
         detection: detection,
         failureReason: SmsParseFailureReason.unsupportedBankFormat,
         errorMessage: 'Invalid date or time in Seylan Bank alert.',
+      );
+    }
+
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: detection.bankName,
+        bankFormat: detection.format,
+        accountReference: accountReference,
+        availableBalance: null,
+        availableBalanceMinor: null,
+        description: description,
+        occurredAt: occurredAt,
+        rawSms: rawSms,
+        confidence: _computeConfidence(
+          detectionConfidence: detection.confidence,
+          transactionType: transactionType,
+          accountReference: accountReference,
+          occurredAt: occurredAt,
+        ),
+      ),
+    );
+  }
+
+  SmsParseResult _parseSampathBank({
+    required String rawSms,
+    required BankFormatDetectionResult detection,
+    required String idKey,
+  }) {
+    final RegExpMatch? footerMatch = _sampathSecurityFooterPattern.firstMatch(
+      rawSms,
+    );
+    // Strip only the exact confirmed trailing Sampath security footer into a
+    // temporary string so real OTPs (including any carrying that footer)
+    // remain rejected by _isNonTransactionMessage while rawSms stays verbatim.
+    final String workingText = footerMatch != null
+        ? rawSms.substring(0, footerMatch.start).trim()
+        : rawSms;
+
+    if (_isNonTransactionMessage(workingText)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            '${detection.bankName} notification is an OTP, attempt, '
+            'reminder, failed notice, or promotion.',
+      );
+    }
+
+    if (footerMatch == null || workingText.isEmpty) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Message does not match a supported Sampath Bank transaction '
+            'template.',
+      );
+    }
+
+    final RegExpMatch? debitMatch = _sampathAtmDebitPattern.firstMatch(
+      workingText,
+    );
+    final RegExpMatch? creditMatch = debitMatch == null
+        ? _sampathCreditPattern.firstMatch(workingText)
+        : null;
+    final RegExpMatch? match = debitMatch ?? creditMatch;
+
+    if (match == null) {
+      final bool looksLikeMissingAmount = _sampathMissingAmountHeaderPattern
+          .hasMatch(workingText);
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: looksLikeMissingAmount
+            ? SmsParseFailureReason.missingAmount
+            : SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: looksLikeMissingAmount
+            ? 'Could not extract a valid Sampath Bank transaction amount.'
+            : 'Message does not match a supported Sampath Bank transaction '
+                  'template.',
+      );
+    }
+
+    final ({double amount, int amountMinor, String currency})? money =
+        _parseMoneyTokens(
+          rawCurrency: match.group(1),
+          rawAmount: match.group(2),
+        );
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid Sampath Bank amount.',
+      );
+    }
+
+    final String accountReference = match.group(3)!.trim();
+    final String cleanedDetail = _cleanDescription(match.group(4)!);
+    if (cleanedDetail.isEmpty) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingDescription,
+        errorMessage: 'Missing description in Sampath Bank alert.',
+      );
+    }
+
+    final bool isDebit = debitMatch != null;
+    final SmsTransactionType transactionType = isDebit
+        ? SmsTransactionType.debit
+        : SmsTransactionType.credit;
+    final String description = isDebit ? 'ATM · $cleanedDetail' : cleanedDetail;
+
+    final int? day = int.tryParse(match.group(5)!);
+    final int? month = int.tryParse(match.group(6)!);
+    final int? year = int.tryParse(match.group(7)!);
+    final int? hour = int.tryParse(match.group(8)!);
+    final int? minute = int.tryParse(match.group(9)!);
+    final int? second = int.tryParse(match.group(10)!);
+    final DateTime? occurredAt =
+        (day != null &&
+            month != null &&
+            year != null &&
+            hour != null &&
+            minute != null &&
+            second != null)
+        ? _buildValidDateTime(
+            year: year,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: minute,
+            second: second,
+          )
+        : null;
+    if (occurredAt == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Invalid date or time in Sampath Bank alert.',
       );
     }
 
