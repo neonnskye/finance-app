@@ -17,6 +17,27 @@ class MoneyFormatter {
     return '${currency.symbol}${_decimalFormatter.format(amount.abs())}';
   }
 
+  /// Formats a floating-point [amount] with comma separators (no currency).
+  static String formatNumber(double amount) {
+    final String sign = amount < 0 ? '-' : '';
+    return '$sign${_decimalFormatter.format(amount.abs())}';
+  }
+
+  /// Formats integer [amountMinor] with comma separators (no currency).
+  static String formatMinorNumber(
+    int amountMinor,
+    Currency currency, {
+    bool alwaysShowDecimals = false,
+  }) {
+    final String sign = amountMinor < 0 ? '-' : '';
+    final String numberText = _formatMinorNumber(
+      amountMinor.abs(),
+      currency,
+      alwaysShowDecimals: alwaysShowDecimals,
+    );
+    return '$sign$numberText';
+  }
+
   /// Formats a floating-point [amount] with [currency] ISO code.
   static String formatWithCode(double amount, Currency currency) {
     final String sign = amount < 0 ? '-' : '';

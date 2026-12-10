@@ -311,7 +311,7 @@ void main() {
       await tester.tap(find.text('Quick Add Budget'));
       await tester.pumpAndSettle();
       expect(find.text('Your Dashboard'), findsOneWidget);
-      expect(find.text('LKR 13,210'), findsOneWidget);
+      expect(find.text('13,210'), findsOneWidget);
 
       // Navigate via View All on Dashboard Recent Transactions section.
       await tester.scrollUntilVisible(
@@ -403,7 +403,7 @@ void main() {
       expect(find.text('Your Dashboard'), findsOneWidget);
       // Initial primary total 13,210.00 - 450.25 (added) - 500.00 (BOC edit +50k minor) + 3,500.00 (deleted Pizza Hut)
       // = 13,210.00 - 450.25 - 500.00 + 3,500.00 = 15,759.75
-      expect(find.text('LKR 15,759.75'), findsOneWidget);
+      expect(find.text('15,759.75'), findsOneWidget);
       expect(
         state.accounts.accounts
             .firstWhere((Account a) => a.id == 'acc_sampath')

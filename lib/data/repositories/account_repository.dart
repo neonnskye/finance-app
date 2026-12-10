@@ -16,6 +16,9 @@ abstract interface class AccountRepository {
   /// Inserts or updates [account].
   Future<void> addAccount(Account account);
 
+  /// Updates an existing [account].
+  Future<void> updateAccount(Account account);
+
   /// Deletes the account with [id].
   Future<void> deleteAccount(String id);
 }
@@ -78,6 +81,35 @@ class DriftAccountRepository implements AccountRepository {
   }
 
   @override
+  Future<void> updateAccount(Account account) async {
+    final int balanceMinor = account.balanceMinor;
+    final double mirrorBalance = account.currency.toMajorDouble(balanceMinor);
+
+    await _database.transaction(() async {
+      if (account.isPrimary) {
+        await _database
+            .update(_database.accountEntries)
+            .write(const AccountEntriesCompanion(isPrimary: Value(false)));
+      }
+      await (_database.update(
+        _database.accountEntries,
+      )..where((AccountEntries tbl) => tbl.id.equals(account.id))).write(
+        AccountEntriesCompanion(
+          name: Value(account.name),
+          subtitle: Value(account.subtitle),
+          color: Value(account.color.toARGB32()),
+          balance: Value(mirrorBalance),
+          balanceMinor: Value(balanceMinor),
+          currency: Value(account.currency.name),
+          type: Value(account.type.name),
+          transactionCount: Value(account.transactionCount),
+          isPrimary: Value(account.isPrimary),
+        ),
+      );
+    });
+  }
+
+  @override
   Future<void> deleteAccount(String id) async {
     await (_database.delete(
       _database.accountEntries,
@@ -111,7 +143,7 @@ class InMemoryAccountRepository implements AccountRepository {
       id: 'acc_commercial',
       name: 'Commercial Bank',
       subtitle: 'Savings •••• 4821',
-      color: Color(0xFF0077C8),
+      color: Color(0xFF2563EB),
       balanceMinor: 895000,
       currency: Currency.lkr,
       transactionCount: 1,
@@ -120,7 +152,7 @@ class InMemoryAccountRepository implements AccountRepository {
       id: 'acc_sampath',
       name: 'Sampath Bank',
       subtitle: 'Vishwa Everyday •••• 9014',
-      color: Color(0xFFF59E0B),
+      color: Color(0xFFD97706),
       balanceMinor: 240000,
       currency: Currency.lkr,
       transactionCount: 1,
@@ -139,7 +171,7 @@ class InMemoryAccountRepository implements AccountRepository {
       id: 'acc_cash',
       name: 'Cash on Hand',
       subtitle: 'Physical Wallet (Daily)',
-      color: Color(0xFFB45309),
+      color: Color(0xFFEA580C),
       balanceMinor: 186000,
       currency: Currency.lkr,
       type: AccountType.cash,
@@ -184,6 +216,23 @@ class InMemoryAccountRepository implements AccountRepository {
       _accounts[existingIndex] = normalized;
     } else {
       _accounts.add(normalized);
+    }
+  }
+
+  @override
+  Future<void> updateAccount(Account account) async {
+    if (account.isPrimary) {
+      for (int i = 0; i < _accounts.length; i++) {
+        if (_accounts[i].isPrimary && _accounts[i].id != account.id) {
+          _accounts[i] = _accounts[i].copyWith(isPrimary: false);
+        }
+      }
+    }
+    final int index = _accounts.indexWhere(
+      (Account existing) => existing.id == account.id,
+    );
+    if (index != -1) {
+      _accounts[index] = account;
     }
   }
 

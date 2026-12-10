@@ -108,7 +108,7 @@ void main() {
     await tester.tap(find.text('Bank Accounts'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+    expect(find.text('Balances'), findsOneWidget);
   });
 
   testWidgets('fits a phone-sized viewport without overflow', (

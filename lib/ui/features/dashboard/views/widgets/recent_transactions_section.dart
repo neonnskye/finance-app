@@ -42,13 +42,17 @@ class RecentTransactionsSection extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Recent Categorized Transactions',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text(
+                  'RECENT TRANSACTIONS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.9,
+                  ),
                 ),
               ),
             ),
@@ -62,7 +66,7 @@ class RecentTransactionsSection extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -81,7 +85,7 @@ class RecentTransactionsSection extends StatelessWidget {
                 .toList(growable: false),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 14),
         if (isLoading)
           const _TransactionsLoadingCard()
         else if (errorMessage != null)
@@ -93,19 +97,39 @@ class RecentTransactionsSection extends StatelessWidget {
             onClearFilter: () => onSelectCategory(selectedCategory),
           )
         else
-          for (int i = 0; i < transactions.length; i++) ...[
-            TransactionListTile(
-              transaction: transactions[i],
-              onTap: onTransactionTap == null
-                  ? null
-                  : () => onTransactionTap!(transactions[i]),
+          Material(
+            color: colorScheme.surfaceContainerHigh,
+            shape: AppShapes.squircle(
+              20,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
             ),
-            if (i < transactions.length - 1)
-              Divider(
-                height: 1,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-              ),
-          ],
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (int i = 0; i < transactions.length; i++) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: TransactionListTile(
+                      transaction: transactions[i],
+                      onTap: onTransactionTap == null
+                          ? null
+                          : () => onTransactionTap!(transactions[i]),
+                    ),
+                  ),
+                  if (i < transactions.length - 1)
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      endIndent: AppSpacing.md,
+                      color: Colors.white.withValues(alpha: 0.06),
+                    ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -289,10 +313,13 @@ class _CategoryFilterItem extends StatelessWidget {
       return GestureDetector(
         onTap: onTap,
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: colorScheme.surfaceContainerHigh,
-            borderRadius: const BorderRadius.all(Radius.circular(999)),
-            border: Border.all(color: colorScheme.primary),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: colorScheme.primary.withValues(alpha: 0.65),
+              ),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 5, 16, 5),
@@ -305,11 +332,11 @@ class _CategoryFilterItem extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox(
-                    width: 30,
-                    height: 30,
+                    width: 28,
+                    height: 28,
                     child: Icon(
                       category.icon,
-                      size: 18,
+                      size: 16,
                       color: category.iconColor,
                     ),
                   ),
@@ -317,7 +344,7 @@ class _CategoryFilterItem extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   category.label,
-                  style: textTheme.labelLarge?.copyWith(
+                  style: textTheme.labelMedium?.copyWith(
                     color: colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
@@ -333,14 +360,14 @@ class _CategoryFilterItem extends StatelessWidget {
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: category.badgeBackground,
+          color: colorScheme.surfaceContainerHigh,
           shape: BoxShape.circle,
-          border: Border.all(color: category.accentColor, width: 2),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(category.icon, size: 20, color: category.iconColor),
+          width: 38,
+          height: 38,
+          child: Icon(category.icon, size: 18, color: category.accentColor),
         ),
       ),
     );

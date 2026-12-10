@@ -202,9 +202,8 @@ void main() {
 
     expect(find.text('Your Dashboard'), findsOneWidget);
     expect(find.byType(BudgetHeroCard), findsOneWidget);
-    expect(find.text('Active Budget Plan'), findsOneWidget);
-    expect(find.text('Total Available Budget:'), findsOneWidget);
-    expect(find.text('LKR 13,210'), findsOneWidget);
+    expect(find.text('TOTAL AVAILABLE BUDGET'), findsOneWidget);
+    expect(find.text('13,210'), findsOneWidget);
     expect(find.text('Quick Add Budget'), findsOneWidget);
     expect(find.text('Top Budget Goal'), findsOneWidget);
 
@@ -213,7 +212,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Recent Categorized Transactions'), findsOneWidget);
+    expect(find.text('RECENT TRANSACTIONS'), findsOneWidget);
     expect(find.text('Groceries'), findsWidgets);
     expect(find.text('Keells Super'), findsOneWidget);
     expect(find.text('-LKR 6,900.5'), findsOneWidget);
@@ -385,20 +384,20 @@ void main() {
 
     await tester.pumpWidget(_app(dashboard, accounts));
 
-    expect(find.text('LKR 13,210'), findsOneWidget);
+    expect(find.text('13,210'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Hide balance'));
     await tester.pump();
 
-    expect(find.text('LKR ••••••'), findsOneWidget);
+    expect(find.text('••••••'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Show balance'));
     await tester.pump();
 
-    expect(find.text('LKR 13,210'), findsOneWidget);
+    expect(find.text('13,210'), findsOneWidget);
   });
 
-  testWidgets('navigates to Bank & Cash Balances when tapping an account box', (
+  testWidgets('tapping an account box or Quick Add Budget stays on dashboard', (
     WidgetTester tester,
   ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
@@ -416,17 +415,36 @@ void main() {
     await tester.tap(find.text('Quick Add Budget'));
     await tester.pumpAndSettle();
     expect(find.text('Your Dashboard'), findsOneWidget);
-    expect(find.text('Bank & Cash Balances'), findsNothing);
+    expect(find.text('Balances'), findsNothing);
 
     await tester.tap(find.text('Commercial Bank'));
     await tester.pumpAndSettle();
+    expect(find.text('Your Dashboard'), findsOneWidget);
+    expect(find.text('Balances'), findsNothing);
+  });
 
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+  testWidgets('tapping Account box opens accounts page and Add Account sheet', (
+    WidgetTester tester,
+  ) async {
+    final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+        await _createViewModels();
+    addTearDown(() {
+      dashboard.dispose();
+      accounts.dispose();
+    });
 
-    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpWidget(_app(dashboard, accounts));
+
+    await tester.scrollUntilVisible(
+      find.text('Account'),
+      200,
+      scrollable: find.byType(Scrollable).at(1),
+    );
+    await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your Dashboard'), findsOneWidget);
+    expect(find.text('Balances'), findsOneWidget);
+    expect(find.text('Add Account'), findsOneWidget);
   });
 
   testWidgets(

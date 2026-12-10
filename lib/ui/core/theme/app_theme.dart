@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Spacing scale on the Material 3 4dp baseline grid.
@@ -21,21 +22,46 @@ abstract final class AppSizes {
   static const double addAccountTile = tapTarget * 2;
 }
 
+/// Apple-style squircle (continuous curvature) shape helpers.
+abstract final class AppShapes {
+  /// Multiplier converting a standard corner radius into an equivalent
+  /// [ContinuousRectangleBorder] radius.
+  static const double _squircleFactor = 2.0;
+
+  static ContinuousRectangleBorder squircle(
+    double radius, {
+    BorderSide side = BorderSide.none,
+  }) {
+    return ContinuousRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(radius * _squircleFactor)),
+      side: side,
+    );
+  }
+
+  static ContinuousRectangleBorder topSquircle(double radius) {
+    return ContinuousRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(radius * _squircleFactor),
+      ),
+    );
+  }
+}
+
 /// Brand color palette derived from the app's dark lime design system.
 abstract final class AppColors {
-  static const Color lime = Color(0xFF95EE22);
-  static const Color onLime = Color(0xFF0D1504);
+  static const Color lime = Color(0xFFA3F01A);
+  static const Color onLime = Color(0xFF0A0B0A);
   static const Color heroTileSurface = Color(0xFF0E1508);
   static const Color skyBlue = Color(0xFF38BDF8);
   static const Color onSkyBlue = Color(0xFF061B26);
 
-  static const Color darkBackground = Color(0xFF0B0D0F);
-  static const Color darkCardSurface = Color(0xFF17191E);
-  static const Color darkSurfaceElevated = Color(0xFF21242B);
-  static const Color darkCardBorder = Color(0xFF282C34);
-  static const Color darkChipSurface = Color(0xFF1E2912);
-  static const Color darkOnSurface = Color(0xFFF4F6F8);
-  static const Color darkOnSurfaceVariant = Color(0xFF8E95A2);
+  static const Color darkBackground = Color(0xFF0A0B0A);
+  static const Color darkCardSurface = Color(0xFF151716);
+  static const Color darkSurfaceElevated = Color(0xFF1E211F);
+  static const Color darkCardBorder = Color(0xFF262A27);
+  static const Color darkChipSurface = Color(0xFF1B260F);
+  static const Color darkOnSurface = Color(0xFFF4F6F5);
+  static const Color darkOnSurfaceVariant = Color(0xFF8A8F8B);
   static const Color darkError = Color(0xFFFF6B6B);
 }
 
@@ -45,10 +71,12 @@ abstract final class AppColors {
 /// styling live here too, keeping screens consistent.
 ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   final bool isDark = colorScheme.brightness == Brightness.dark;
-  final TextTheme base = ThemeData(
-    colorScheme: colorScheme,
-    brightness: colorScheme.brightness,
-  ).textTheme;
+  final TextTheme base = GoogleFonts.interTextTheme(
+    ThemeData(
+      colorScheme: colorScheme,
+      brightness: colorScheme.brightness,
+    ).textTheme,
+  );
 
   final TextTheme textTheme = base.copyWith(
     displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w800),
@@ -62,6 +90,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
     colorScheme: colorScheme,
     brightness: colorScheme.brightness,
     scaffoldBackgroundColor: colorScheme.surface,
+    fontFamily: GoogleFonts.inter().fontFamily,
     textTheme: textTheme,
     cardTheme: CardThemeData(
       color: isDark
@@ -69,17 +98,16 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
           : colorScheme.surfaceContainerLow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
     ),
+    dialogTheme: DialogThemeData(shape: AppShapes.squircle(AppSpacing.lg)),
     chipTheme: ChipThemeData(
       backgroundColor: colorScheme.secondaryContainer,
       side: BorderSide.none,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppSpacing.sm)),
-      ),
+      shape: AppShapes.squircle(AppSpacing.sm),
       labelStyle: textTheme.labelSmall?.copyWith(
         color: colorScheme.onSecondaryContainer,
         fontWeight: FontWeight.w600,

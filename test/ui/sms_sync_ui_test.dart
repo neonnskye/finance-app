@@ -1020,7 +1020,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 1. Navigate via Profile -> Bank SMS Auto-Sync -> Pending SMS Review.
-      await tester.tap(find.byIcon(Icons.person_rounded));
+      await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Bank SMS Auto-Sync'), findsOneWidget);
 
