@@ -1,8 +1,5 @@
 /// Supported bank SMS formats recognized by the parser.
 enum SmsBankFormat {
-  lankaCrestBank(bankName: 'Lanka Crest Bank'),
-  serendibTrust(bankName: 'Serendib Trust'),
-  ceylonHorizonBank(bankName: 'Ceylon Horizon Bank'),
   bankOfCeylon(bankName: 'Bank of Ceylon (BOC)'),
   commercialBankOfCeylon(bankName: 'Commercial Bank of Ceylon (COMB)'),
   hattonNationalBank(bankName: 'Hatton National Bank (HNB)'),
@@ -64,7 +61,7 @@ class BankFormatDetectionResult {
   final double confidence;
 
   /// Diagnostic labels describing the clues that matched (for example,
-  /// `'sender:LANKACREST'`).
+  /// `'sender:BOC'`).
   final List<String> matchedClues;
 
   /// Whether sender and message body matched different banks.

@@ -35,8 +35,6 @@ class SmsSyncSettingsView extends StatefulWidget {
 }
 
 class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
-  double? _confidenceDraft;
-
   void _openPendingReview() {
     final VoidCallback? custom = widget.onOpenPendingReview;
     if (custom != null) {
@@ -65,6 +63,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
           ),
           builder: (BuildContext context) => SmsAccountMappingSheet(
             accounts: widget.accountsViewModel.accounts,
+            accountsViewModel: widget.accountsViewModel,
             initialMapping: initialMapping,
           ),
         );
@@ -107,11 +106,20 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
 
   Future<void> _handleSettingUpdate(
     Future<bool> Function() action,
-    String successMessage,
-  ) async {
+    String successMessage, {
+    bool requestAppNotificationsIfDisabled = false,
+  }) async {
     final bool ok = await action();
     if (!mounted) {
       return;
+    }
+    if (ok &&
+        requestAppNotificationsIfDisabled &&
+        !widget.coordinator.areAppNotificationsEnabled) {
+      await widget.coordinator.requestAppNotificationsPermission();
+      if (!mounted) {
+        return;
+      }
     }
     _showResultSnackBar(
       success: ok,
@@ -192,8 +200,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
             }
 
             final SmsSyncSettings settings = widget.coordinator.settings;
-            final double sliderValue =
-                _confidenceDraft ?? settings.minAutoSyncConfidence;
             final int failedCount =
                 widget.coordinator.queueDiagnostics.failedIncomingCount +
                 widget.coordinator.queueDiagnostics.failedActionCount;
@@ -239,6 +245,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                 value
                                     ? 'Bank SMS sync enabled.'
                                     : 'Bank SMS sync disabled.',
+                                requestAppNotificationsIfDisabled: value,
                               ),
                         title: const Text('Enable Bank SMS Sync'),
                         subtitle: const Text(
@@ -275,6 +282,8 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                                   SmsSyncMode.review,
                                                 ),
                                             'Switched to Review mode.',
+                                            requestAppNotificationsIfDisabled:
+                                                settings.isEnabled,
                                           ),
                                   ),
                                 ),
@@ -304,22 +313,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                       ),
                       Divider(height: 1, color: colorScheme.outlineVariant),
                       SwitchListTile(
-                        value: settings.bocEnabled,
-                        onChanged: widget.coordinator.isSaving
-                            ? null
-                            : (bool value) => _handleSettingUpdate(
-                                () => widget.coordinator.setBocEnabled(value),
-                                value
-                                    ? 'Bank of Ceylon (BOC) sync enabled.'
-                                    : 'Bank of Ceylon (BOC) sync disabled.',
-                              ),
-                        title: const Text('Bank of Ceylon (BOC)'),
-                        subtitle: const Text(
-                          'Process debit and credit SMS alerts from BOC.',
-                        ),
-                      ),
-                      Divider(height: 1, color: colorScheme.outlineVariant),
-                      SwitchListTile(
                         value: settings.showPostRecordAlerts,
                         onChanged: widget.coordinator.isSaving
                             ? null
@@ -344,46 +337,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Minimum Auto-Sync Confidence',
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: colorScheme.onSurface,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${(sliderValue * 100).round()}%',
-                                  style: textTheme.labelLarge?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Slider(
-                              value: sliderValue.clamp(0.5, 1.0),
-                              min: 0.5,
-                              max: 1.0,
-                              divisions: 10,
-                              label: '${(sliderValue * 100).round()}%',
-                              onChanged: (double value) {
-                                setState(() => _confidenceDraft = value);
-                              },
-                              onChangeEnd: (double value) {
-                                setState(() => _confidenceDraft = null);
-                                _handleSettingUpdate(
-                                  () => widget.coordinator
-                                      .setMinAutoSyncConfidence(value),
-                                  'Confidence threshold updated.',
-                                );
-                              },
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
                             Text(
                               'Raw SMS Retention',
                               style: textTheme.bodyMedium?.copyWith(
@@ -741,7 +694,7 @@ class _MappingTile extends StatelessWidget {
         : 'Ref: ${mapping.accountReferenceNormalized}';
     final String accountLabel = linkedAccount == null
         ? 'Missing account (${mapping.accountId})'
-        : SupportedSyncBank.formatAccountLabel(linkedAccount);
+        : SupportedSyncBank.formatAccountTypeLabel(linkedAccount);
 
     return ListTile(
       onTap: isBusy ? null : onEdit,

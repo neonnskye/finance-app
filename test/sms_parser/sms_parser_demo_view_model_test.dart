@@ -21,7 +21,7 @@ class _ErrorProducingParser extends SmsTransactionParser {
   SmsParseResult parseSample(MockSmsSample sample) {
     return SmsParseResult.success(
       detection: const BankFormatDetectionResult(
-        format: SmsBankFormat.lankaCrestBank,
+        format: SmsBankFormat.bankOfCeylon,
         matchSource: BankFormatMatchSource.senderAndContent,
         confidence: 1.0,
       ),
@@ -30,7 +30,7 @@ class _ErrorProducingParser extends SmsTransactionParser {
         transactionType: SmsTransactionType.unknown,
         amount: 0.0,
         currency: 'LKR',
-        bankName: 'Lanka Crest Bank',
+        bankName: 'Bank of Ceylon (BOC)',
         description: '',
         rawSms: sample.message,
         confidence: 0.5,
@@ -78,10 +78,10 @@ void main() {
       viewModel.parseSelectedSample();
       expect(viewModel.hasAttemptedParse, isTrue);
 
-      final MockSmsSample creditSample = _sampleById('sms_credit_lkr');
+      final MockSmsSample creditSample = _sampleById('sms_pb_cdm_credit');
       viewModel.selectSample(creditSample);
 
-      expect(viewModel.selectedSample.id, 'sms_credit_lkr');
+      expect(viewModel.selectedSample.id, 'sms_pb_cdm_credit');
       expect(viewModel.hasAttemptedParse, isFalse);
       expect(viewModel.parseResult, isNull);
       expect(viewModel.validationResult, isNull);
@@ -91,13 +91,16 @@ void main() {
       final SmsParserDemoViewModel viewModel = createViewModel();
       addTearDown(viewModel.dispose);
 
-      viewModel.selectSample(_sampleById('sms_debit_lkr'));
+      viewModel.selectSample(_sampleById('sms_hnb_purchase'));
       viewModel.parseSelectedSample();
 
       expect(viewModel.hasAttemptedParse, isTrue);
       expect(viewModel.parseResult?.isSuccess, isTrue);
-      expect(viewModel.parsedTransaction?.bankName, 'Lanka Crest Bank');
-      expect(viewModel.parsedTransaction?.amount, 4850.0);
+      expect(
+        viewModel.parsedTransaction?.bankName,
+        'Hatton National Bank (HNB)',
+      );
+      expect(viewModel.parsedTransaction?.amount, 4530.0);
       expect(viewModel.validationResult?.isValid, isTrue);
       expect(viewModel.validationResult?.errors, isEmpty);
       expect(viewModel.validationResult?.warnings, isEmpty);
@@ -146,7 +149,7 @@ void main() {
       final SmsParserDemoViewModel viewModel = createViewModel();
       addTearDown(viewModel.dispose);
 
-      viewModel.selectSample(_sampleById('sms_missing_date'));
+      viewModel.selectSample(_sampleById('sms_boc_debit'));
       viewModel.parseSelectedSample();
 
       expect(viewModel.parsedTransaction, isNotNull);
@@ -176,7 +179,7 @@ void main() {
       final SmsParserDemoViewModel viewModel = createViewModel();
       addTearDown(viewModel.dispose);
 
-      viewModel.selectSample(_sampleById('sms_pos_usd'));
+      viewModel.selectSample(_sampleById('sms_sampath_atm_debit'));
       viewModel.parseSelectedSample();
       expect(viewModel.hasAttemptedParse, isTrue);
       expect(viewModel.parsedTransaction, isNotNull);
@@ -184,7 +187,7 @@ void main() {
 
       viewModel.reset();
 
-      expect(viewModel.selectedSample.id, 'sms_pos_usd');
+      expect(viewModel.selectedSample.id, 'sms_sampath_atm_debit');
       expect(viewModel.hasAttemptedParse, isFalse);
       expect(viewModel.parseResult, isNull);
       expect(viewModel.parsedTransaction, isNull);
@@ -203,25 +206,25 @@ void main() {
       final ParsedSmsTransaction lkrDebit = ParsedSmsTransaction(
         id: 'tx_lkr_1',
         transactionType: SmsTransactionType.debit,
-        amount: 4850.0,
+        amount: 4530.0,
         currency: 'LKR',
-        bankName: 'Lanka Crest Bank',
-        accountReference: '****4102',
-        description: 'Green Valley Mart',
-        occurredAt: DateTime(2026, 11, 18, 14, 22),
-        rawSms: _sampleById('sms_debit_lkr').message,
+        bankName: 'Hatton National Bank (HNB)',
+        accountReference: '1980***9498',
+        description: 'SUPER MART, LK',
+        occurredAt: DateTime(2026, 11, 16, 20, 33),
+        rawSms: _sampleById('sms_hnb_purchase').message,
         confidence: 1.0,
       );
       final ParsedSmsTransaction lkrCredit = ParsedSmsTransaction(
         id: 'tx_lkr_2',
         transactionType: SmsTransactionType.credit,
-        amount: 85000.0,
+        amount: 1000.0,
         currency: 'LKR',
-        bankName: 'Serendib Trust',
-        accountReference: 'XX-7890',
-        description: 'Salary Deposit from Crestline Tech',
-        occurredAt: DateTime(2026, 11, 18, 9, 5),
-        rawSms: _sampleById('sms_credit_lkr').message,
+        bankName: "People's Bank (PB)",
+        accountReference: '053-2001****18',
+        description: 'CDM · Nawalapitiya',
+        occurredAt: DateTime(2026, 9, 4, 9, 20),
+        rawSms: _sampleById('sms_pb_cdm_credit').message,
         confidence: 1.0,
       );
       final ParsedSmsTransaction usdDebit = ParsedSmsTransaction(
@@ -229,11 +232,11 @@ void main() {
         transactionType: SmsTransactionType.debit,
         amount: 29.99,
         currency: 'USD',
-        bankName: 'Lanka Crest Bank',
-        accountReference: '•••• 6541',
+        bankName: 'Bank of Ceylon (BOC)',
+        accountReference: 'XXXXXXXXXX906',
         description: 'CloudHost Studio',
         occurredAt: DateTime(2026, 11, 20, 11, 15),
-        rawSms: _sampleById('sms_pos_usd').message,
+        rawSms: 'Online Transfer Debit USD 29.99',
         confidence: 1.0,
       );
 
@@ -261,8 +264,8 @@ void main() {
         (SmsCurrencySummary s) => s.currency == 'LKR',
       );
       expect(lkrSummary.transactionCount, 2);
-      expect(lkrSummary.totalDebit, 4850.0);
-      expect(lkrSummary.totalCredit, 85000.0);
+      expect(lkrSummary.totalDebit, 4530.0);
+      expect(lkrSummary.totalCredit, 1000.0);
 
       final SmsCurrencySummary usdSummary = summaries.firstWhere(
         (SmsCurrencySummary s) => s.currency == 'USD',
@@ -280,12 +283,12 @@ void main() {
       final ParsedSmsTransaction valid = ParsedSmsTransaction(
         id: 'tx_dup_1',
         transactionType: SmsTransactionType.debit,
-        amount: 1750.0,
+        amount: 2700.0,
         currency: 'LKR',
-        bankName: 'Lanka Crest Bank',
-        accountReference: '****4102',
-        description: 'Metro Roast Cafe',
-        rawSms: _sampleById('sms_missing_date').message,
+        bankName: 'Bank of Ceylon (BOC)',
+        accountReference: 'XXXXXXXXXX906',
+        description: 'Online Transfer',
+        rawSms: _sampleById('sms_boc_debit').message,
         confidence: 0.95,
       );
 
@@ -337,7 +340,7 @@ void main() {
         );
         expect(viewModel.confirmedCount, 1);
 
-        viewModel.selectSample(_sampleById('sms_credit_lkr'));
+        viewModel.selectSample(_sampleById('sms_pb_cdm_credit'));
         expect(viewModel.hasAttemptedParse, isFalse);
         expect(viewModel.confirmedCount, 1);
         expect(viewModel.currencySummaries, hasLength(1));
@@ -347,7 +350,7 @@ void main() {
         expect(viewModel.hasAttemptedParse, isFalse);
         expect(viewModel.confirmedCount, 1);
         expect(viewModel.confirmedTransactions.single.id, parsed.id);
-        expect(viewModel.currencySummaries.single.totalDebit, 4850.0);
+        expect(viewModel.currencySummaries.single.totalDebit, 4530.0);
       },
     );
 
@@ -362,7 +365,7 @@ void main() {
             transactionType: SmsTransactionType.debit,
             amount: 100.0,
             currency: 'LKR',
-            bankName: 'Lanka Crest Bank',
+            bankName: 'Bank of Ceylon (BOC)',
             description: 'External',
             rawSms: 'raw',
             confidence: 1.0,
@@ -377,7 +380,7 @@ void main() {
       final SmsParserDemoViewModel viewModel = createViewModel();
       addTearDown(viewModel.dispose);
 
-      viewModel.selectSample(_sampleById('sms_missing_date'));
+      viewModel.selectSample(_sampleById('sms_boc_debit'));
 
       // First parse & confirm attempt.
       viewModel.parseSelectedSample();
@@ -415,7 +418,7 @@ void main() {
         transactionType: SmsTransactionType.debit,
         amount: 1000.0,
         currency: 'LKR',
-        bankName: 'Lanka Crest Bank',
+        bankName: 'Bank of Ceylon (BOC)',
         description: 'Merchant One',
         rawSms: 'raw_1',
         confidence: 1.0,
@@ -425,7 +428,7 @@ void main() {
         transactionType: SmsTransactionType.credit,
         amount: 2500.0,
         currency: 'LKR',
-        bankName: 'Serendib Trust',
+        bankName: 'Sampath Bank (SAMP)',
         description: 'Merchant Two',
         rawSms: 'raw_2',
         confidence: 1.0,

@@ -138,15 +138,15 @@ void main() {
     'uses heuristic only as non-auto-sync fallback when unique and compatible',
     () {
       final SmsAccountMatchResult heuristic = matcher.match(
-        bankFormat: SmsBankFormat.lankaCrestBank,
-        accountReference: '****4821',
+        bankFormat: SmsBankFormat.sampathBank,
+        accountReference: '****8122',
         transactionCurrency: 'LKR',
         mappings: const [],
         accounts: const [
           Account(
-            id: 'acc_lanka',
-            name: 'Lanka Crest Bank',
-            subtitle: 'Savings **** 4821',
+            id: 'acc_sampath',
+            name: 'Sampath Bank',
+            subtitle: 'Savings **** 8122',
             color: Color(0xFF0077C8),
             balanceMinor: 400000,
             currency: Currency.lkr,

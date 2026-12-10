@@ -8,14 +8,14 @@ ParsedSmsTransaction _buildTransaction({
   SmsTransactionType transactionType = SmsTransactionType.debit,
   double amount = 4850.0,
   String currency = 'LKR',
-  String bankName = 'Lanka Crest Bank',
-  String? accountReference = '****4102',
-  String description = 'Green Valley Mart',
+  String bankName = 'Bank of Ceylon (BOC)',
+  String? accountReference = 'XXXXXXXXXX906',
+  String description = 'Online Transfer',
   DateTime? occurredAt,
   bool omitDate = false,
   String rawSms =
-      'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00 on '
-      '2026-11-18 14:22 at Green Valley Mart.',
+      'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+      'Balance available Rs 5779.13 - Thank you for banking with BOC',
   double confidence = 1.0,
 }) {
   return ParsedSmsTransaction(
@@ -57,9 +57,9 @@ void main() {
         _buildTransaction(
           transactionType: SmsTransactionType.credit,
           amount: 85000.0,
-          bankName: 'Serendib Trust',
-          accountReference: 'XX-7890',
-          description: 'Salary Deposit from Crestline Tech',
+          bankName: 'Sampath Bank (SAMP)',
+          accountReference: '8122',
+          description: 'paari kandy',
         ),
       );
 
@@ -261,9 +261,9 @@ void main() {
       expect(original.transactionType, SmsTransactionType.debit);
       expect(original.amount, 1234.567);
       expect(original.currency, 'LKR');
-      expect(original.bankName, 'Lanka Crest Bank');
+      expect(original.bankName, 'Bank of Ceylon (BOC)');
       expect(original.accountReference, isNull);
-      expect(original.description, 'Green Valley Mart');
+      expect(original.description, 'Online Transfer');
       expect(original.occurredAt, isNull);
       expect(original.confidence, 0.6);
     });

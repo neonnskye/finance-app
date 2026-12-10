@@ -233,8 +233,8 @@ void main() {
         IncomingSmsNotification(
           notificationKey: 'trail_period',
           packageName: 'com.android.mms',
-          sender: 'SERENDIB',
-          body: 'Serendib Trust: Your Acct XX-7890 credited Rs. 1,00,000.',
+          sender: 'PayAlert',
+          body: 'PayAlert: Your Acct XX-7890 credited Rs. 1,00,000.',
           receivedAt: DateTime(2026, 12, 5, 12, 0),
         ),
       );

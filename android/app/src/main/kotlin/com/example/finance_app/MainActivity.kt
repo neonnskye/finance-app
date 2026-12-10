@@ -15,6 +15,16 @@ class MainActivity : FlutterActivity() {
     NotificationListenerBridge.handleNotificationIntent(applicationContext, intent)
   }
 
+  override fun onStart() {
+    super.onStart()
+    NotificationListenerBridge.setMainEngineForeground(true)
+  }
+
+  override fun onStop() {
+    NotificationListenerBridge.setMainEngineForeground(false)
+    super.onStop()
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)

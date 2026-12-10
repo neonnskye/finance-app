@@ -25,7 +25,10 @@ class AddAccountResult {
 }
 
 class AddAccountSheet extends StatefulWidget {
-  const AddAccountSheet({super.key});
+  const AddAccountSheet({super.key, this.initialName, this.initialSubtitle});
+
+  final String? initialName;
+  final String? initialSubtitle;
 
   @override
   State<AddAccountSheet> createState() => _AddAccountSheetState();
@@ -50,6 +53,19 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
   Currency _currency = Currency.lkr;
   Color _selectedColor = _palette.first;
   bool _isPrimary = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? initialName = widget.initialName?.trim();
+    if (initialName != null && initialName.isNotEmpty) {
+      _nameController.text = initialName;
+    }
+    final String? initialSubtitle = widget.initialSubtitle?.trim();
+    if (initialSubtitle != null && initialSubtitle.isNotEmpty) {
+      _subtitleController.text = initialSubtitle;
+    }
+  }
 
   @override
   void dispose() {

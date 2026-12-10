@@ -20,9 +20,11 @@ import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/views/dashboard_view.dart';
 import 'package:finance_app/ui/features/profile/view_models/profile_view_model.dart';
+import 'package:finance_app/ui/features/sms_sync/models/supported_sync_bank.dart';
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 import 'package:finance_app/ui/features/sms_sync/views/pending_sms_review_view.dart';
 import 'package:finance_app/ui/features/sms_sync/views/sms_sync_settings_view.dart';
+import 'package:finance_app/ui/features/sms_sync/views/widgets/sms_account_mapping_sheet.dart';
 import 'package:finance_app/ui/features/transactions/view_models/transactions_view_model.dart';
 
 class _TestHarness {
@@ -585,6 +587,17 @@ void main() {
         ),
       );
 
+      // Minimum Auto-Sync Confidence and BOC toggle are removed from settings UI,
+      // while BOC backend default remains enabled.
+      expect(find.text('Minimum Auto-Sync Confidence'), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Bank of Ceylon (BOC)'), findsNothing);
+      expect(
+        find.text('Process debit and credit SMS alerts from BOC.'),
+        findsNothing,
+      );
+      expect((await harness.settingsRepo.getSettings()).bocEnabled, isTrue);
+
       // Toggle mode to Auto-Sync.
       await tester.ensureVisible(find.text('Auto-Sync'));
       await tester.pumpAndSettle();
@@ -595,14 +608,10 @@ void main() {
         SmsSyncMode.autoSync,
       );
 
-      // Toggle BOC off.
-      await tester.ensureVisible(find.text('Bank of Ceylon (BOC)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bank of Ceylon (BOC)'));
-      await tester.pumpAndSettle();
-      expect((await harness.settingsRepo.getSettings()).bocEnabled, isFalse);
-
-      // Change retention to 7 days.
+      // Change retention to 7 days (Raw SMS Retention controls remain visible and functional).
+      expect(find.text('Raw SMS Retention'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, '30 days'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, '90 days'), findsOneWidget);
       final Finder sevenDaysFinder = find.widgetWithText(ChoiceChip, '7 days');
       await tester.ensureVisible(sevenDaysFinder);
       await tester.pumpAndSettle();
@@ -653,7 +662,32 @@ void main() {
       );
       expect(disabledSave.onPressed, isNull);
 
-      // Explicitly pick an account manually for custom mapping support.
+      // Helper texts are absent while field label and hint remain.
+      expect(
+        find.text(
+          'No matching bank account auto-selected. Pick an account above or create one first.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Use distinct references when linking multiple Savings/Current accounts for the same bank.',
+        ),
+        findsNothing,
+      );
+      expect(find.text('Account / Card Reference (optional)'), findsOneWidget);
+      expect(find.text('e.g. XXXXXXXXXX906 or ****4102'), findsOneWidget);
+
+      // Explicitly pick Target Account type and Dhare account manually for custom mapping support.
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings Account'), findsWidgets);
+      expect(find.text('Current Account'), findsWidgets);
+      await tester.tap(find.text('Savings Account').last);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byType(DropdownButtonFormField<String>).last);
       await tester.pumpAndSettle();
       await tester.tap(
@@ -671,12 +705,13 @@ void main() {
         harness.coordinator.mappings.single.bankFormat,
         'commercialBankOfCeylon',
       );
+      expect(harness.coordinator.mappings.single.accountId, 'acc_boc');
       expect(
         harness.coordinator.mappings.single.accountReferenceNormalized,
         'ACCT4102',
       );
       expect(find.text('Commercial Bank of Ceylon (COMB)'), findsOneWidget);
-      expect(find.textContaining('Ref: ACCT4102'), findsOneWidget);
+      expect(find.text('Ref: ACCT4102 · Savings Account'), findsOneWidget);
 
       // Tap existing row to edit and toggle Auto-Sync off.
       await tester.ensureVisible(find.text('Commercial Bank of Ceylon (COMB)'));
@@ -716,7 +751,7 @@ void main() {
           ),
           SmsAccountMapping(
             id: 'map_legacy',
-            bankFormat: 'lankaCrestBank',
+            bankFormat: 'legacyCustomBank',
             accountReferenceNormalized: '****1111',
             accountId: 'acc_boc',
             allowAutoSync: false,
@@ -743,7 +778,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Bank of Ceylon (BOC)'), findsWidgets);
-      expect(find.text('Lanka Crest Bank'), findsOneWidget);
+      expect(find.text('legacyCustomBank'), findsOneWidget);
 
       // Editing BOC preserves its internal bankOfCeylon ID.
       await tester.ensureVisible(find.textContaining('XXXXXXXXXX906'));
@@ -853,7 +888,19 @@ void main() {
       await tester.pumpAndSettle();
 
       // Default Bank is Bank of Ceylon (BOC), which has no matching account.
-      // Must NOT auto-select an unrelated account or Cash on Hand.
+      // Must NOT auto-select an unrelated account or Cash on Hand, and shows no selection hint.
+      expect(
+        find.text(
+          'No matching bank account auto-selected. Pick an account above or create one first.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Use distinct references when linking multiple Savings/Current accounts for the same bank.',
+        ),
+        findsNothing,
+      );
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
@@ -861,8 +908,19 @@ void main() {
         isNull,
       );
 
-      // Open Target Account dropdown and verify Cash on Hand & Petty Cash are excluded,
-      // while misclassified AccountType.cash bank accounts, subtitles, and custom names appear.
+      // Open Target Account dropdown: both Savings Account and Current Account appear.
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings Account'), findsWidgets);
+      expect(find.text('Current Account'), findsWidgets);
+
+      // Pick Savings Account, then open Account dropdown and verify Cash on Hand & Petty Cash
+      // are excluded while misclassified AccountType.cash bank Savings accounts appear.
+      await tester.tap(find.text('Savings Account').last);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byType(DropdownButtonFormField<String>).last);
       await tester.pumpAndSettle();
 
@@ -873,35 +931,13 @@ void main() {
         find.text('Commercial Bank · Savings •••• 4821 (LKR)'),
         findsWidgets,
       );
-      expect(
-        find.text('Commercial Bank · Current •••• 9014 (LKR)'),
-        findsWidgets,
-      );
-      expect(find.text('Salary Hub (LKR)'), findsWidgets);
 
-      // Close dropdown overlay cleanly by tapping outside/first item or picking custom account,
-      // then switch Bank to Sampath Bank (unique match -> auto-selected).
-      await tester.tap(find.text('Salary Hub (LKR)').last);
+      await tester.tap(find.text('NDB · Savings •••• 7711 (LKR)').last);
       await tester.pumpAndSettle();
-
-      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sampath Bank (SAMP)').last);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Sampath Bank · Vishwa Everyday •••• 1122 (LKR)'),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
-            .onPressed,
-        isNotNull,
-      );
 
       // Switch Bank to Commercial Bank of Ceylon (COMB) -> 2 accounts match (Savings & Current).
-      // Neither should be auto-selected; user must pick Savings vs Current explicitly.
+      // Neither should be auto-selected; user must pick Savings vs Current explicitly,
+      // and no helper text is shown beneath the Target Account dropdown.
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Commercial Bank of Ceylon (COMB)').last);
@@ -911,7 +947,7 @@ void main() {
         find.text(
           '2 matching accounts found. Select the Savings or Current account to link.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         tester
@@ -920,12 +956,17 @@ void main() {
         isNull,
       );
 
-      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-      await tester.pumpAndSettle();
       await tester.tap(
-        find.text('Commercial Bank · Current •••• 9014 (LKR)').last,
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Current Account').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Commercial Bank · Current •••• 9014 (LKR)'),
+        findsOneWidget,
+      );
 
       await tester.enterText(find.byType(TextFormField).last, '****9014');
       await tester.tap(find.text('Save'));
@@ -937,10 +978,7 @@ void main() {
         'commercialBankOfCeylon',
       );
       expect(harness.coordinator.mappings.single.accountId, 'acc_com_current');
-      expect(
-        find.textContaining('Commercial Bank · Current •••• 9014 (LKR)'),
-        findsOneWidget,
-      );
+      expect(find.text('Ref: ****9014 · Current Account'), findsOneWidget);
     },
   );
 
@@ -987,6 +1025,12 @@ void main() {
         find.textContaining('Cash on Hand cannot be used as a bank target'),
         findsOneWidget,
       );
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings Account'), findsWidgets);
+      expect(find.text('Current Account'), findsWidgets);
     },
   );
 
@@ -1068,6 +1112,486 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Transaction History'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('SupportedSyncBank.formatAccountTypeLabel classifies account types without bank names', () {
+    Account makeAccount(String id, String name, [String? subtitle]) {
+      return Account(
+        id: id,
+        name: name,
+        subtitle: subtitle,
+        color: const Color(0xFF0077C8),
+        balanceMinor: 10000,
+        currency: Currency.lkr,
+      );
+    }
+
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a1', 'NDB Savings'),
+      ),
+      'Savings Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a2', 'BOC', 'Saving •••• 1234'),
+      ),
+      'Savings Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a3', 'Commercial Bank', 'Current •••• 9014'),
+      ),
+      'Current Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a4', 'HNB Checking'),
+      ),
+      'Current Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a5', 'Seylan', 'Cheque Account'),
+      ),
+      'Current Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(
+        makeAccount('a6', 'Bank of Ceylon', 'Main Account'),
+      ),
+      'Bank Account',
+    );
+    expect(
+      SupportedSyncBank.formatAccountTypeLabel(makeAccount('a7', 'Salary Hub')),
+      'Bank Account',
+    );
+  });
+
+  testWidgets(
+    'SmsAccountMappingSheet preserves validation message, omits helper texts, and saves selected accountId',
+    (WidgetTester tester) async {
+      SmsAccountMappingFormResult? result;
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: Builder(
+              builder: (BuildContext context) => Center(
+                child: FilledButton(
+                  onPressed: () async {
+                    result =
+                        await showModalBottomSheet<SmsAccountMappingFormResult>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (BuildContext context) =>
+                              const SmsAccountMappingSheet(
+                                accounts: [
+                                  Account(
+                                    id: 'acc_hnb_checking',
+                                    name: 'HNB',
+                                    subtitle: 'Checking •••• 5522',
+                                    color: Color(0xFF0077C8),
+                                    balanceMinor: 50000,
+                                    currency: Currency.lkr,
+                                  ),
+                                  Account(
+                                    id: 'acc_ndb_saving',
+                                    name: 'NDB Saving',
+                                    color: Color(0xFF10B981),
+                                    balanceMinor: 75000,
+                                    currency: Currency.lkr,
+                                  ),
+                                ],
+                              ),
+                        );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Default bank is BOC (no matching account -> Save disabled, no helper text).
+      expect(
+        find.text(
+          'No matching bank account auto-selected. Pick an account above or create one first.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Use distinct references when linking multiple Savings/Current accounts for the same bank.',
+        ),
+        findsNothing,
+      );
+
+      // Form validation on Target Account still produces its error message.
+      final FormState formState = tester.state<FormState>(find.byType(Form));
+      expect(formState.validate(), isFalse);
+      await tester.pump();
+      expect(find.text('Please select a target bank account.'), findsOneWidget);
+
+      // Select Current Account in Target Account, then pick Checking account and verify saved accountId.
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Current Account'), findsWidgets);
+      expect(find.text('Savings Account'), findsWidgets);
+
+      await tester.tap(find.text('Current Account').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HNB · Checking •••• 5522 (LKR)').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result!.accountId, 'acc_hnb_checking');
+    },
+  );
+
+  testWidgets(
+    'Target Account shows Current Account when none exists, creates it via AddAccountSheet, and saves mapping',
+    (WidgetTester tester) async {
+      final _TestHarness harness = await _createHarness(
+        initialMappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_boc_savings',
+            name: 'Bank of Ceylon',
+            subtitle: 'Savings •••• 0906',
+            color: Color(0xFFF59E0B),
+            balanceMinor: 1000000,
+            currency: Currency.lkr,
+            isPrimary: true,
+          ),
+        ],
+      );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      final Finder addBtn = find.widgetWithText(TextButton, 'Add');
+      await tester.scrollUntilVisible(
+        addBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(addBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      // Open Target Account dropdown: both Savings Account and Current Account are available.
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings Account'), findsWidgets);
+      expect(find.text('Current Account'), findsWidgets);
+
+      // Select Current Account when no Current Account exists yet.
+      await tester.tap(find.text('Current Account').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'No Current Account found. Create a Current Account before linking.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Create Current Account'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      expect(harness.accountsVm.accounts, hasLength(1));
+
+      // Create a real Current Account via the reused AddAccountSheet flow.
+      await tester.tap(find.text('Create Current Account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Account'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Account name'),
+        'Bank of Ceylon',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Balance'),
+        '50000',
+      );
+      await tester.tap(find.text('Save Account'));
+      await tester.pumpAndSettle();
+
+      expect(harness.accountsVm.accounts, hasLength(2));
+      final Account createdAccount = harness.accountsVm.accounts.firstWhere(
+        (Account a) => a.id != 'acc_boc_savings',
+      );
+      expect(createdAccount.subtitle, 'Current');
+
+      // Newly created BOC Current account is selectable and saves with its real ID.
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(harness.coordinator.mappings, hasLength(1));
+      expect(harness.coordinator.mappings.single.bankFormat, 'bankOfCeylon');
+      expect(harness.coordinator.mappings.single.accountId, createdAccount.id);
+      expect(find.textContaining('Current Account'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Target Account shows Savings Account when none exists and does not silently select an unrelated created account',
+    (WidgetTester tester) async {
+      final _TestHarness harness = await _createHarness(
+        initialMappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_comb_current',
+            name: 'Commercial Bank',
+            subtitle: 'Current •••• 9014',
+            color: Color(0xFF0077C8),
+            balanceMinor: 420000,
+            currency: Currency.lkr,
+          ),
+        ],
+      );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      final Finder addBtn = find.widgetWithText(TextButton, 'Add');
+      await tester.scrollUntilVisible(
+        addBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(addBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings Account'), findsWidgets);
+      expect(find.text('Current Account'), findsWidgets);
+
+      await tester.tap(find.text('Savings Account').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create Savings Account'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      // Create an account whose name does not match BOC (default selected bank).
+      await tester.tap(find.text('Create Savings Account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Account name'),
+        'Personal Reserve',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Balance'),
+        '15000',
+      );
+      await tester.tap(find.text('Save Account'));
+      await tester.pumpAndSettle();
+
+      final Account createdSavings = harness.accountsVm.accounts.firstWhere(
+        (Account a) => a.id != 'acc_comb_current',
+      );
+      // Unrelated account must not be silently selected for BOC.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Personal Reserve · Savings (LKR)').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(harness.coordinator.mappings, hasLength(1));
+      expect(harness.coordinator.mappings.single.accountId, createdSavings.id);
+    },
+  );
+
+  testWidgets(
+    'multiple matching accounts of the same account type still require explicit selection',
+    (WidgetTester tester) async {
+      final _TestHarness harness = await _createHarness(
+        initialMappings: const [],
+        accounts: const [
+          Account(
+            id: 'acc_comb_cur_1',
+            name: 'Commercial Bank',
+            subtitle: 'Current •••• 9014',
+            color: Color(0xFF0077C8),
+            balanceMinor: 420000,
+            currency: Currency.lkr,
+          ),
+          Account(
+            id: 'acc_comb_cur_2',
+            name: 'Commercial Bank',
+            subtitle: 'Current •••• 5511',
+            color: Color(0xFF0077C8),
+            balanceMinor: 180000,
+            currency: Currency.lkr,
+          ),
+        ],
+      );
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      final Finder addBtn = find.widgetWithText(TextButton, 'Add');
+      await tester.scrollUntilVisible(
+        addBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(addBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Commercial Bank of Ceylon (COMB)').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byType(DropdownButtonFormField<SyncTargetAccountType>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Current Account').last);
+      await tester.pumpAndSettle();
+
+      // Both Current accounts match COMB -> Save must stay disabled until user selects one.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Commercial Bank · Current •••• 5511 (LKR)').last,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(harness.coordinator.mappings, hasLength(1));
+      expect(harness.coordinator.mappings.single.accountId, 'acc_comb_cur_2');
+    },
+  );
+
+  testWidgets(
+    'SmsSyncSettingsView requests app notification permission when enabling sync or switching to Review First while disabled',
+    (WidgetTester tester) async {
+      final DateTime now = DateTime(2026, 12, 6, 16, 0);
+      final _TestHarness harness = await _createHarness(
+        initialSettings: SmsSyncSettings(
+          isEnabled: false,
+          syncMode: SmsSyncMode.review,
+          bocEnabled: true,
+          showPostRecordAlerts: true,
+          rawSmsRetentionDays: 30,
+          updatedAt: now,
+        ),
+      );
+      addTearDown(harness.dispose);
+      harness.notificationSource.setAppNotificationsEnabled(false);
+      await harness.coordinator.refresh();
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: harness.coordinator,
+            accountsViewModel: harness.accountsVm,
+          ),
+        ),
+      );
+
+      expect(
+        harness.notificationSource.requestAppNotificationsPermissionCallCount,
+        0,
+      );
+
+      await tester.tap(find.text('Enable Bank SMS Sync'));
+      await tester.pumpAndSettle();
+      expect(
+        harness.notificationSource.requestAppNotificationsPermissionCallCount,
+        1,
+      );
+      expect(harness.coordinator.areAppNotificationsEnabled, isTrue);
+
+      // If notifications become disabled again, switching to Review First prompts too.
+      harness.notificationSource.setAppNotificationsEnabled(false);
+      await harness.coordinator.refresh();
+
+      await tester.tap(find.text('Auto-Sync'));
+      await tester.pumpAndSettle();
+      expect(
+        harness.notificationSource.requestAppNotificationsPermissionCallCount,
+        1,
+      );
+
+      await tester.tap(find.text('Review First'));
+      await tester.pumpAndSettle();
+      expect(
+        harness.notificationSource.requestAppNotificationsPermissionCallCount,
+        2,
+      );
+      expect(harness.coordinator.areAppNotificationsEnabled, isTrue);
     },
   );
 }

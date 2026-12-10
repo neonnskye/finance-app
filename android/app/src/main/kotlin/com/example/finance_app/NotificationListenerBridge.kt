@@ -124,6 +124,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private var pendingPermissionResult: MethodChannel.Result? = null
 
   private var mainEngineAttached = false
+  private var mainEngineForeground = false
   private var mainEngineGeneration = 0L
   private var mainMethodChannel: MethodChannel? = null
   private var eventChannel: EventChannel? = null
@@ -320,8 +321,26 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   fun isMainEngineAttached(): Boolean = synchronized(lock) { mainEngineAttached }
 
   /**
+   * Updates whether the main [MainActivity] UI is currently in the foreground
+   * (`onStart`..`onStop`).
+   */
+  fun setMainEngineForeground(isForeground: Boolean) {
+    synchronized(lock) {
+      mainEngineForeground = isForeground && mainEngineAttached
+    }
+  }
+
+  /**
+   * Whether a main UI FlutterEngine is attached AND its Activity is currently
+   * in the foreground (`onStart`..`onStop`).
+   */
+  fun isMainEngineInForeground(): Boolean =
+    synchronized(lock) { mainEngineAttached && mainEngineForeground }
+
+  /**
    * Attaches the main UI [FlutterEngine] and [activity]. Preserves separate
-   * headless state if present, though WorkManager yields while main is attached.
+   * headless state if present, though WorkManager yields while main is active
+   * in the foreground.
    */
   fun attach(
     context: Context,
@@ -329,10 +348,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     activity: Activity? = null,
   ) {
     detach()
+    val appCtx = context.applicationContext
     synchronized(lock) {
-      appContext = context.applicationContext
+      appContext = appCtx
       activityRef = activity?.let { WeakReference(it) }
       mainEngineAttached = true
+      mainEngineForeground = true
       mainEngineGeneration += 1
       val boundMainGeneration = mainEngineGeneration
       mainMethodChannel = MethodChannel(messenger, METHOD_CHANNEL_NAME).apply {
@@ -352,12 +373,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         setStreamHandler(actionStreamHandler)
       }
     }
+    ensureNotificationChannels(appCtx)
   }
 
   /** Detaches the main UI [FlutterEngine] without clearing persistent DB rows. */
   fun detach() {
     synchronized(lock) {
       mainEngineAttached = false
+      mainEngineForeground = false
       mainEngineGeneration += 1
       mainMethodChannel?.setMethodCallHandler(null)
       eventChannel?.setStreamHandler(null)
@@ -514,10 +537,13 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       put("postTimeMs", postTimeMs)
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       dispatchIncomingToMainSink(enrichedPayload)
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        dispatchIncomingToMainSink(enrichedPayload)
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -562,7 +588,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       return
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       enqueueAction(
         mapOf(
           "action" to actionType,
@@ -572,6 +598,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       )
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        enqueueAction(
+          mapOf(
+            "action" to actionType,
+            "transactionId" to trimmed,
+            "notificationId" to notificationId,
+          ),
+        )
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -770,7 +805,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
     val granted = grantResults.isNotEmpty() &&
       grantResults[0] == PackageManager.PERMISSION_GRANTED
-    val enabled = granted && (context?.let { areAppNotificationsEnabled(it) } ?: true)
+    val enabled = granted && (context?.let {
+      ensureNotificationChannels(it)
+      areAppNotificationsEnabled(it)
+    } ?: true)
     result.success(enabled)
     return true
   }
@@ -1370,12 +1408,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     result: MethodChannel.Result,
   ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
     if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
       PackageManager.PERMISSION_GRANTED
     ) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
@@ -1418,7 +1458,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       .ifEmpty { "Dhare – Transaction Detected" }
     val body = args["notificationBody"]?.toString()?.trim().orEmpty()
       .ifEmpty { "Tap Review Details to inspect and confirm." }
-    val transactionJson = JSONObject(args).toString()
+    val transactionJson = serializeTransactionJson(args)
 
     val manager =
       context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -1427,6 +1467,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
     val notificationId = notificationIdFor(transactionId)
     val pendingFlags = pendingIntentFlags()
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
 
     val reviewPendingIntent = PendingIntent.getActivity(
       context,
@@ -1459,7 +1501,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1506,8 +1548,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_HIGH)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
   }
 
   private fun showAddedNotification(
@@ -1534,6 +1580,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     ensureAddedChannel(manager)
 
     val notificationId = notificationIdFor("added:$confirmedTxId")
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
     val viewDetailsPendingIntent = PendingIntent.getActivity(
       context,
       uniqueRequestCode("view", confirmedTxId),
@@ -1549,7 +1597,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1574,8 +1622,31 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_LOW)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun ensureNotificationChannels(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
+    val manager =
+      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return
+    ensureDetectedChannel(manager)
+    ensureAddedChannel(manager)
+  }
+
+  private fun serializeTransactionJson(args: Map<String, Any?>): String? {
+    return try {
+      JSONObject(args).toString()
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun pendingIntentFlags(): Int {

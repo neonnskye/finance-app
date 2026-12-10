@@ -447,7 +447,7 @@ void main() {
             transactionType: TransactionDirection.debit,
             amountMinor: 123456789,
             currency: Currency.lkr.code,
-            bankName: 'Ceylon Horizon Bank',
+            bankName: 'Sampath Bank',
             description:
                 'Very Long Merchant Description At Colombo Supermarket Branch',
             category: TransactionCategory.groceries,

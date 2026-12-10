@@ -13,34 +13,13 @@ class _BankSignature {
   final List<RegExp> contentPatterns;
 }
 
-/// Identifies which fictional bank format an SMS message belongs to using
+/// Identifies which supported bank format an SMS message belongs to using
 /// sender IDs and explicit bank identifiers in the message body.
 class BankFormatDetector {
   /// Creates a [BankFormatDetector].
   const BankFormatDetector();
 
   static final List<_BankSignature> _signatures = [
-    _BankSignature(
-      format: SmsBankFormat.lankaCrestBank,
-      senderAliases: {'LANKACREST', 'LANKACRESTBANK'},
-      contentPatterns: [
-        RegExp(r'\blanka\s+crest\s+bank\b', caseSensitive: false),
-      ],
-    ),
-    _BankSignature(
-      format: SmsBankFormat.serendibTrust,
-      senderAliases: {'SERENDIB', 'SERENDIBTRUST'},
-      contentPatterns: [
-        RegExp(r'\bserendib\s+trust(?:\s+bank)?\b', caseSensitive: false),
-      ],
-    ),
-    _BankSignature(
-      format: SmsBankFormat.ceylonHorizonBank,
-      senderAliases: {'HORIZONBNK', 'CEYLONHORIZON', 'CEYLONHORIZONBANK'},
-      contentPatterns: [
-        RegExp(r'\bceylon\s+horizon\s+bank\b', caseSensitive: false),
-      ],
-    ),
     _BankSignature(
       format: SmsBankFormat.bankOfCeylon,
       senderAliases: {'BOC', 'BANKOFCEYLON', 'BOCLANKA', 'BOCSMS'},

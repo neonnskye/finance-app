@@ -51,14 +51,15 @@ class SmsSyncBackgroundWorker(
     }
 
     // Never spawn a competing headless engine while the main engine holds an
-    // active lease or is attached. Send a best-effort drain nudge to main and
-    // let WorkManager retry only while runnable work remains unacknowledged.
+    // active lease or is actively in the foreground. When main is backgrounded
+    // (onStop) and holds no lease, proceed with headless processing so Review
+    // First / Auto-Sync notifications are delivered promptly.
     val activeLease = db.getActiveLeaseSnapshot()
-    val mainActive = NotificationListenerBridge.isMainEngineAttached() &&
+    val mainForegroundActive = NotificationListenerBridge.isMainEngineInForeground() &&
       (!activeLease.isActive || activeLease.engineKind == NativeIncomingSmsQueueDb.ENGINE_MAIN)
     val mainLeaseHeld =
       activeLease.isActive && activeLease.engineKind == NativeIncomingSmsQueueDb.ENGINE_MAIN
-    if (mainActive || mainLeaseHeld) {
+    if (mainForegroundActive || mainLeaseHeld) {
       NotificationListenerBridge.nudgeMainEngineDrain()
       return Result.retry()
     }

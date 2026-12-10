@@ -1,5 +1,7 @@
 package com.example.finance_app
 
+import android.Manifest
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -2017,6 +2019,201 @@ class NativeIncomingSmsQueueDbTest {
       assertEquals(0, allDetachedOutcomes.get())
     } finally {
       NotificationListenerBridge.detachHeadless("worker_any_scope")
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun showDetectedAndAddedNotificationsRespectPermissionsAndChannelsWithoutDuplicates() {
+    val messenger = RecordingBinaryMessenger()
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val shadowManager = Shadows.shadowOf(manager)
+    val shadowApp = Shadows.shadowOf(context as Application)
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // 1. When POST_NOTIFICATIONS is denied (Android 13+) or manager notifications are disabled,
+      //    confirmation notification returns false and posts nothing.
+      shadowApp.denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+      shadowManager.setNotificationsEnabled(false)
+      val blockedOutcome = invokeEncodedHandler(
+        messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_blocked_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(false, blockedOutcome.successValue)
+      assertEquals(0, shadowManager.allNotifications.size)
+
+      // 2. When enabled & permitted, Review First notification posts on CHANNEL_DETECTED_ID with expected actions.
+      shadowApp.grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+      shadowManager.setNotificationsEnabled(true)
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val firstOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, firstOutcome.successValue)
+      assertEquals(1, shadowManager.allNotifications.size)
+      val detectedChannel = manager.getNotificationChannel(NotificationListenerBridge.CHANNEL_DETECTED_ID)
+      assertNotNull(detectedChannel)
+      assertEquals(NotificationManager.IMPORTANCE_HIGH, detectedChannel.importance)
+
+      val firstNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("psms_review_1"))
+      assertNotNull(firstNotif)
+      assertEquals(3, firstNotif!!.actions.size)
+      assertEquals("Accept", firstNotif.actions[0].title.toString())
+      assertEquals("Review Details", firstNotif.actions[1].title.toString())
+      assertEquals("Dismiss", firstNotif.actions[2].title.toString())
+
+      // Re-posting same transaction ID updates in place without creating a duplicate notification.
+      val dupOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, dupOutcome.successValue)
+      assertEquals(1, shadowManager.allNotifications.size)
+
+      // 3. Second distinct transaction without quick-accept omits Accept while keeping Review Details & Dismiss.
+      val secondOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_2",
+          "transactionType" to "credit",
+          "amount" to 1000.0,
+          "currency" to "LKR",
+          "bankName" to "People's Bank (PB)",
+          "description" to "CDM Credit",
+          "rawSms" to "Credited by Rs. 1000.00",
+          "confidence" to 0.90,
+          "canAccept" to false,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 1,000.00 credit detected from People's Bank (PB).",
+        ),
+      )
+      assertEquals(true, secondOutcome.successValue)
+      assertEquals(2, shadowManager.allNotifications.size)
+      val secondNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("psms_review_2"))
+      assertNotNull(secondNotif)
+      assertEquals(2, secondNotif!!.actions.size)
+      assertEquals("Review Details", secondNotif.actions[0].title.toString())
+      assertEquals("Dismiss", secondNotif.actions[1].title.toString())
+
+      // 4. Transaction Added alert posts independently on CHANNEL_ADDED_ID with View Details.
+      val addedOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionAddedNotification",
+        mapOf(
+          "id" to "txn_added_1",
+          "notificationTitle" to "Dhare – Transaction Added",
+          "notificationBody" to "-LKR 2,700.00 recorded to Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, addedOutcome.successValue)
+      assertEquals(3, shadowManager.allNotifications.size)
+      val addedNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("added:txn_added_1"))
+      assertNotNull(addedNotif)
+      assertEquals(1, addedNotif!!.actions.size)
+      assertEquals("View Details", addedNotif.actions[0].title.toString())
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun backgroundedMainActivityEnqueuesImmediateBackgroundSyncWork() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+    val messenger = RecordingBinaryMessenger()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      assertTrue(NotificationListenerBridge.isMainEngineAttached())
+      assertTrue(NotificationListenerBridge.isMainEngineInForeground())
+
+      // Foreground SMS schedules delayed recovery watchdog, not immediate sync work.
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "k_fg_1",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "BOC",
+          "body" to "Online Transfer Debit Rs 100.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 1000L,
+        ),
+      )
+      assertTrue(
+        workManager.getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME).get().isEmpty(),
+      )
+      assertEquals(
+        1,
+        workManager.getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_RECOVERY_WORK_NAME).get().size,
+      )
+
+      // Backgrounded MainActivity (onStop) still keeps main attached, yet enqueues immediate background sync.
+      NotificationListenerBridge.setMainEngineForeground(false)
+      assertTrue(NotificationListenerBridge.isMainEngineAttached())
+      assertFalse(NotificationListenerBridge.isMainEngineInForeground())
+
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "k_bg_1",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "BOC",
+          "body" to "Online Transfer Debit Rs 200.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 2000L,
+        ),
+      )
+      val bgInfos = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME)
+        .get()
+      assertEquals(1, bgInfos.size)
+      assertTrue(
+        bgInfos[0].state == WorkInfo.State.ENQUEUED ||
+          bgInfos[0].state == WorkInfo.State.RUNNING,
+      )
+    } finally {
+      workManager.cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
       NotificationListenerBridge.detach()
     }
   }
