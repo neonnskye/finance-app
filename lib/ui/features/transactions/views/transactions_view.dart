@@ -4,6 +4,7 @@ import '../../../../domain/models/account.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../../core/widgets/transaction_list_tile.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../view_models/transactions_view_model.dart';
@@ -85,9 +86,7 @@ class TransactionsView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: AppShapes.topSquircle(24),
       builder: (BuildContext sheetContext) => TransactionFormSheet(
         accounts: accountsViewModel.accounts,
         initialTransaction: initialTransaction,
@@ -161,132 +160,169 @@ class TransactionsView extends StatelessWidget {
     ]);
 
     return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: combined,
-          builder: (BuildContext context, Widget? child) {
-            final List<Account> accounts = accountsViewModel.accounts;
-            final List<TransactionRecord> visibleTransactions =
-                transactionsViewModel.transactions;
+      backgroundColor: AppColors.darkBackground,
+      body: Stack(
+        children: [
+          const AtmosphericLimeGlow(height: 260, alpha: 0.24),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: combined,
+              builder: (BuildContext context, Widget? child) {
+                final List<Account> accounts = accountsViewModel.accounts;
+                final List<TransactionRecord> visibleTransactions =
+                    transactionsViewModel.transactions;
 
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  sliver: SliverToBoxAdapter(
-                    child: _TransactionsHeader(
-                      isSaving: transactionsViewModel.isSaving,
-                      onAddPressed: () => _openAddTransactionSheet(context),
-                    ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _AccountFilterBar(
-                      accounts: accounts,
-                      selectedAccountId:
-                          transactionsViewModel.selectedAccountId,
-                      onSelectAccount: transactionsViewModel.setAccountFilter,
-                    ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _CategoryFilterBar(
-                      selectedCategory: transactionsViewModel.selectedCategory,
-                      onSelectCategory: transactionsViewModel.setCategoryFilter,
-                    ),
-                  ),
-                ),
-                if (transactionsViewModel.isLoading)
-                  const SliverPadding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: AppSpacing.sm),
-                            Text('Loading transactions...'),
-                          ],
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      sliver: SliverToBoxAdapter(
+                        child: _TransactionsHeader(
+                          isSaving: transactionsViewModel.isSaving,
+                          onAddPressed: () => _openAddTransactionSheet(context),
                         ),
                       ),
                     ),
-                  )
-                else if (transactionsViewModel.errorMessage != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _TransactionsErrorState(
-                        message: transactionsViewModel.errorMessage!,
-                        onRetry: transactionsViewModel.loadTransactions,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _AccountFilterBar(
+                          accounts: accounts,
+                          selectedAccountId:
+                              transactionsViewModel.selectedAccountId,
+                          onSelectAccount:
+                              transactionsViewModel.setAccountFilter,
+                        ),
                       ),
                     ),
-                  )
-                else if (visibleTransactions.isEmpty)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _TransactionsEmptyState(
-                        hasFilteredEmpty:
-                            transactionsViewModel.hasActiveFilters &&
-                            transactionsViewModel.hasTransactions,
-                        onClearFilters: transactionsViewModel.clearFilters,
-                        onAddPressed: () => _openAddTransactionSheet(context),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _CategoryFilterBar(
+                          selectedCategory:
+                              transactionsViewModel.selectedCategory,
+                          onSelectCategory:
+                              transactionsViewModel.setCategoryFilter,
+                        ),
                       ),
                     ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverList.separated(
-                      itemCount: visibleTransactions.length,
-                      separatorBuilder: (BuildContext context, int index) =>
-                          Divider(
-                            height: 1,
-                            color: colorScheme.outlineVariant.withValues(
-                              alpha: 0.6,
+                    if (transactionsViewModel.isLoading)
+                      const SliverPadding(
+                        padding: EdgeInsets.all(AppSpacing.xl),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(),
+                                SizedBox(height: AppSpacing.sm),
+                                Text('Loading transactions...'),
+                              ],
                             ),
                           ),
-                      itemBuilder: (BuildContext context, int index) {
-                        final TransactionRecord transaction =
-                            visibleTransactions[index];
-                        return TransactionListTile(
-                          transaction: transaction,
-                          onTap: () =>
-                              _openEditTransactionSheet(context, transaction),
-                          onDelete: () =>
-                              _confirmDeleteTransaction(context, transaction),
-                        );
-                      },
+                        ),
+                      )
+                    else if (transactionsViewModel.errorMessage != null)
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _TransactionsErrorState(
+                            message: transactionsViewModel.errorMessage!,
+                            onRetry: transactionsViewModel.loadTransactions,
+                          ),
+                        ),
+                      )
+                    else if (visibleTransactions.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _TransactionsEmptyState(
+                            hasFilteredEmpty:
+                                transactionsViewModel.hasActiveFilters &&
+                                transactionsViewModel.hasTransactions,
+                            onClearFilters: transactionsViewModel.clearFilters,
+                            onAddPressed: () =>
+                                _openAddTransactionSheet(context),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Material(
+                            color: colorScheme.surfaceContainerHigh,
+                            shape: AppShapes.squircle(
+                              20,
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (
+                                  int i = 0;
+                                  i < visibleTransactions.length;
+                                  i++
+                                ) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                    ),
+                                    child: TransactionListTile(
+                                      transaction: visibleTransactions[i],
+                                      onTap: () => _openEditTransactionSheet(
+                                        context,
+                                        visibleTransactions[i],
+                                      ),
+                                      onDelete: () => _confirmDeleteTransaction(
+                                        context,
+                                        visibleTransactions[i],
+                                      ),
+                                    ),
+                                  ),
+                                  if (i < visibleTransactions.length - 1)
+                                    Divider(
+                                      height: 1,
+                                      indent: 72,
+                                      endIndent: AppSpacing.md,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.06,
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.lg),
                     ),
-                  ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppSpacing.lg),
-                ),
-              ],
-            );
-          },
-        ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -309,10 +345,9 @@ class _TransactionsHeader extends StatelessWidget {
     return Row(
       children: [
         Material(
-          color: colorScheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            side: BorderSide(color: colorScheme.outlineVariant),
+          color: Colors.white.withValues(alpha: 0.07),
+          shape: CircleBorder(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -328,30 +363,40 @@ class _TransactionsHeader extends StatelessWidget {
         Expanded(
           child: Text(
             'Transaction History',
+            textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: textTheme.titleLarge?.copyWith(
+            style: textTheme.titleMedium?.copyWith(
               color: colorScheme.onSurface,
               fontWeight: FontWeight.w700,
+              fontSize: 18,
             ),
           ),
         ),
         const SizedBox(width: 12),
-        Material(
-          color: colorScheme.secondaryContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            side: BorderSide(color: colorScheme.primary, width: 1.5),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: colorScheme.primary.withValues(alpha: 0.35),
+                blurRadius: 16,
+              ),
+            ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isSaving ? null : onAddPressed,
-            child: Tooltip(
-              message: 'Add transaction',
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Icon(Icons.add, color: colorScheme.primary),
+          child: Material(
+            color: colorScheme.primary,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: isSaving ? null : onAddPressed,
+              child: Tooltip(
+                message: 'Add transaction',
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(Icons.add, color: colorScheme.onPrimary),
+                ),
               ),
             ),
           ),
@@ -507,10 +552,12 @@ class _TransactionsErrorState extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: colorScheme.error.withValues(alpha: 0.45)),
+        shape: AppShapes.squircle(
+          20,
+          side: BorderSide(color: colorScheme.error.withValues(alpha: 0.45)),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -557,10 +604,12 @@ class _TransactionsEmptyState extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: colorScheme.outlineVariant),
+        shape: AppShapes.squircle(
+          20,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),

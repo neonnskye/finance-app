@@ -46,14 +46,17 @@ void main() {
 
     await tester.pumpWidget(_app(profile, accounts));
 
+    expect(find.text('KP'), findsOneWidget);
     expect(find.text('Kavinda Perera'), findsOneWidget);
     expect(find.text('kavinda.perera@email.lk'), findsOneWidget);
     expect(find.text('Linked Banks'), findsOneWidget);
-    expect(find.text('3 Accounts'), findsOneWidget);
-    expect(find.text('Auto-Track'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
+    expect(find.text('785'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget);
     expect(find.text('Bank Accounts'), findsOneWidget);
     expect(find.text('Bank SMS Auto-Sync'), findsOneWidget);
-    expect(find.text('Setup'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Log Out'),
@@ -183,21 +186,22 @@ void main() {
 
     expect(find.text('Off'), findsOneWidget);
     expect(find.text('Manual'), findsOneWidget);
-    expect(find.text('Off · Tap to enable bank SMS sync'), findsOneWidget);
+    expect(find.text('Tap to enable bank SMS sync'), findsOneWidget);
 
     await tester.tap(find.text('Bank SMS Auto-Sync'));
     await tester.pumpAndSettle();
 
     expect(profile.isSmsSyncEnabled, isTrue);
-    expect(find.text('Review'), findsNWidgets(2));
-    expect(find.text('Review mode active'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Review'), findsOneWidget);
+    expect(find.text('Review mode enabled'), findsOneWidget);
     expect((await settingsRepo.getSettings()).isEnabled, isTrue);
 
     await profile.setSmsSyncMode(SmsSyncMode.autoSync);
     await tester.pumpAndSettle();
 
-    expect(find.text('Auto'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
     expect(find.text('Auto-Sync'), findsOneWidget);
-    expect(find.text('Auto-Sync active'), findsOneWidget);
+    expect(find.text('Auto-Sync enabled'), findsOneWidget);
   });
 }

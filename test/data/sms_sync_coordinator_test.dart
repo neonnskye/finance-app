@@ -262,8 +262,8 @@ void main() {
     expect(coordinator.pendingCount, 1);
     expect(coordinator.pendingTransactions.single.amountMinor, 270000);
     expect(profileViewModel.isSmsSyncEnabled, isTrue);
-    expect(profileViewModel.smsSyncStatusBadge, 'Review');
-    expect(profileViewModel.smsSyncSubtitle, 'Review mode active · 1 pending');
+    expect(profileViewModel.smsSyncStatusBadge, 'Active');
+    expect(profileViewModel.smsSyncSubtitle, 'Review mode enabled · 1 pending');
 
     // A second live incoming notification in Auto-Sync updates all ledger VMs.
     await coordinator.setSyncMode(SmsSyncMode.autoSync);
@@ -289,7 +289,7 @@ void main() {
           .balanceMinor,
       950000,
     );
-    expect(profileViewModel.smsSyncStatusBadge, 'Auto');
+    expect(profileViewModel.smsSyncStatusBadge, 'Active');
     expect(profileViewModel.budgetMode, 'Auto-Sync');
   });
 

@@ -585,6 +585,11 @@ void main() {
         ),
       );
 
+      // Zero-state pending banner shows neutral status with no loud Review CTA.
+      expect(find.text('0 Pending SMS Transactions'), findsOneWidget);
+      expect(find.text('All caught up'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Review'), findsNothing);
+
       // Toggle mode to Auto-Sync.
       await tester.ensureVisible(find.text('Auto-Sync'));
       await tester.pumpAndSettle();
@@ -595,31 +600,43 @@ void main() {
         SmsSyncMode.autoSync,
       );
 
-      // Toggle BOC off.
+      // Toggle BOC off inside unified MONITORED BANKS.
+      await tester.scrollUntilVisible(
+        find.text('MONITORED BANKS'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('MONITORED BANKS'), findsOneWidget);
       await tester.ensureVisible(find.text('Bank of Ceylon (BOC)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bank of Ceylon (BOC)'));
       await tester.pumpAndSettle();
       expect((await harness.settingsRepo.getSettings()).bocEnabled, isFalse);
 
-      // Change retention to 7 days.
-      final Finder sevenDaysFinder = find.widgetWithText(ChoiceChip, '7 days');
+      // Expand collapsible Advanced Settings and change retention to 7 days.
+      await tester.scrollUntilVisible(
+        find.text('Advanced Settings'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Advanced Settings'));
+      await tester.pumpAndSettle();
+
+      final Finder sevenDaysFinder = find.text('7 days');
       await tester.ensureVisible(sevenDaysFinder);
       await tester.pumpAndSettle();
       await tester.tap(sevenDaysFinder);
       await tester.pumpAndSettle();
       expect((await harness.settingsRepo.getSettings()).rawSmsRetentionDays, 7);
 
+      // Add a bank account link via the "Add" button in MONITORED BANKS.
       await tester.scrollUntilVisible(
-        find.text('No bank accounts linked'),
-        200,
+        find.widgetWithText(TextButton, 'Add'),
+        -200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.pumpAndSettle();
-      expect(find.text('Add Bank Accounts'), findsOneWidget);
-      expect(find.text('No bank accounts linked'), findsOneWidget);
-
-      // Add a bank account link via the renamed "Add" button.
       final Finder addButtonFinder = find.widgetWithText(TextButton, 'Add');
       await tester.ensureVisible(addButtonFinder);
       await tester.pumpAndSettle();
@@ -696,7 +713,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.coordinator.mappings, isEmpty);
-      expect(find.text('No bank accounts linked'), findsOneWidget);
+      expect(find.text('Commercial Bank of Ceylon (COMB)'), findsNothing);
     },
   );
 
@@ -736,7 +753,7 @@ void main() {
       );
 
       await tester.scrollUntilVisible(
-        find.text('Add Bank Accounts'),
+        find.text('MONITORED BANKS'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -1026,7 +1043,7 @@ void main() {
 
       await tester.tap(find.text('Bank SMS Auto-Sync'));
       await tester.pumpAndSettle();
-      expect(find.text('Synchronization Settings'), findsOneWidget);
+      expect(find.text('Enable Bank SMS Sync'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Review'));

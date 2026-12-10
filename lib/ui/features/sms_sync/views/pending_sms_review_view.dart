@@ -8,6 +8,7 @@ import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../view_models/sms_sync_coordinator.dart';
 import 'widgets/pending_sms_edit_sheet.dart';
@@ -48,9 +49,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
           context: context,
           isScrollControlled: true,
           backgroundColor: colorScheme.surfaceContainerHigh,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
+          shape: AppShapes.topSquircle(24),
           builder: (BuildContext context) => PendingSmsEditSheet(
             pending: item,
             accounts: widget.accountsViewModel.accounts,
@@ -191,6 +190,8 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     ]);
 
     return Scaffold(
+      backgroundColor: AppColors.darkBackground,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('Pending SMS Review'),
         actions: [
@@ -209,103 +210,113 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: combined,
-          builder: (BuildContext context, Widget? child) {
-            final List<PendingSmsTransaction> pending =
-                widget.coordinator.pendingTransactions;
-            final List<Account> accounts = widget.accountsViewModel.accounts;
-            final int failedCount =
-                widget.coordinator.queueDiagnostics.failedIncomingCount +
-                widget.coordinator.queueDiagnostics.failedActionCount;
+      body: Stack(
+        children: [
+          const AtmosphericLimeGlow(height: 240, alpha: 0.22),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: combined,
+              builder: (BuildContext context, Widget? child) {
+                final List<PendingSmsTransaction> pending =
+                    widget.coordinator.pendingTransactions;
+                final List<Account> accounts =
+                    widget.accountsViewModel.accounts;
+                final int failedCount =
+                    widget.coordinator.queueDiagnostics.failedIncomingCount +
+                    widget.coordinator.queueDiagnostics.failedActionCount;
 
-            if (widget.coordinator.isLoading && pending.isEmpty) {
-              return const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: AppSpacing.md),
-                    Text('Loading pending SMS transactions...'),
+                if (widget.coordinator.isLoading && pending.isEmpty) {
+                  return const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: AppSpacing.md),
+                        Text('Loading pending SMS transactions...'),
+                      ],
+                    ),
+                  );
+                }
+
+                return CustomScrollView(
+                  slivers: [
+                    if (widget.coordinator.isSyncing ||
+                        widget.coordinator.isSaving)
+                      const SliverToBoxAdapter(
+                        child: LinearProgressIndicator(),
+                      ),
+                    if (widget.coordinator.errorMessage != null)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _ErrorBannerCard(
+                            message: widget.coordinator.errorMessage!,
+                            onRetry: widget.coordinator.refresh,
+                            onDismiss: widget.coordinator.clearError,
+                          ),
+                        ),
+                      ),
+                    if (failedCount > 0)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _RetryQueueBanner(
+                            failedCount: failedCount,
+                            onRetry: _retryFailedQueue,
+                          ),
+                        ),
+                      ),
+                    if (pending.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _EmptyReviewState(
+                          onSyncNow: widget.coordinator.refresh,
+                          onOpenSettings: widget.onOpenSettings,
+                          textTheme: textTheme,
+                          colorScheme: colorScheme,
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        sliver: SliverList.separated(
+                          itemCount: pending.length,
+                          separatorBuilder: (_, int _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (BuildContext context, int index) {
+                            final PendingSmsTransaction item = pending[index];
+                            return _PendingSmsReviewCard(
+                              item: item,
+                              accounts: accounts,
+                              isHighlighted:
+                                  widget.initialTransactionId == item.id ||
+                                  widget.initialTransactionId ==
+                                      'txn_${item.id}',
+                              isBusy: widget.coordinator.isSaving,
+                              onEdit: () => _openEditSheet(item),
+                              onDismiss: () => _dismissItem(item),
+                              onQuickConfirm: (Account acc) =>
+                                  _quickConfirm(item, acc),
+                            );
+                          },
+                        ),
+                      ),
                   ],
-                ),
-              );
-            }
-
-            return CustomScrollView(
-              slivers: [
-                if (widget.coordinator.isSyncing || widget.coordinator.isSaving)
-                  const SliverToBoxAdapter(child: LinearProgressIndicator()),
-                if (widget.coordinator.errorMessage != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _ErrorBannerCard(
-                        message: widget.coordinator.errorMessage!,
-                        onRetry: widget.coordinator.refresh,
-                        onDismiss: widget.coordinator.clearError,
-                      ),
-                    ),
-                  ),
-                if (failedCount > 0)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _RetryQueueBanner(
-                        failedCount: failedCount,
-                        onRetry: _retryFailedQueue,
-                      ),
-                    ),
-                  ),
-                if (pending.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _EmptyReviewState(
-                      onSyncNow: widget.coordinator.refresh,
-                      onOpenSettings: widget.onOpenSettings,
-                      textTheme: textTheme,
-                      colorScheme: colorScheme,
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    sliver: SliverList.separated(
-                      itemCount: pending.length,
-                      separatorBuilder: (_, int _) =>
-                          const SizedBox(height: 12),
-                      itemBuilder: (BuildContext context, int index) {
-                        final PendingSmsTransaction item = pending[index];
-                        return _PendingSmsReviewCard(
-                          item: item,
-                          accounts: accounts,
-                          isHighlighted:
-                              widget.initialTransactionId == item.id ||
-                              widget.initialTransactionId == 'txn_${item.id}',
-                          isBusy: widget.coordinator.isSaving,
-                          onEdit: () => _openEditSheet(item),
-                          onDismiss: () => _dismissItem(item),
-                          onQuickConfirm: (Account acc) =>
-                              _quickConfirm(item, acc),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

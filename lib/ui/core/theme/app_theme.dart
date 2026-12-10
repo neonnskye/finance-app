@@ -92,6 +92,18 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
     scaffoldBackgroundColor: colorScheme.surface,
     fontFamily: GoogleFonts.inter().fontFamily,
     textTheme: textTheme,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      foregroundColor: colorScheme.onSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      titleTextStyle: textTheme.titleMedium?.copyWith(
+        color: colorScheme.onSurface,
+        fontWeight: FontWeight.w700,
+        fontSize: 18,
+      ),
+    ),
     cardTheme: CardThemeData(
       color: isDark
           ? colorScheme.surfaceContainerHigh
@@ -99,8 +111,12 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: AppShapes.squircle(
-        AppSpacing.md,
-        side: BorderSide(color: colorScheme.outlineVariant),
+        20,
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
     ),
     dialogTheme: DialogThemeData(shape: AppShapes.squircle(AppSpacing.lg)),

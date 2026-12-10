@@ -26,15 +26,10 @@ class ProfileViewModel extends ChangeNotifier {
 
   String get smsSyncStatusBadge {
     final SmsSyncCoordinator? coordinator = _smsSyncCoordinator;
-    if (coordinator == null) {
-      return 'Setup';
-    }
-    if (!coordinator.settings.isEnabled) {
+    if (coordinator == null || !coordinator.settings.isEnabled) {
       return 'Off';
     }
-    return coordinator.settings.syncMode == SmsSyncMode.autoSync
-        ? 'Auto'
-        : 'Review';
+    return 'Active';
   }
 
   String get smsSyncSubtitle {
@@ -43,22 +38,19 @@ class ProfileViewModel extends ChangeNotifier {
       return 'Auto-log transactions from bank SMS';
     }
     if (!coordinator.settings.isEnabled) {
-      return 'Off · Tap to enable bank SMS sync';
+      return 'Tap to enable bank SMS sync';
     }
     final String modeLabel =
         coordinator.settings.syncMode == SmsSyncMode.autoSync
-        ? 'Auto-Sync active'
-        : 'Review mode active';
+        ? 'Auto-Sync enabled'
+        : 'Review mode enabled';
     final int pending = coordinator.pendingCount;
     return pending > 0 ? '$modeLabel · $pending pending' : modeLabel;
   }
 
   String get budgetMode {
     final SmsSyncCoordinator? coordinator = _smsSyncCoordinator;
-    if (coordinator == null) {
-      return 'Auto-Track';
-    }
-    if (!coordinator.settings.isEnabled) {
+    if (coordinator == null || !coordinator.settings.isEnabled) {
       return 'Manual';
     }
     return coordinator.settings.syncMode == SmsSyncMode.autoSync

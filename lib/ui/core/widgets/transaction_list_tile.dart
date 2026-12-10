@@ -5,6 +5,7 @@ import '../../../domain/models/currency.dart';
 import '../../../domain/models/dashboard_transaction.dart';
 import '../../../domain/models/transaction_record.dart';
 import '../formatters/money_formatter.dart';
+import '../theme/app_theme.dart';
 
 /// Shared transaction list row displaying description, occurrence date, bank,
 /// signed minor-unit amount, category badge, and optional edit/delete actions.
@@ -84,6 +85,7 @@ class TransactionListTile extends StatelessWidget {
                 style: textTheme.titleSmall?.copyWith(
                   color: isCredit ? colorScheme.primary : colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 2),
@@ -134,18 +136,19 @@ class _CategoryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color iconColor = category.accentColor.computeLuminance() > 0.55
+        ? AppColors.onLime
+        : Colors.white;
+
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: category.badgeBackground,
-        shape: BoxShape.circle,
-        border: Border.all(color: category.accentColor, width: 1.5),
+      decoration: ShapeDecoration(
+        color: category.accentColor,
+        shape: AppShapes.squircle(12),
       ),
       child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: Icon(category.icon, color: category.iconColor, size: 22),
-        ),
+        width: 42,
+        height: 42,
+        child: Center(child: Icon(category.icon, color: iconColor, size: 20)),
       ),
     );
   }
