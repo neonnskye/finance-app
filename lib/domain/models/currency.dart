@@ -131,7 +131,11 @@ enum Currency {
       return null;
     }
 
-    const int maxSignedInt64 = 0x7fffffffffffffff;
+    // On Web (JS), int is backed by IEEE 754 double (max safe int 2^53 - 1).
+    // On native VMs, int is a signed 64-bit integer (2^63 - 1).
+    final int maxSignedInt64 = identical(0, 0.0)
+        ? 0x1fffffffffffff
+        : ((1 << 62) - 1) * 2 + 1;
     final int factor = minorUnitsFactor;
     if (major > (maxSignedInt64 ~/ factor)) {
       return null;
