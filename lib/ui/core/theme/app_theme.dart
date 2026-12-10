@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Spacing scale on the Material 3 4dp baseline grid.
@@ -48,19 +49,19 @@ abstract final class AppShapes {
 
 /// Brand color palette derived from the app's dark lime design system.
 abstract final class AppColors {
-  static const Color lime = Color(0xFF95EE22);
-  static const Color onLime = Color(0xFF0D1504);
+  static const Color lime = Color(0xFFA3F01A);
+  static const Color onLime = Color(0xFF0A0B0A);
   static const Color heroTileSurface = Color(0xFF0E1508);
   static const Color skyBlue = Color(0xFF38BDF8);
   static const Color onSkyBlue = Color(0xFF061B26);
 
-  static const Color darkBackground = Color(0xFF0B0D0F);
-  static const Color darkCardSurface = Color(0xFF17191E);
-  static const Color darkSurfaceElevated = Color(0xFF21242B);
-  static const Color darkCardBorder = Color(0xFF282C34);
-  static const Color darkChipSurface = Color(0xFF1E2912);
-  static const Color darkOnSurface = Color(0xFFF4F6F8);
-  static const Color darkOnSurfaceVariant = Color(0xFF8E95A2);
+  static const Color darkBackground = Color(0xFF0A0B0A);
+  static const Color darkCardSurface = Color(0xFF151716);
+  static const Color darkSurfaceElevated = Color(0xFF1E211F);
+  static const Color darkCardBorder = Color(0xFF262A27);
+  static const Color darkChipSurface = Color(0xFF1B260F);
+  static const Color darkOnSurface = Color(0xFFF4F6F5);
+  static const Color darkOnSurfaceVariant = Color(0xFF8A8F8B);
   static const Color darkError = Color(0xFFFF6B6B);
 }
 
@@ -70,10 +71,12 @@ abstract final class AppColors {
 /// styling live here too, keeping screens consistent.
 ThemeData buildAppTheme({required ColorScheme colorScheme}) {
   final bool isDark = colorScheme.brightness == Brightness.dark;
-  final TextTheme base = ThemeData(
-    colorScheme: colorScheme,
-    brightness: colorScheme.brightness,
-  ).textTheme;
+  final TextTheme base = GoogleFonts.interTextTheme(
+    ThemeData(
+      colorScheme: colorScheme,
+      brightness: colorScheme.brightness,
+    ).textTheme,
+  );
 
   final TextTheme textTheme = base.copyWith(
     displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w800),
@@ -87,6 +90,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
     colorScheme: colorScheme,
     brightness: colorScheme.brightness,
     scaffoldBackgroundColor: colorScheme.surface,
+    fontFamily: GoogleFonts.inter().fontFamily,
     textTheme: textTheme,
     cardTheme: CardThemeData(
       color: isDark

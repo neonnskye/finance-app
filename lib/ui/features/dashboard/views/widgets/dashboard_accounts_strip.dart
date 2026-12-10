@@ -21,13 +21,13 @@ class DashboardAccountsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 108,
+      height: 106,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         itemCount: accounts.length + 1,
         separatorBuilder: (BuildContext context, int index) =>
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
         itemBuilder: (BuildContext context, int index) {
           if (index == accounts.length) {
             return _ManageAccountsBox(onTap: onAddAccountTap ?? onAccountTap);
@@ -58,30 +58,28 @@ class _DashboardAccountBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isCash = account.type == AccountType.cash;
 
-    final String balanceText = isBalanceVisible
-        ? MoneyFormatter.formatWithCode(account.balance, account.currency)
-        : '${account.currency.code} ••••';
-    final int count = account.transactionCount;
-    final String txLabel =
-        '$count ${count == 1 ? 'transaction' : 'transactions'}';
+    final String digitsText = isBalanceVisible
+        ? MoneyFormatter.formatNumber(account.balance)
+        : '••••';
 
     return Material(
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
-        AppSpacing.md,
+        18,
         side: BorderSide(
           color: account.isPrimary
-              ? colorScheme.primary
-              : colorScheme.outlineVariant,
-          width: account.isPrimary ? 1.5 : 1,
+              ? colorScheme.primary.withValues(alpha: 0.45)
+              : Colors.white.withValues(alpha: 0.08),
+          width: 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          width: 156,
+          width: 152,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -89,48 +87,72 @@ class _DashboardAccountBox extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        account.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: account.color,
+                        shape: AppShapes.squircle(8),
+                      ),
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Icon(
+                          isCash
+                              ? Icons.account_balance_wallet_outlined
+                              : Icons.account_balance_rounded,
+                          color: Colors.white,
+                          size: 15,
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: account.color,
-                        shape: BoxShape.circle,
+                    const Spacer(),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
                       ),
-                      child: const SizedBox(width: 12, height: 12),
                     ),
                   ],
                 ),
                 const Spacer(),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    balanceText,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: account.balance < 0
-                          ? colorScheme.error
-                          : colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  account.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  txLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        account.currency.code,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        digitsText,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: account.balance < 0
+                              ? colorScheme.error
+                              : colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -153,28 +175,44 @@ class _ManageAccountsBox extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Material(
-      color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
+      color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.65),
       shape: AppShapes.squircle(
-        AppSpacing.md,
-        side: BorderSide(color: colorScheme.outlineVariant),
+        18,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          width: 112,
+          width: 104,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.playlist_add_rounded,
-                color: colorScheme.primary,
-                size: 26,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colorScheme.primary.withValues(alpha: 0.30),
+                      blurRadius: 12,
+                    ),
+                  ],
+                ),
+                child: SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: colorScheme.onPrimary,
+                    size: 20,
+                  ),
+                ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 'Account',
-                style: textTheme.labelMedium?.copyWith(
+                style: textTheme.labelSmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),

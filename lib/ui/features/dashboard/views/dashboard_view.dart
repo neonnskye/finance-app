@@ -64,6 +64,7 @@ class DashboardView extends StatelessWidget {
     ]);
 
     return Scaffold(
+      backgroundColor: AppColors.darkBackground,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.overview,
         onTabSelected: (AppNavTab tab) {
@@ -74,85 +75,126 @@ class DashboardView extends StatelessWidget {
           }
         },
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: combined,
-          builder: (BuildContext context, Widget? child) {
-            return CustomScrollView(
-              slivers: [
-                const SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    12,
-                  ),
-                  sliver: SliverToBoxAdapter(child: _DashboardHeader()),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  sliver: SliverToBoxAdapter(
-                    child: DashboardAccountsStrip(
-                      accounts: accountsViewModel.accounts,
-                      isBalanceVisible: dashboardViewModel.isBalanceVisible,
-                      onAccountTap: () => _openAccountsScreen(context),
-                      onAddAccountTap: () =>
-                          _openAccountsScreen(context, openAddAccount: true),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 320,
+            child: IgnorePointer(child: _DashboardAtmosphericGlow()),
+          ),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: combined,
+              builder: (BuildContext context, Widget? child) {
+                return CustomScrollView(
+                  slivers: [
+                    const SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        16,
+                        AppSpacing.md,
+                        14,
+                      ),
+                      sliver: SliverToBoxAdapter(child: _DashboardHeader()),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: BudgetHeroCard(
-                      totalBudget: accountsViewModel.totalLiquidBalance,
-                      currency: accountsViewModel.primaryCurrency,
-                      monthlySpent: dashboardViewModel.monthlySpent,
-                      monthlyBudgetLimit: dashboardViewModel.monthlyBudgetLimit,
-                      progress: dashboardViewModel.spendProgress,
-                      isBalanceVisible: dashboardViewModel.isBalanceVisible,
-                      onToggleVisibility:
-                          dashboardViewModel.toggleBalanceVisibility,
+                    SliverPadding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      sliver: SliverToBoxAdapter(
+                        child: DashboardAccountsStrip(
+                          accounts: accountsViewModel.accounts,
+                          isBalanceVisible: dashboardViewModel.isBalanceVisible,
+                          onAccountTap: () {},
+                          onAddAccountTap: () => _openAccountsScreen(
+                            context,
+                            openAddAccount: true,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: DashboardQuickCards(
-                      goalName: dashboardViewModel.topGoalName,
-                      goalCurrentLabel: dashboardViewModel.topGoalCurrentLabel,
-                      goalTargetLabel: dashboardViewModel.topGoalTargetLabel,
-                      goalProgress: dashboardViewModel.topGoalProgress,
-                      onQuickAddTap: () {},
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: BudgetHeroCard(
+                          totalBudget: accountsViewModel.totalLiquidBalance,
+                          currency: accountsViewModel.primaryCurrency,
+                          monthlySpent: dashboardViewModel.monthlySpent,
+                          monthlyBudgetLimit:
+                              dashboardViewModel.monthlyBudgetLimit,
+                          progress: dashboardViewModel.spendProgress,
+                          isBalanceVisible: dashboardViewModel.isBalanceVisible,
+                          onToggleVisibility:
+                              dashboardViewModel.toggleBalanceVisibility,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: RecentTransactionsSection(
-                      selectedCategory: dashboardViewModel.selectedCategory,
-                      transactions: dashboardViewModel.transactions,
-                      onSelectCategory: dashboardViewModel.selectCategory,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        20,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: DashboardQuickCards(
+                          goalName: dashboardViewModel.topGoalName,
+                          goalCurrentLabel:
+                              dashboardViewModel.topGoalCurrentLabel,
+                          goalTargetLabel:
+                              dashboardViewModel.topGoalTargetLabel,
+                          goalProgress: dashboardViewModel.topGoalProgress,
+                          onQuickAddTap: () {},
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppSpacing.lg),
-                ),
-              ],
-            );
-          },
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: RecentTransactionsSection(
+                          selectedCategory: dashboardViewModel.selectedCategory,
+                          transactions: dashboardViewModel.transactions,
+                          onSelectCategory: dashboardViewModel.selectCategory,
+                        ),
+                      ),
+                    ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.xl),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardAtmosphericGlow extends StatelessWidget {
+  const _DashboardAtmosphericGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    final Color lime = Theme.of(context).colorScheme.primary;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.0, -1.15),
+          radius: 1.35,
+          colors: [
+            lime.withValues(alpha: 0.28),
+            lime.withValues(alpha: 0.11),
+            lime.withValues(alpha: 0.03),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.38, 0.72, 1.0],
         ),
       ),
     );
@@ -174,6 +216,7 @@ class _DashboardHeader extends StatelessWidget {
       style: textTheme.headlineSmall?.copyWith(
         color: colorScheme.onSurface,
         fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
       ),
     );
   }

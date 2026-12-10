@@ -54,7 +54,7 @@ class _QuickAddBudgetCard extends StatelessWidget {
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         20,
-        side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.25)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -68,14 +68,20 @@ class _QuickAddBudgetCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colorScheme.primary,
                   shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colorScheme.primary.withValues(alpha: 0.30),
+                      blurRadius: 14,
+                    ),
+                  ],
                 ),
                 child: SizedBox(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   child: Icon(
-                    Icons.add,
+                    Icons.add_rounded,
                     color: colorScheme.onPrimary,
-                    size: 24,
+                    size: 22,
                   ),
                 ),
               ),
@@ -90,9 +96,9 @@ class _QuickAddBudgetCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '+ Tap to create',
-                style: textTheme.labelMedium?.copyWith(
+                style: textTheme.labelSmall?.copyWith(
                   color: colorScheme.primary,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -128,7 +134,7 @@ class _TopBudgetGoalCard extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           20,
-          side: BorderSide(color: colorScheme.outlineVariant),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
       ),
       child: Padding(
@@ -162,12 +168,14 @@ class _TopBudgetGoalCard extends StatelessWidget {
                       style: textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     TextSpan(
                       text: targetLabel,
                       style: textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -180,8 +188,8 @@ class _TopBudgetGoalCard extends StatelessWidget {
               borderRadius: const BorderRadius.all(Radius.circular(999)),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 6,
-                backgroundColor: colorScheme.surfaceContainerHighest,
+                minHeight: 4,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
                 valueColor: const AlwaysStoppedAnimation<Color>(_goalAccent),
               ),
             ),

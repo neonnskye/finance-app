@@ -11,7 +11,6 @@ import 'package:finance_app/ui/core/formatters/thousands_separator_input_formatt
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/accounts/views/accounts_view.dart';
-import 'package:finance_app/ui/features/accounts/views/widgets/liquid_balance_hero_card.dart';
 
 Future<AccountsViewModel> _loadedViewModel() async {
   final AccountsViewModel viewModel = AccountsViewModel(
@@ -31,7 +30,7 @@ Widget _app(AccountsViewModel viewModel) {
 }
 
 void main() {
-  testWidgets('renders header, hero card, and grouped accounts', (
+  testWidgets('renders Balances header, floating total, and grouped lists', (
     WidgetTester tester,
   ) async {
     final AccountsViewModel viewModel = await _loadedViewModel();
@@ -39,46 +38,25 @@ void main() {
 
     await tester.pumpWidget(_app(viewModel));
 
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
-    expect(find.byType(LiquidBalanceHeroCard), findsOneWidget);
-    expect(find.text('Total Liquid Balance (Bank + Cash):'), findsOneWidget);
-    expect(find.text('LKR 13,210'), findsOneWidget);
-    expect(find.text('LINKED BANK ACCOUNTS (3)'), findsOneWidget);
+    expect(find.text('Balances'), findsOneWidget);
+    expect(find.text('TOTAL BALANCE'), findsOneWidget);
+    expect(find.text('13,210'), findsOneWidget);
+    expect(find.text('11,350'), findsOneWidget);
+    expect(find.text('BANK ACCOUNTS'), findsOneWidget);
     expect(find.text('Commercial Bank'), findsOneWidget);
+    expect(find.text('Savings'), findsOneWidget);
     expect(find.text('Sampath Bank'), findsOneWidget);
     expect(find.text('Primary'), findsOneWidget);
-    expect(find.byIcon(Icons.add), findsOneWidget);
+    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Cash on Hand'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('CASH IN HAND (1)'), findsOneWidget);
+    expect(find.text('CASH'), findsOneWidget);
     expect(find.text('Cash on Hand'), findsOneWidget);
-  });
-
-  testWidgets('filters between bank accounts and cash wallets', (
-    WidgetTester tester,
-  ) async {
-    final AccountsViewModel viewModel = await _loadedViewModel();
-    addTearDown(viewModel.dispose);
-
-    await tester.pumpWidget(_app(viewModel));
-
-    await tester.tap(find.text('Cash Wallets (1)'));
-    await tester.pump();
-
-    expect(find.text('LINKED BANK ACCOUNTS (3)'), findsNothing);
-    expect(find.text('CASH IN HAND (1)'), findsOneWidget);
-    expect(find.text('Cash on Hand'), findsOneWidget);
-
-    await tester.tap(find.text('Bank Accounts (3)'));
-    await tester.pump();
-
-    expect(find.text('LINKED BANK ACCOUNTS (3)'), findsOneWidget);
-    expect(find.text('CASH IN HAND (1)'), findsNothing);
-    expect(find.text('Sampath Bank'), findsOneWidget);
+    expect(find.text('Daily'), findsOneWidget);
   });
 
   testWidgets('adds a new account from the bottom sheet', (
@@ -89,7 +67,7 @@ void main() {
 
     await tester.pumpWidget(_app(viewModel));
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('Add Account'), findsOneWidget);
@@ -117,8 +95,7 @@ void main() {
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('LINKED BANK ACCOUNTS (4)'), findsOneWidget);
-    expect(find.text('LKR 18,210'), findsOneWidget);
+    expect(find.text('18,210'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Hatton National Bank'),
@@ -128,7 +105,7 @@ void main() {
     expect(find.text('Hatton National Bank'), findsOneWidget);
   });
 
-  testWidgets('deletes an account after confirmation', (
+  testWidgets('deletes an account from the edit sheet after confirmation', (
     WidgetTester tester,
   ) async {
     final AccountsViewModel viewModel = await _loadedViewModel();
@@ -136,7 +113,14 @@ void main() {
 
     await tester.pumpWidget(_app(viewModel));
 
-    await tester.tap(find.byTooltip('Delete Commercial Bank'));
+    await tester.tap(find.text('Commercial Bank'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Account'), findsOneWidget);
+
+    final Finder deleteAction = find.text('Delete Account');
+    await tester.ensureVisible(deleteAction);
+    await tester.tap(deleteAction);
     await tester.pumpAndSettle();
 
     expect(find.text('Remove account?'), findsOneWidget);
@@ -145,8 +129,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Commercial Bank'), findsNothing);
-    expect(find.text('LINKED BANK ACCOUNTS (2)'), findsOneWidget);
-    expect(find.text('LKR 4,260'), findsOneWidget);
+    expect(find.text('4,260'), findsOneWidget);
   });
 
   testWidgets('edits an existing account and picks a custom color', (
@@ -157,7 +140,7 @@ void main() {
 
     await tester.pumpWidget(_app(viewModel));
 
-    await tester.tap(find.byTooltip('Edit Commercial Bank'));
+    await tester.tap(find.text('Commercial Bank'));
     await tester.pumpAndSettle();
 
     expect(find.text('Edit Account'), findsOneWidget);
@@ -182,17 +165,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Select Color'));
     await tester.pumpAndSettle();
 
-    final Finder saveChanges = find.widgetWithText(
-      FilledButton,
-      'Save Changes',
-    );
-    await tester.ensureVisible(saveChanges);
-    await tester.tap(saveChanges);
+    final Finder saveButton = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(find.text('ComBank Savings'), findsOneWidget);
     expect(find.text('Commercial Bank'), findsNothing);
-    expect(find.text('LKR 14,260'), findsOneWidget);
+    expect(find.text('14,260'), findsOneWidget);
   });
 
   testWidgets('fits a phone-sized viewport without overflow', (
@@ -207,14 +187,16 @@ void main() {
     await tester.pumpWidget(_app(viewModel));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+    expect(find.text('Balances'), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);
   });
 
-  test('formats amounts with currency symbol and code', () {
+  test('formats amounts with currency symbol, number, and code', () {
     expect(MoneyFormatter.format(8950, Currency.lkr), 'Rs8,950');
     expect(MoneyFormatter.format(1250.5, Currency.usd), r'$1,250.5');
     expect(MoneyFormatter.format(-42.25, Currency.eur), '€42.25');
+    expect(MoneyFormatter.formatNumber(13210), '13,210');
+    expect(MoneyFormatter.formatNumber(-42.25), '-42.25');
     expect(MoneyFormatter.formatWithCode(13210, Currency.lkr), 'LKR 13,210');
     expect(MoneyFormatter.formatWithCode(-42.25, Currency.usd), '-USD 42.25');
   });
@@ -264,7 +246,7 @@ void main() {
       await database.close();
     });
 
-    test('seeds default accounts and persists add/delete operations', () async {
+    test('seeds default accounts and persists add/update/delete', () async {
       final List<Account> initial = await repository.getAccounts();
       expect(initial.length, 4);
 
@@ -272,7 +254,7 @@ void main() {
         id: 'acc_hnb',
         name: 'Hatton National Bank',
         subtitle: 'General Savings •••• 3319',
-        color: Color(0xFF0077C8),
+        color: Color(0xFF2563EB),
         balance: 317000,
         currency: Currency.lkr,
         type: AccountType.bank,

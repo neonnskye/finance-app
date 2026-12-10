@@ -31,124 +31,177 @@ class BudgetHeroCard extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    final String balanceText = isBalanceVisible
-        ? MoneyFormatter.formatWithCode(totalBudget, currency)
-        : '${currency.code} ••••••';
-    final String spentLabel = MoneyFormatter.formatWithCode(
-      monthlySpent,
-      currency,
-    );
-    final String limitLabel = MoneyFormatter.formatWithCode(
-      monthlyBudgetLimit,
-      currency,
-    ).replaceFirst('${currency.code} ', '');
+    final String digitsText = isBalanceVisible
+        ? MoneyFormatter.formatNumber(totalBudget)
+        : '••••••';
+    final String spentDigits = MoneyFormatter.formatNumber(monthlySpent);
+    final String limitDigits = MoneyFormatter.formatNumber(monthlyBudgetLimit);
 
-    return Material(
-      color: colorScheme.primary,
-      shape: AppShapes.squircle(AppSpacing.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: colorScheme.primary.withValues(alpha: 0.6),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
+                  child: const SizedBox(width: 6, height: 6),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'TOTAL AVAILABLE BUDGET',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurface.withValues(alpha: 0.72),
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: onToggleVisibility,
+                  tooltip: isBalanceVisible ? 'Hide balance' : 'Show balance',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  icon: Icon(
+                    isBalanceVisible
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: colorScheme.onSurfaceVariant,
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Flexible(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(999),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          'Active Budget Plan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelLarge?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                  Text(
+                    currency.code,
+                    style: textTheme.headlineMedium?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 28,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  IconButton(
-                    onPressed: onToggleVisibility,
-                    tooltip: isBalanceVisible ? 'Hide balance' : 'Show balance',
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
-                    ),
-                    icon: Icon(
-                      isBalanceVisible
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: colorScheme.onPrimary,
-                      size: 26,
+                  const SizedBox(width: 10),
+                  Text(
+                    digitsText,
+                    style: textTheme.displayLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 48,
+                      letterSpacing: -1.2,
+                      height: 1.05,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Total Available Budget:',
-                style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  balanceText,
-                  style: textTheme.displaySmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+            ),
+            const SizedBox(height: 16),
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: colorScheme.primary.withValues(alpha: 0.28),
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Monthly Spend Progress: $spentLabel / $limitLabel',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w600,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 9,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Spent ',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        spentDigits,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox(width: 4, height: 4),
+                        ),
+                      ),
+                      Text(
+                        'Budget ',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        limitDigits,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              ClipRRect(
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: 220,
+              child: ClipRRect(
                 borderRadius: const BorderRadius.all(Radius.circular(999)),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 7,
-                  backgroundColor: colorScheme.onPrimary.withValues(alpha: 0.2),
+                  minHeight: 4,
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    colorScheme.onPrimary,
+                    colorScheme.primary,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -27,9 +27,10 @@ class AddAccountResult {
 }
 
 class AddAccountSheet extends StatefulWidget {
-  const AddAccountSheet({super.key, this.initialAccount});
+  const AddAccountSheet({super.key, this.initialAccount, this.onDelete});
 
   final Account? initialAccount;
+  final VoidCallback? onDelete;
 
   @override
   State<AddAccountSheet> createState() => _AddAccountSheetState();
@@ -37,12 +38,12 @@ class AddAccountSheet extends StatefulWidget {
 
 class _AddAccountSheetState extends State<AddAccountSheet> {
   static const List<Color> _palette = [
-    Color(0xFF0077C8),
-    Color(0xFFF59E0B),
     Color(0xFF2563EB),
-    Color(0xFFB45309),
+    Color(0xFFD97706),
+    Color(0xFFEA580C),
     Color(0xFF10B981),
     Color(0xFF8B5CF6),
+    Color(0xFFE11D48),
   ];
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -380,8 +381,21 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
                   minimumSize: const Size.fromHeight(AppSizes.tapTarget),
                   shape: AppShapes.squircle(14),
                 ),
-                child: Text(_isEditing ? 'Save Changes' : 'Save Account'),
+                child: Text(_isEditing ? 'Save' : 'Save Account'),
               ),
+              if (_isEditing && widget.onDelete != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                TextButton.icon(
+                  onPressed: widget.onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    minimumSize: const Size.fromHeight(AppSizes.tapTarget),
+                    shape: AppShapes.squircle(14),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Delete Account'),
+                ),
+              ],
             ],
           ),
         ),
