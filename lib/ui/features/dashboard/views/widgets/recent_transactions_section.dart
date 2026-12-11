@@ -37,16 +37,16 @@ class RecentTransactionsSection extends StatelessWidget {
           child: Row(
             children: TransactionCategory.values
                 .map((TransactionCategory category) {
-                  final bool isSelected = category == selectedCategory;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: _CategoryFilterItem(
-                      category: category,
-                      selected: isSelected,
-                      onTap: () => onSelectCategory(category),
-                    ),
-                  );
-                })
+              final bool isSelected = category == selectedCategory;
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: _CategoryFilterItem(
+                  category: category,
+                  selected: isSelected,
+                  onTap: () => onSelectCategory(category),
+                ),
+              );
+            })
                 .toList(growable: false),
           ),
         ),
@@ -151,6 +151,8 @@ class _TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isIncome = transaction.type == TransactionType.income;
+    final String amountPrefix = isIncome ? '+' : '-';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -186,9 +188,11 @@ class _TransactionRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '-${MoneyFormatter.formatWithCode(transaction.amount, transaction.currency)}',
+                '$amountPrefix${MoneyFormatter.formatWithCode(transaction.amount, transaction.currency)}',
                 style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onSurface,
+                  color: isIncome
+                      ? const Color(0xFF38BDF8)
+                      : colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -217,32 +221,22 @@ class _MerchantAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isLightBg = transaction.badgeColor == const Color(0xFFFFFFFF);
-    final Color iconColor = isLightBg
-        ? const Color(0xFFE11D48)
-        : const Color(0xFFFFFFFF);
+    final TransactionCategory category = transaction.category;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: transaction.badgeColor,
+        color: category.badgeBackground,
         shape: BoxShape.circle,
       ),
       child: SizedBox(
         width: 44,
         height: 44,
         child: Center(
-          child: isLightBg
-              ? Icon(Icons.change_history_rounded, color: iconColor, size: 24)
-              : Text(
-                  transaction.badgeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: TextStyle(
-                    color: iconColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+          child: Icon(
+            category.icon,
+            color: category.iconColor,
+            size: 22,
+          ),
         ),
       ),
     );
