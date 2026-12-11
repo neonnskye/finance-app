@@ -224,24 +224,30 @@ class AnalyticsRepository {
     );
   }
 
-  /// Detects anomalies across all loaded history (or for a specific
-  /// [targetMonthKey]), excluding any IDs in [dismissedIds].
+  /// Detects anomalies across all loaded history at [periodType] granularity
+  /// (or for a specific [targetPeriodKey] / [targetMonthKey]), using the latest
+  /// rolling lookback window (`6 weeks`, `4 months`, or `3 years`) and
+  /// excluding any IDs in [dismissedIds].
   Future<List<SpendingAnomaly>> getAnomalies({
+    PeriodType periodType = PeriodType.month,
+    String? targetPeriodKey,
     String? targetMonthKey,
     Set<String> dismissedIds = const <String>{},
   }) async {
+    final String? resolvedTarget = targetPeriodKey ?? targetMonthKey;
     final DateTime fromUtc;
     final DateTime toUtc;
-    if (targetMonthKey != null) {
-      final PeriodRange targetRange = PeriodHelper.parseMonthKey(
-        targetMonthKey,
+    if (resolvedTarget != null) {
+      final PeriodRange targetRange = _rangeForAnomalyKey(
+        resolvedTarget,
+        periodType,
       );
-      final List<PeriodRange> prior = PeriodHelper.lastNMonths(
-        targetRange.startUtc,
-        anomalyDetector.lookbackMonths,
-        includeReferenceMonth: false,
-      );
-      fromUtc = prior.first.startUtc;
+      final int lookback = anomalyDetector.lookbackPeriodsFor(periodType);
+      PeriodRange windowStart = targetRange;
+      for (int i = 0; i < lookback; i++) {
+        windowStart = PeriodHelper.previousPeriod(windowStart);
+      }
+      fromUtc = windowStart.startUtc;
       toUtc = targetRange.endUtcExclusive;
     } else {
       fromUtc = DateTime.utc(2000, 1, 1);
@@ -257,8 +263,25 @@ class AnalyticsRepository {
     return anomalyDetector.detect(
       expenses: expenses,
       categories: categories,
-      targetMonthKey: targetMonthKey,
+      periodType: periodType,
+      targetPeriodKey: resolvedTarget,
       dismissedIds: dismissedIds,
     );
+  }
+
+  static PeriodRange _rangeForAnomalyKey(String key, PeriodType type) {
+    switch (type) {
+      case PeriodType.month:
+        return PeriodHelper.parseMonthKey(key);
+      case PeriodType.year:
+        return PeriodHelper.yearRange(int.parse(key));
+      case PeriodType.week:
+        final List<String> parts = key.split('-');
+        return PeriodHelper.weekRangeFromMonday(
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+          int.parse(parts[2]),
+        );
+    }
   }
 }

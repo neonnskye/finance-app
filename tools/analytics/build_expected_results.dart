@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 /// Independent plain-Dart answer-key builder for `assets/mock/expected_results.json`.
 ///
@@ -67,8 +66,9 @@ void main(List<String> args) {
     }
   }
 
-  // Independent spike finder (mean + 2 * population SD over prior 6 months,
-  // min 3 prior months, 1.5x fallback when SD == 0).
+  // Independent spike finder using rolling-window Modified Z-Score (latest 4
+  // completed prior months: early 1.5x median for n=1..2, full MAD M > 3.5 for
+  // n >= 3 with MeanAD & 1.5x constant fallbacks).
   final List<Map<String, Object?>> detectedSpikes = _findStatisticalSpikes(
     expenses: mergedExpenses,
     catNameById: catNameById,
@@ -252,11 +252,8 @@ List<Map<String, Object?>> _findStatisticalSpikes({
   final List<Map<String, Object?>> spikes = <Map<String, Object?>>[];
 
   for (final String ym in sortedMonths) {
-    final List<String> prior = _priorMonths(
-      ym,
-      6,
-    ).where((String k) => k.compareTo(earliest) >= 0).toList(growable: false);
-    if (prior.length < 3) {
+    final List<String> prior = _recentPriorMonths(ym, earliest, 4);
+    if (prior.isEmpty) {
       continue;
     }
 
@@ -287,14 +284,25 @@ List<Map<String, Object?>> _findStatisticalSpikes({
         priorTotals.add(s);
       }
 
-      final ({double mean, double sd}) mStats = _stats(priorTotals);
-      final bool monthAnom = _isAbove(actualTotal, mStats);
+      final ({double median, double mad, double meanAd}) mStats = _madStats(
+        priorTotals,
+      );
+      final ({bool isAnomaly, double? score}) mEval = priorTotals.length < 3
+          ? (
+              isAnomaly:
+                  mStats.median > 0.0 && actualTotal > mStats.median * 1.5,
+              score: null,
+            )
+          : _evalModifiedZ(actualTotal, mStats);
+      final bool monthAnom = mEval.isAnomaly;
 
       final List<Map<String, Object?>> flagged = <Map<String, Object?>>[];
       if (priorTxAmounts.length >= 3) {
-        final ({double mean, double sd}) txStats = _stats(priorTxAmounts);
+        final ({double median, double mad, double meanAd}) txStats = _madStats(
+          priorTxAmounts,
+        );
         for (final Map<String, Object?> r in currentRows) {
-          if (_isAbove(r['amount']! as int, txStats)) {
+          if (_evalModifiedZ(r['amount']! as int, txStats).isAnomaly) {
             flagged.add(r);
           }
         }
@@ -316,7 +324,10 @@ List<Map<String, Object?>> _findStatisticalSpikes({
           'month': ym,
           'category': cat,
           'actual': actualTotal,
-          'expected': mStats.mean.round(),
+          'expected': mStats.median.round(),
+          'modified_z_score': mEval.score == null
+              ? null
+              : double.parse(mEval.score!.toStringAsFixed(2)),
           'is_category_total_anomalous': monthAnom,
           'top_merchant': topTx['merchant'],
           'top_amount': topTx['amount'],
@@ -329,43 +340,79 @@ List<Map<String, Object?>> _findStatisticalSpikes({
   return spikes;
 }
 
-List<String> _priorMonths(String ym, int count) {
+List<String> _recentPriorMonths(String ym, String earliest, int maxLookback) {
+  if (maxLookback <= 0 || ym.compareTo(earliest) <= 0) {
+    return const <String>[];
+  }
   final List<String> parts = ym.split('-');
-  final int y = int.parse(parts[0]);
-  final int m = int.parse(parts[1]);
-  final List<String> result = <String>[];
-  for (int i = count; i >= 1; i--) {
-    final DateTime d = DateTime.utc(y, m - i, 1);
-    result.add(_monthKey(d));
+  int y = int.parse(parts[0]);
+  int m = int.parse(parts[1]);
+  final List<String> reversed = <String>[];
+  while (reversed.length < maxLookback) {
+    m -= 1;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+    final String key = _monthKey(DateTime.utc(y, m, 1));
+    if (key.compareTo(earliest) < 0) {
+      break;
+    }
+    reversed.add(key);
   }
-  return result;
+  return reversed.reversed.toList(growable: false);
 }
 
-({double mean, double sd}) _stats(List<int> values) {
+({double median, double mad, double meanAd}) _madStats(List<int> values) {
   if (values.isEmpty) {
-    return (mean: 0.0, sd: 0.0);
+    return (median: 0.0, mad: 0.0, meanAd: 0.0);
   }
-  double sum = 0.0;
-  for (final int v in values) {
-    sum += v;
+  final List<double> sorted =
+      values.map((int v) => v.toDouble()).toList(growable: false)..sort();
+  final double median = _percentileInc(sorted, 0.50);
+  final List<double> absDevs =
+      sorted.map((double v) => (v - median).abs()).toList(growable: false)
+        ..sort();
+  final double mad = _percentileInc(absDevs, 0.50);
+  double sumAbs = 0.0;
+  for (final double d in absDevs) {
+    sumAbs += d;
   }
-  final double mean = sum / values.length;
-  double sq = 0.0;
-  for (final int v in values) {
-    final double d = v - mean;
-    sq += d * d;
-  }
-  return (mean: mean, sd: math.sqrt(sq / values.length));
+  return (median: median, mad: mad, meanAd: sumAbs / absDevs.length);
 }
 
-bool _isAbove(int value, ({double mean, double sd}) stats) {
+double _percentileInc(List<double> sorted, double p) {
+  if (sorted.length == 1) {
+    return sorted.first;
+  }
+  final double idx = p * (sorted.length - 1);
+  final int lo = idx.floor();
+  final int hi = idx.ceil();
+  if (lo == hi) {
+    return sorted[lo];
+  }
+  return sorted[lo] + (idx - lo) * (sorted[hi] - sorted[lo]);
+}
+
+({bool isAnomaly, double? score}) _evalModifiedZ(
+  int value,
+  ({double median, double mad, double meanAd}) stats,
+) {
   if (value <= 0) {
-    return false;
+    return (isAnomaly: false, score: null);
   }
-  if (stats.sd == 0.0) {
-    return stats.mean > 0.0 && value > stats.mean * 1.5;
+  if (stats.mad > 0.0) {
+    final double score = 0.6745 * (value - stats.median) / stats.mad;
+    return (isAnomaly: score > 3.5, score: score);
   }
-  return value > stats.mean + (2.0 * stats.sd);
+  if (stats.meanAd > 0.0) {
+    final double score = 0.7979 * (value - stats.median) / stats.meanAd;
+    return (isAnomaly: score > 3.5, score: score);
+  }
+  return (
+    isAnomaly: stats.median > 0.0 && value > stats.median * 1.5,
+    score: null,
+  );
 }
 
 class _Bucket {

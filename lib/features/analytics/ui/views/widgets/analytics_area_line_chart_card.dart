@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
@@ -7,7 +8,8 @@ import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
 
 /// Bordered hero summary card containing a `TOTAL` headline and a gradient
-/// area/line chart used on Income, Expense, and Goal Savings Analytics screens.
+/// area/line chart powered by `fl_chart`, used across Income, Expense, Goal
+/// Savings, and Anomaly Analysis screens.
 class AnalyticsAreaLineChartCard extends StatelessWidget {
   /// Creates an [AnalyticsAreaLineChartCard].
   const AnalyticsAreaLineChartCard({
@@ -91,58 +93,20 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || points.isEmpty)
               _EmptyTrendRegion(message: emptyMessage, accentColor: accentColor)
-            else ...[
+            else
               SizedBox(
-                height: 112,
+                height: 152,
                 width: double.infinity,
-                child: CustomPaint(
-                  painter: _AreaLinePainter(
-                    points: points,
-                    accentColor: accentColor,
-                    surfaceColor: surfaceColor,
-                    baselineColor: colorScheme.outlineVariant.withValues(
-                      alpha: 0.45,
-                    ),
-                    labelStyle:
-                        textTheme.labelSmall?.copyWith(
-                          color: accentColor,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ) ??
-                        TextStyle(
-                          color: accentColor,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
+                child: _AnalyticsFlLineChart(
+                  points: points,
+                  currencyCode: currencyCode,
+                  accentColor: accentColor,
+                  surfaceColor: surfaceColor,
+                  gridColor: colorScheme.outlineVariant.withValues(alpha: 0.30),
+                  mutedTextColor: colorScheme.onSurfaceVariant,
+                  labelStyle: textTheme.labelSmall,
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  for (final AnalyticsTimePoint point in points)
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          point.label,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          style: textTheme.labelSmall?.copyWith(
-                            height: 1.15,
-                            color: point.isHighlighted
-                                ? accentColor
-                                : colorScheme.onSurfaceVariant,
-                            fontWeight: point.isHighlighted
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
           ],
         ),
       ),
@@ -150,156 +114,254 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
   }
 }
 
-class _AreaLinePainter extends CustomPainter {
-  const _AreaLinePainter({
+class _AnalyticsFlLineChart extends StatelessWidget {
+  const _AnalyticsFlLineChart({
     required this.points,
+    required this.currencyCode,
     required this.accentColor,
     required this.surfaceColor,
-    required this.baselineColor,
+    required this.gridColor,
+    required this.mutedTextColor,
     required this.labelStyle,
   });
 
   final List<AnalyticsTimePoint> points;
+  final String currencyCode;
   final Color accentColor;
   final Color surfaceColor;
-  final Color baselineColor;
-  final TextStyle labelStyle;
+  final Color gridColor;
+  final Color mutedTextColor;
+  final TextStyle? labelStyle;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      return;
-    }
-
-    const double topPadding = 22;
-    const double bottomPadding = 10;
-    final double usableHeight = math.max(
-      1,
-      size.height - topPadding - bottomPadding,
-    );
-    final double baselineY = size.height - bottomPadding;
-
-    // Subtle baseline divider.
-    final Paint baselinePaint = Paint()
-      ..color = baselineColor
-      ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(0, baselineY),
-      Offset(size.width, baselineY),
-      baselinePaint,
-    );
-
+  Widget build(BuildContext context) {
     int maxMinor = 0;
     for (final AnalyticsTimePoint p in points) {
       if (p.amountMinor > maxMinor) {
         maxMinor = p.amountMinor;
       }
     }
-    final double safeMax = maxMinor > 0 ? maxMinor.toDouble() : 1.0;
+    final double rawMax = maxMinor > 0 ? maxMinor.toDouble() : 100.0;
+    final double interval = _niceInterval(rawMax);
+    final double maxY = (rawMax / interval).ceilToDouble() * interval;
+    final double safeMaxY = math.max(maxY, interval);
 
-    final int count = points.length;
-    final double slotWidth = size.width / count;
-    final List<Offset> coordinates = [];
-    for (int i = 0; i < count; i++) {
-      final double x = slotWidth * (i + 0.5);
-      final double ratio = (points[i].amountMinor / safeMax).clamp(0.0, 1.0);
-      final double y = baselineY - (ratio * (usableHeight - 10)) - 6;
-      coordinates.add(Offset(x, y));
-    }
+    final List<FlSpot> spots = <FlSpot>[
+      for (int i = 0; i < points.length; i++)
+        FlSpot(i.toDouble(), points[i].amountMinor.toDouble()),
+    ];
 
-    // Area gradient fill beneath the polyline.
-    if (coordinates.length >= 2) {
-      final Path fillPath = Path()
-        ..moveTo(coordinates.first.dx, baselineY)
-        ..lineTo(coordinates.first.dx, coordinates.first.dy);
-      for (int i = 1; i < coordinates.length; i++) {
-        fillPath.lineTo(coordinates[i].dx, coordinates[i].dy);
-      }
-      fillPath
-        ..lineTo(coordinates.last.dx, baselineY)
-        ..close();
+    final bool hasMultiLineAxis = points.any(
+      (AnalyticsTimePoint p) => p.label.contains('\n'),
+    );
 
-      final Paint fillPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            accentColor.withValues(alpha: 0.40),
-            accentColor.withValues(alpha: 0.04),
-          ],
-        ).createShader(Rect.fromLTWH(0, topPadding, size.width, usableHeight));
-      canvas.drawPath(fillPath, fillPaint);
-
-      final Path linePath = Path()
-        ..moveTo(coordinates.first.dx, coordinates.first.dy);
-      for (int i = 1; i < coordinates.length; i++) {
-        linePath.lineTo(coordinates[i].dx, coordinates[i].dy);
-      }
-      final Paint linePaint = Paint()
-        ..color = accentColor
-        ..strokeWidth = 2.8
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      canvas.drawPath(linePath, linePaint);
-    }
-
-    // Data nodes and value labels.
-    for (int i = 0; i < coordinates.length; i++) {
-      final Offset pos = coordinates[i];
-      final AnalyticsTimePoint point = points[i];
-
-      if (point.isHighlighted) {
-        canvas.drawCircle(pos, 5.5, Paint()..color = accentColor);
-        canvas.drawCircle(
-          pos,
-          7,
-          Paint()
-            ..color = surfaceColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-      } else {
-        canvas.drawCircle(pos, 4.5, Paint()..color = surfaceColor);
-        canvas.drawCircle(
-          pos,
-          4.5,
-          Paint()
-            ..color = accentColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2,
-        );
-      }
-
-      if (point.amountMinor > 0) {
-        final String valueLabel = _compactOrFullLabel(point.amountMinor);
-        final TextPainter painter = TextPainter(
-          text: TextSpan(text: valueLabel, style: labelStyle),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-        )..layout(maxWidth: slotWidth + 14);
-        final double dx = (pos.dx - painter.width / 2).clamp(
-          0.0,
-          math.max(0.0, size.width - painter.width),
-        );
-        final double dy = math.max(0.0, pos.dy - painter.height - 8);
-        painter.paint(canvas, Offset(dx, dy));
-      }
-    }
+    return LineChart(
+      LineChartData(
+        minX: -0.2,
+        maxX: math.max(0.2, points.length - 1 + 0.2),
+        minY: 0,
+        maxY: safeMaxY,
+        clipData: const FlClipData.none(),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: interval,
+          getDrawingHorizontalLine: (double value) => FlLine(
+            color: value == 0 ? gridColor.withValues(alpha: 0.7) : gridColor,
+            strokeWidth: 1,
+            dashArray: value == 0 ? null : const <int>[3, 3],
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: hasMultiLineAxis ? 34 : 24,
+              interval: 1,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int index = value.round();
+                if ((value - index).abs() > 0.01 ||
+                    index < 0 ||
+                    index >= points.length) {
+                  return const SizedBox.shrink();
+                }
+                final AnalyticsTimePoint point = points[index];
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      point.label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: labelStyle?.copyWith(
+                        fontSize: 10,
+                        height: 1.15,
+                        color: point.isHighlighted
+                            ? accentColor
+                            : mutedTextColor,
+                        fontWeight: point.isHighlighted
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        lineTouchData: LineTouchData(
+          enabled: true,
+          handleBuiltInTouches: true,
+          touchTooltipData: LineTouchTooltipData(
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipBorderRadius: const BorderRadius.all(Radius.circular(10)),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            tooltipBorder: BorderSide(
+              color: accentColor.withValues(alpha: 0.7),
+              width: 1,
+            ),
+            getTooltipColor: (LineBarSpot touchedSpot) => surfaceColor,
+            getTooltipItems: (List<LineBarSpot> touchedSpots) {
+              return touchedSpots.map((LineBarSpot spot) {
+                final int idx = spot.x.round().clamp(0, points.length - 1);
+                final AnalyticsTimePoint p = points[idx];
+                final String period = p.label.replaceAll('\n', ' ');
+                final String amount = AnalyticsMoneyFormatter.formatWithCode(
+                  p.amountMinor,
+                  currencyCode,
+                );
+                return LineTooltipItem(
+                  '$period · $amount',
+                  (labelStyle ?? const TextStyle()).copyWith(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+          getTouchedSpotIndicator:
+              (LineChartBarData barData, List<int> spotIndexes) {
+                return spotIndexes.map((int index) {
+                  return TouchedSpotIndicatorData(
+                    FlLine(
+                      color: accentColor.withValues(alpha: 0.45),
+                      strokeWidth: 1.4,
+                      dashArray: const <int>[3, 3],
+                    ),
+                    FlDotData(
+                      show: true,
+                      getDotPainter:
+                          (
+                            FlSpot spot,
+                            double percent,
+                            LineChartBarData bar,
+                            int i,
+                          ) => FlDotCirclePainter(
+                            radius: 5.5,
+                            color: accentColor,
+                            strokeWidth: 2,
+                            strokeColor: Colors.white,
+                          ),
+                    ),
+                  );
+                }).toList();
+              },
+        ),
+        lineBarsData: <LineChartBarData>[
+          LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            curveSmoothness: 0.30,
+            preventCurveOverShooting: true,
+            color: accentColor,
+            barWidth: 2.6,
+            isStrokeCapRound: true,
+            dotData: FlDotData(
+              show: true,
+              getDotPainter:
+                  (
+                    FlSpot spot,
+                    double percent,
+                    LineChartBarData bar,
+                    int index,
+                  ) {
+                    final bool highlighted =
+                        index >= 0 &&
+                        index < points.length &&
+                        points[index].isHighlighted;
+                    if (highlighted) {
+                      return FlDotCirclePainter(
+                        radius: 4.5,
+                        color: accentColor,
+                        strokeWidth: 1.6,
+                        strokeColor: surfaceColor,
+                      );
+                    }
+                    return FlDotCirclePainter(
+                      radius: 3.6,
+                      color: surfaceColor,
+                      strokeWidth: 2,
+                      strokeColor: accentColor,
+                    );
+                  },
+            ),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  accentColor.withValues(alpha: 0.38),
+                  accentColor.withValues(alpha: 0.03),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      duration: const Duration(milliseconds: 250),
+    );
   }
 
-  String _compactOrFullLabel(int amountMinor) {
-    if (amountMinor >= 100000000) {
-      return AnalyticsMoneyFormatter.formatCompact(amountMinor);
+  static double _niceInterval(double maxVal) {
+    final double rough = maxVal / 3.0;
+    if (rough <= 0) {
+      return 100.0;
     }
-    return AnalyticsMoneyFormatter.formatAmount(amountMinor);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AreaLinePainter oldDelegate) {
-    return oldDelegate.points != points ||
-        oldDelegate.accentColor != accentColor ||
-        oldDelegate.surfaceColor != surfaceColor;
+    final double magnitude = math
+        .pow(10, (math.log(rough) / math.ln10).floor())
+        .toDouble();
+    final double normalized = rough / magnitude;
+    final double niceMultiplier;
+    if (normalized <= 1.0) {
+      niceMultiplier = 1.0;
+    } else if (normalized <= 2.0) {
+      niceMultiplier = 2.0;
+    } else if (normalized <= 5.0) {
+      niceMultiplier = 5.0;
+    } else {
+      niceMultiplier = 10.0;
+    }
+    return niceMultiplier * magnitude;
   }
 }
 
@@ -311,29 +373,32 @@ class _EmptyTrendRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return SizedBox(
       height: 112,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.show_chart_rounded,
-              size: 28,
-              color: accentColor.withValues(alpha: 0.75),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.show_chart_rounded,
+                size: 26,
+                color: accentColor.withValues(alpha: 0.7),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

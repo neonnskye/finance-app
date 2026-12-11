@@ -99,19 +99,19 @@
     },
     "2025-07": {
       "income": 235393,
-      "expenses": 1707797,
+      "expenses": 2027797,
       "goal_savings": 0,
       "by_category": {
         "food": 191716,
         "grocery": 82293,
-        "shopping": 608126,
+        "shopping": 928126,
         "transportation": 373043,
         "utilities": 452619
       },
       "income_by_method": {
         "salary": 235393
       },
-      "savings": -1472404
+      "savings": -1792404
     },
     "2025-08": {
       "income": 467792,
@@ -131,19 +131,19 @@
     },
     "2025-09": {
       "income": 353215,
-      "expenses": 1628565,
+      "expenses": 2148565,
       "goal_savings": 0,
       "by_category": {
         "food": 113060,
         "grocery": 256987,
         "shopping": 521559,
         "transportation": 377941,
-        "utilities": 359018
+        "utilities": 879018
       },
       "income_by_method": {
         "salary": 353215
       },
-      "savings": -1275350
+      "savings": -1795350
     },
     "2025-10": {
       "income": 502085,
@@ -179,19 +179,19 @@
     },
     "2025-12": {
       "income": 405894,
-      "expenses": 1609165,
+      "expenses": 2474165,
       "goal_savings": 0,
       "by_category": {
-        "food": 319364,
+        "food": 604364,
         "grocery": 164176,
-        "shopping": 473627,
+        "shopping": 1053627,
         "transportation": 365885,
         "utilities": 286113
       },
       "income_by_method": {
         "salary": 405894
       },
-      "savings": -1203271
+      "savings": -2068271
     }
   },
   "weekly": {
@@ -365,9 +365,9 @@
     },
     "2025-07-14": {
       "income": 35155,
-      "expenses": 403515,
+      "expenses": 723515,
       "goal_savings": 0,
-      "savings": -368360
+      "savings": -688360
     },
     "2025-07-21": {
       "income": 103256,
@@ -413,9 +413,9 @@
     },
     "2025-09-08": {
       "income": 87923,
-      "expenses": 289610,
+      "expenses": 809610,
       "goal_savings": 0,
-      "savings": -201687
+      "savings": -721687
     },
     "2025-09-15": {
       "income": 65039,
@@ -497,33 +497,89 @@
     },
     "2025-12-15": {
       "income": 132019,
-      "expenses": 386625,
+      "expenses": 671625,
       "goal_savings": 0,
-      "savings": -254606
+      "savings": -539606
     },
     "2025-12-22": {
       "income": 90196,
-      "expenses": 238503,
+      "expenses": 818503,
       "goal_savings": 0,
-      "savings": -148307
+      "savings": -728307
     }
   },
   "yearly": {
     "2025": {
       "income": 4912599,
-      "expenses": 19795895,
+      "expenses": 21500895,
       "goal_savings": 0,
-      "savings": -14883296
+      "savings": -16588296
     }
   },
   "detected_spikes": [
     {
+      "month": "2025-02",
+      "category": "food",
+      "actual": 154831,
+      "expected": 67078,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Perera & Sons",
+      "top_amount": 49695,
+      "flagged_tx_count": 2
+    },
+    {
+      "month": "2025-02",
+      "category": "grocery",
+      "actual": 123222,
+      "expected": 95048,
+      "modified_z_score": null,
+      "is_category_total_anomalous": false,
+      "top_merchant": "Arpico Supercentre",
+      "top_amount": 49818,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-02",
+      "category": "shopping",
+      "actual": 437742,
+      "expected": 287032,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Nolimit",
+      "top_amount": 48465,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-03",
+      "category": "food",
+      "actual": 281107,
+      "expected": 110955,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Perera & Sons",
+      "top_amount": 49090,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-03",
+      "category": "grocery",
+      "actual": 388151,
+      "expected": 109135,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Cargills Food City",
+      "top_amount": 48646,
+      "flagged_tx_count": 4
+    },
+    {
       "month": "2025-04",
       "category": "transportation",
       "actual": 617302,
-      "expected": 410682,
+      "expected": 435598,
+      "modified_z_score": 10.89,
       "is_category_total_anomalous": true,
-      "top_merchant": "Amazon",
+      "top_merchant": "PickMe",
       "top_amount": 47194,
       "flagged_tx_count": 0
     },
@@ -531,31 +587,89 @@
       "month": "2025-04",
       "category": "utilities",
       "actual": 644038,
-      "expected": 480204,
+      "expected": 474089,
+      "modified_z_score": 4.35,
       "is_category_total_anomalous": true,
-      "top_merchant": "Employer",
+      "top_merchant": "LECO",
       "top_amount": 47597,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-05",
+      "category": "grocery",
+      "actual": 324926,
+      "expected": 109135,
+      "modified_z_score": 5.38,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Arpico Supercentre",
+      "top_amount": 47488,
       "flagged_tx_count": 0
     },
     {
       "month": "2025-06",
       "category": "food",
       "actual": 446428,
-      "expected": 171150,
+      "expected": 184977,
+      "modified_z_score": 4.55,
       "is_category_total_anomalous": true,
-      "top_merchant": "Local Store",
+      "top_merchant": "KFC",
       "top_amount": 48269,
       "flagged_tx_count": 0
     },
     {
       "month": "2025-07",
       "category": "shopping",
-      "actual": 608126,
-      "expected": 400095,
+      "actual": 928126,
+      "expected": 421285,
+      "modified_z_score": 9.88,
       "is_category_total_anomalous": true,
-      "top_merchant": "Employer",
-      "top_amount": 49277,
+      "top_merchant": "Apple Store",
+      "top_amount": 320000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-09",
+      "category": "utilities",
+      "actual": 879018,
+      "expected": 306450,
+      "modified_z_score": 4.52,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Ceylon Electricity Board",
+      "top_amount": 520000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-10",
+      "category": "transportation",
+      "actual": 546174,
+      "expected": 366141,
+      "modified_z_score": 12.99,
+      "is_category_total_anomalous": true,
+      "top_merchant": "PickMe",
+      "top_amount": 48915,
       "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-12",
+      "category": "food",
+      "actual": 604364,
+      "expected": 101007,
+      "modified_z_score": 18.75,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Cinnamon Grand Dining",
+      "top_amount": 285000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-12",
+      "category": "shopping",
+      "actual": 1053627,
+      "expected": 450540,
+      "modified_z_score": 4.74,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Singer Mega",
+      "top_amount": 580000,
+      "flagged_tx_count": 1
     }
   ],
   "timezone_boundary_rows": []

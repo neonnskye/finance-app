@@ -74,21 +74,18 @@ void main() {
       );
     });
 
-    test(
-      'AnalyticsReferenceDateProvider advances to 1st of next month when data ends on last day of month',
-      () {
-        final DateTime midMonth = DateTime.utc(2025, 12, 28, 6, 30);
-        expect(
-          AnalyticsReferenceDateProvider.referenceDateForLatestUtc(midMonth),
-          midMonth,
-        );
+    test('AnalyticsReferenceDateProvider advances to 1st of next month when data ends on last day of month', () {
+      final DateTime midMonth = DateTime.utc(2025, 12, 28, 6, 30);
+      expect(
+        AnalyticsReferenceDateProvider.referenceDateForLatestUtc(midMonth),
+        midMonth,
+      );
 
-        final DateTime endOfDec = DateTime.utc(2025, 12, 31, 6, 30);
-        expect(
-          AnalyticsReferenceDateProvider.referenceDateForLatestUtc(endOfDec),
-          DateTime.utc(2025, 12, 31, 18, 30),
-        );
-      },
-    );
+      final DateTime endOfDec = DateTime.utc(2025, 12, 31, 6, 30);
+      expect(
+        AnalyticsReferenceDateProvider.referenceDateForLatestUtc(endOfDec),
+        DateTime.utc(2025, 12, 31, 18, 30),
+      );
+    });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
@@ -8,7 +9,7 @@ import '../../formatters/analytics_money_formatter.dart';
 
 /// Breakdown card displaying a dynamic title, primary formatted total, optional
 /// inline secondary text (such as budget limit or goal target), optional
-/// progress bar, and a rounded vertical bar chart.
+/// progress bar, and a rounded vertical bar chart powered by `fl_chart`.
 class AnalyticsSingleBarChartCard extends StatelessWidget {
   /// Creates an [AnalyticsSingleBarChartCard].
   const AnalyticsSingleBarChartCard({
@@ -28,6 +29,8 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
     this.valueLabelColor,
     this.highlightedValueLabelColor,
     this.highlightedAxisLabelColor,
+    this.legend,
+    this.onBarTapped,
   });
 
   /// Card heading (for example, selected stream, category, or goal name).
@@ -63,13 +66,15 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   /// Standard bar fill color.
   final Color barColor;
 
-  /// Highlighted bar fill color (for example, peak spend or latest period).
+  /// Highlighted bar fill color (for example, peak spend, anomaly, or latest
+  /// period).
   final Color highlightedBarColor;
 
   /// Label color above non-highlighted bars; defaults to [barColor].
   final Color? valueLabelColor;
 
-  /// Optional label color above highlighted bars; defaults to [highlightedBarColor].
+  /// Optional label color above highlighted bars; defaults to
+  /// [highlightedBarColor].
   final Color? highlightedValueLabelColor;
 
   /// Optional x-axis label color for highlighted bars.
@@ -78,19 +83,18 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   /// Message rendered when [hasData] is `false`.
   final String emptyMessage;
 
+  /// Optional compact legend widget rendered on the right of the card title.
+  final Widget? legend;
+
+  /// Optional callback invoked when the user taps a bar column (`bucketKey`).
+  final ValueChanged<String>? onBarTapped;
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String? secondary = secondaryAmountText;
     final double? progress = progressRatio;
-
-    int maxMinor = 0;
-    for (final AnalyticsTimePoint p in points) {
-      if (p.amountMinor > maxMinor) {
-        maxMinor = p.amountMinor;
-      }
-    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -103,14 +107,24 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleSmall?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (legend != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  legend!,
+                ],
+              ],
             ),
             const SizedBox(height: AppSpacing.xs),
             Wrap(
@@ -155,25 +169,18 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
               _EmptyBarsPlaceholder(message: emptyMessage)
             else
               SizedBox(
-                height: 146,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final AnalyticsTimePoint point in points)
-                      Expanded(
-                        child: _SingleBarColumn(
-                          point: point,
-                          maxMinor: maxMinor,
-                          barColor: barColor,
-                          highlightedBarColor: highlightedBarColor,
-                          valueLabelColor: valueLabelColor ?? barColor,
-                          highlightedValueLabelColor:
-                              highlightedValueLabelColor ?? highlightedBarColor,
-                          highlightedAxisLabelColor:
-                              highlightedAxisLabelColor ?? highlightedBarColor,
-                        ),
-                      ),
-                  ],
+                height: 162,
+                width: double.infinity,
+                child: _AnalyticsFlSingleBarChart(
+                  points: points,
+                  barColor: barColor,
+                  highlightedBarColor: highlightedBarColor,
+                  valueLabelColor: valueLabelColor ?? barColor,
+                  highlightedValueLabelColor:
+                      highlightedValueLabelColor ?? highlightedBarColor,
+                  highlightedAxisLabelColor:
+                      highlightedAxisLabelColor ?? highlightedBarColor,
+                  onBarTapped: onBarTapped,
                 ),
               ),
           ],
@@ -183,99 +190,221 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   }
 }
 
-class _SingleBarColumn extends StatelessWidget {
-  const _SingleBarColumn({
-    required this.point,
-    required this.maxMinor,
+class _AnalyticsFlSingleBarChart extends StatelessWidget {
+  const _AnalyticsFlSingleBarChart({
+    required this.points,
     required this.barColor,
     required this.highlightedBarColor,
     required this.valueLabelColor,
     required this.highlightedValueLabelColor,
     required this.highlightedAxisLabelColor,
+    this.onBarTapped,
   });
 
-  final AnalyticsTimePoint point;
-  final int maxMinor;
+  final List<AnalyticsTimePoint> points;
   final Color barColor;
   final Color highlightedBarColor;
   final Color valueLabelColor;
   final Color highlightedValueLabelColor;
   final Color highlightedAxisLabelColor;
-
-  static const double _maxBarHeight = 76;
+  final ValueChanged<String>? onBarTapped;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    final double height = point.amountMinor <= 0 || maxMinor <= 0
-        ? 4
-        : math.max(10, (point.amountMinor / maxMinor) * _maxBarHeight);
-    final Color activeBarColor = point.isHighlighted
-        ? highlightedBarColor
-        : barColor;
+    int maxMinor = 0;
+    for (final AnalyticsTimePoint p in points) {
+      if (p.amountMinor > maxMinor) {
+        maxMinor = p.amountMinor;
+      }
+    }
+    final double rawMax = maxMinor > 0 ? maxMinor.toDouble() : 100.0;
+    final double interval = _niceInterval(rawMax);
+    final double niceTop = (rawMax / interval).ceilToDouble() * interval;
+    // Leave clean headroom above the tallest bar for its value label.
+    final double maxY = math.max(niceTop, interval) * 1.24;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (point.amountMinor > 0)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                point.amountMinor >= 100000000
-                    ? AnalyticsMoneyFormatter.formatCompact(point.amountMinor)
-                    : AnalyticsMoneyFormatter.formatAmount(point.amountMinor),
-                maxLines: 1,
-                style: textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  color: point.isHighlighted
-                      ? highlightedValueLabelColor
-                      : valueLabelColor,
-                  fontWeight: FontWeight.w700,
+    final bool hasMultiLineAxis = points.any(
+      (AnalyticsTimePoint p) => p.label.contains('\n'),
+    );
+    final Color gridColor = colorScheme.outlineVariant.withValues(alpha: 0.25);
+
+    return BarChart(
+      BarChartData(
+        maxY: maxY,
+        alignment: BarChartAlignment.spaceAround,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: interval,
+          getDrawingHorizontalLine: (double value) => FlLine(
+            color: value == 0 ? gridColor.withValues(alpha: 0.7) : gridColor,
+            strokeWidth: 1,
+            dashArray: value == 0 ? null : const <int>[3, 3],
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: hasMultiLineAxis ? 34 : 24,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int index = value.round();
+                if (index < 0 || index >= points.length) {
+                  return const SizedBox.shrink();
+                }
+                final AnalyticsTimePoint point = points[index];
+                final Widget labelWidget = FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    point.label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 10,
+                      height: 1.15,
+                      color: point.isHighlighted
+                          ? highlightedAxisLabelColor
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: point.isHighlighted
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                );
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  child: onBarTapped == null
+                      ? labelWidget
+                      : GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onBarTapped!(point.bucketKey),
+                          child: labelWidget,
+                        ),
+                );
+              },
+            ),
+          ),
+        ),
+        barTouchData: BarTouchData(
+          enabled: true,
+          handleBuiltInTouches: false,
+          allowTouchBarBackDraw: true,
+          touchExtraThreshold: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 12,
+          ),
+          touchCallback:
+              (FlTouchEvent event, BarTouchResponse? barTouchResponse) {
+                if (onBarTapped == null) {
+                  return;
+                }
+                if (event is FlTapUpEvent) {
+                  final int? groupIndex =
+                      barTouchResponse?.spot?.touchedBarGroupIndex;
+                  if (groupIndex != null &&
+                      groupIndex >= 0 &&
+                      groupIndex < points.length) {
+                    onBarTapped!(points[groupIndex].bucketKey);
+                  }
+                }
+              },
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (BarChartGroupData group) => Colors.transparent,
+            tooltipPadding: EdgeInsets.zero,
+            tooltipMargin: 4,
+            getTooltipItem:
+                (
+                  BarChartGroupData group,
+                  int groupIndex,
+                  BarChartRodData rod,
+                  int rodIndex,
+                ) {
+                  if (groupIndex < 0 || groupIndex >= points.length) {
+                    return null;
+                  }
+                  final AnalyticsTimePoint point = points[groupIndex];
+                  if (point.amountMinor <= 0) {
+                    return null;
+                  }
+                  final String formatted = point.amountMinor >= 100000000
+                      ? AnalyticsMoneyFormatter.formatCompact(point.amountMinor)
+                      : AnalyticsMoneyFormatter.formatAmount(point.amountMinor);
+                  return BarTooltipItem(
+                    formatted,
+                    (textTheme.labelSmall ?? const TextStyle()).copyWith(
+                      fontSize: 9.5,
+                      color: point.isHighlighted
+                          ? highlightedValueLabelColor
+                          : valueLabelColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                },
+          ),
+        ),
+        barGroups: <BarChartGroupData>[
+          for (int i = 0; i < points.length; i++)
+            BarChartGroupData(
+              x: i,
+              showingTooltipIndicators: points[i].amountMinor > 0
+                  ? const <int>[0]
+                  : const <int>[],
+              barRods: <BarChartRodData>[
+                BarChartRodData(
+                  toY: points[i].amountMinor.toDouble(),
+                  width: 22,
+                  color: points[i].isHighlighted
+                      ? highlightedBarColor
+                      : barColor,
+                  borderRadius: const BorderRadius.all(Radius.circular(6)),
+                  backDrawRodData: BackgroundBarChartRodData(
+                    show: true,
+                    toY: niceTop,
+                    color: colorScheme.onSurface.withValues(alpha: 0.04),
+                  ),
                 ),
-              ),
-            )
-          else
-            const SizedBox(height: 14),
-          const SizedBox(height: 6),
-          Container(
-            width: 24,
-            height: height,
-            decoration: BoxDecoration(
-              color: activeBarColor,
-              borderRadius: const BorderRadius.all(Radius.circular(5)),
+              ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              point.label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: textTheme.labelSmall?.copyWith(
-                height: 1.15,
-                color: point.isHighlighted
-                    ? highlightedAxisLabelColor
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: point.isHighlighted
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-              ),
-            ),
-          ),
         ],
       ),
+      duration: const Duration(milliseconds: 250),
     );
+  }
+
+  static double _niceInterval(double maxVal) {
+    final double rough = maxVal / 3.0;
+    if (rough <= 0) {
+      return 100.0;
+    }
+    final double magnitude = math
+        .pow(10, (math.log(rough) / math.ln10).floor())
+        .toDouble();
+    final double normalized = rough / magnitude;
+    final double niceMultiplier;
+    if (normalized <= 1.0) {
+      niceMultiplier = 1.0;
+    } else if (normalized <= 2.0) {
+      niceMultiplier = 2.0;
+    } else if (normalized <= 5.0) {
+      niceMultiplier = 5.0;
+    } else {
+      niceMultiplier = 10.0;
+    }
+    return niceMultiplier * magnitude;
   }
 }
 

@@ -46,6 +46,37 @@ class AnomalyPeriodOption {
   final String? dateHint;
 }
 
+/// Merchant-level aggregation of flagged anomaly transactions so repeated
+/// transactions at the same merchant (for example, multiple Walmart purchases)
+/// display their combined total and count cleanly.
+class GroupedAnomalyMerchant {
+  /// Creates an immutable [GroupedAnomalyMerchant].
+  const GroupedAnomalyMerchant({
+    required this.merchant,
+    required this.categoryName,
+    required this.totalAmount,
+    required this.transactionCount,
+    this.hasSingleTxSpike = false,
+  });
+
+  /// Merchant display name (for example, `'Walmart'`).
+  final String merchant;
+
+  /// Canonical expense category name (for example, `'transportation'`).
+  final String categoryName;
+
+  /// Combined amount across all contributing transactions for this merchant
+  /// (cents).
+  final int totalAmount;
+
+  /// Number of individual transactions combined into [totalAmount].
+  final int transactionCount;
+
+  /// Whether at least one transaction at this merchant crossed the individual
+  /// single-transaction Modified Z-Score spike threshold.
+  final bool hasSingleTxSpike;
+}
+
 /// Shared state provider (matching the repo's `ChangeNotifier` architecture)
 /// that connects [AnalyticsRepository] to the Analytics UI screens.
 ///
@@ -621,14 +652,34 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Selected expense category key on Anomaly Analysis (`null` means All).
   String? get selectedAnomalyCategory => _selectedAnomalyCategory;
 
-  /// Nearest [seriesLength] selectable periods from the present date for the
-  /// active [anomalyPeriod], ordered newest first for the dropdown menu.
+  /// Selectable periods for the active [anomalyPeriod], ordered newest first
+  /// for the dropdown menu.
+  ///
+  /// Monthly mode includes at least the last 12 months plus any earlier
+  /// anomalous months; Weekly and Yearly modes include the nearest
+  /// [seriesLength] periods plus any earlier periods containing anomalies.
   List<AnomalyPeriodOption> get availableAnomalyPeriodOptions {
     final List<PeriodRange> ranges = _anomalyPeriodRanges();
+    final Map<String, int> recentWeekIndices = _anomalyPeriod == PeriodType.week
+        ? <String, int>{
+            for (final (int idx, PeriodRange r) in PeriodHelper.lastNPeriods(
+              PeriodType.week,
+              _windowAnchorUtc,
+              seriesLength,
+            ).indexed)
+              r.key: idx,
+          }
+        : const <String, int>{};
     final List<AnomalyPeriodOption> options = <AnomalyPeriodOption>[];
     for (int i = ranges.length - 1; i >= 0; i--) {
       final PeriodRange range = ranges[i];
-      options.add(_buildAnomalyPeriodOption(range, i));
+      options.add(
+        _buildAnomalyPeriodOption(
+          range,
+          i,
+          recentWeekIndex: recentWeekIndices[range.key],
+        ),
+      );
     }
     return List.unmodifiable(options);
   }
@@ -713,6 +764,73 @@ class AnalyticsProvider extends ChangeNotifier {
     category: _selectedAnomalyCategory,
   );
 
+  /// Contributing transactions for the active selection grouped by
+  /// `(merchant, categoryName)` so identical merchants show their combined
+  /// total amount and transaction count, sorted highest total first.
+  ///
+  /// The sum of [GroupedAnomalyMerchant.totalAmount] across all returned rows
+  /// reconciles exactly with the selected period's anomaly total shown in the
+  /// charts above.
+  List<GroupedAnomalyMerchant> get groupedFlaggedMerchantsForSelection {
+    final Set<String> singleTxSpikeIds = <String>{};
+    for (final SpendingAnomaly anomaly in activeAnomaliesForSelection) {
+      singleTxSpikeIds.addAll(anomaly.singleTransactionOutlierIds);
+    }
+
+    final Map<
+      String,
+      ({String merchant, String category, int total, int count, bool hasSpike})
+    >
+    grouped = {};
+    for (final ({SpendingAnomaly anomaly, ExpenseEntry transaction}) row
+        in flaggedTransactionsForSelection) {
+      final String key =
+          '${row.anomaly.categoryName}::${row.transaction.merchant}';
+      final bool txIsSpike = singleTxSpikeIds.contains(row.transaction.id);
+      final ({
+        String merchant,
+        String category,
+        int total,
+        int count,
+        bool hasSpike,
+      })?
+      existing = grouped[key];
+      if (existing == null) {
+        grouped[key] = (
+          merchant: row.transaction.merchant,
+          category: row.anomaly.categoryName,
+          total: row.transaction.amount,
+          count: 1,
+          hasSpike: txIsSpike,
+        );
+      } else {
+        grouped[key] = (
+          merchant: existing.merchant,
+          category: existing.category,
+          total: existing.total + row.transaction.amount,
+          count: existing.count + 1,
+          hasSpike: existing.hasSpike || txIsSpike,
+        );
+      }
+    }
+    final List<GroupedAnomalyMerchant> result = grouped.values
+        .map(
+          (e) => GroupedAnomalyMerchant(
+            merchant: e.merchant,
+            categoryName: e.category,
+            totalAmount: e.total,
+            transactionCount: e.count,
+            hasSingleTxSpike: e.hasSpike,
+          ),
+        )
+        .toList();
+    result.sort((GroupedAnomalyMerchant a, GroupedAnomalyMerchant b) {
+      final int cmp = b.totalAmount.compareTo(a.totalAmount);
+      return cmp != 0 ? cmp : a.merchant.compareTo(b.merchant);
+    });
+    return List.unmodifiable(result);
+  }
+
   /// Dynamic category keys present in the 6-period anomaly chart window.
   List<String> get anomalyCategories {
     final Map<String, int> totals = <String, int>{};
@@ -727,9 +845,9 @@ class AnalyticsProvider extends ChangeNotifier {
     return List.unmodifiable(keys);
   }
 
-  /// Hero area/line trend points across the 6-period window for [anomalyPeriod].
+  /// Hero area/line trend points across the 6-period window for [anomalyPeriod],
+  /// plotting total anomalous spending detected in each period (cents).
   List<AnalyticsTimePoint> get anomalyHeroTrendPoints {
-    final String activeKey = selectedAnomalyPeriodKey;
     return <AnalyticsTimePoint>[
       for (int i = 0; i < _anomalyPeriodSeries.length; i++)
         AnalyticsTimePoint(
@@ -739,35 +857,58 @@ class AnalyticsProvider extends ChangeNotifier {
             i,
             _anomalyPeriodSeries[i],
           ),
-          amountMinor: _anomalyPeriodSeries[i].summary.totalExpenses,
-          isHighlighted: _anomalyPeriodSeries[i].periodKey == activeKey,
+          amountMinor: _anomalyAmountForPeriod(
+            _anomalyPeriod,
+            _anomalyPeriodSeries[i].periodKey,
+          ),
+          isHighlighted: _anomaliesForPeriod(
+            _anomalyPeriod,
+            _anomalyPeriodSeries[i].periodKey,
+          ).isNotEmpty,
         ),
     ];
   }
 
-  /// Whether the anomaly hero trend chart has any non-zero data.
-  bool get hasAnomalyHeroTrendData => _anomalyPeriodSeries.any(
-    (PeriodGroupedSummary item) => item.summary.totalExpenses > 0,
+  /// Whether any anomalies exist in the 6-period hero window.
+  bool get hasAnomalyHeroTrendData => anomalyHeroTrendPoints.any(
+    (AnalyticsTimePoint point) => point.amountMinor > 0,
   );
 
-  /// Total spend shown in the hero card for [selectedAnomalyPeriodKey] (cents).
-  int get anomalyHeroTotalAmount {
-    final String activeKey = selectedAnomalyPeriodKey;
-    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
-      if (item.periodKey == activeKey) {
-        return item.summary.totalExpenses;
-      }
-    }
-    return 0;
-  }
+  /// Total anomalous spending summed across the latest 6-period window (cents).
+  int get anomalyHeroTotalAmount => anomalyHeroTrendPoints.fold<int>(
+    0,
+    (int sum, AnalyticsTimePoint point) => sum + point.amountMinor,
+  );
 
   /// Title for the category anomaly bar chart card.
   String get anomalyCategoryCardTitle {
     final String? category = _selectedAnomalyCategory;
+    final String unit = switch (_anomalyPeriod) {
+      PeriodType.week => 'Weekly',
+      PeriodType.month => 'Monthly',
+      PeriodType.year => 'Yearly',
+    };
     if (category == null) {
-      return 'All Categories - Anomaly';
+      return 'All Categories - $unit Anomalies';
     }
-    return '${formatCategoryName(category)} - Anomaly';
+    return '${formatCategoryName(category)} - $unit Anomalies';
+  }
+
+  /// Total anomalous spending across the 6-period window for
+  /// [selectedAnomalyCategory] (or all categories when `null`), in integer
+  /// cents. Returns `0` when the category has no anomalies in the visible
+  /// 6-period window.
+  int get anomalyCategoryAnomalyTotal {
+    final String? category = _selectedAnomalyCategory;
+    int sum = 0;
+    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
+      sum += _anomalyAmountForPeriod(
+        _anomalyPeriod,
+        item.periodKey,
+        category: category,
+      );
+    }
+    return sum;
   }
 
   /// Total spend across the 6-period window for [selectedAnomalyCategory] (or
@@ -785,24 +926,50 @@ class AnalyticsProvider extends ChangeNotifier {
 
   /// Bar chart points across the 6-period anomaly window for
   /// [selectedAnomalyCategory] (or all categories).
+  ///
+  /// Every highlighted (anomalous) bar plots [_anomalyAmountForPeriod]
+  /// (`displayAmount`), guaranteeing exact cent-for-cent reconciliation with
+  /// [anomalyCategoryAnomalyTotal], [anomalyHeroTrendPoints], and the sum of
+  /// [groupedFlaggedMerchantsForSelection]. Non-anomalous periods in a single
+  /// category view plot that category's normal spend in gray for comparison.
   List<AnalyticsTimePoint> get anomalyCategoryBars {
-    final String activeKey = selectedAnomalyPeriodKey;
     final String? category = _selectedAnomalyCategory;
     return <AnalyticsTimePoint>[
       for (int i = 0; i < _anomalyPeriodSeries.length; i++)
-        AnalyticsTimePoint(
-          bucketKey: _anomalyPeriodSeries[i].periodKey,
-          label: _axisLabelForGranularity(
+        () {
+          final PeriodGroupedSummary item = _anomalyPeriodSeries[i];
+          final bool hasAnomaly = _anomaliesForPeriod(
             _anomalyPeriod,
-            i,
-            _anomalyPeriodSeries[i],
-          ),
-          amountMinor: category == null
-              ? _anomalyPeriodSeries[i].summary.totalExpenses
-              : (_anomalyPeriodSeries[i].expensesByCategory[category] ?? 0),
-          isHighlighted: _anomalyPeriodSeries[i].periodKey == activeKey,
-        ),
+            item.periodKey,
+            category: category,
+          ).isNotEmpty;
+          final int amountMinor = (category == null || hasAnomaly)
+              ? _anomalyAmountForPeriod(
+                  _anomalyPeriod,
+                  item.periodKey,
+                  category: category,
+                )
+              : (item.expensesByCategory[category] ?? 0);
+          return AnalyticsTimePoint(
+            bucketKey: item.periodKey,
+            label: _axisLabelForGranularity(_anomalyPeriod, i, item),
+            amountMinor: amountMinor,
+            isHighlighted: hasAnomaly,
+          );
+        }(),
     ];
+  }
+
+  /// Labels of other periods (different from [selectedAnomalyPeriodKey]) that
+  /// currently have non-dismissed anomalies.
+  List<String> get otherAnomalyPeriodLabels {
+    final String activeKey = selectedAnomalyPeriodKey;
+    return availableAnomalyPeriodOptions
+        .where(
+          (AnomalyPeriodOption o) => o.key != activeKey && o.anomalyCount > 0,
+        )
+        .map((AnomalyPeriodOption o) => o.dropdownLabel)
+        .toList(growable: false);
   }
 
   /// Whether [anomalyCategoryBars] contains any non-zero bar.
@@ -841,7 +1008,7 @@ class AnalyticsProvider extends ChangeNotifier {
     if (active.isNotEmpty) {
       return active.fold<int>(
         0,
-        (int sum, SpendingAnomaly a) => sum + a.actual,
+        (int sum, SpendingAnomaly a) => sum + a.displayAmount,
       );
     }
     final String activeKey = selectedAnomalyPeriodKey;
@@ -931,6 +1098,7 @@ class AnalyticsProvider extends ChangeNotifier {
           .getIncomeByMethod(_selectedPeriod, activeRefUtc);
       final List<GoalProgress> nextGoals = await repository.getGoalProgress();
       final List<SpendingAnomaly> nextAnomalies = await repository.getAnomalies(
+        periodType: _anomalyPeriod,
         dismissedIds: _dismissedAnomalyIds,
       );
       final List<PeriodGroupedSummary> nextAnomalySeries = await repository
@@ -949,10 +1117,22 @@ class AnalyticsProvider extends ChangeNotifier {
       _goalProgress = nextGoals;
       _allAnomalies = nextAnomalies;
       _anomalyPeriodSeries = nextAnomalySeries;
+
+      final List<String> availableAnomalyCats = anomalyCategories;
+      if (_selectedAnomalyCategory == null ||
+          !availableAnomalyCats.contains(_selectedAnomalyCategory)) {
+        _selectedAnomalyCategory = _resolveDefaultAnomalyCategory(
+          _anomalyPeriod,
+          nextAnomalySeries,
+          availableAnomalyCats,
+        );
+      }
+
       _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
         _anomalyPeriod,
         nextAnomalySeries,
         preferredKey: _selectedAnomalyPeriodKey,
+        category: _selectedAnomalyCategory,
       );
 
       final List<IncomeMethodTotal> availableMethods = incomeWindowByMethod;
@@ -1006,6 +1186,7 @@ class AnalyticsProvider extends ChangeNotifier {
     _selectedPeriodKey = null;
     _hasExplicitBucketSelection = false;
     _anomalyPeriod = period;
+    _selectedAnomalyCategory = null;
     _selectedAnomalyPeriodKey = null;
     if (_clock != null) {
       _windowAnchorUtc = _clock().toUtc();
@@ -1065,34 +1246,42 @@ class AnalyticsProvider extends ChangeNotifier {
   }
 
   /// Switches the Anomaly Analysis top-level granularity (`week`, `month`, or
-  /// `year`) and reloads the nearest [seriesLength] periods for the bottom
-  /// dropdown and charts.
+  /// `year`), recomputes period-specific anomalies, and reloads the nearest
+  /// [seriesLength] periods for the charts.
   Future<void> selectAnomalyPeriod(PeriodType period) async {
     if (_anomalyPeriod == period && _anomalyPeriodSeries.isNotEmpty) {
       return;
     }
     _anomalyPeriod = period;
-    _selectedAnomalyCategory = null;
+    _allAnomalies = await repository.getAnomalies(
+      periodType: _anomalyPeriod,
+      dismissedIds: _dismissedAnomalyIds,
+    );
     _anomalyPeriodSeries = await repository.getPeriodSeries(
       _anomalyPeriod,
       seriesLength,
       referenceDate: _windowAnchorUtc,
     );
+    _selectedAnomalyCategory = _resolveDefaultAnomalyCategory(
+      _anomalyPeriod,
+      _anomalyPeriodSeries,
+      anomalyCategories,
+    );
     _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
       _anomalyPeriod,
       _anomalyPeriodSeries,
+      category: _selectedAnomalyCategory,
     );
     _notifyIfActive();
   }
 
-  /// Selects a specific period key from the Anomaly Analysis dropdown
-  /// (`'YYYY-MM'`, `'YYYY-MM-DD'`, or `'YYYY'`).
+  /// Selects a specific period key (for example, by tapping a bar on the
+  /// Anomaly Analysis chart), preserving the active category filter.
   Future<void> selectAnomalyPeriodKey(String periodKey) async {
     if (_selectedAnomalyPeriodKey == periodKey) {
       return;
     }
     _selectedAnomalyPeriodKey = periodKey;
-    _selectedAnomalyCategory = null;
     final bool inCurrentWindow = _anomalyPeriodSeries.any(
       (PeriodGroupedSummary item) => item.periodKey == periodKey,
     );
@@ -1111,21 +1300,34 @@ class AnalyticsProvider extends ChangeNotifier {
   Future<void> selectAnomalyMonth(String monthKey) async {
     if (_anomalyPeriod != PeriodType.month) {
       _anomalyPeriod = PeriodType.month;
+      _allAnomalies = await repository.getAnomalies(
+        periodType: PeriodType.month,
+        dismissedIds: _dismissedAnomalyIds,
+      );
     }
     await selectAnomalyPeriodKey(monthKey);
   }
 
-  /// Toggles the Anomaly Analysis category filter for [categoryName].
+  /// Filters Anomaly Analysis to [categoryName].
   ///
-  /// Ignores `null` (`All (N)` is an indicator pill only); tapping the
-  /// already-selected category clears the filter back to all categories.
+  /// Ignores `null` (`All (N)` is an indicator pill only) and ignores tapping
+  /// the already-selected category so the category bar chart always focuses on
+  /// a specific category rather than duplicating the hero `TOTAL` chart.
+  /// Automatically highlights the latest anomalous bar for the selected
+  /// category inside the visible 6-period chart when one exists.
   void selectAnomalyCategory(String? categoryName) {
-    if (categoryName == null) {
+    if (categoryName == null || _selectedAnomalyCategory == categoryName) {
       return;
     }
-    _selectedAnomalyCategory = _selectedAnomalyCategory == categoryName
-        ? null
-        : categoryName;
+    _selectedAnomalyCategory = categoryName;
+    final String? latestAnomalousInWindow = _latestAnomalousKeyInWindow(
+      _anomalyPeriod,
+      _anomalyPeriodSeries,
+      category: _selectedAnomalyCategory,
+    );
+    if (latestAnomalousInWindow != null) {
+      _selectedAnomalyPeriodKey = latestAnomalousInWindow;
+    }
     _notifyIfActive();
   }
 
@@ -1140,6 +1342,7 @@ class AnalyticsProvider extends ChangeNotifier {
       _dismissedAnomalyIds.add(anomaly.id);
     }
     _allAnomalies = await repository.getAnomalies(
+      periodType: _anomalyPeriod,
       dismissedIds: _dismissedAnomalyIds,
     );
     _notifyIfActive();
@@ -1152,6 +1355,7 @@ class AnalyticsProvider extends ChangeNotifier {
     }
     _dismissedAnomalyIds.clear();
     _allAnomalies = await repository.getAnomalies(
+      periodType: _anomalyPeriod,
       dismissedIds: _dismissedAnomalyIds,
     );
     _notifyIfActive();
@@ -1225,18 +1429,90 @@ class AnalyticsProvider extends ChangeNotifier {
     return item.label;
   }
 
+  int _anomalyAmountForPeriod(
+    PeriodType type,
+    String periodKey, {
+    String? category,
+  }) {
+    int sum = 0;
+    for (final SpendingAnomaly anomaly in _anomaliesForPeriod(
+      type,
+      periodKey,
+      category: category,
+    )) {
+      sum += anomaly.displayAmount;
+    }
+    return sum;
+  }
+
+  String? _latestAnomalousKeyInWindow(
+    PeriodType type,
+    List<PeriodGroupedSummary> series, {
+    String? category,
+  }) {
+    for (int i = series.length - 1; i >= 0; i--) {
+      final String key = series[i].periodKey;
+      if (_anomaliesForPeriod(type, key, category: category).isNotEmpty) {
+        return key;
+      }
+    }
+    return null;
+  }
+
   List<PeriodRange> _anomalyPeriodRanges() {
-    return PeriodHelper.lastNPeriods(
+    final int baseCount = _anomalyPeriod == PeriodType.month
+        ? 12
+        : seriesLength;
+    final List<PeriodRange> baseRanges = PeriodHelper.lastNPeriods(
       _anomalyPeriod,
       _windowAnchorUtc,
-      seriesLength,
+      baseCount,
     );
+    final Map<String, PeriodRange> byKey = <String, PeriodRange>{
+      for (final PeriodRange range in baseRanges) range.key: range,
+    };
+
+    // Ensure every period containing a detected anomaly is selectable in the
+    // dropdown (never hidden behind a 6-period cutoff).
+    for (final SpendingAnomaly anomaly in _allAnomalies) {
+      if (anomaly.periodType != _anomalyPeriod) {
+        continue;
+      }
+      switch (_anomalyPeriod) {
+        case PeriodType.month:
+          byKey.putIfAbsent(
+            anomaly.periodKey,
+            () => PeriodHelper.parseMonthKey(anomaly.periodKey),
+          );
+        case PeriodType.year:
+          final String yearKey = anomaly.periodKey.substring(0, 4);
+          byKey.putIfAbsent(
+            yearKey,
+            () => PeriodHelper.yearRange(int.parse(yearKey)),
+          );
+        case PeriodType.week:
+          final List<String> parts = anomaly.periodKey.split('-');
+          byKey.putIfAbsent(
+            anomaly.periodKey,
+            () => PeriodHelper.weekRangeFromMonday(
+              int.parse(parts[0]),
+              int.parse(parts[1]),
+              int.parse(parts[2]),
+            ),
+          );
+      }
+    }
+
+    final List<PeriodRange> sorted = byKey.values.toList()
+      ..sort((PeriodRange a, PeriodRange b) => a.key.compareTo(b.key));
+    return sorted;
   }
 
   AnomalyPeriodOption _buildAnomalyPeriodOption(
     PeriodRange range,
-    int chronologicalIndex,
-  ) {
+    int chronologicalIndex, {
+    int? recentWeekIndex,
+  }) {
     final int count = _flaggedTransactionsForPeriod(
       range.type,
       range.key,
@@ -1255,7 +1531,6 @@ class AnalyticsProvider extends ChangeNotifier {
         );
       case PeriodType.week:
         final String weekMonth = _weekMonthShort(range.key);
-        final String weekTitle = 'Week ${chronologicalIndex + 1} ($weekMonth)';
         final DateTime endDay = DateTime.utc(
           range.endColomboExclusive.year,
           range.endColomboExclusive.month,
@@ -1266,13 +1541,17 @@ class AnalyticsProvider extends ChangeNotifier {
           '${endDay.month.toString().padLeft(2, '0')}',
           PeriodType.month,
         );
+        final String dateSpan = '${range.label} – ${endDay.day} $endMonth';
+        final String weekTitle = recentWeekIndex != null
+            ? 'Week ${recentWeekIndex + 1} ($weekMonth)'
+            : dateSpan;
         return AnomalyPeriodOption(
           key: range.key,
           dropdownLabel: weekTitle,
           pillLabel: 'Week - $weekTitle',
           shortLabel: weekTitle,
           anomalyCount: count,
-          dateHint: '${range.label} – ${endDay.day} $endMonth',
+          dateHint: recentWeekIndex != null ? dateSpan : null,
         );
       case PeriodType.year:
         return AnomalyPeriodOption(
@@ -1285,16 +1564,48 @@ class AnalyticsProvider extends ChangeNotifier {
     }
   }
 
+  String? _resolveDefaultAnomalyCategory(
+    PeriodType type,
+    List<PeriodGroupedSummary> series,
+    List<String> availableCategories,
+  ) {
+    if (availableCategories.isEmpty) {
+      return null;
+    }
+    for (final String category in availableCategories) {
+      if (_latestAnomalousKeyInWindow(type, series, category: category) !=
+          null) {
+        return category;
+      }
+    }
+    return availableCategories.first;
+  }
+
   String _resolveDefaultAnomalyPeriodKey(
     PeriodType type,
     List<PeriodGroupedSummary> series, {
     String? preferredKey,
+    String? category,
   }) {
+    final String? latestAnomalous = _latestAnomalousKeyInWindow(
+      type,
+      series,
+      category: category,
+    );
     if (preferredKey != null &&
         series.any(
           (PeriodGroupedSummary item) => item.periodKey == preferredKey,
-        )) {
+        ) &&
+        (latestAnomalous == null ||
+            _anomaliesForPeriod(
+              type,
+              preferredKey,
+              category: category,
+            ).isNotEmpty)) {
       return preferredKey;
+    }
+    if (latestAnomalous != null) {
+      return latestAnomalous;
     }
     if (series.isNotEmpty) {
       return series.last.periodKey;
@@ -1308,21 +1619,13 @@ class AnalyticsProvider extends ChangeNotifier {
     String periodKey, {
     String? category,
   }) {
-    final PeriodRange? weekRange = type == PeriodType.week
-        ? _rangeForKey(periodKey, PeriodType.week)
-        : null;
     final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})> rows = [];
     for (final SpendingAnomaly anomaly in _anomaliesForPeriod(
       type,
       periodKey,
       category: category,
     )) {
-      for (final ExpenseEntry tx in anomaly.flaggedTransactions) {
-        if (weekRange != null &&
-            (tx.spentAt.isBefore(weekRange.startUtc) ||
-                !tx.spentAt.isBefore(weekRange.endUtcExclusive))) {
-          continue;
-        }
+      for (final ExpenseEntry tx in anomaly.displayTransactions) {
         rows.add((anomaly: anomaly, transaction: tx));
       }
     }
@@ -1335,44 +1638,17 @@ class AnalyticsProvider extends ChangeNotifier {
     String periodKey, {
     String? category,
   }) {
-    final PeriodRange? weekRange = type == PeriodType.week
-        ? _rangeForKey(periodKey, PeriodType.week)
-        : null;
     return _allAnomalies
         .where((SpendingAnomaly anomaly) {
+          if (anomaly.periodType != type || anomaly.periodKey != periodKey) {
+            return false;
+          }
           if (category != null && anomaly.categoryName != category) {
             return false;
           }
-          switch (type) {
-            case PeriodType.month:
-              return anomaly.monthKey == periodKey;
-            case PeriodType.year:
-              return anomaly.monthKey.startsWith('$periodKey-');
-            case PeriodType.week:
-              return anomaly.flaggedTransactions.any(
-                (ExpenseEntry tx) =>
-                    !tx.spentAt.isBefore(weekRange!.startUtc) &&
-                    tx.spentAt.isBefore(weekRange.endUtcExclusive),
-              );
-          }
+          return true;
         })
         .toList(growable: false);
-  }
-
-  static PeriodRange _rangeForKey(String key, PeriodType type) {
-    switch (type) {
-      case PeriodType.month:
-        return PeriodHelper.parseMonthKey(key);
-      case PeriodType.year:
-        return PeriodHelper.yearRange(int.parse(key));
-      case PeriodType.week:
-        final List<String> parts = key.split('-');
-        return PeriodHelper.weekRangeFromMonday(
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-          int.parse(parts[2]),
-        );
-    }
   }
 
   /// Resolves the short month name (for example, `'Nov'`) that a Monday-based

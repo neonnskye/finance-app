@@ -9,6 +9,7 @@ import 'package:finance_app/features/analytics/data/models/income_entry.dart';
 import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
 import 'package:finance_app/features/analytics/data/sources/analytics_data_source.dart';
 import 'package:finance_app/features/analytics/domain/period.dart';
+import 'package:finance_app/features/analytics/ui/formatters/analytics_money_formatter.dart';
 import 'package:finance_app/features/analytics/ui/providers/analytics_provider.dart';
 import 'package:finance_app/features/analytics/ui/providers/analytics_reference_date_provider.dart';
 import 'package:finance_app/features/analytics/ui/views/analytics_dashboard_screen.dart';
@@ -54,7 +55,7 @@ Widget _wrapApp(Widget home) {
 
 void main() {
   testWidgets(
-    'renders clean empty Anomaly Analysis screen without dummy data',
+    'renders clean empty Anomaly Analysis screen without dummy data or bottom dropdown',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -75,6 +76,7 @@ void main() {
       expect(find.text('Anomaly Analysis'), findsOneWidget);
       expect(find.text('TOTAL'), findsOneWidget);
       expect(find.text('No Anomalies'), findsOneWidget);
+      expect(find.textContaining('Month -'), findsNothing);
       expect(
         find.text('No spending history available for anomaly analysis.'),
         findsOneWidget,
@@ -92,7 +94,7 @@ void main() {
   );
 
   testWidgets(
-    'displays real 2025 dataset anomalies, filters by category, dismisses, and restores',
+    'shows category-only anomaly totals, groups merchants, highlights only red anomaly bars, and switches by tapping bars',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -100,10 +102,15 @@ void main() {
       final AnalyticsRepository repository = AnalyticsRepository(
         dataSource: createDiskMockDataSource(),
       );
+      final AnalyticsReferenceDateProvider refProvider =
+          AnalyticsReferenceDateProvider();
+      addTearDown(refProvider.dispose);
+
+      // Auto-resolves reference date to 2025-12-28 from the mock dataset.
       final AnalyticsProvider provider = AnalyticsProvider(
         repository: repository,
+        referenceDateProvider: refProvider,
         initialPeriod: PeriodType.month,
-        initialReferenceUtc: DateTime.utc(2025, 7, 28, 6, 30),
       );
       addTearDown(provider.dispose);
       await provider.load();
@@ -125,222 +132,231 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Anomaly Analysis'), findsOneWidget);
       expect(find.text('TOTAL'), findsOneWidget);
-      expect(find.text('Month - July'), findsOneWidget);
+      expect(find.text('Normal'), findsOneWidget);
+      expect(find.text('Anomaly'), findsOneWidget);
+      // Bottom period dropdown, Dismiss button, and median reason banner are removed.
+      expect(find.textContaining('Month -'), findsNothing);
+      expect(find.text('Dismiss'), findsNothing);
+      expect(find.textContaining('vs median'), findsNothing);
+      expect(find.textContaining('All Categories'), findsNothing);
 
-      // Every detected anomaly must attribute at least one causing transaction
-      for (final anomaly in provider.activeAnomaliesForSelection) {
-        expect(anomaly.flaggedTransactions, isNotEmpty);
-      }
-
-      final int expectedJulCount =
-          provider.flaggedTransactionsForSelection.length;
-      final String topMerchant =
-          provider.flaggedTransactionsForSelection.first.transaction.merchant;
-      expect(expectedJulCount, greaterThanOrEqualTo(1));
-      expect(provider.anomalyCountForPeriodKey('2025-07'), expectedJulCount);
-
-      final String heading = expectedJulCount == 1
-          ? '1 Anomaly'
-          : '$expectedJulCount Anomalies';
-      await tester.scrollUntilVisible(
-        find.text(topMerchant).first,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      // Top TOTAL line chart sums all categories' monthly anomalies in Jul-Dec 2025:
+      // Jul (Shopping 928,126), Sep (Utilities 879,018), Oct (Transportation 546,174),
+      // Dec (Food 604,364 + Shopping 1,053,627 = 1,657,991). Aug and Nov are 0.
+      const int decMultiCategoryTotal = 604364 + 1053627;
+      const int expected6MoAnomalyTotal =
+          928126 + 879018 + 546174 + decMultiCategoryTotal;
+      expect(provider.anomalyHeroTotalAmount, expected6MoAnomalyTotal);
+      expect(
+        provider.anomalyHeroTrendPoints.map((p) => p.amountMinor).toList(),
+        <int>[928126, 0, 879018, 546174, 0, decMultiCategoryTotal],
       );
-      expect(find.text(heading), findsOneWidget);
-      expect(find.text('6-Mo Normal'), findsNothing);
-      expect(find.text(topMerchant), findsWidgets);
 
-      // Filter by Shopping category (where 2025-07 spike lives)
-      await tester.scrollUntilVisible(
-        find.text('Shopping').first,
-        -200,
-        scrollable: find.byType(Scrollable).first,
+      // On initial load, bar chart auto-selects Shopping (never duplicates All Categories):
+      // BOTH Jul (928,126) and Dec (1,053,627) bars are red -> headline = 1,981,753,
+      // auto-selects latest red bar (Dec) with 5 grouped Shopping merchants summing to 1,053,627!
+      expect(provider.selectedAnomalyCategory, 'shopping');
+      expect(provider.selectedAnomalyPeriodKey, '2025-12');
+      expect(provider.anomalyCategoryAnomalyTotal, 928126 + 1053627);
+      expect(
+        provider.anomalyCategoryBars
+            .where((p) => p.isHighlighted)
+            .map((p) => p.bucketKey)
+            .toList(),
+        <String>['2025-07', '2025-12'],
       );
+      final List<GroupedAnomalyMerchant> decShoppingMerchants =
+          provider.groupedFlaggedMerchantsForSelection;
+      expect(
+        decShoppingMerchants.fold<int>(
+          0,
+          (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
+        ),
+        1053627,
+      );
+      final GroupedAnomalyMerchant singerMega = decShoppingMerchants.firstWhere(
+        (GroupedAnomalyMerchant m) => m.merchant == 'Singer Mega',
+      );
+      expect(singerMega.totalAmount, 580000);
+      expect(singerMega.hasSingleTxSpike, isTrue);
+      expect(decShoppingMerchants.length, 5);
+      expect(find.text('5 Anomalies · Dec'), findsOneWidget);
+
+      // Tap Jul red bar in Shopping -> switches to 6 Anomalies · Jul (sum = 928,126, Apple Store)!
+      await tester.tap(find.text('Jul').last);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyPeriodKey, '2025-07');
+      final List<GroupedAnomalyMerchant> julShoppingMerchants =
+          provider.groupedFlaggedMerchantsForSelection;
+      expect(
+        julShoppingMerchants.fold<int>(
+          0,
+          (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
+        ),
+        928126,
+      );
+      final GroupedAnomalyMerchant appleStore = julShoppingMerchants.firstWhere(
+        (GroupedAnomalyMerchant m) => m.merchant == 'Apple Store',
+      );
+      expect(appleStore.totalAmount, 320000);
+      expect(appleStore.hasSingleTxSpike, isTrue);
+      expect(julShoppingMerchants.length, 6);
+      expect(find.text('6 Anomalies · Jul'), findsOneWidget);
+
+      // Tapping 'All (5)' or the active 'Shopping' pill keeps Shopping selected (All is indicator-only).
+      await tester.tap(find.text('All (5)'));
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyCategory, 'shopping');
       await tester.tap(find.text('Shopping').first);
       await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyCategory, 'shopping');
+
+      // Tap Food pill -> ONLY Dec bar is red, headline = 6,043.64,
+      // and all Dec Food merchants sum to exact 604,364 with Cinnamon Grand Dining!
+      await tester.ensureVisible(find.text('Food').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Food').first);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyCategory, 'food');
+      expect(provider.selectedAnomalyPeriodKey, '2025-12');
+      expect(provider.anomalyCategoryAnomalyTotal, 604364);
+      final List<GroupedAnomalyMerchant> decMerchants =
+          provider.groupedFlaggedMerchantsForSelection;
+      expect(decMerchants.length, greaterThan(1));
+      expect(
+        decMerchants.fold<int>(
+          0,
+          (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
+        ),
+        604364,
+      );
+      final GroupedAnomalyMerchant decSpike = decMerchants.firstWhere(
+        (GroupedAnomalyMerchant m) => m.merchant == 'Cinnamon Grand Dining',
+      );
+      expect(decSpike.totalAmount, 285000);
+      expect(decSpike.hasSingleTxSpike, isTrue);
       await tester.scrollUntilVisible(
-        find.text('Dismiss'),
+        find.text('Cinnamon Grand Dining'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('Cinnamon Grand Dining'), findsOneWidget);
+      expect(
+        find.text(
+          AnalyticsMoneyFormatter.formatWithCode(decSpike.totalAmount, 'LKR'),
+        ),
+        findsOneWidget,
+      );
 
-      // Dismiss and restore
-      await tester.tap(find.text('Dismiss'));
+      // Tap Grocery pill (0 anomalies in Jul-Dec) -> category headline shows LKR 0 & 0 red bars!
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Grocery').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grocery').first);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyCategory, 'grocery');
+      expect(provider.anomalyCategoryAnomalyTotal, 0);
+      expect(
+        provider.anomalyCategoryBars.where((p) => p.isHighlighted),
+        isEmpty,
+      );
+      expect(find.text('LKR 0'), findsOneWidget);
+
+      // Tap Transportation pill -> ONLY Oct bar is red, headline = 5,461.74,
+      // and grouped merchants sum to exact 546,174!
+      await tester.ensureVisible(find.text('Transportation').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transportation').first);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyCategory, 'transportation');
+      expect(provider.selectedAnomalyPeriodKey, '2025-10');
+      expect(provider.anomalyCategoryAnomalyTotal, 546174);
+      final List<GroupedAnomalyMerchant> octMerchants =
+          provider.groupedFlaggedMerchantsForSelection;
+      expect(
+        octMerchants.fold<int>(
+          0,
+          (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
+        ),
+        546174,
+      );
+      expect(
+        octMerchants.length,
+        lessThan(provider.flaggedTransactionsForSelection.length),
+      );
+      final GroupedAnomalyMerchant topMerchant = octMerchants.first;
+
+      // Tap a normal gray bar ('Nov') -> bottom list updates to No Anomalies
+      await tester.tap(find.text('Nov').last);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyPeriodKey, '2025-11');
+      await tester.scrollUntilVisible(
+        find.text('No Anomalies'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('No Anomalies'), findsOneWidget);
-      expect(find.text('Restore dismissed'), findsOneWidget);
 
-      await tester.tap(find.text('Restore dismissed'));
-      await tester.pumpAndSettle();
-      expect(find.text(heading), findsOneWidget);
-
-      // Switch to 2025-06 (food spike) and 2025-04 (transportation + utilities spikes)
-      await provider.selectAnomalyMonth('2025-06');
-      await tester.pumpAndSettle();
-      expect(find.text('Month - June'), findsOneWidget);
-      expect(provider.flaggedTransactionsForSelection, isNotEmpty);
-
-      await provider.selectAnomalyMonth('2025-04');
-      await tester.pumpAndSettle();
-      expect(find.text('Month - April'), findsOneWidget);
-      expect(
-        provider.flaggedTransactionsForSelection.length,
-        greaterThanOrEqualTo(2),
-      );
-    },
-  );
-
-  testWidgets(
-    'top granularity selector switches bottom dropdown between nearest 6 months, weeks, and years using dataset reference date',
-    (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      final AnalyticsRepository repository = AnalyticsRepository(
-        dataSource: createDiskMockDataSource(),
-      );
-      final AnalyticsReferenceDateProvider refProvider =
-          AnalyticsReferenceDateProvider();
-      addTearDown(refProvider.dispose);
-
-      // Auto-resolves reference date to 2025-12-28 from the new mock dataset.
-      final AnalyticsProvider provider = AnalyticsProvider(
-        repository: repository,
-        referenceDateProvider: refProvider,
-        initialPeriod: PeriodType.month,
-      );
-      addTearDown(provider.dispose);
-      await provider.load();
-
-      await tester.pumpWidget(
-        _wrapApp(AnomalyAnalysisScreen(provider: provider)),
-      );
-      await tester.pumpAndSettle();
-
-      // Monthly mode: defaults to present dataset month (December 2025) and
-      // dropdown shows nearest 6 months (Dec 2025..Jul 2025)
-      expect(find.text('Monthly : 2025'), findsOneWidget);
-      expect(find.text('Month - December'), findsOneWidget);
-      expect(provider.availableAnomalyPeriodOptions.length, 6);
-      expect(
-        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
-        'December 2025',
-      );
-      expect(
-        provider.availableAnomalyPeriodOptions.last.dropdownLabel,
-        'July 2025',
-      );
-
-      // Open bottom dropdown in Monthly mode and pick July 2025 (shopping spike)
+      // Tap red 'Oct' bar -> loads October's Transportation anomalies again
       await tester.scrollUntilVisible(
-        find.text('Month - December'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Month - December'));
-      await tester.pumpAndSettle();
-      expect(find.text('December 2025'), findsOneWidget);
-      expect(find.text('October 2025'), findsOneWidget);
-      expect(find.text('July 2025'), findsOneWidget);
-
-      await tester.tap(find.text('July 2025'));
-      await tester.pumpAndSettle();
-      expect(find.text('Month - July'), findsOneWidget);
-      final int julTxCount = provider.flaggedTransactionsForSelection.length;
-      expect(julTxCount, greaterThanOrEqualTo(1));
-      expect(provider.anomalyCountForPeriodKey('2025-07'), julTxCount);
-      final String julHeading = julTxCount == 1
-          ? '1 Anomaly'
-          : '$julTxCount Anomalies';
-      await tester.scrollUntilVisible(
-        find.text(julHeading),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text(julHeading), findsOneWidget);
-
-      // Scroll back to top and switch granularity to Weekly
-      await tester.scrollUntilVisible(
-        find.text('Monthly : 2025'),
+        find.text('Oct').last,
         -200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.tap(find.text('Oct').last);
+      await tester.pumpAndSettle();
+      expect(provider.selectedAnomalyPeriodKey, '2025-10');
+      await tester.scrollUntilVisible(
+        find.text(topMerchant.merchant),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(topMerchant.merchant), findsOneWidget);
+      expect(find.text('Dismiss'), findsNothing);
+
+      // Switch granularity to Weekly -> auto-selects a category with a weekly anomaly
+      // (never All Categories), and hero trend highlights the 3 anomalous weeks.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Monthly : 2025'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Monthly : 2025'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Weekly'));
       await tester.pumpAndSettle();
 
-      // Weekly mode: defaults to present dataset week (Week 6 (Dec))
       expect(find.text('Weekly : 2025'), findsOneWidget);
-      expect(find.text('Week - Week 6 (Dec)'), findsOneWidget);
-      expect(provider.availableAnomalyPeriodOptions.length, 6);
+      expect(provider.selectedAnomalyCategory, isNotNull);
+      expect(find.textContaining('All Categories'), findsNothing);
       expect(
-        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
-        'Week 6 (Dec)',
+        provider.anomalyHeroTrendPoints
+            .where((p) => p.isHighlighted)
+            .map((p) => p.bucketKey)
+            .toList(),
+        <String>['2025-11-17', '2025-12-01', '2025-12-15', '2025-12-22'],
       );
       expect(
-        provider.availableAnomalyPeriodOptions.last.dropdownLabel,
-        'Week 1 (Nov)',
+        provider.anomalyCategoryBars.where((p) => p.isHighlighted),
+        isNotEmpty,
       );
+      expect(provider.groupedFlaggedMerchantsForSelection, isNotEmpty);
 
-      // Open bottom dropdown in Weekly mode and pick Week 5 (Dec)
-      await tester.scrollUntilVisible(
-        find.text('Week - Week 6 (Dec)'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Week - Week 6 (Dec)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Week 6 (Dec)'), findsOneWidget);
-      expect(find.text('Week 1 (Nov)'), findsOneWidget);
-
-      await tester.tap(find.text('Week 1 (Nov)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Week - Week 1 (Nov)'), findsOneWidget);
-
-      // Scroll back to top and switch granularity to Yearly
-      await tester.scrollUntilVisible(
-        find.text('Weekly : 2025'),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      // Switch granularity to Yearly -> Year 1 (2025) strictly shows 0 anomalies!
       await tester.tap(find.text('Weekly : 2025'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yearly'));
       await tester.pumpAndSettle();
 
-      // Yearly mode: defaults to present dataset year (2025) and heading count
-      // matches exact flagged transaction count
       expect(find.text('Yearly : 2025'), findsOneWidget);
-      expect(provider.availableAnomalyPeriodOptions.length, 6);
-      expect(
-        provider.availableAnomalyPeriodOptions.first.dropdownLabel,
-        '2025',
-      );
-      expect(provider.availableAnomalyPeriodOptions.last.dropdownLabel, '2020');
-      expect(find.text('Year - 2025'), findsOneWidget);
-      final int year2025TxCount =
-          provider.flaggedTransactionsForSelection.length;
-      expect(provider.anomalyCountForPeriodKey('2025'), year2025TxCount);
+      expect(provider.selectedAnomalyCategory, isNotNull);
+      expect(provider.anomalyHeroTotalAmount, 0);
+      expect(provider.groupedFlaggedMerchantsForSelection, isEmpty);
       await tester.scrollUntilVisible(
-        find.text('$year2025TxCount Anomalies'),
+        find.text('No Anomalies'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('$year2025TxCount Anomalies'), findsOneWidget);
-
-      // Open bottom dropdown in Yearly mode and pick 2024 -> No Anomalies
-      await tester.scrollUntilVisible(
-        find.text('Year - 2025'),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Year - 2025'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('2024').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Year - 2024'), findsOneWidget);
       expect(find.text('No Anomalies'), findsOneWidget);
     },
   );

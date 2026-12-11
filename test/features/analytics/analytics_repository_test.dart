@@ -88,13 +88,14 @@ void main() {
       expect(goals.length, 1);
       expect(goals.single.goal.name, 'Savings Goal');
 
-      final List<SpendingAnomaly> julyAnomalies = await repository.getAnomalies(
-        targetMonthKey: '2025-07',
+      final List<SpendingAnomaly> octAnomalies = await repository.getAnomalies(
+        targetMonthKey: '2025-10',
       );
       expect(
-        julyAnomalies.map((SpendingAnomaly a) => a.categoryName),
-        contains('shopping'),
+        octAnomalies.map((SpendingAnomaly a) => a.categoryName),
+        contains('transportation'),
       );
+      expect(octAnomalies.first.modifiedZScore, greaterThan(3.5));
     });
   });
 }

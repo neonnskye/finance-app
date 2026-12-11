@@ -4,9 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
-import '../../data/models/expense_entry.dart';
 import '../../data/repositories/analytics_repository.dart';
-import '../../domain/anomaly_detector.dart';
 import '../../domain/period.dart';
 import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_provider.dart';
@@ -18,14 +16,16 @@ import 'widgets/analytics_single_bar_chart_card.dart';
 
 /// Spending Anomaly Analysis screen.
 ///
-/// Displays a 6-period expense trend hero card, dynamic category filter pills,
-/// a per-category bar chart, a top granularity selector (`Weekly` / `Monthly` /
-/// `Yearly`), a themed bottom period dropdown listing the nearest 6 months,
-/// weeks, or years, and a unified anomaly card showing flagged transactions
-/// with dismiss/restore controls.
-///
-/// Contains zero hardcoded amounts, categories, periods, or transactions; all
-/// values flow from [AnalyticsProvider] and [AnomalyDetector].
+/// Displays:
+/// - Top `TOTAL` area chart showing anomalous spend summed over the latest 6
+///   periods (`Weekly` / `Monthly` / `Yearly`).
+/// - Dynamic category filter pills (`All (N)` + categories).
+/// - Category anomaly bar chart showing **only that category's anomaly total**
+///   as the headline, with red bars strictly marking periods that triggered a
+///   growing-history Modified Z-Score (MAD) anomaly and normal bars left
+///   uncolored gray. Tapping any bar loads its caused transactions below.
+/// - Clean flat list of merchant-grouped transactions (showing each merchant's
+///   combined total and transaction count).
 class AnomalyAnalysisScreen extends StatefulWidget {
   /// Creates an [AnomalyAnalysisScreen].
   const AnomalyAnalysisScreen({
@@ -97,10 +97,8 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
           builder: (BuildContext context, Widget? child) {
             final String currency = _provider.currencyCode;
             final List<String> categories = _provider.anomalyCategories;
-            final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})>
-            flaggedRows = _provider.flaggedTransactionsForSelection;
-            final List<AnomalyPeriodOption> periodOptions =
-                _provider.availableAnomalyPeriodOptions;
+            final List<GroupedAnomalyMerchant> groupedMerchants =
+                _provider.groupedFlaggedMerchantsForSelection;
 
             final List<AnalyticsFilterOption> filterOptions = [
               AnalyticsFilterOption(
@@ -188,21 +186,28 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                         title: _provider.anomalyCategoryCardTitle,
                         primaryAmountText:
                             AnalyticsMoneyFormatter.formatWithCode(
-                              _provider.anomalyCategoryWindowTotal,
+                              _provider.anomalyCategoryAnomalyTotal,
                               currency,
                             ),
                         primaryAmountColor: AnalyticsColors.expenseAccent,
                         points: _provider.anomalyCategoryBars,
                         hasData: _provider.hasAnomalyCategoryBars,
-                        barColor: AnalyticsColors.expenseAccent,
+                        barColor: const Color(0xFF3A4048),
                         highlightedBarColor: AnalyticsColors.expenseAccent,
-                        valueLabelColor: Colors.white,
-                        highlightedValueLabelColor: Colors.white,
-                        highlightedAxisLabelColor: Theme.of(context)
+                        valueLabelColor: Theme.of(context)
                             .colorScheme
-                            .onSurface,
-                        emptyMessage:
-                            'No category history available for this window.',
+                            .onSurfaceVariant,
+                        highlightedValueLabelColor:
+                            AnalyticsColors.expenseAccent,
+                        highlightedAxisLabelColor:
+                            AnalyticsColors.expenseAccent,
+                        legend: const _AnomalyBarLegend(),
+                        onBarTapped: (String key) {
+                          unawaited(_provider.selectAnomalyPeriodKey(key));
+                        },
+                        emptyMessage: _provider.selectedAnomalyCategory == null
+                            ? 'No anomalies detected in this window.'
+                            : 'No category history available for this window.',
                       ),
                     ),
                   ),
@@ -210,43 +215,15 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _AnomalyPeriodDropdown(
-                          pillLabel: _provider.selectedAnomalyPeriodPillLabel,
-                          selectedKey: _provider.selectedAnomalyPeriodKey,
-                          options: periodOptions,
-                          onSelected: (String key) {
-                            unawaited(_provider.selectAnomalyPeriodKey(key));
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
                       AppSpacing.md,
                       AppSpacing.lg,
                     ),
                     sliver: SliverToBoxAdapter(
                       child: _AnomaliesCard(
-                        anomalyCount: flaggedRows.length,
-                        flaggedRows: flaggedRows,
+                        selectedPeriodLabel:
+                            _provider.selectedAnomalyMonthShortLabel,
+                        groupedMerchants: groupedMerchants,
                         currencyCode: currency,
-                        canDismiss: flaggedRows.isNotEmpty,
-                        hasDismissed: _provider.dismissedAnomalyIds.isNotEmpty,
-                        onDismiss: () {
-                          unawaited(_provider.dismissActiveAnomalies());
-                        },
-                        onRestoreDismissed: () {
-                          unawaited(_provider.restoreDismissedAnomalies());
-                        },
                       ),
                     ),
                   ),
@@ -357,169 +334,101 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
   }
 }
 
-class _AnomalyPeriodDropdown extends StatelessWidget {
-  const _AnomalyPeriodDropdown({
-    required this.pillLabel,
-    required this.selectedKey,
-    required this.options,
-    required this.onSelected,
-  });
-
-  final String pillLabel;
-  final String selectedKey;
-  final List<AnomalyPeriodOption> options;
-  final ValueChanged<String> onSelected;
+class _AnomalyBarLegend extends StatelessWidget {
+  const _AnomalyBarLegend();
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool enabled = options.isNotEmpty;
 
-    return PopupMenuButton<String>(
-      enabled: enabled,
-      tooltip: 'Select period',
-      onSelected: onSelected,
-      offset: const Offset(0, 42),
-      constraints: const BoxConstraints(minWidth: 210, maxWidth: 280),
-      color: colorScheme.surfaceContainerHigh,
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      itemBuilder: (BuildContext menuContext) {
-        return <PopupMenuEntry<String>>[
-          for (final AnomalyPeriodOption option in options)
-            PopupMenuItem<String>(
-              value: option.key,
-              height: option.dateHint != null ? 54 : 44,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          option.dropdownLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: option.key == selectedKey
-                                ? colorScheme.primary
-                                : colorScheme.onSurface,
-                            fontWeight: option.key == selectedKey
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        if (option.dateHint != null)
-                          Text(
-                            option.dateHint!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (option.anomalyCount > 0) ...[
-                    const SizedBox(width: 8),
-                    DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: AnalyticsColors.expenseKpiFill,
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '${option.anomalyCount}',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (option.key == selectedKey) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.check_rounded,
-                      size: 18,
-                      color: colorScheme.primary,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-        ];
-      },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colorScheme.primary,
-          borderRadius: const BorderRadius.all(Radius.circular(10)),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _LegendChip(
+          color: Color(0xFF3A4048),
+          label: 'Normal',
+          labelColor: null,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                pillLabel,
-                style: textTheme.labelLarge?.copyWith(
-                  color: colorScheme.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (enabled) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: colorScheme.onPrimary,
-                ),
-              ],
-            ],
+        const SizedBox(width: 8),
+        _LegendChip(
+          color: AnalyticsColors.expenseAccent,
+          label: 'Anomaly',
+          labelColor: colorScheme.onSurface,
+          textStyle: textTheme.labelSmall,
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendChip extends StatelessWidget {
+  const _LegendChip({
+    required this.color,
+    required this.label,
+    required this.labelColor,
+    this.textStyle,
+  });
+
+  final Color color;
+  final String label;
+  final Color? labelColor;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: (textStyle ?? textTheme.labelSmall)?.copyWith(
+            fontSize: 10.5,
+            color: labelColor ?? colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
 class _AnomaliesCard extends StatelessWidget {
   const _AnomaliesCard({
-    required this.anomalyCount,
-    required this.flaggedRows,
+    required this.selectedPeriodLabel,
+    required this.groupedMerchants,
     required this.currencyCode,
-    required this.canDismiss,
-    required this.hasDismissed,
-    required this.onDismiss,
-    required this.onRestoreDismissed,
   });
 
-  final int anomalyCount;
-  final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})> flaggedRows;
+  final String selectedPeriodLabel;
+  final List<GroupedAnomalyMerchant> groupedMerchants;
   final String currencyCode;
-  final bool canDismiss;
-  final bool hasDismissed;
-  final VoidCallback onDismiss;
-  final VoidCallback onRestoreDismissed;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final String heading = anomalyCount == 0
+    final int merchantCount = groupedMerchants.length;
+    final String heading = merchantCount == 0
         ? 'No Anomalies'
-        : '$anomalyCount ${anomalyCount == 1 ? 'Anomaly' : 'Anomalies'}';
+        : '$merchantCount ${merchantCount == 1 ? 'Anomaly' : 'Anomalies'} · $selectedPeriodLabel';
+    final int combinedTotal = groupedMerchants.fold<int>(
+      0,
+      (int sum, GroupedAnomalyMerchant m) => sum + m.totalAmount,
+    );
+    final int totalTxCount = groupedMerchants.fold<int>(
+      0,
+      (int sum, GroupedAnomalyMerchant m) => sum + m.transactionCount,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -532,52 +441,19 @@ class _AnomaliesCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      heading,
-                      style: textTheme.headlineSmall?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                heading,
+                style: textTheme.headlineSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w800,
                 ),
-                if (canDismiss)
-                  Material(
-                    color: colorScheme.primary,
-                    borderRadius: const BorderRadius.all(Radius.circular(10)),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onDismiss,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          'Dismiss',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                else if (hasDismissed)
-                  TextButton(
-                    onPressed: onRestoreDismissed,
-                    child: const Text('Restore dismissed'),
-                  ),
-              ],
+              ),
             ),
             const SizedBox(height: 14),
-            if (flaggedRows.isEmpty)
+            if (groupedMerchants.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Center(
@@ -593,15 +469,46 @@ class _AnomaliesCard extends StatelessWidget {
             else
               Column(
                 children: [
-                  for (int i = 0; i < flaggedRows.length; i++) ...[
-                    _FlaggedTransactionTile(
-                      anomaly: flaggedRows[i].anomaly,
-                      transaction: flaggedRows[i].transaction,
+                  for (int i = 0; i < groupedMerchants.length; i++) ...[
+                    _GroupedMerchantTile(
+                      item: groupedMerchants[i],
                       currencyCode: currencyCode,
                     ),
-                    if (i < flaggedRows.length - 1)
+                    if (i < groupedMerchants.length - 1)
                       const SizedBox(height: AppSpacing.sm),
                   ],
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Total · $totalTxCount ${totalTxCount == 1 ? 'transaction' : 'transactions'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        AnalyticsMoneyFormatter.formatWithCode(
+                          combinedTotal,
+                          currencyCode,
+                        ),
+                        style: textTheme.titleSmall?.copyWith(
+                          color: AnalyticsColors.expenseAccent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
           ],
@@ -611,15 +518,10 @@ class _AnomaliesCard extends StatelessWidget {
   }
 }
 
-class _FlaggedTransactionTile extends StatelessWidget {
-  const _FlaggedTransactionTile({
-    required this.anomaly,
-    required this.transaction,
-    required this.currencyCode,
-  });
+class _GroupedMerchantTile extends StatelessWidget {
+  const _GroupedMerchantTile({required this.item, required this.currencyCode});
 
-  final SpendingAnomaly anomaly;
-  final ExpenseEntry transaction;
+  final GroupedAnomalyMerchant item;
   final String currencyCode;
 
   IconData _iconForCategory(String categoryName) {
@@ -637,6 +539,12 @@ class _FlaggedTransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final String txUnit = item.transactionCount == 1
+        ? 'transaction'
+        : 'transactions';
+    final String spikeSuffix = item.hasSingleTxSpike ? ' · Unusual spike' : '';
+    final String subtitle =
+        '${AnalyticsProvider.formatCategoryName(item.categoryName)} · ${item.transactionCount} $txUnit$spikeSuffix';
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -658,7 +566,7 @@ class _FlaggedTransactionTile extends StatelessWidget {
                 width: 34,
                 height: 34,
                 child: Icon(
-                  _iconForCategory(anomaly.categoryName),
+                  _iconForCategory(item.categoryName),
                   size: 18,
                   color: AnalyticsColors.expenseAccent,
                 ),
@@ -671,7 +579,7 @@ class _FlaggedTransactionTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    transaction.merchant,
+                    item.merchant,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodyMedium?.copyWith(
@@ -680,7 +588,7 @@ class _FlaggedTransactionTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    AnalyticsProvider.formatCategoryName(anomaly.categoryName),
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelSmall?.copyWith(
@@ -693,7 +601,7 @@ class _FlaggedTransactionTile extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Text(
               AnalyticsMoneyFormatter.formatWithCode(
-                transaction.amount,
+                item.totalAmount,
                 currencyCode,
               ),
               style: textTheme.titleSmall?.copyWith(

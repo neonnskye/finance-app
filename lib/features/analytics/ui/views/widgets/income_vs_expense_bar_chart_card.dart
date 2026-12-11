@@ -1,13 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
 import '../../../domain/models/analytics_series.dart';
+import '../../formatters/analytics_money_formatter.dart';
 import 'analytics_colors.dart';
 
-/// Grouped Income vs Expenses vertical bar chart card displayed on the
-/// Financial Analytics Dashboard.
+/// Grouped Income vs Expenses vertical bar chart card powered by `fl_chart`,
+/// displayed on the Financial Analytics Dashboard.
 class IncomeVsExpenseBarChartCard extends StatelessWidget {
   /// Creates an [IncomeVsExpenseBarChartCard].
   const IncomeVsExpenseBarChartCard({
@@ -42,14 +44,6 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
     final String heading = rangeLabel.isEmpty
         ? 'Income vs Expenses'
         : 'Income vs Expenses ($rangeLabel)';
-
-    int maxMinor = 0;
-    for (final IncomeExpensePairPoint point in series) {
-      maxMinor = math.max(
-        maxMinor,
-        math.max(point.incomeMinor, point.expenseMinor),
-      );
-    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -98,24 +92,225 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
             else
               SizedBox(
                 height: 162,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final IncomeExpensePairPoint point in series)
-                      Expanded(
-                        child: _GroupedBarColumn(
-                          point: point,
-                          maxMinor: maxMinor,
-                          onTap: () => onBucketSelected(point.bucketKey),
-                        ),
-                      ),
-                  ],
+                width: double.infinity,
+                child: _IncomeExpenseFlBarChart(
+                  series: series,
+                  onBucketSelected: onBucketSelected,
                 ),
               ),
           ],
         ),
       ),
     );
+  }
+}
+
+class _IncomeExpenseFlBarChart extends StatelessWidget {
+  const _IncomeExpenseFlBarChart({
+    required this.series,
+    required this.onBucketSelected,
+  });
+
+  final List<IncomeExpensePairPoint> series;
+  final ValueChanged<String> onBucketSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    int maxMinor = 0;
+    for (final IncomeExpensePairPoint point in series) {
+      maxMinor = math.max(
+        maxMinor,
+        math.max(point.incomeMinor, point.expenseMinor),
+      );
+    }
+    final double rawMax = maxMinor > 0 ? maxMinor.toDouble() : 100.0;
+    final double interval = _niceInterval(rawMax);
+    final double maxY = math.max(
+      (rawMax / interval).ceilToDouble() * interval,
+      interval,
+    );
+
+    final bool hasMultiLineAxis = series.any(
+      (IncomeExpensePairPoint p) => p.label.contains('\n'),
+    );
+    final Color gridColor = colorScheme.outlineVariant.withValues(alpha: 0.25);
+
+    return BarChart(
+      BarChartData(
+        maxY: maxY,
+        alignment: BarChartAlignment.spaceAround,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: interval,
+          getDrawingHorizontalLine: (double value) => FlLine(
+            color: value == 0 ? gridColor.withValues(alpha: 0.7) : gridColor,
+            strokeWidth: 1,
+            dashArray: value == 0 ? null : const <int>[3, 3],
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: hasMultiLineAxis ? 34 : 24,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int index = value.round();
+                if (index < 0 || index >= series.length) {
+                  return const SizedBox.shrink();
+                }
+                final IncomeExpensePairPoint point = series[index];
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onBucketSelected(point.bucketKey),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        point.label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          height: 1.15,
+                          color: point.isHighlighted
+                              ? AnalyticsColors.incomeAccent
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: point.isHighlighted
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barTouchData: BarTouchData(
+          enabled: true,
+          handleBuiltInTouches: true,
+          touchExtraThreshold: const EdgeInsets.symmetric(
+            horizontal: 6,
+            vertical: 10,
+          ),
+          touchCallback:
+              (FlTouchEvent event, BarTouchResponse? barTouchResponse) {
+                if (event is FlTapUpEvent) {
+                  final int? groupIndex =
+                      barTouchResponse?.spot?.touchedBarGroupIndex;
+                  if (groupIndex != null &&
+                      groupIndex >= 0 &&
+                      groupIndex < series.length) {
+                    onBucketSelected(series[groupIndex].bucketKey);
+                  }
+                }
+              },
+          touchTooltipData: BarTouchTooltipData(
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipBorderRadius: const BorderRadius.all(Radius.circular(10)),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            getTooltipColor: (BarChartGroupData group) =>
+                colorScheme.surfaceContainerHighest,
+            getTooltipItem:
+                (
+                  BarChartGroupData group,
+                  int groupIndex,
+                  BarChartRodData rod,
+                  int rodIndex,
+                ) {
+                  if (groupIndex < 0 || groupIndex >= series.length) {
+                    return null;
+                  }
+                  final IncomeExpensePairPoint point = series[groupIndex];
+                  final String kind = rodIndex == 0 ? 'In' : 'Ex';
+                  final int minor = rodIndex == 0
+                      ? point.incomeMinor
+                      : point.expenseMinor;
+                  final Color color = rodIndex == 0
+                      ? AnalyticsColors.incomeAccent
+                      : AnalyticsColors.expenseKpiFill;
+                  return BarTooltipItem(
+                    '$kind: ${AnalyticsMoneyFormatter.formatAmount(minor)}',
+                    (textTheme.labelSmall ?? const TextStyle()).copyWith(
+                      color: color,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                },
+          ),
+        ),
+        barGroups: <BarChartGroupData>[
+          for (int i = 0; i < series.length; i++)
+            BarChartGroupData(
+              x: i,
+              barsSpace: 3,
+              barRods: <BarChartRodData>[
+                BarChartRodData(
+                  toY: series[i].incomeMinor.toDouble(),
+                  width: 11,
+                  color: AnalyticsColors.incomeAccent,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(4),
+                  ),
+                ),
+                BarChartRodData(
+                  toY: series[i].expenseMinor.toDouble(),
+                  width: 11,
+                  color: AnalyticsColors.expenseKpiFill,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
+  static double _niceInterval(double maxVal) {
+    final double rough = maxVal / 3.0;
+    if (rough <= 0) {
+      return 100.0;
+    }
+    final double magnitude = math
+        .pow(10, (math.log(rough) / math.ln10).floor())
+        .toDouble();
+    final double normalized = rough / magnitude;
+    final double niceMultiplier;
+    if (normalized <= 1.0) {
+      niceMultiplier = 1.0;
+    } else if (normalized <= 2.0) {
+      niceMultiplier = 2.0;
+    } else if (normalized <= 5.0) {
+      niceMultiplier = 5.0;
+    } else {
+      niceMultiplier = 10.0;
+    }
+    return niceMultiplier * magnitude;
   }
 }
 
@@ -147,121 +342,6 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _GroupedBarColumn extends StatelessWidget {
-  const _GroupedBarColumn({
-    required this.point,
-    required this.maxMinor,
-    required this.onTap,
-  });
-
-  final IncomeExpensePairPoint point;
-  final int maxMinor;
-  final VoidCallback onTap;
-
-  static const double _maxBarHeight = 104;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    final double incomeHeight = _barHeight(point.incomeMinor);
-    final double expenseHeight = _barHeight(point.expenseMinor);
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: point.isHighlighted
-                      ? AnalyticsColors.activeBarHighlight.withValues(
-                          alpha: 0.75,
-                        )
-                      : Colors.transparent,
-                  borderRadius: const BorderRadius.all(Radius.circular(10)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _VerticalBar(
-                        height: incomeHeight,
-                        color: AnalyticsColors.incomeAccent,
-                      ),
-                      const SizedBox(width: 3),
-                      _VerticalBar(
-                        height: expenseHeight,
-                        color: AnalyticsColors.expenseKpiFill,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              point.label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: textTheme.labelSmall?.copyWith(
-                height: 1.15,
-                color: point.isHighlighted
-                    ? AnalyticsColors.incomeAccent
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: point.isHighlighted
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  double _barHeight(int amountMinor) {
-    if (amountMinor <= 0 || maxMinor <= 0) {
-      return 3;
-    }
-    return math.max(8, (amountMinor / maxMinor) * _maxBarHeight);
-  }
-}
-
-class _VerticalBar extends StatelessWidget {
-  const _VerticalBar({required this.height, required this.color});
-
-  final double height;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 12,
-      height: height,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-      ),
     );
   }
 }
