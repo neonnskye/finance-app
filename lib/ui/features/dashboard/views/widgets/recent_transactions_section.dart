@@ -10,11 +10,13 @@ class RecentTransactionsSection extends StatelessWidget {
     required this.selectedCategory,
     required this.transactions,
     required this.onSelectCategory,
+    this.isFilteringByCategory = true,
   });
 
   final TransactionCategory selectedCategory;
   final List<DashboardTransaction> transactions;
   final ValueChanged<TransactionCategory> onSelectCategory;
+  final bool isFilteringByCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -37,28 +39,34 @@ class RecentTransactionsSection extends StatelessWidget {
           child: Row(
             children: TransactionCategory.values
                 .map((TransactionCategory category) {
-              final bool isSelected = category == selectedCategory;
-              return Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: _CategoryFilterItem(
-                  category: category,
-                  selected: isSelected,
-                  onTap: () => onSelectCategory(category),
-                ),
-              );
-            })
+                  final bool isSelected = category == selectedCategory;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _CategoryFilterItem(
+                      category: category,
+                      selected: isSelected,
+                      onTap: () => onSelectCategory(category),
+                    ),
+                  );
+                })
                 .toList(growable: false),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        for (int i = 0; i < transactions.length; i++) ...[
-          _TransactionRow(transaction: transactions[i]),
-          if (i < transactions.length - 1)
-            Divider(
-              height: 1,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-        ],
+        if (transactions.isEmpty)
+          _EmptyTransactionsState(
+            category: selectedCategory,
+            isFiltered: isFilteringByCategory,
+          )
+        else
+          for (int i = 0; i < transactions.length; i++) ...[
+            _TransactionRow(transaction: transactions[i]),
+            if (i < transactions.length - 1)
+              Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+          ],
       ],
     );
   }
@@ -232,10 +240,66 @@ class _MerchantAvatar extends StatelessWidget {
         width: 44,
         height: 44,
         child: Center(
-          child: Icon(
-            category.icon,
-            color: category.iconColor,
-            size: 22,
+          child: Icon(category.icon, color: category.iconColor, size: 22),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyTransactionsState extends StatelessWidget {
+  const _EmptyTransactionsState({
+    required this.category,
+    required this.isFiltered,
+  });
+
+  final TransactionCategory category;
+  final bool isFiltered;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 32,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                isFiltered
+                    ? 'No transactions in this category yet'
+                    : 'No transactions yet',
+                textAlign: TextAlign.center,
+                style: textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (isFiltered) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Transactions in ${category.label} will appear here.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

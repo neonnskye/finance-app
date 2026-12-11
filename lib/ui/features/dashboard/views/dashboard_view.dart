@@ -132,15 +132,15 @@ class DashboardView extends StatelessWidget {
                       goalTargetLabel: dashboardViewModel.topGoalTargetLabel,
                       goalProgress: dashboardViewModel.topGoalProgress,
                       onQuickAddTap: () => AddExpenseSheet.show(
-                      context,
-                      accounts: accountsViewModel.accounts,
-                      onConfirm: (NewExpenseData data) async {
-                        await dashboardViewModel.addExpense(data);
-                        await accountsViewModel.loadAccounts();
-                      },
+                        context,
+                        accounts: accountsViewModel.accounts,
+                        onConfirm: (NewExpenseData data) async {
+                          await dashboardViewModel.addExpense(data);
+                          await accountsViewModel.loadAccounts();
+                        },
+                      ),
                     ),
                   ),
-                ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
@@ -151,6 +151,8 @@ class DashboardView extends StatelessWidget {
                       selectedCategory: dashboardViewModel.selectedCategory,
                       transactions: dashboardViewModel.transactions,
                       onSelectCategory: dashboardViewModel.selectCategory,
+                      isFilteringByCategory:
+                          dashboardViewModel.isFilteringByCategory,
                     ),
                   ),
                 ),

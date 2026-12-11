@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:finance_app/data/repositories/account_repository.dart';
 import 'package:finance_app/data/repositories/transaction_repository.dart';
+import 'package:finance_app/domain/models/dashboard_transaction.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -36,10 +37,10 @@ Widget _app(DashboardViewModel dashboard, AccountsViewModel accounts) {
 
 void main() {
   testWidgets('renders dashboard hero, quick cards, and recent transactions', (
-      WidgetTester tester,
-      ) async {
+    WidgetTester tester,
+  ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-    await _createViewModels();
+        await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -68,10 +69,10 @@ void main() {
   });
 
   testWidgets('toggles balance visibility from the hero card eye button', (
-      WidgetTester tester,
-      ) async {
+    WidgetTester tester,
+  ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-    await _createViewModels();
+        await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -93,10 +94,10 @@ void main() {
   });
 
   testWidgets('navigates to Bank & Cash Balances when tapping an account box', (
-      WidgetTester tester,
-      ) async {
+    WidgetTester tester,
+  ) async {
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-    await _createViewModels();
+        await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -127,13 +128,13 @@ void main() {
   });
 
   testWidgets('fits a phone-sized viewport without overflow', (
-      WidgetTester tester,
-      ) async {
+    WidgetTester tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-    await _createViewModels();
+        await _createViewModels();
     addTearDown(() {
       dashboard.dispose();
       accounts.dispose();
@@ -144,4 +145,86 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Your Dashboard'), findsOneWidget);
   });
+
+  test('DashboardViewModel filters strictly by selected category', () async {
+    final DashboardViewModel dashboard = DashboardViewModel(
+      transactionRepository: InMemoryTransactionRepository(),
+    );
+    addTearDown(dashboard.dispose);
+    await dashboard.loadTransactions();
+
+    expect(dashboard.isFilteringByCategory, isFalse);
+    expect(dashboard.transactions, hasLength(3));
+
+    dashboard.selectCategory(TransactionCategory.dining);
+    expect(dashboard.isFilteringByCategory, isTrue);
+    expect(dashboard.selectedCategory, TransactionCategory.dining);
+    expect(dashboard.transactions, hasLength(1));
+    expect(dashboard.transactions.single.merchant, 'Pizza Hut Sri Lanka');
+
+    dashboard.selectCategory(TransactionCategory.freelance);
+    expect(dashboard.isFilteringByCategory, isTrue);
+    expect(dashboard.selectedCategory, TransactionCategory.freelance);
+    expect(dashboard.transactions, isEmpty);
+
+    dashboard.selectCategory(TransactionCategory.freelance);
+    expect(dashboard.isFilteringByCategory, isFalse);
+    expect(dashboard.transactions, hasLength(3));
+  });
+
+  testWidgets(
+    'filters recent transactions by selected category and shows empty state',
+    (WidgetTester tester) async {
+      final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+          await _createViewModels();
+      addTearDown(() {
+        dashboard.dispose();
+        accounts.dispose();
+      });
+
+      await tester.pumpWidget(_app(dashboard, accounts));
+
+      await tester.scrollUntilVisible(
+        find.text('Dialog Axiata'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      final Finder chipStrip = find.byType(SingleChildScrollView);
+      final Finder diningChip = find.descendant(
+        of: chipStrip,
+        matching: find.byIcon(TransactionCategory.dining.icon),
+      );
+
+      await tester.tap(diningChip);
+      await tester.pump();
+
+      expect(find.text('Dining'), findsOneWidget);
+      expect(find.text('Pizza Hut Sri Lanka'), findsOneWidget);
+      expect(find.text('Keells Super'), findsNothing);
+      expect(find.text('Dialog Axiata'), findsNothing);
+
+      final Finder freelanceChip = find.descendant(
+        of: chipStrip,
+        matching: find.byIcon(TransactionCategory.freelance.icon),
+      );
+      await tester.ensureVisible(freelanceChip);
+      await tester.tap(freelanceChip);
+      await tester.pump();
+
+      expect(find.text('Freelance'), findsOneWidget);
+      expect(find.text('No transactions in this category yet'), findsOneWidget);
+      expect(find.text('Keells Super'), findsNothing);
+      expect(find.text('Pizza Hut Sri Lanka'), findsNothing);
+      expect(find.text('Dialog Axiata'), findsNothing);
+
+      await tester.tap(find.text('Freelance'));
+      await tester.pump();
+
+      expect(find.text('No transactions in this category yet'), findsNothing);
+      expect(find.text('Keells Super'), findsOneWidget);
+      expect(find.text('Pizza Hut Sri Lanka'), findsOneWidget);
+      expect(find.text('Dialog Axiata'), findsOneWidget);
+    },
+  );
 }

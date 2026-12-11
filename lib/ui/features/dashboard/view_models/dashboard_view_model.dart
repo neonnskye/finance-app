@@ -21,9 +21,9 @@ class DashboardViewModel extends ChangeNotifier {
   double get monthlySpent => _allTransactions
       .where((DashboardTransaction tx) => tx.type == TransactionType.expense)
       .fold<double>(
-    0,
+        0,
         (double sum, DashboardTransaction tx) => sum + tx.amount,
-  );
+      );
   double get monthlyBudgetLimit => 1773500;
   double get spendProgress =>
       (monthlySpent / monthlyBudgetLimit).clamp(0.0, 1.0);
@@ -37,10 +37,9 @@ class DashboardViewModel extends ChangeNotifier {
     if (!_filterByCategory) {
       return _allTransactions;
     }
-    final List<DashboardTransaction> filtered = _allTransactions
+    return _allTransactions
         .where((DashboardTransaction tx) => tx.category == _selectedCategory)
         .toList(growable: false);
-    return filtered.isEmpty ? _allTransactions : filtered;
   }
 
   Future<void> loadTransactions() async {
