@@ -117,9 +117,15 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       return;
     }
 
-    final String merchant = _merchantController.text.trim().isEmpty
-        ? _selectedCategory.label
-        : _merchantController.text.trim();
+    final String merchant = _merchantController.text.trim();
+    if (merchant.isEmpty) {
+      setState(
+            () => _errorText = _isExpenseSelected
+            ? 'Please enter a merchant name.'
+            : 'Please enter an income source.',
+      );
+      return;
+    }
 
     setState(() {
       _errorText = null;
