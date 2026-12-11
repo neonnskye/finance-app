@@ -9,6 +9,7 @@ class NewExpenseData {
     required this.accountId,
     required this.currency,
     required this.createdAt,
+    this.type = TransactionType.expense,
   });
 
   final double amount;
@@ -17,4 +18,5 @@ class NewExpenseData {
   final String accountId;
   final Currency currency;
   final DateTime createdAt;
+  final TransactionType type;
 }

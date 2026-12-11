@@ -18,7 +18,9 @@ class DashboardViewModel extends ChangeNotifier {
   TransactionCategory get selectedCategory => _selectedCategory;
   bool get isFilteringByCategory => _filterByCategory;
 
-  double get monthlySpent => _allTransactions.fold<double>(
+  double get monthlySpent => _allTransactions
+      .where((DashboardTransaction tx) => tx.type == TransactionType.expense)
+      .fold<double>(
     0,
         (double sum, DashboardTransaction tx) => sum + tx.amount,
   );

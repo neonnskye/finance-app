@@ -9,6 +9,7 @@ import 'ui/features/accounts/view_models/accounts_view_model.dart';
 import 'ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'ui/features/dashboard/views/dashboard_view.dart';
 import 'ui/features/profile/view_models/profile_view_model.dart';
+import 'data/repositories/transaction_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,9 +39,12 @@ class _MyAppState extends State<MyApp> {
     _accountsViewModel = AccountsViewModel(
       accountRepository: DriftAccountRepository(database: _database),
     );
-    _dashboardViewModel = DashboardViewModel();
+    _dashboardViewModel = DashboardViewModel(
+      transactionRepository: DriftTransactionRepository(database: _database),
+    );
     _profileViewModel = ProfileViewModel();
     unawaited(_accountsViewModel.loadAccounts());
+    unawaited(_dashboardViewModel.loadTransactions());
   }
 
   @override

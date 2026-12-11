@@ -385,7 +385,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   ),
                   hintText: _isExpenseSelected
                       ? 'Merchant'
-                      : 'Monthly Base Salary • Dialog Axiata',
+                      :
+                      'Monthly Base Salary ',
                   hintStyle: const TextStyle(
                     color: AppColors.darkOnSurfaceVariant,
                     fontSize: 14,

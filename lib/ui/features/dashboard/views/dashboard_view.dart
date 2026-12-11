@@ -134,7 +134,10 @@ class DashboardView extends StatelessWidget {
                       onQuickAddTap: () => AddExpenseSheet.show(
                       context,
                       accounts: accountsViewModel.accounts,
-                      onConfirm: (NewExpenseData data) async {},
+                      onConfirm: (NewExpenseData data) async {
+                        await dashboardViewModel.addExpense(data);
+                        await accountsViewModel.loadAccounts();
+                      },
                     ),
                   ),
                 ),

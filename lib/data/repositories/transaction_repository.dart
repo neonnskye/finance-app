@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/currency.dart';
 import '../../domain/models/dashboard_transaction.dart';
@@ -41,7 +42,7 @@ class DriftTransactionRepository implements TransactionRepository {
           currency: expense.currency.name,
           category: expense.category.name,
           accountId: expense.accountId,
-          type: const Value('expense'),
+          type: Value(expense.type.name),
           createdAt: expense.createdAt.millisecondsSinceEpoch,
         ),
       );
@@ -54,13 +55,17 @@ class DriftTransactionRepository implements TransactionRepository {
           .getSingleOrNull();
 
       if (account != null) {
+        final double delta = expense.type == TransactionType.income
+            ? expense.amount
+            : -expense.amount;
+
         await (_database.update(_database.accountEntries)
           ..where(
                 (AccountEntries tbl) => tbl.id.equals(expense.accountId),
           ))
             .write(
           AccountEntriesCompanion(
-            balance: Value(account.balance - expense.amount),
+            balance: Value(account.balance + delta),
             transactionCount: Value(account.transactionCount + 1),
           ),
         );
@@ -107,6 +112,7 @@ class DriftTransactionRepository implements TransactionRepository {
     final TransactionCategory category = TransactionCategory.values.byName(
       entry.category,
     );
+    final TransactionType txType = TransactionType.values.byName(entry.type);
     final DateTime created = DateTime.fromMillisecondsSinceEpoch(
       entry.createdAt,
     );
@@ -117,11 +123,14 @@ class DriftTransactionRepository implements TransactionRepository {
       merchant: entry.merchant,
       timestampLabel: _formatTimestamp(created),
       amount: entry.amount,
-      cashbackAmount: (entry.amount * 0.01).roundToDouble(),
+      cashbackAmount: txType == TransactionType.expense
+          ? (entry.amount * 0.01).roundToDouble()
+          : 0,
       currency: Currency.values.byName(entry.currency),
       category: category,
       badgeColor: category.badgeBackground,
       badgeLabel: firstWord.isEmpty ? category.label : firstWord,
+      type: txType,
     );
   }
 
@@ -142,5 +151,83 @@ class DriftTransactionRepository implements TransactionRepository {
       return 'Yesterday, $timeStr';
     }
     return '${dt.month}/${dt.day}, $timeStr';
+  }
+}
+
+class InMemoryTransactionRepository implements TransactionRepository {
+  InMemoryTransactionRepository({
+    List<DashboardTransaction>? initialTransactions,
+  }) : _transactions = List<DashboardTransaction>.of(
+    initialTransactions ?? _defaultTransactions,
+  );
+
+  static const List<DashboardTransaction> _defaultTransactions = [
+    DashboardTransaction(
+      id: 'tx_keells',
+      merchant: 'Keells Super',
+      timestampLabel: '9:10 AM',
+      amount: 6900,
+      cashbackAmount: 69,
+      currency: Currency.lkr,
+      category: TransactionCategory.groceries,
+      badgeColor: Color(0xFF43A047),
+      badgeLabel: 'Keells',
+    ),
+    DashboardTransaction(
+      id: 'tx_pizzahut',
+      merchant: 'Pizza Hut Sri Lanka',
+      timestampLabel: '8:20 PM',
+      amount: 3150,
+      cashbackAmount: 31,
+      currency: Currency.lkr,
+      category: TransactionCategory.dining,
+      badgeColor: Color(0xFFD32F2F),
+      badgeLabel: 'Pizza',
+    ),
+    DashboardTransaction(
+      id: 'tx_dialog',
+      merchant: 'Dialog Axiata',
+      timestampLabel: 'Yesterday, 6:45 PM',
+      amount: 3450,
+      cashbackAmount: 35,
+      currency: Currency.lkr,
+      category: TransactionCategory.bills,
+      badgeColor: Color(0xFFFFFFFF),
+      badgeLabel: 'Dialog',
+      highlightCashback: true,
+    ),
+  ];
+
+  final List<DashboardTransaction> _transactions;
+
+  @override
+  Future<List<DashboardTransaction>> getTransactions() async =>
+      List.unmodifiable(_transactions);
+
+  @override
+  Future<void> addExpense(NewExpenseData expense) async {
+    final String firstWord = expense.merchant.trim().split(RegExp(r'\s+')).first;
+    _transactions.insert(
+      0,
+      DashboardTransaction(
+        id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
+        merchant: expense.merchant,
+        timestampLabel: 'Just now',
+        amount: expense.amount,
+        cashbackAmount: expense.type == TransactionType.expense
+            ? (expense.amount * 0.01).roundToDouble()
+            : 0,
+        currency: expense.currency,
+        category: expense.category,
+        badgeColor: expense.category.badgeBackground,
+        badgeLabel: firstWord.isEmpty ? expense.category.label : firstWord,
+        type: expense.type,
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteTransaction(String id) async {
+    _transactions.removeWhere((DashboardTransaction tx) => tx.id == id);
   }
 }

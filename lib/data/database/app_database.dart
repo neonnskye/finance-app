@@ -19,7 +19,7 @@ class AccountEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 class TransactionEntries extends Table {
-  // Primary Key (PK)
+
   TextColumn get id => text()();
 
   TextColumn get merchant => text()();
@@ -27,7 +27,7 @@ class TransactionEntries extends Table {
   TextColumn get currency => text()();
   TextColumn get category => text()();
 
-  // Foreign Key (FK) -> references AccountEntries.id
+
   TextColumn get accountId => text().references(
     AccountEntries,
     #id,
