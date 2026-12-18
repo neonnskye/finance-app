@@ -1,9 +1,14 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/account_repository.dart';
+import 'package:finance_app/data/repositories/category_repository.dart';
 import 'package:finance_app/data/repositories/transaction_repository.dart';
+import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/domain/models/dashboard_transaction.dart';
+import 'package:finance_app/domain/models/expense_input.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -18,7 +23,9 @@ _createViewModels() async {
   await accounts.loadAccounts();
   final DashboardViewModel dashboard = DashboardViewModel(
     transactionRepository: InMemoryTransactionRepository(),
+    categoryRepository: InMemoryCategoryRepository(),
   );
+  await dashboard.loadCategories();
   await dashboard.loadTransactions();
   return (dashboard: dashboard, accounts: accounts);
 }
@@ -149,25 +156,34 @@ void main() {
   test('DashboardViewModel filters strictly by selected category', () async {
     final DashboardViewModel dashboard = DashboardViewModel(
       transactionRepository: InMemoryTransactionRepository(),
+      categoryRepository: InMemoryCategoryRepository(),
     );
     addTearDown(dashboard.dispose);
+    await dashboard.loadCategories();
     await dashboard.loadTransactions();
+
+    final TransactionCategory dining = dashboard.categories.firstWhere(
+      (TransactionCategory c) => c.id == 'dining',
+    );
+    final TransactionCategory freelance = dashboard.categories.firstWhere(
+      (TransactionCategory c) => c.id == 'freelance',
+    );
 
     expect(dashboard.isFilteringByCategory, isFalse);
     expect(dashboard.transactions, hasLength(3));
 
-    dashboard.selectCategory(TransactionCategory.dining);
+    dashboard.selectCategory(dining);
     expect(dashboard.isFilteringByCategory, isTrue);
-    expect(dashboard.selectedCategory, TransactionCategory.dining);
+    expect(dashboard.selectedCategory, dining);
     expect(dashboard.transactions, hasLength(1));
     expect(dashboard.transactions.single.merchant, 'Pizza Hut Sri Lanka');
 
-    dashboard.selectCategory(TransactionCategory.freelance);
+    dashboard.selectCategory(freelance);
     expect(dashboard.isFilteringByCategory, isTrue);
-    expect(dashboard.selectedCategory, TransactionCategory.freelance);
+    expect(dashboard.selectedCategory, freelance);
     expect(dashboard.transactions, isEmpty);
 
-    dashboard.selectCategory(TransactionCategory.freelance);
+    dashboard.selectCategory(freelance);
     expect(dashboard.isFilteringByCategory, isFalse);
     expect(dashboard.transactions, hasLength(3));
   });
@@ -182,6 +198,13 @@ void main() {
         accounts.dispose();
       });
 
+      final TransactionCategory dining = dashboard.categories.firstWhere(
+        (TransactionCategory c) => c.id == 'dining',
+      );
+      final TransactionCategory freelance = dashboard.categories.firstWhere(
+        (TransactionCategory c) => c.id == 'freelance',
+      );
+
       await tester.pumpWidget(_app(dashboard, accounts));
 
       await tester.scrollUntilVisible(
@@ -193,7 +216,7 @@ void main() {
       final Finder chipStrip = find.byType(SingleChildScrollView);
       final Finder diningChip = find.descendant(
         of: chipStrip,
-        matching: find.byIcon(TransactionCategory.dining.icon),
+        matching: find.byIcon(dining.icon),
       );
 
       await tester.tap(diningChip);
@@ -206,7 +229,7 @@ void main() {
 
       final Finder freelanceChip = find.descendant(
         of: chipStrip,
-        matching: find.byIcon(TransactionCategory.freelance.icon),
+        matching: find.byIcon(freelance.icon),
       );
       await tester.ensureVisible(freelanceChip);
       await tester.tap(freelanceChip);
@@ -225,6 +248,72 @@ void main() {
       expect(find.text('Keells Super'), findsOneWidget);
       expect(find.text('Pizza Hut Sri Lanka'), findsOneWidget);
       expect(find.text('Dialog Axiata'), findsOneWidget);
+    },
+  );
+
+  test('DriftCategoryRepository seeds default categories excluding transfers and resolves transactions', () async {
+    final AppDatabase db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    final DriftCategoryRepository categoryRepo = DriftCategoryRepository(
+      database: db,
+    );
+    final DriftTransactionRepository txRepo = DriftTransactionRepository(
+      database: db,
+    );
+
+    final List<TransactionCategory> categories = await categoryRepo
+        .getCategories();
+    expect(categories, hasLength(11));
+    expect(
+      categories.any((TransactionCategory c) => c.id == 'transfers'),
+      isFalse,
+    );
+
+    final TransactionCategory groceries = categories.firstWhere(
+      (TransactionCategory c) => c.id == 'groceries',
+    );
+    await txRepo.addExpense(
+      NewExpenseData(
+        amount: 1250,
+        merchant: 'Cargills Food City',
+        category: groceries,
+        accountId: 'acc_commercial',
+        currency: Currency.lkr,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    final List<DashboardTransaction> txs = await txRepo.getTransactions();
+    expect(txs, hasLength(1));
+    expect(txs.single.category, groceries);
+    expect(txs.single.merchant, 'Cargills Food City');
+  });
+
+  testWidgets(
+    'add transaction sheet displays DB-backed expense and income categories without Transfers',
+    (WidgetTester tester) async {
+      final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+          await _createViewModels();
+      addTearDown(() {
+        dashboard.dispose();
+        accounts.dispose();
+      });
+
+      await tester.pumpWidget(_app(dashboard, accounts));
+
+      await tester.tap(find.text('Quick Add Transaction'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dining'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
+
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Salary'), findsOneWidget);
+      expect(find.text('Freelance'), findsOneWidget);
+      expect(find.text('Transfers'), findsNothing);
     },
   );
 }

@@ -5,6 +5,8 @@ import '../../domain/models/currency.dart';
 import '../../domain/models/dashboard_transaction.dart';
 import '../../domain/models/expense_input.dart';
 import '../database/app_database.dart';
+import '../database/default_categories.dart';
+import 'category_repository.dart';
 
 abstract interface class TransactionRepository {
   Future<List<DashboardTransaction>> getTransactions();
@@ -20,11 +22,23 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<List<DashboardTransaction>> getTransactions() async {
     final List<TransactionEntry> rows =
-    await (_database.select(_database.transactionEntries)..orderBy([
-          (TransactionEntries tbl) => OrderingTerm.desc(tbl.createdAt),
-    ]))
+        await (_database.select(_database.transactionEntries)..orderBy([
+              (TransactionEntries tbl) => OrderingTerm.desc(tbl.createdAt),
+            ]))
+            .get();
+    final List<CategoryEntry> categoryRows = await _database
+        .select(_database.categoryEntries)
         .get();
-    return rows.map(_fromEntry).toList(growable: false);
+    final Map<String, TransactionCategory> categoriesById = {
+      for (final CategoryEntry row in categoryRows)
+        row.id: DriftCategoryRepository.fromEntry(row),
+    };
+    return rows
+        .map(
+          (TransactionEntry row) =>
+              _fromEntry(row, categoriesById[row.category]),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -35,24 +49,23 @@ class DriftTransactionRepository implements TransactionRepository {
       await _database
           .into(_database.transactionEntries)
           .insert(
-        TransactionEntriesCompanion.insert(
-          id: id,
-          merchant: expense.merchant,
-          amount: expense.amount,
-          currency: expense.currency.name,
-          category: expense.category.name,
-          accountId: expense.accountId,
-          type: Value(expense.type.name),
-          createdAt: expense.createdAt.millisecondsSinceEpoch,
-        ),
-      );
+            TransactionEntriesCompanion.insert(
+              id: id,
+              merchant: expense.merchant,
+              amount: expense.amount,
+              currency: expense.currency.name,
+              category: expense.category.id,
+              accountId: expense.accountId,
+              type: Value(expense.type.name),
+              createdAt: expense.createdAt.millisecondsSinceEpoch,
+            ),
+          );
 
       final AccountEntry? account =
-      await (_database.select(_database.accountEntries)
-        ..where(
-              (AccountEntries tbl) => tbl.id.equals(expense.accountId),
-        ))
-          .getSingleOrNull();
+          await (_database.select(_database.accountEntries)..where(
+                (AccountEntries tbl) => tbl.id.equals(expense.accountId),
+              ))
+              .getSingleOrNull();
 
       if (account != null) {
         final double delta = expense.type == TransactionType.income
@@ -60,15 +73,13 @@ class DriftTransactionRepository implements TransactionRepository {
             : -expense.amount;
 
         await (_database.update(_database.accountEntries)
-          ..where(
-                (AccountEntries tbl) => tbl.id.equals(expense.accountId),
-          ))
+              ..where((AccountEntries tbl) => tbl.id.equals(expense.accountId)))
             .write(
-          AccountEntriesCompanion(
-            balance: Value(account.balance + delta),
-            transactionCount: Value(account.transactionCount + 1),
-          ),
-        );
+              AccountEntriesCompanion(
+                balance: Value(account.balance + delta),
+                transactionCount: Value(account.transactionCount + 1),
+              ),
+            );
       }
     });
   }
@@ -77,9 +88,9 @@ class DriftTransactionRepository implements TransactionRepository {
   Future<void> deleteTransaction(String id) async {
     await _database.transaction(() async {
       final TransactionEntry? tx =
-      await (_database.select(_database.transactionEntries)
-        ..where((TransactionEntries tbl) => tbl.id.equals(id)))
-          .getSingleOrNull();
+          await (_database.select(_database.transactionEntries)
+                ..where((TransactionEntries tbl) => tbl.id.equals(id)))
+              .getSingleOrNull();
 
       if (tx == null) return;
 
@@ -88,15 +99,15 @@ class DriftTransactionRepository implements TransactionRepository {
       )..where((TransactionEntries tbl) => tbl.id.equals(id))).go();
 
       final AccountEntry? account =
-      await (_database.select(_database.accountEntries)
-        ..where((AccountEntries tbl) => tbl.id.equals(tx.accountId)))
-          .getSingleOrNull();
+          await (_database.select(_database.accountEntries)
+                ..where((AccountEntries tbl) => tbl.id.equals(tx.accountId)))
+              .getSingleOrNull();
 
       if (account != null) {
         final double delta = tx.type == 'expense' ? tx.amount : -tx.amount;
-        await (_database.update(_database.accountEntries)
-          ..where((AccountEntries tbl) => tbl.id.equals(tx.accountId)))
-            .write(
+        await (_database.update(
+          _database.accountEntries,
+        )..where((AccountEntries tbl) => tbl.id.equals(tx.accountId))).write(
           AccountEntriesCompanion(
             balance: Value(account.balance + delta),
             transactionCount: Value(
@@ -108,11 +119,13 @@ class DriftTransactionRepository implements TransactionRepository {
     });
   }
 
-  DashboardTransaction _fromEntry(TransactionEntry entry) {
-    final TransactionCategory category = TransactionCategory.values.byName(
-      entry.category,
-    );
+  DashboardTransaction _fromEntry(
+    TransactionEntry entry,
+    TransactionCategory? resolvedCategory,
+  ) {
     final TransactionType txType = TransactionType.values.byName(entry.type);
+    final TransactionCategory category =
+        resolvedCategory ?? _fallbackCategory(entry.category, txType);
     final DateTime created = DateTime.fromMillisecondsSinceEpoch(
       entry.createdAt,
     );
@@ -130,6 +143,22 @@ class DriftTransactionRepository implements TransactionRepository {
       category: category,
       badgeColor: category.badgeBackground,
       badgeLabel: firstWord.isEmpty ? category.label : firstWord,
+      type: txType,
+    );
+  }
+
+  TransactionCategory _fallbackCategory(String id, TransactionType txType) {
+    final String trimmed = id.trim();
+    final String displayName = trimmed.isEmpty
+        ? 'Other'
+        : '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+    return TransactionCategory(
+      id: id,
+      name: displayName,
+      iconName: 'category',
+      colorHex: '#64748B',
+      badgeBackgroundHex: '#E2E8F0',
+      iconColorHex: '#334155',
       type: txType,
     );
   }
@@ -158,10 +187,13 @@ class InMemoryTransactionRepository implements TransactionRepository {
   InMemoryTransactionRepository({
     List<DashboardTransaction>? initialTransactions,
   }) : _transactions = List<DashboardTransaction>.of(
-    initialTransactions ?? _defaultTransactions,
-  );
+         initialTransactions ?? _defaultTransactions,
+       );
 
-  static const List<DashboardTransaction> _defaultTransactions = [
+  static TransactionCategory _seedById(String id) =>
+      defaultSeedCategories.firstWhere((TransactionCategory c) => c.id == id);
+
+  static final List<DashboardTransaction> _defaultTransactions = [
     DashboardTransaction(
       id: 'tx_keells',
       merchant: 'Keells Super',
@@ -169,8 +201,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       amount: 6900,
       cashbackAmount: 69,
       currency: Currency.lkr,
-      category: TransactionCategory.groceries,
-      badgeColor: Color(0xFF43A047),
+      category: _seedById('groceries'),
+      badgeColor: const Color(0xFF43A047),
       badgeLabel: 'Keells',
     ),
     DashboardTransaction(
@@ -180,8 +212,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       amount: 3150,
       cashbackAmount: 31,
       currency: Currency.lkr,
-      category: TransactionCategory.dining,
-      badgeColor: Color(0xFFD32F2F),
+      category: _seedById('dining'),
+      badgeColor: const Color(0xFFD32F2F),
       badgeLabel: 'Pizza',
     ),
     DashboardTransaction(
@@ -191,8 +223,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       amount: 3450,
       cashbackAmount: 35,
       currency: Currency.lkr,
-      category: TransactionCategory.bills,
-      badgeColor: Color(0xFFFFFFFF),
+      category: _seedById('bills'),
+      badgeColor: const Color(0xFFFFFFFF),
       badgeLabel: 'Dialog',
       highlightCashback: true,
     ),
@@ -206,7 +238,10 @@ class InMemoryTransactionRepository implements TransactionRepository {
 
   @override
   Future<void> addExpense(NewExpenseData expense) async {
-    final String firstWord = expense.merchant.trim().split(RegExp(r'\s+')).first;
+    final String firstWord = expense.merchant
+        .trim()
+        .split(RegExp(r'\s+'))
+        .first;
     _transactions.insert(
       0,
       DashboardTransaction(

@@ -1120,12 +1120,584 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   }
 }
 
+class $CategoryEntriesTable extends CategoryEntries
+    with TableInfo<$CategoryEntriesTable, CategoryEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subtitleMeta = const VerificationMeta(
+    'subtitle',
+  );
+  @override
+  late final GeneratedColumn<String> subtitle = GeneratedColumn<String>(
+    'subtitle',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _iconNameMeta = const VerificationMeta(
+    'iconName',
+  );
+  @override
+  late final GeneratedColumn<String> iconName = GeneratedColumn<String>(
+    'icon_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorHexMeta = const VerificationMeta(
+    'colorHex',
+  );
+  @override
+  late final GeneratedColumn<String> colorHex = GeneratedColumn<String>(
+    'color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _badgeBackgroundHexMeta =
+      const VerificationMeta('badgeBackgroundHex');
+  @override
+  late final GeneratedColumn<String> badgeBackgroundHex =
+      GeneratedColumn<String>(
+        'badge_background_hex',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _iconColorHexMeta = const VerificationMeta(
+    'iconColorHex',
+  );
+  @override
+  late final GeneratedColumn<String> iconColorHex = GeneratedColumn<String>(
+    'icon_color_hex',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    subtitle,
+    iconName,
+    colorHex,
+    badgeBackgroundHex,
+    iconColorHex,
+    type,
+    sortOrder,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('subtitle')) {
+      context.handle(
+        _subtitleMeta,
+        subtitle.isAcceptableOrUnknown(data['subtitle']!, _subtitleMeta),
+      );
+    }
+    if (data.containsKey('icon_name')) {
+      context.handle(
+        _iconNameMeta,
+        iconName.isAcceptableOrUnknown(data['icon_name']!, _iconNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_iconNameMeta);
+    }
+    if (data.containsKey('color_hex')) {
+      context.handle(
+        _colorHexMeta,
+        colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorHexMeta);
+    }
+    if (data.containsKey('badge_background_hex')) {
+      context.handle(
+        _badgeBackgroundHexMeta,
+        badgeBackgroundHex.isAcceptableOrUnknown(
+          data['badge_background_hex']!,
+          _badgeBackgroundHexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('icon_color_hex')) {
+      context.handle(
+        _iconColorHexMeta,
+        iconColorHex.isAcceptableOrUnknown(
+          data['icon_color_hex']!,
+          _iconColorHexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CategoryEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      subtitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subtitle'],
+      )!,
+      iconName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_name'],
+      )!,
+      colorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}color_hex'],
+      )!,
+      badgeBackgroundHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}badge_background_hex'],
+      ),
+      iconColorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_color_hex'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoryEntriesTable createAlias(String alias) {
+    return $CategoryEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryEntry extends DataClass implements Insertable<CategoryEntry> {
+  final String id;
+  final String name;
+  final String subtitle;
+  final String iconName;
+  final String colorHex;
+  final String? badgeBackgroundHex;
+  final String? iconColorHex;
+  final String type;
+  final int sortOrder;
+  const CategoryEntry({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.iconName,
+    required this.colorHex,
+    this.badgeBackgroundHex,
+    this.iconColorHex,
+    required this.type,
+    required this.sortOrder,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['subtitle'] = Variable<String>(subtitle);
+    map['icon_name'] = Variable<String>(iconName);
+    map['color_hex'] = Variable<String>(colorHex);
+    if (!nullToAbsent || badgeBackgroundHex != null) {
+      map['badge_background_hex'] = Variable<String>(badgeBackgroundHex);
+    }
+    if (!nullToAbsent || iconColorHex != null) {
+      map['icon_color_hex'] = Variable<String>(iconColorHex);
+    }
+    map['type'] = Variable<String>(type);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  CategoryEntriesCompanion toCompanion(bool nullToAbsent) {
+    return CategoryEntriesCompanion(
+      id: Value(id),
+      name: Value(name),
+      subtitle: Value(subtitle),
+      iconName: Value(iconName),
+      colorHex: Value(colorHex),
+      badgeBackgroundHex: badgeBackgroundHex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(badgeBackgroundHex),
+      iconColorHex: iconColorHex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconColorHex),
+      type: Value(type),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory CategoryEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryEntry(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      subtitle: serializer.fromJson<String>(json['subtitle']),
+      iconName: serializer.fromJson<String>(json['iconName']),
+      colorHex: serializer.fromJson<String>(json['colorHex']),
+      badgeBackgroundHex: serializer.fromJson<String?>(
+        json['badgeBackgroundHex'],
+      ),
+      iconColorHex: serializer.fromJson<String?>(json['iconColorHex']),
+      type: serializer.fromJson<String>(json['type']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'subtitle': serializer.toJson<String>(subtitle),
+      'iconName': serializer.toJson<String>(iconName),
+      'colorHex': serializer.toJson<String>(colorHex),
+      'badgeBackgroundHex': serializer.toJson<String?>(badgeBackgroundHex),
+      'iconColorHex': serializer.toJson<String?>(iconColorHex),
+      'type': serializer.toJson<String>(type),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  CategoryEntry copyWith({
+    String? id,
+    String? name,
+    String? subtitle,
+    String? iconName,
+    String? colorHex,
+    Value<String?> badgeBackgroundHex = const Value.absent(),
+    Value<String?> iconColorHex = const Value.absent(),
+    String? type,
+    int? sortOrder,
+  }) => CategoryEntry(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    subtitle: subtitle ?? this.subtitle,
+    iconName: iconName ?? this.iconName,
+    colorHex: colorHex ?? this.colorHex,
+    badgeBackgroundHex: badgeBackgroundHex.present
+        ? badgeBackgroundHex.value
+        : this.badgeBackgroundHex,
+    iconColorHex: iconColorHex.present ? iconColorHex.value : this.iconColorHex,
+    type: type ?? this.type,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
+  CategoryEntry copyWithCompanion(CategoryEntriesCompanion data) {
+    return CategoryEntry(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      subtitle: data.subtitle.present ? data.subtitle.value : this.subtitle,
+      iconName: data.iconName.present ? data.iconName.value : this.iconName,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
+      badgeBackgroundHex: data.badgeBackgroundHex.present
+          ? data.badgeBackgroundHex.value
+          : this.badgeBackgroundHex,
+      iconColorHex: data.iconColorHex.present
+          ? data.iconColorHex.value
+          : this.iconColorHex,
+      type: data.type.present ? data.type.value : this.type,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryEntry(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('subtitle: $subtitle, ')
+          ..write('iconName: $iconName, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('badgeBackgroundHex: $badgeBackgroundHex, ')
+          ..write('iconColorHex: $iconColorHex, ')
+          ..write('type: $type, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    subtitle,
+    iconName,
+    colorHex,
+    badgeBackgroundHex,
+    iconColorHex,
+    type,
+    sortOrder,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryEntry &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.subtitle == this.subtitle &&
+          other.iconName == this.iconName &&
+          other.colorHex == this.colorHex &&
+          other.badgeBackgroundHex == this.badgeBackgroundHex &&
+          other.iconColorHex == this.iconColorHex &&
+          other.type == this.type &&
+          other.sortOrder == this.sortOrder);
+}
+
+class CategoryEntriesCompanion extends UpdateCompanion<CategoryEntry> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> subtitle;
+  final Value<String> iconName;
+  final Value<String> colorHex;
+  final Value<String?> badgeBackgroundHex;
+  final Value<String?> iconColorHex;
+  final Value<String> type;
+  final Value<int> sortOrder;
+  final Value<int> rowid;
+  const CategoryEntriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.subtitle = const Value.absent(),
+    this.iconName = const Value.absent(),
+    this.colorHex = const Value.absent(),
+    this.badgeBackgroundHex = const Value.absent(),
+    this.iconColorHex = const Value.absent(),
+    this.type = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryEntriesCompanion.insert({
+    required String id,
+    required String name,
+    this.subtitle = const Value.absent(),
+    required String iconName,
+    required String colorHex,
+    this.badgeBackgroundHex = const Value.absent(),
+    this.iconColorHex = const Value.absent(),
+    required String type,
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       iconName = Value(iconName),
+       colorHex = Value(colorHex),
+       type = Value(type);
+  static Insertable<CategoryEntry> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? subtitle,
+    Expression<String>? iconName,
+    Expression<String>? colorHex,
+    Expression<String>? badgeBackgroundHex,
+    Expression<String>? iconColorHex,
+    Expression<String>? type,
+    Expression<int>? sortOrder,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (subtitle != null) 'subtitle': subtitle,
+      if (iconName != null) 'icon_name': iconName,
+      if (colorHex != null) 'color_hex': colorHex,
+      if (badgeBackgroundHex != null)
+        'badge_background_hex': badgeBackgroundHex,
+      if (iconColorHex != null) 'icon_color_hex': iconColorHex,
+      if (type != null) 'type': type,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? subtitle,
+    Value<String>? iconName,
+    Value<String>? colorHex,
+    Value<String?>? badgeBackgroundHex,
+    Value<String?>? iconColorHex,
+    Value<String>? type,
+    Value<int>? sortOrder,
+    Value<int>? rowid,
+  }) {
+    return CategoryEntriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      subtitle: subtitle ?? this.subtitle,
+      iconName: iconName ?? this.iconName,
+      colorHex: colorHex ?? this.colorHex,
+      badgeBackgroundHex: badgeBackgroundHex ?? this.badgeBackgroundHex,
+      iconColorHex: iconColorHex ?? this.iconColorHex,
+      type: type ?? this.type,
+      sortOrder: sortOrder ?? this.sortOrder,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (subtitle.present) {
+      map['subtitle'] = Variable<String>(subtitle.value);
+    }
+    if (iconName.present) {
+      map['icon_name'] = Variable<String>(iconName.value);
+    }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<String>(colorHex.value);
+    }
+    if (badgeBackgroundHex.present) {
+      map['badge_background_hex'] = Variable<String>(badgeBackgroundHex.value);
+    }
+    if (iconColorHex.present) {
+      map['icon_color_hex'] = Variable<String>(iconColorHex.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('subtitle: $subtitle, ')
+          ..write('iconName: $iconName, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('badgeBackgroundHex: $badgeBackgroundHex, ')
+          ..write('iconColorHex: $iconColorHex, ')
+          ..write('type: $type, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AccountEntriesTable accountEntries = $AccountEntriesTable(this);
   late final $TransactionEntriesTable transactionEntries =
       $TransactionEntriesTable(this);
+  late final $CategoryEntriesTable categoryEntries = $CategoryEntriesTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1133,6 +1705,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     accountEntries,
     transactionEntries,
+    categoryEntries,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -1946,6 +2519,297 @@ typedef $$TransactionEntriesTableProcessedTableManager =
       TransactionEntry,
       PrefetchHooks Function({bool accountId})
     >;
+typedef $$CategoryEntriesTableCreateCompanionBuilder =
+    CategoryEntriesCompanion Function({
+      required String id,
+      required String name,
+      Value<String> subtitle,
+      required String iconName,
+      required String colorHex,
+      Value<String?> badgeBackgroundHex,
+      Value<String?> iconColorHex,
+      required String type,
+      Value<int> sortOrder,
+      Value<int> rowid,
+    });
+typedef $$CategoryEntriesTableUpdateCompanionBuilder =
+    CategoryEntriesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> subtitle,
+      Value<String> iconName,
+      Value<String> colorHex,
+      Value<String?> badgeBackgroundHex,
+      Value<String?> iconColorHex,
+      Value<String> type,
+      Value<int> sortOrder,
+      Value<int> rowid,
+    });
+
+class $$CategoryEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subtitle => $composableBuilder(
+    column: $table.subtitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconName => $composableBuilder(
+    column: $table.iconName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CategoryEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subtitle => $composableBuilder(
+    column: $table.subtitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconName => $composableBuilder(
+    column: $table.iconName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoryEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get subtitle =>
+      $composableBuilder(column: $table.subtitle, builder: (column) => column);
+
+  GeneratedColumn<String> get iconName =>
+      $composableBuilder(column: $table.iconName, builder: (column) => column);
+
+  GeneratedColumn<String> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
+
+  GeneratedColumn<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+}
+
+class $$CategoryEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoryEntriesTable,
+          CategoryEntry,
+          $$CategoryEntriesTableFilterComposer,
+          $$CategoryEntriesTableOrderingComposer,
+          $$CategoryEntriesTableAnnotationComposer,
+          $$CategoryEntriesTableCreateCompanionBuilder,
+          $$CategoryEntriesTableUpdateCompanionBuilder,
+          (
+            CategoryEntry,
+            BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry>,
+          ),
+          CategoryEntry,
+          PrefetchHooks Function()
+        > {
+  $$CategoryEntriesTableTableManager(
+    _$AppDatabase db,
+    $CategoryEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> subtitle = const Value.absent(),
+                Value<String> iconName = const Value.absent(),
+                Value<String> colorHex = const Value.absent(),
+                Value<String?> badgeBackgroundHex = const Value.absent(),
+                Value<String?> iconColorHex = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryEntriesCompanion(
+                id: id,
+                name: name,
+                subtitle: subtitle,
+                iconName: iconName,
+                colorHex: colorHex,
+                badgeBackgroundHex: badgeBackgroundHex,
+                iconColorHex: iconColorHex,
+                type: type,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String> subtitle = const Value.absent(),
+                required String iconName,
+                required String colorHex,
+                Value<String?> badgeBackgroundHex = const Value.absent(),
+                Value<String?> iconColorHex = const Value.absent(),
+                required String type,
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryEntriesCompanion.insert(
+                id: id,
+                name: name,
+                subtitle: subtitle,
+                iconName: iconName,
+                colorHex: colorHex,
+                badgeBackgroundHex: badgeBackgroundHex,
+                iconColorHex: iconColorHex,
+                type: type,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoryEntriesTable, CategoryEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CategoryEntriesTable,
+                    CategoryEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CategoryEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoryEntriesTable,
+      CategoryEntry,
+      $$CategoryEntriesTableFilterComposer,
+      $$CategoryEntriesTableOrderingComposer,
+      $$CategoryEntriesTableAnnotationComposer,
+      $$CategoryEntriesTableCreateCompanionBuilder,
+      $$CategoryEntriesTableUpdateCompanionBuilder,
+      (
+        CategoryEntry,
+        BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry>,
+      ),
+      CategoryEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1954,4 +2818,6 @@ class $AppDatabaseManager {
       $$AccountEntriesTableTableManager(_db, _db.accountEntries);
   $$TransactionEntriesTableTableManager get transactionEntries =>
       $$TransactionEntriesTableTableManager(_db, _db.transactionEntries);
+  $$CategoryEntriesTableTableManager get categoryEntries =>
+      $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
 }

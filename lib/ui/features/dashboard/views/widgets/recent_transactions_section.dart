@@ -7,13 +7,15 @@ import '../../../../core/theme/app_theme.dart';
 class RecentTransactionsSection extends StatelessWidget {
   const RecentTransactionsSection({
     super.key,
+    required this.categories,
     required this.selectedCategory,
     required this.transactions,
     required this.onSelectCategory,
     this.isFilteringByCategory = true,
   });
 
-  final TransactionCategory selectedCategory;
+  final List<TransactionCategory> categories;
+  final TransactionCategory? selectedCategory;
   final List<DashboardTransaction> transactions;
   final ValueChanged<TransactionCategory> onSelectCategory;
   final bool isFilteringByCategory;
@@ -37,7 +39,7 @@ class RecentTransactionsSection extends StatelessWidget {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: TransactionCategory.values
+            children: categories
                 .map((TransactionCategory category) {
                   final bool isSelected = category == selectedCategory;
                   return Padding(
@@ -253,7 +255,7 @@ class _EmptyTransactionsState extends StatelessWidget {
     required this.isFiltered,
   });
 
-  final TransactionCategory category;
+  final TransactionCategory? category;
   final bool isFiltered;
 
   @override
@@ -289,10 +291,10 @@ class _EmptyTransactionsState extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (isFiltered) ...[
+              if (isFiltered && category != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Transactions in ${category.label} will appear here.',
+                  'Transactions in ${category!.label} will appear here.',
                   textAlign: TextAlign.center,
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,

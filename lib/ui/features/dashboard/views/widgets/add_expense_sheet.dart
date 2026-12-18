@@ -11,17 +11,20 @@ class AddExpenseSheet extends StatefulWidget {
   const AddExpenseSheet({
     super.key,
     required this.accounts,
+    required this.categories,
     required this.onConfirm,
   });
 
   final List<Account> accounts;
+  final List<TransactionCategory> categories;
   final Future<void> Function(NewExpenseData data) onConfirm;
 
   static Future<void> show(
-      BuildContext context, {
-        required List<Account> accounts,
-        required Future<void> Function(NewExpenseData data) onConfirm,
-      }) {
+    BuildContext context, {
+    required List<Account> accounts,
+    required List<TransactionCategory> categories,
+    required Future<void> Function(NewExpenseData data) onConfirm,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -33,6 +36,7 @@ class AddExpenseSheet extends StatefulWidget {
       builder: (BuildContext context) {
         return AddExpenseSheet(
           accounts: accounts,
+          categories: categories,
           onConfirm: onConfirm,
         );
       },
@@ -50,7 +54,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _merchantController = TextEditingController();
 
-  TransactionCategory _selectedCategory = TransactionCategory.dining;
+  TransactionCategory? _selectedCategory;
   late String _selectedAccountId;
   bool _isSaving = false;
   bool _isExpenseSelected = true;
@@ -62,9 +66,29 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   Color get _onActiveAccent =>
       _isExpenseSelected ? AppColors.onLime : _onIncomeAccent;
 
-  List<TransactionCategory> get _visibleCategories => _isExpenseSelected
-      ? TransactionCategory.expenseCategories
-      : TransactionCategory.incomeCategories;
+  List<TransactionCategory> get _visibleCategories {
+    final TransactionType targetType = _isExpenseSelected
+        ? TransactionType.expense
+        : TransactionType.income;
+    return widget.categories
+        .where((TransactionCategory c) => c.type == targetType)
+        .toList(growable: false);
+  }
+
+  TransactionCategory? _defaultCategoryForMode({required bool isExpense}) {
+    final TransactionType targetType = isExpense
+        ? TransactionType.expense
+        : TransactionType.income;
+    final List<TransactionCategory> matching = widget.categories
+        .where((TransactionCategory c) => c.type == targetType)
+        .toList(growable: false);
+    if (matching.isEmpty) return null;
+    final String preferredId = isExpense ? 'dining' : 'salary';
+    for (final TransactionCategory category in matching) {
+      if (category.id == preferredId) return category;
+    }
+    return matching.first;
+  }
 
   Account? get _selectedAccount {
     if (widget.accounts.isEmpty) return null;
@@ -77,8 +101,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = _defaultCategoryForMode(isExpense: _isExpenseSelected);
     final Account? primary = widget.accounts.cast<Account?>().firstWhere(
-          (Account? a) => a?.isPrimary ?? false,
+      (Account? a) => a?.isPrimary ?? false,
       orElse: () => widget.accounts.isNotEmpty ? widget.accounts.first : null,
     );
     _selectedAccountId = primary?.id ?? '';
@@ -95,9 +120,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     if (_isExpenseSelected == isExpense) return;
     setState(() {
       _isExpenseSelected = isExpense;
-      _selectedCategory = isExpense
-          ? TransactionCategory.dining
-          : TransactionCategory.salary;
+      _selectedCategory = _defaultCategoryForMode(isExpense: isExpense);
       _errorText = null;
     });
   }
@@ -120,10 +143,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final String merchant = _merchantController.text.trim();
     if (merchant.isEmpty) {
       setState(
-            () => _errorText = _isExpenseSelected
+        () => _errorText = _isExpenseSelected
             ? 'Please enter a merchant name.'
             : 'Please enter an income source.',
       );
+      return;
+    }
+
+    final TransactionCategory? category = _selectedCategory;
+    if (category == null) {
+      setState(() => _errorText = 'Please select a category.');
       return;
     }
 
@@ -137,7 +166,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         NewExpenseData(
           amount: amount,
           merchant: merchant,
-          category: _selectedCategory,
+          category: category,
           accountId: account.id,
           currency: account.currency,
           createdAt: DateTime.now(),
@@ -160,8 +189,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   Widget build(BuildContext context) {
     final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
     final Account? account = _selectedAccount;
-    final String currencyCode =
-    (account?.currency ?? Currency.lkr).name.toUpperCase();
+    final String currencyCode = (account?.currency ?? Currency.lkr).name
+        .toUpperCase();
     final Color accent = _activeAccent;
     final Color onAccent = _onActiveAccent;
     final List<TransactionCategory> categories = _visibleCategories;
@@ -218,9 +247,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 decoration: BoxDecoration(
                   color: AppColors.darkCardSurface,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.6),
-                  ),
+                  border: Border.all(color: accent.withValues(alpha: 0.6)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -290,9 +317,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: accent.withValues(alpha: 0.35),
-                ),
+                border: Border.all(color: accent.withValues(alpha: 0.35)),
               ),
               child: Column(
                 children: [
@@ -300,9 +325,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     _isExpenseSelected
                         ? 'Enter Amount Spent'
                         : 'Enter Income Received',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppColors.darkOnSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
@@ -316,9 +340,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             : '+$currencyCode ',
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w800,
-                        ),
+                              color: accent,
+                              fontWeight: FontWeight.w800,
+                            ),
                       ),
                       IntrinsicWidth(
                         child: TextField(
@@ -327,22 +351,20 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          inputFormatters: [
-                            _CommaNumberInputFormatter(),
-                          ],
+                          inputFormatters: [_CommaNumberInputFormatter()],
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.displaySmall
                               ?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w800,
-                          ),
+                                color: accent,
+                                fontWeight: FontWeight.w800,
+                              ),
                           decoration: InputDecoration(
                             hintText: '0.00',
                             hintStyle: Theme.of(context).textTheme.displaySmall
                                 ?.copyWith(
-                              color: accent.withValues(alpha: 0.35),
-                              fontWeight: FontWeight.w800,
-                            ),
+                                  color: accent.withValues(alpha: 0.35),
+                                  fontWeight: FontWeight.w800,
+                                ),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
@@ -356,9 +378,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     _isExpenseSelected
                         ? 'Tap amount to enter with keypad'
                         : 'Tap to edit amount with keypad',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.darkOnSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
                   ),
                 ],
               ),
@@ -385,8 +406,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   ),
                   hintText: _isExpenseSelected
                       ? 'Merchant'
-                      :
-                      'Monthly Base Salary ',
+                      : 'Monthly Base Salary ',
                   hintStyle: const TextStyle(
                     color: AppColors.darkOnSurfaceVariant,
                     fontSize: 14,
@@ -451,22 +471,22 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 ),
                 child: _isSaving
                     ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: onAccent,
-                  ),
-                )
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: onAccent,
+                        ),
+                      )
                     : Text(
-                  _isExpenseSelected
-                      ? 'Confirm & Add Transaction'
-                      : 'Confirm & Record Income',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                        _isExpenseSelected
+                            ? 'Confirm & Add Transaction'
+                            : 'Confirm & Record Income',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -559,9 +579,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 class _CommaNumberInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue,
-      TextEditingValue newValue,
-      ) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final String raw = newValue.text.replaceAll(',', '');
     if (raw.isEmpty) {
       return const TextEditingValue();
@@ -588,7 +608,10 @@ class _CommaNumberInputFormatter extends TextInputFormatter {
         : formattedInt;
 
     // Preserve logical cursor offset (counting non-comma characters before cursor).
-    final int cursorIndex = newValue.selection.end.clamp(0, newValue.text.length);
+    final int cursorIndex = newValue.selection.end.clamp(
+      0,
+      newValue.text.length,
+    );
     final int nonCommaCharsBeforeCursor = newValue.text
         .substring(0, cursorIndex)
         .replaceAll(',', '')

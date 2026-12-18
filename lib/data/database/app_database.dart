@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../domain/models/category.dart';
+import 'default_categories.dart';
+
 part 'app_database.g.dart';
 
 class AccountEntries extends Table {
@@ -18,8 +21,8 @@ class AccountEntries extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
-class TransactionEntries extends Table {
 
+class TransactionEntries extends Table {
   TextColumn get id => text()();
 
   TextColumn get merchant => text()();
@@ -27,12 +30,8 @@ class TransactionEntries extends Table {
   TextColumn get currency => text()();
   TextColumn get category => text()();
 
-
-  TextColumn get accountId => text().references(
-    AccountEntries,
-    #id,
-    onDelete: KeyAction.cascade,
-  )();
+  TextColumn get accountId =>
+      text().references(AccountEntries, #id, onDelete: KeyAction.cascade)();
 
   TextColumn get type => text().withDefault(const Constant('expense'))();
   IntColumn get createdAt => integer()();
@@ -40,7 +39,23 @@ class TransactionEntries extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
-@DriftDatabase(tables: [AccountEntries, TransactionEntries])
+
+class CategoryEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get subtitle => text().withDefault(const Constant(''))();
+  TextColumn get iconName => text()();
+  TextColumn get colorHex => text()();
+  TextColumn get badgeBackgroundHex => text().nullable()();
+  TextColumn get iconColorHex => text().nullable()();
+  TextColumn get type => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [AccountEntries, TransactionEntries, CategoryEntries])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor, this.seedDefaults = true])
     : super(executor ?? _openConnection());
@@ -48,7 +63,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -59,11 +74,18 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       if (seedDefaults) {
         await _seedInitialAccounts();
+        await _seedInitialCategories();
       }
     },
     onUpgrade: (Migrator m, int from, int to) async {
       if (from < 2) {
         await m.createTable(transactionEntries);
+      }
+      if (from < 3) {
+        await m.createTable(categoryEntries);
+        if (seedDefaults) {
+          await _seedInitialCategories();
+        }
       }
     },
   );
@@ -118,6 +140,28 @@ class AppDatabase extends _$AppDatabase {
           createdAt: now + 3,
         ),
       ]);
+    });
+  }
+
+  Future<void> _seedInitialCategories() async {
+    await batch((Batch batch) {
+      batch.insertAll(
+        categoryEntries,
+        defaultSeedCategories.map(
+          (TransactionCategory category) => CategoryEntriesCompanion.insert(
+            id: category.id,
+            name: category.name,
+            subtitle: Value(category.subtitle),
+            iconName: category.iconName,
+            colorHex: category.colorHex,
+            badgeBackgroundHex: Value(category.badgeBackgroundHex),
+            iconColorHex: Value(category.iconColorHex),
+            type: category.type.name,
+            sortOrder: Value(category.sortOrder),
+          ),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
     });
   }
 

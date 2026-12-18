@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/database/app_database.dart';
 import 'data/repositories/account_repository.dart';
+import 'data/repositories/category_repository.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
 import 'ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -41,9 +42,11 @@ class _MyAppState extends State<MyApp> {
     );
     _dashboardViewModel = DashboardViewModel(
       transactionRepository: DriftTransactionRepository(database: _database),
+      categoryRepository: DriftCategoryRepository(database: _database),
     );
     _profileViewModel = ProfileViewModel();
     unawaited(_accountsViewModel.loadAccounts());
+    unawaited(_dashboardViewModel.loadCategories());
     unawaited(_dashboardViewModel.loadTransactions());
   }
 

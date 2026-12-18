@@ -134,6 +134,7 @@ class DashboardView extends StatelessWidget {
                       onQuickAddTap: () => AddExpenseSheet.show(
                         context,
                         accounts: accountsViewModel.accounts,
+                        categories: dashboardViewModel.categories,
                         onConfirm: (NewExpenseData data) async {
                           await dashboardViewModel.addExpense(data);
                           await accountsViewModel.loadAccounts();
@@ -148,6 +149,7 @@ class DashboardView extends StatelessWidget {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: RecentTransactionsSection(
+                      categories: dashboardViewModel.categories,
                       selectedCategory: dashboardViewModel.selectedCategory,
                       transactions: dashboardViewModel.transactions,
                       onSelectCategory: dashboardViewModel.selectCategory,
