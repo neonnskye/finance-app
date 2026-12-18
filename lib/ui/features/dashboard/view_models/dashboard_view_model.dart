@@ -27,12 +27,14 @@ class DashboardViewModel extends ChangeNotifier {
   List<TransactionCategory> _categories = const [];
   TransactionCategory? _selectedCategory;
   bool _filterByCategory = false;
+  String? _selectedAccountId;
   List<DashboardTransaction> _allTransactions = const [];
 
   bool get isBalanceVisible => _isBalanceVisible;
   List<TransactionCategory> get categories => _categories;
   TransactionCategory? get selectedCategory => _selectedCategory;
   bool get isFilteringByCategory => _filterByCategory;
+  String? get selectedAccountId => _selectedAccountId;
 
   int get monthlySpentCents => _allTransactions
       .where((DashboardTransaction tx) => tx.type == TransactionType.expense)
@@ -48,14 +50,18 @@ class DashboardViewModel extends ChangeNotifier {
   double get topGoalProgress => 310 / 1200;
 
   List<DashboardTransaction> get transactions {
-    if (!_filterByCategory || _selectedCategory == null) {
-      return _allTransactions;
+    Iterable<DashboardTransaction> result = _allTransactions;
+    if (_selectedAccountId != null) {
+      result = result.where(
+        (DashboardTransaction tx) => tx.accountId == _selectedAccountId,
+      );
     }
-    return _allTransactions
-        .where(
-          (DashboardTransaction tx) => tx.category.id == _selectedCategory!.id,
-        )
-        .toList(growable: false);
+    if (_filterByCategory && _selectedCategory != null) {
+      result = result.where(
+        (DashboardTransaction tx) => tx.category.id == _selectedCategory!.id,
+      );
+    }
+    return result.toList(growable: false);
   }
 
   Future<void> loadCategories() async {
@@ -126,6 +132,15 @@ class DashboardViewModel extends ChangeNotifier {
     } else {
       _selectedCategory = category;
       _filterByCategory = true;
+    }
+    notifyListeners();
+  }
+
+  void selectAccount(String? accountId) {
+    if (accountId == null || _selectedAccountId == accountId) {
+      _selectedAccountId = null;
+    } else {
+      _selectedAccountId = accountId;
     }
     notifyListeners();
   }

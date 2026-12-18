@@ -12,6 +12,7 @@ class RecentTransactionsSection extends StatelessWidget {
     required this.transactions,
     required this.onSelectCategory,
     this.isFilteringByCategory = true,
+    this.isFilteringByAccount = false,
   });
 
   final List<TransactionCategory> categories;
@@ -19,6 +20,7 @@ class RecentTransactionsSection extends StatelessWidget {
   final List<DashboardTransaction> transactions;
   final ValueChanged<TransactionCategory> onSelectCategory;
   final bool isFilteringByCategory;
+  final bool isFilteringByAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +60,8 @@ class RecentTransactionsSection extends StatelessWidget {
         if (transactions.isEmpty)
           _EmptyTransactionsState(
             category: selectedCategory,
-            isFiltered: isFilteringByCategory,
+            isFilteredByCategory: isFilteringByCategory,
+            isFilteredByAccount: isFilteringByAccount,
           )
         else
           for (int i = 0; i < transactions.length; i++) ...[
@@ -252,16 +255,27 @@ class _MerchantAvatar extends StatelessWidget {
 class _EmptyTransactionsState extends StatelessWidget {
   const _EmptyTransactionsState({
     required this.category,
-    required this.isFiltered,
+    required this.isFilteredByCategory,
+    required this.isFilteredByAccount,
   });
 
   final TransactionCategory? category;
-  final bool isFiltered;
+  final bool isFilteredByCategory;
+  final bool isFilteredByAccount;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final String headline = switch ((
+      isFilteredByCategory,
+      isFilteredByAccount,
+    )) {
+      (true, true) => 'No transactions in this category for this account yet',
+      (true, false) => 'No transactions in this category yet',
+      (false, true) => 'No transactions for this account yet',
+      (false, false) => 'No transactions yet',
+    };
 
     return SizedBox(
       width: double.infinity,
@@ -282,16 +296,14 @@ class _EmptyTransactionsState extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                isFiltered
-                    ? 'No transactions in this category yet'
-                    : 'No transactions yet',
+                headline,
                 textAlign: TextAlign.center,
                 style: textTheme.titleSmall?.copyWith(
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (isFiltered && category != null) ...[
+              if (isFilteredByCategory && category != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Transactions in ${category!.label} will appear here.',

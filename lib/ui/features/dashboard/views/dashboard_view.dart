@@ -97,7 +97,9 @@ class DashboardView extends StatelessWidget {
                     child: DashboardAccountsStrip(
                       accounts: accountsViewModel.accounts,
                       isBalanceVisible: dashboardViewModel.isBalanceVisible,
-                      onAccountTap: () => _openAccountsScreen(context),
+                      selectedAccountId: dashboardViewModel.selectedAccountId,
+                      onSelectAccount: dashboardViewModel.selectAccount,
+                      onManageAccountsTap: () => _openAccountsScreen(context),
                     ),
                   ),
                 ),
@@ -135,6 +137,7 @@ class DashboardView extends StatelessWidget {
                         context,
                         accounts: accountsViewModel.accounts,
                         categories: dashboardViewModel.categories,
+                        initialAccountId: dashboardViewModel.selectedAccountId,
                         onConfirm: (NewExpenseData data) async {
                           await dashboardViewModel.addExpense(data);
                           await accountsViewModel.loadAccounts();
@@ -155,6 +158,8 @@ class DashboardView extends StatelessWidget {
                       onSelectCategory: dashboardViewModel.selectCategory,
                       isFilteringByCategory:
                           dashboardViewModel.isFilteringByCategory,
+                      isFilteringByAccount:
+                          dashboardViewModel.selectedAccountId != null,
                     ),
                   ),
                 ),

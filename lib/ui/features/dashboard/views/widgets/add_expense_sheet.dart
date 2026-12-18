@@ -14,17 +14,20 @@ class AddExpenseSheet extends StatefulWidget {
     required this.accounts,
     required this.categories,
     required this.onConfirm,
+    this.initialAccountId,
   });
 
   final List<Account> accounts;
   final List<TransactionCategory> categories;
   final Future<void> Function(NewExpenseData data) onConfirm;
+  final String? initialAccountId;
 
   static Future<void> show(
     BuildContext context, {
     required List<Account> accounts,
     required List<TransactionCategory> categories,
     required Future<void> Function(NewExpenseData data) onConfirm,
+    String? initialAccountId,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -39,6 +42,7 @@ class AddExpenseSheet extends StatefulWidget {
           accounts: accounts,
           categories: categories,
           onConfirm: onConfirm,
+          initialAccountId: initialAccountId,
         );
       },
     );
@@ -104,11 +108,20 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   void initState() {
     super.initState();
     _selectedCategory = _defaultCategoryForMode(isExpense: _isExpenseSelected);
-    final Account? primary = widget.accounts.cast<Account?>().firstWhere(
+    Account? initial;
+    if (widget.initialAccountId != null) {
+      for (final Account account in widget.accounts) {
+        if (account.id == widget.initialAccountId) {
+          initial = account;
+          break;
+        }
+      }
+    }
+    initial ??= widget.accounts.cast<Account?>().firstWhere(
       (Account? a) => a?.isPrimary ?? false,
       orElse: () => widget.accounts.isNotEmpty ? widget.accounts.first : null,
     );
-    _selectedAccountId = primary?.id ?? '';
+    _selectedAccountId = initial?.id ?? '';
     _selectedCurrency = _selectedAccount?.currency;
   }
 

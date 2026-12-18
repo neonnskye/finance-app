@@ -157,6 +157,7 @@ class DriftTransactionRepository implements TransactionRepository {
       category: category,
       badgeColor: category.badgeBackground,
       badgeLabel: firstWord.isEmpty ? category.label : firstWord,
+      accountId: entry.accountId,
       type: txType,
     );
   }
@@ -221,6 +222,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
       category: _seedById('groceries'),
       badgeColor: const Color(0xFF43A047),
       badgeLabel: 'Keells',
+      accountId: 'acc_commercial',
     ),
     DashboardTransaction(
       id: 'tx_pizzahut',
@@ -232,6 +234,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
       category: _seedById('dining'),
       badgeColor: const Color(0xFFD32F2F),
       badgeLabel: 'Pizza',
+      accountId: 'acc_sampath',
     ),
     DashboardTransaction(
       id: 'tx_dialog',
@@ -243,6 +246,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
       category: _seedById('bills'),
       badgeColor: const Color(0xFFFFFFFF),
       badgeLabel: 'Dialog',
+      accountId: 'acc_cash',
       highlightCashback: true,
     ),
   ];
@@ -291,6 +295,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
         category: expense.category,
         badgeColor: expense.category.badgeBackground,
         badgeLabel: firstWord.isEmpty ? expense.category.label : firstWord,
+        accountId: expense.accountId,
         type: expense.type,
       ),
     );

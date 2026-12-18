@@ -105,39 +105,42 @@ void main() {
     expect(find.text('LKR 13,210'), findsOneWidget);
   });
 
-  testWidgets('navigates to Bank & Cash Balances when tapping an account box', (
-    WidgetTester tester,
-  ) async {
-    final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
-        await _createViewModels();
-    addTearDown(() {
-      dashboard.dispose();
-      accounts.dispose();
-    });
+  testWidgets(
+    'navigates to Bank & Cash Balances when tapping the manage Account box',
+    (WidgetTester tester) async {
+      final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+          await _createViewModels();
+      addTearDown(() {
+        dashboard.dispose();
+        accounts.dispose();
+      });
 
-    await tester.pumpWidget(_app(dashboard, accounts));
+      await tester.pumpWidget(_app(dashboard, accounts));
 
-    expect(find.text('Commercial Bank'), findsOneWidget);
-    expect(find.text('Sampath Bank'), findsOneWidget);
+      expect(find.text('Commercial Bank'), findsOneWidget);
+      expect(find.text('Sampath Bank'), findsOneWidget);
 
-    await tester.tap(find.text('Quick Add Transaction'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add Transaction'), findsOneWidget);
+      await tester.tap(find.text('Quick Add Transaction'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Transaction'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('Your Dashboard'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Your Dashboard'), findsOneWidget);
 
-    await tester.tap(find.text('Commercial Bank'));
-    await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+      expect(find.text('Bank & Cash Balances'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Your Dashboard'), findsOneWidget);
-  });
+      expect(find.text('Your Dashboard'), findsOneWidget);
+    },
+  );
 
   testWidgets('fits a phone-sized viewport without overflow', (
     WidgetTester tester,
@@ -617,4 +620,116 @@ void main() {
       'LKR 25.20',
     );
   });
+
+  test('DashboardViewModel toggles account selection and combines account + category filters', () async {
+    final InMemoryAccountRepository accountRepo = InMemoryAccountRepository();
+    final DashboardViewModel dashboard = DashboardViewModel(
+      transactionRepository: InMemoryTransactionRepository(
+        accountRepository: accountRepo,
+      ),
+      categoryRepository: InMemoryCategoryRepository(),
+      accountRepository: accountRepo,
+    );
+    addTearDown(dashboard.dispose);
+    await dashboard.loadCategories();
+    await dashboard.loadTransactions();
+
+    final TransactionCategory groceries = dashboard.categories.firstWhere(
+      (TransactionCategory c) => c.id == 'groceries',
+    );
+    final TransactionCategory dining = dashboard.categories.firstWhere(
+      (TransactionCategory c) => c.id == 'dining',
+    );
+
+    expect(dashboard.selectedAccountId, isNull);
+    expect(dashboard.transactions, hasLength(3));
+
+    // Select Commercial Bank -> filters to Keells Super.
+    dashboard.selectAccount('acc_commercial');
+    expect(dashboard.selectedAccountId, 'acc_commercial');
+    expect(dashboard.transactions, hasLength(1));
+    expect(dashboard.transactions.single.merchant, 'Keells Super');
+
+    // Combine with Groceries -> still Keells Super.
+    dashboard.selectCategory(groceries);
+    expect(dashboard.transactions, hasLength(1));
+    expect(dashboard.transactions.single.merchant, 'Keells Super');
+
+    // Combine with Dining -> 0 matches for Commercial Bank + Dining.
+    dashboard.selectCategory(dining);
+    expect(dashboard.transactions, isEmpty);
+
+    // Clear category filter -> back to Commercial Bank's Keells Super.
+    dashboard.selectCategory(dining);
+    expect(dashboard.transactions, hasLength(1));
+    expect(dashboard.transactions.single.merchant, 'Keells Super');
+
+    // Tap Commercial Bank again -> clears account selection, shows all 3.
+    dashboard.selectAccount('acc_commercial');
+    expect(dashboard.selectedAccountId, isNull);
+    expect(dashboard.transactions, hasLength(3));
+  });
+
+  testWidgets(
+    'selecting an account card filters transactions and pre-selects it in AddExpenseSheet',
+    (WidgetTester tester) async {
+      final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+          await _createViewModels();
+      addTearDown(() {
+        dashboard.dispose();
+        accounts.dispose();
+      });
+
+      await tester.pumpWidget(_app(dashboard, accounts));
+
+      // Tap Commercial Bank card to filter transactions.
+      await tester.tap(find.text('Commercial Bank'));
+      await tester.pump();
+      expect(dashboard.selectedAccountId, 'acc_commercial');
+
+      await tester.scrollUntilVisible(
+        find.text('Keells Super'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Keells Super'), findsOneWidget);
+      expect(find.text('Pizza Hut Sri Lanka'), findsNothing);
+      expect(find.text('Dialog Axiata'), findsNothing);
+
+      // Scroll back to top and tap PayPal card (USD, 0 transactions).
+      await tester.scrollUntilVisible(
+        find.text('Commercial Bank'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('PayPal'));
+      await tester.pump();
+      expect(dashboard.selectedAccountId, 'acc_paypal');
+
+      // Opening AddExpenseSheet pre-selects PayPal and its USD currency.
+      await tester.tap(find.text('Quick Add Transaction'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('USD (\$)'), findsOneWidget);
+      expect(find.text('USD '), findsOneWidget);
+      expect(find.textContaining('Pay from PayPal'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
+      // Tapping PayPal again clears selection and restores all transactions.
+      await tester.tap(find.text('PayPal'));
+      await tester.pump();
+      expect(dashboard.selectedAccountId, isNull);
+
+      await tester.scrollUntilVisible(
+        find.text('Dialog Axiata'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Keells Super'), findsOneWidget);
+      expect(find.text('Pizza Hut Sri Lanka'), findsOneWidget);
+      expect(find.text('Dialog Axiata'), findsOneWidget);
+    },
+  );
 }

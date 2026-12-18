@@ -16,6 +16,7 @@ class DashboardTransaction {
     required this.category,
     required this.badgeColor,
     required this.badgeLabel,
+    this.accountId = '',
     this.type = TransactionType.expense,
     this.highlightCashback = false,
   });
@@ -29,6 +30,7 @@ class DashboardTransaction {
   final TransactionCategory category;
   final Color badgeColor;
   final String badgeLabel;
+  final String accountId;
   final TransactionType type;
   final bool highlightCashback;
 
