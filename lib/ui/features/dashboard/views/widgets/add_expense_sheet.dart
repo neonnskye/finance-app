@@ -56,6 +56,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   TransactionCategory? _selectedCategory;
   late String _selectedAccountId;
+  Currency? _selectedCurrency;
   bool _isSaving = false;
   bool _isExpenseSelected = true;
   String? _errorText;
@@ -107,6 +108,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       orElse: () => widget.accounts.isNotEmpty ? widget.accounts.first : null,
     );
     _selectedAccountId = primary?.id ?? '';
+    _selectedCurrency = _selectedAccount?.currency;
+  }
+
+  @override
+  void didUpdateWidget(covariant AddExpenseSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final Currency? accountCurrency = _selectedAccount?.currency;
+    if (_selectedCurrency != accountCurrency) {
+      _selectedCurrency = accountCurrency;
+    }
   }
 
   @override
@@ -156,6 +167,15 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       return;
     }
 
+    final Currency transactionCurrency = _selectedCurrency ?? account.currency;
+    if (transactionCurrency != account.currency) {
+      setState(
+        () => _errorText =
+            'Transaction currency must match ${account.name} (${account.currency.code}).',
+      );
+      return;
+    }
+
     setState(() {
       _errorText = null;
       _isSaving = true;
@@ -178,6 +198,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       if (mounted) {
         Navigator.of(context).pop();
       }
+    } on CurrencyMismatchException catch (e) {
+      if (mounted) {
+        setState(() => _errorText = e.message);
+      }
+    } on StateError catch (e) {
+      if (mounted) {
+        setState(() => _errorText = e.message);
+      }
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -189,8 +217,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   Widget build(BuildContext context) {
     final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
     final Account? account = _selectedAccount;
-    final String currencyCode = (account?.currency ?? Currency.lkr).name
-        .toUpperCase();
+    final Currency effectiveCurrency =
+        _selectedCurrency ?? account?.currency ?? Currency.lkr;
+    final String currencyCode = effectiveCurrency.code;
     final Color accent = _activeAccent;
     final Color onAccent = _onActiveAccent;
     final List<TransactionCategory> categories = _visibleCategories;
@@ -321,12 +350,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               child: Column(
                 children: [
-                  Text(
-                    _isExpenseSelected
-                        ? 'Enter Amount Spent'
-                        : 'Enter Income Received',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      Text(
+                        _isExpenseSelected
+                            ? 'Enter Amount Spent'
+                            : 'Enter Income Received',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                      ),
+                      if (account != null)
+                        _LockedCurrencyBadge(
+                          currency: effectiveCurrency,
+                          accentColor: accent,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
@@ -563,11 +605,58 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   );
                 }).toList(),
                 onChanged: (String? newId) {
-                  if (newId != null) {
-                    setState(() => _selectedAccountId = newId);
+                  if (newId == null) return;
+                  Account? matched;
+                  for (final Account acc in widget.accounts) {
+                    if (acc.id == newId) {
+                      matched = acc;
+                      break;
+                    }
                   }
+                  setState(() {
+                    _selectedAccountId = newId;
+                    _selectedCurrency = matched?.currency;
+                    _errorText = null;
+                  });
                 },
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockedCurrencyBadge extends StatelessWidget {
+  const _LockedCurrencyBadge({
+    required this.currency,
+    required this.accentColor,
+  });
+
+  final Currency currency;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.14),
+        borderRadius: const BorderRadius.all(Radius.circular(999)),
+        border: Border.all(color: accentColor.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_outline_rounded, size: 12, color: accentColor),
+          const SizedBox(width: 4),
+          Text(
+            '${currency.code} (${currency.symbol})',
+            style: TextStyle(
+              color: accentColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

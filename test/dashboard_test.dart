@@ -17,13 +17,17 @@ import 'package:finance_app/ui/features/dashboard/views/widgets/budget_hero_card
 
 Future<({DashboardViewModel dashboard, AccountsViewModel accounts})>
 _createViewModels() async {
+  final InMemoryAccountRepository accountRepo = InMemoryAccountRepository();
   final AccountsViewModel accounts = AccountsViewModel(
-    accountRepository: InMemoryAccountRepository(),
+    accountRepository: accountRepo,
   );
   await accounts.loadAccounts();
   final DashboardViewModel dashboard = DashboardViewModel(
-    transactionRepository: InMemoryTransactionRepository(),
+    transactionRepository: InMemoryTransactionRepository(
+      accountRepository: accountRepo,
+    ),
     categoryRepository: InMemoryCategoryRepository(),
+    accountRepository: accountRepo,
   );
   await dashboard.loadCategories();
   await dashboard.loadTransactions();
@@ -314,6 +318,155 @@ void main() {
       expect(find.text('Salary'), findsOneWidget);
       expect(find.text('Freelance'), findsOneWidget);
       expect(find.text('Transfers'), findsNothing);
+    },
+  );
+
+  test('DriftTransactionRepository enforces matching account currency and rejects mismatches', () async {
+    final AppDatabase db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    final DriftCategoryRepository categoryRepo = DriftCategoryRepository(
+      database: db,
+    );
+    final DriftAccountRepository accountRepo = DriftAccountRepository(
+      database: db,
+    );
+    final DriftTransactionRepository txRepo = DriftTransactionRepository(
+      database: db,
+    );
+
+    final List<TransactionCategory> categories = await categoryRepo
+        .getCategories();
+    final TransactionCategory dining = categories.firstWhere(
+      (TransactionCategory c) => c.id == 'dining',
+    );
+
+    // Mismatched currency: LKR transaction into USD PayPal account must fail.
+    await expectLater(
+      txRepo.addExpense(
+        NewExpenseData(
+          amount: 50,
+          merchant: 'Mismatched Cafe',
+          category: dining,
+          accountId: 'acc_paypal',
+          currency: Currency.lkr,
+          createdAt: DateTime.now(),
+        ),
+      ),
+      throwsA(isA<CurrencyMismatchException>()),
+    );
+
+    expect(await txRepo.getTransactions(), isEmpty);
+    final paypalBefore = (await accountRepo.getAccounts()).firstWhere(
+      (acc) => acc.id == 'acc_paypal',
+    );
+    expect(paypalBefore.balance, 1250.5);
+
+    // Matching currency: USD transaction into USD PayPal account succeeds.
+    await txRepo.addExpense(
+      NewExpenseData(
+        amount: 50.5,
+        merchant: 'Figma Pro',
+        category: dining,
+        accountId: 'acc_paypal',
+        currency: Currency.usd,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    final List<DashboardTransaction> txs = await txRepo.getTransactions();
+    expect(txs, hasLength(1));
+    expect(txs.single.currency, Currency.usd);
+    final paypalAfter = (await accountRepo.getAccounts()).firstWhere(
+      (acc) => acc.id == 'acc_paypal',
+    );
+    expect(paypalAfter.balance, 1200.0);
+  });
+
+  test(
+    'DashboardViewModel rejects transactions with mismatched account currency',
+    () async {
+      final InMemoryAccountRepository accountRepo = InMemoryAccountRepository();
+      final DashboardViewModel dashboard = DashboardViewModel(
+        transactionRepository: InMemoryTransactionRepository(
+          accountRepository: accountRepo,
+        ),
+        categoryRepository: InMemoryCategoryRepository(),
+        accountRepository: accountRepo,
+      );
+      addTearDown(dashboard.dispose);
+      await dashboard.loadCategories();
+      await dashboard.loadTransactions();
+
+      final TransactionCategory dining = dashboard.categories.firstWhere(
+        (TransactionCategory c) => c.id == 'dining',
+      );
+
+      await expectLater(
+        dashboard.addExpense(
+          NewExpenseData(
+            amount: 100,
+            merchant: 'Invalid Currency Merchant',
+            category: dining,
+            accountId: 'acc_paypal',
+            currency: Currency.lkr,
+            createdAt: DateTime.now(),
+          ),
+        ),
+        throwsA(isA<CurrencyMismatchException>()),
+      );
+
+      expect(dashboard.transactions, hasLength(3));
+    },
+  );
+
+  testWidgets(
+    'add transaction sheet syncs currency badge and saved transaction to selected account',
+    (WidgetTester tester) async {
+      final (:DashboardViewModel dashboard, :AccountsViewModel accounts) =
+          await _createViewModels();
+      addTearDown(() {
+        dashboard.dispose();
+        accounts.dispose();
+      });
+
+      await tester.pumpWidget(_app(dashboard, accounts));
+
+      await tester.tap(find.text('Quick Add Transaction'));
+      await tester.pumpAndSettle();
+
+      // Primary account is Sampath Bank (LKR).
+      expect(find.text('LKR (Rs)'), findsOneWidget);
+      expect(find.text('LKR '), findsOneWidget);
+      expect(find.text('USD (\$)'), findsNothing);
+
+      // Switch account to PayPal (USD).
+      final Finder accountDropdown = find.byType(DropdownButton<String>);
+      await tester.ensureVisible(accountDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(accountDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Pay from PayPal').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('USD (\$)'), findsOneWidget);
+      expect(find.text('USD '), findsOneWidget);
+      expect(find.text('LKR (Rs)'), findsNothing);
+
+      // Enter amount and merchant, then confirm.
+      await tester.ensureVisible(find.byType(TextField).first);
+      await tester.enterText(find.byType(TextField).first, '25.50');
+      await tester.ensureVisible(find.byType(TextField).last);
+      await tester.enterText(find.byType(TextField).last, 'Figma Pro');
+      final Finder confirmButton = find.text('Confirm & Add Transaction');
+      await tester.ensureVisible(confirmButton);
+      await tester.tap(confirmButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Transaction'), findsNothing);
+      expect(dashboard.transactions.first.merchant, 'Figma Pro');
+      expect(dashboard.transactions.first.currency, Currency.usd);
+      expect(dashboard.transactions.first.amount, 25.5);
     },
   );
 }

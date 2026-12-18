@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/category_repository.dart';
 import '../../../../data/repositories/transaction_repository.dart';
+import '../../../../domain/models/account.dart';
+import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/expense_input.dart';
 
@@ -11,10 +14,12 @@ class DashboardViewModel extends ChangeNotifier {
   DashboardViewModel({
     required this._transactionRepository,
     required this._categoryRepository,
+    this._accountRepository,
   });
 
   final TransactionRepository _transactionRepository;
   final CategoryRepository _categoryRepository;
+  final AccountRepository? _accountRepository;
 
   StreamSubscription<List<TransactionCategory>>? _categoriesSubscription;
 
@@ -92,6 +97,22 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   Future<void> addExpense(NewExpenseData data) async {
+    if (_accountRepository != null) {
+      final List<Account> accounts = await _accountRepository.getAccounts();
+      final Account? account = accounts.cast<Account?>().firstWhere(
+        (Account? a) => a?.id == data.accountId,
+        orElse: () => null,
+      );
+      if (account == null) {
+        throw StateError('Target account "${data.accountId}" does not exist.');
+      }
+      if (account.currency != data.currency) {
+        throw CurrencyMismatchException(
+          accountCurrency: account.currency,
+          transactionCurrency: data.currency,
+        );
+      }
+    }
     await _transactionRepository.addExpense(data);
     await loadTransactions();
   }

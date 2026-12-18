@@ -37,12 +37,16 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _database = AppDatabase();
+    final DriftAccountRepository accountRepository = DriftAccountRepository(
+      database: _database,
+    );
     _accountsViewModel = AccountsViewModel(
-      accountRepository: DriftAccountRepository(database: _database),
+      accountRepository: accountRepository,
     );
     _dashboardViewModel = DashboardViewModel(
       transactionRepository: DriftTransactionRepository(database: _database),
       categoryRepository: DriftCategoryRepository(database: _database),
+      accountRepository: accountRepository,
     );
     _profileViewModel = ProfileViewModel();
     unawaited(_accountsViewModel.loadAccounts());

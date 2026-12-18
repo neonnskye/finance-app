@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/models/account.dart';
 import '../../domain/models/currency.dart';
 import '../../domain/models/dashboard_transaction.dart';
 import '../../domain/models/expense_input.dart';
 import '../database/app_database.dart';
 import '../database/default_categories.dart';
+import 'account_repository.dart';
 import 'category_repository.dart';
 
 abstract interface class TransactionRepository {
@@ -44,6 +46,26 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<void> addExpense(NewExpenseData expense) async {
     await _database.transaction(() async {
+      final AccountEntry? account =
+          await (_database.select(_database.accountEntries)..where(
+                (AccountEntries tbl) => tbl.id.equals(expense.accountId),
+              ))
+              .getSingleOrNull();
+
+      if (account == null) {
+        throw StateError(
+          'Target account "${expense.accountId}" does not exist.',
+        );
+      }
+
+      final Currency accountCurrency = Currency.values.byName(account.currency);
+      if (accountCurrency != expense.currency) {
+        throw CurrencyMismatchException(
+          accountCurrency: accountCurrency,
+          transactionCurrency: expense.currency,
+        );
+      }
+
       final String id = 'tx_${DateTime.now().microsecondsSinceEpoch}';
 
       await _database
@@ -53,7 +75,7 @@ class DriftTransactionRepository implements TransactionRepository {
               id: id,
               merchant: expense.merchant,
               amount: expense.amount,
-              currency: expense.currency.name,
+              currency: accountCurrency.name,
               category: expense.category.id,
               accountId: expense.accountId,
               type: Value(expense.type.name),
@@ -61,26 +83,18 @@ class DriftTransactionRepository implements TransactionRepository {
             ),
           );
 
-      final AccountEntry? account =
-          await (_database.select(_database.accountEntries)..where(
-                (AccountEntries tbl) => tbl.id.equals(expense.accountId),
-              ))
-              .getSingleOrNull();
+      final double delta = expense.type == TransactionType.income
+          ? expense.amount
+          : -expense.amount;
 
-      if (account != null) {
-        final double delta = expense.type == TransactionType.income
-            ? expense.amount
-            : -expense.amount;
-
-        await (_database.update(_database.accountEntries)
-              ..where((AccountEntries tbl) => tbl.id.equals(expense.accountId)))
-            .write(
-              AccountEntriesCompanion(
-                balance: Value(account.balance + delta),
-                transactionCount: Value(account.transactionCount + 1),
-              ),
-            );
-      }
+      await (_database.update(
+        _database.accountEntries,
+      )..where((AccountEntries tbl) => tbl.id.equals(expense.accountId))).write(
+        AccountEntriesCompanion(
+          balance: Value(account.balance + delta),
+          transactionCount: Value(account.transactionCount + 1),
+        ),
+      );
     });
   }
 
@@ -186,9 +200,12 @@ class DriftTransactionRepository implements TransactionRepository {
 class InMemoryTransactionRepository implements TransactionRepository {
   InMemoryTransactionRepository({
     List<DashboardTransaction>? initialTransactions,
+    this._accountRepository,
   }) : _transactions = List<DashboardTransaction>.of(
          initialTransactions ?? _defaultTransactions,
        );
+
+  final AccountRepository? _accountRepository;
 
   static TransactionCategory _seedById(String id) =>
       defaultSeedCategories.firstWhere((TransactionCategory c) => c.id == id);
@@ -238,6 +255,24 @@ class InMemoryTransactionRepository implements TransactionRepository {
 
   @override
   Future<void> addExpense(NewExpenseData expense) async {
+    if (_accountRepository != null) {
+      final List<Account> accounts = await _accountRepository.getAccounts();
+      final Account? account = accounts.cast<Account?>().firstWhere(
+        (Account? a) => a?.id == expense.accountId,
+        orElse: () => null,
+      );
+      if (account == null) {
+        throw StateError(
+          'Target account "${expense.accountId}" does not exist.',
+        );
+      }
+      if (account.currency != expense.currency) {
+        throw CurrencyMismatchException(
+          accountCurrency: account.currency,
+          transactionCurrency: expense.currency,
+        );
+      }
+    }
     final String firstWord = expense.merchant
         .trim()
         .split(RegExp(r'\s+'))

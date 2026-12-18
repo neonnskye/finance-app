@@ -9,3 +9,21 @@ enum Currency {
   final String code;
   final String symbol;
 }
+
+/// Thrown when a transaction's currency does not match its target account's currency.
+class CurrencyMismatchException implements Exception {
+  const CurrencyMismatchException({
+    required this.accountCurrency,
+    required this.transactionCurrency,
+  });
+
+  final Currency accountCurrency;
+  final Currency transactionCurrency;
+
+  String get message =>
+      'Currency mismatch: transaction uses ${transactionCurrency.code}, '
+      'but the selected account uses ${accountCurrency.code}.';
+
+  @override
+  String toString() => 'CurrencyMismatchException: $message';
+}
