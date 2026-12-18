@@ -35,7 +35,7 @@ class AccountsView extends StatelessWidget {
     await viewModel.addAccount(
       name: result.name,
       subtitle: result.subtitle,
-      balance: result.balance,
+      balanceCents: result.balanceCents,
       currency: result.currency,
       type: result.type,
       color: result.color,

@@ -198,7 +198,7 @@ class _TransactionRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '$amountPrefix${MoneyFormatter.formatWithCode(transaction.amount, transaction.currency)}',
+                '$amountPrefix${MoneyFormatter.formatCentsWithCode(transaction.amountCents, transaction.currency)}',
                 style: textTheme.titleSmall?.copyWith(
                   color: isIncome
                       ? const Color(0xFF38BDF8)
@@ -208,7 +208,7 @@ class _TransactionRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '+${MoneyFormatter.formatWithCode(transaction.cashbackAmount, transaction.currency)}',
+                '+${MoneyFormatter.formatCentsWithCode(transaction.cashbackCents, transaction.currency)}',
                 style: textTheme.labelSmall?.copyWith(
                   color: transaction.highlightCashback
                       ? colorScheme.primary

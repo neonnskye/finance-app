@@ -51,11 +51,11 @@ class $AccountEntriesTable extends AccountEntries
     'balance',
   );
   @override
-  late final GeneratedColumn<double> balance = GeneratedColumn<double>(
+  late final GeneratedColumn<int> balance = GeneratedColumn<int>(
     'balance',
     aliasedName,
     false,
-    type: DriftSqlType.double,
+    type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _currencyMeta = const VerificationMeta(
@@ -241,7 +241,7 @@ class $AccountEntriesTable extends AccountEntries
         data['${effectivePrefix}color'],
       )!,
       balance: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
+        DriftSqlType.int,
         data['${effectivePrefix}balance'],
       )!,
       currency: attachedDatabase.typeMapping.read(
@@ -278,7 +278,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
   final String name;
   final String? subtitle;
   final int color;
-  final double balance;
+  final int balance;
   final String currency;
   final String type;
   final int transactionCount;
@@ -305,7 +305,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       map['subtitle'] = Variable<String>(subtitle);
     }
     map['color'] = Variable<int>(color);
-    map['balance'] = Variable<double>(balance);
+    map['balance'] = Variable<int>(balance);
     map['currency'] = Variable<String>(currency);
     map['type'] = Variable<String>(type);
     map['transaction_count'] = Variable<int>(transactionCount);
@@ -341,7 +341,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       name: serializer.fromJson<String>(json['name']),
       subtitle: serializer.fromJson<String?>(json['subtitle']),
       color: serializer.fromJson<int>(json['color']),
-      balance: serializer.fromJson<double>(json['balance']),
+      balance: serializer.fromJson<int>(json['balance']),
       currency: serializer.fromJson<String>(json['currency']),
       type: serializer.fromJson<String>(json['type']),
       transactionCount: serializer.fromJson<int>(json['transactionCount']),
@@ -357,7 +357,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       'name': serializer.toJson<String>(name),
       'subtitle': serializer.toJson<String?>(subtitle),
       'color': serializer.toJson<int>(color),
-      'balance': serializer.toJson<double>(balance),
+      'balance': serializer.toJson<int>(balance),
       'currency': serializer.toJson<String>(currency),
       'type': serializer.toJson<String>(type),
       'transactionCount': serializer.toJson<int>(transactionCount),
@@ -371,7 +371,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     String? name,
     Value<String?> subtitle = const Value.absent(),
     int? color,
-    double? balance,
+    int? balance,
     String? currency,
     String? type,
     int? transactionCount,
@@ -457,7 +457,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
   final Value<String> name;
   final Value<String?> subtitle;
   final Value<int> color;
-  final Value<double> balance;
+  final Value<int> balance;
   final Value<String> currency;
   final Value<String> type;
   final Value<int> transactionCount;
@@ -482,7 +482,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     required String name,
     this.subtitle = const Value.absent(),
     required int color,
-    required double balance,
+    required int balance,
     required String currency,
     required String type,
     this.transactionCount = const Value.absent(),
@@ -501,7 +501,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Expression<String>? name,
     Expression<String>? subtitle,
     Expression<int>? color,
-    Expression<double>? balance,
+    Expression<int>? balance,
     Expression<String>? currency,
     Expression<String>? type,
     Expression<int>? transactionCount,
@@ -529,7 +529,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Value<String>? name,
     Value<String?>? subtitle,
     Value<int>? color,
-    Value<double>? balance,
+    Value<int>? balance,
     Value<String>? currency,
     Value<String>? type,
     Value<int>? transactionCount,
@@ -568,7 +568,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
       map['color'] = Variable<int>(color.value);
     }
     if (balance.present) {
-      map['balance'] = Variable<double>(balance.value);
+      map['balance'] = Variable<int>(balance.value);
     }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
@@ -638,11 +638,11 @@ class $TransactionEntriesTable extends TransactionEntries
   );
   static const VerificationMeta _amountMeta = const VerificationMeta('amount');
   @override
-  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
     'amount',
     aliasedName,
     false,
-    type: DriftSqlType.double,
+    type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _currencyMeta = const VerificationMeta(
@@ -802,7 +802,7 @@ class $TransactionEntriesTable extends TransactionEntries
         data['${effectivePrefix}merchant'],
       )!,
       amount: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
+        DriftSqlType.int,
         data['${effectivePrefix}amount'],
       )!,
       currency: attachedDatabase.typeMapping.read(
@@ -838,7 +838,7 @@ class TransactionEntry extends DataClass
     implements Insertable<TransactionEntry> {
   final String id;
   final String merchant;
-  final double amount;
+  final int amount;
   final String currency;
   final String category;
   final String accountId;
@@ -859,7 +859,7 @@ class TransactionEntry extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['merchant'] = Variable<String>(merchant);
-    map['amount'] = Variable<double>(amount);
+    map['amount'] = Variable<int>(amount);
     map['currency'] = Variable<String>(currency);
     map['category'] = Variable<String>(category);
     map['account_id'] = Variable<String>(accountId);
@@ -889,7 +889,7 @@ class TransactionEntry extends DataClass
     return TransactionEntry(
       id: serializer.fromJson<String>(json['id']),
       merchant: serializer.fromJson<String>(json['merchant']),
-      amount: serializer.fromJson<double>(json['amount']),
+      amount: serializer.fromJson<int>(json['amount']),
       currency: serializer.fromJson<String>(json['currency']),
       category: serializer.fromJson<String>(json['category']),
       accountId: serializer.fromJson<String>(json['accountId']),
@@ -903,7 +903,7 @@ class TransactionEntry extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'merchant': serializer.toJson<String>(merchant),
-      'amount': serializer.toJson<double>(amount),
+      'amount': serializer.toJson<int>(amount),
       'currency': serializer.toJson<String>(currency),
       'category': serializer.toJson<String>(category),
       'accountId': serializer.toJson<String>(accountId),
@@ -915,7 +915,7 @@ class TransactionEntry extends DataClass
   TransactionEntry copyWith({
     String? id,
     String? merchant,
-    double? amount,
+    int? amount,
     String? currency,
     String? category,
     String? accountId,
@@ -987,7 +987,7 @@ class TransactionEntry extends DataClass
 class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   final Value<String> id;
   final Value<String> merchant;
-  final Value<double> amount;
+  final Value<int> amount;
   final Value<String> currency;
   final Value<String> category;
   final Value<String> accountId;
@@ -1008,7 +1008,7 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   TransactionEntriesCompanion.insert({
     required String id,
     required String merchant,
-    required double amount,
+    required int amount,
     required String currency,
     required String category,
     required String accountId,
@@ -1025,7 +1025,7 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   static Insertable<TransactionEntry> custom({
     Expression<String>? id,
     Expression<String>? merchant,
-    Expression<double>? amount,
+    Expression<int>? amount,
     Expression<String>? currency,
     Expression<String>? category,
     Expression<String>? accountId,
@@ -1049,7 +1049,7 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   TransactionEntriesCompanion copyWith({
     Value<String>? id,
     Value<String>? merchant,
-    Value<double>? amount,
+    Value<int>? amount,
     Value<String>? currency,
     Value<String>? category,
     Value<String>? accountId,
@@ -1080,7 +1080,7 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
       map['merchant'] = Variable<String>(merchant.value);
     }
     if (amount.present) {
-      map['amount'] = Variable<double>(amount.value);
+      map['amount'] = Variable<int>(amount.value);
     }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
@@ -1725,7 +1725,7 @@ typedef $$AccountEntriesTableCreateCompanionBuilder =
       required String name,
       Value<String?> subtitle,
       required int color,
-      required double balance,
+      required int balance,
       required String currency,
       required String type,
       Value<int> transactionCount,
@@ -1739,7 +1739,7 @@ typedef $$AccountEntriesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> subtitle,
       Value<int> color,
-      Value<double> balance,
+      Value<int> balance,
       Value<String> currency,
       Value<String> type,
       Value<int> transactionCount,
@@ -1807,7 +1807,7 @@ class $$AccountEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get balance => $composableBuilder(
+  ColumnFilters<int> get balance => $composableBuilder(
     column: $table.balance,
     builder: (column) => ColumnFilters(column),
   );
@@ -1892,7 +1892,7 @@ class $$AccountEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get balance => $composableBuilder(
+  ColumnOrderings<int> get balance => $composableBuilder(
     column: $table.balance,
     builder: (column) => ColumnOrderings(column),
   );
@@ -1944,7 +1944,7 @@ class $$AccountEntriesTableAnnotationComposer
   GeneratedColumn<int> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
 
-  GeneratedColumn<double> get balance =>
+  GeneratedColumn<int> get balance =>
       $composableBuilder(column: $table.balance, builder: (column) => column);
 
   GeneratedColumn<String> get currency =>
@@ -2025,7 +2025,7 @@ class $$AccountEntriesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> subtitle = const Value.absent(),
                 Value<int> color = const Value.absent(),
-                Value<double> balance = const Value.absent(),
+                Value<int> balance = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> type = const Value.absent(),
                 Value<int> transactionCount = const Value.absent(),
@@ -2051,7 +2051,7 @@ class $$AccountEntriesTableTableManager
                 required String name,
                 Value<String?> subtitle = const Value.absent(),
                 required int color,
-                required double balance,
+                required int balance,
                 required String currency,
                 required String type,
                 Value<int> transactionCount = const Value.absent(),
@@ -2134,7 +2134,7 @@ typedef $$TransactionEntriesTableCreateCompanionBuilder =
     TransactionEntriesCompanion Function({
       required String id,
       required String merchant,
-      required double amount,
+      required int amount,
       required String currency,
       required String category,
       required String accountId,
@@ -2146,7 +2146,7 @@ typedef $$TransactionEntriesTableUpdateCompanionBuilder =
     TransactionEntriesCompanion Function({
       Value<String> id,
       Value<String> merchant,
-      Value<double> amount,
+      Value<int> amount,
       Value<String> currency,
       Value<String> category,
       Value<String> accountId,
@@ -2206,7 +2206,7 @@ class $$TransactionEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get amount => $composableBuilder(
+  ColumnFilters<int> get amount => $composableBuilder(
     column: $table.amount,
     builder: (column) => ColumnFilters(column),
   );
@@ -2274,7 +2274,7 @@ class $$TransactionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get amount => $composableBuilder(
+  ColumnOrderings<int> get amount => $composableBuilder(
     column: $table.amount,
     builder: (column) => ColumnOrderings(column),
   );
@@ -2338,7 +2338,7 @@ class $$TransactionEntriesTableAnnotationComposer
   GeneratedColumn<String> get merchant =>
       $composableBuilder(column: $table.merchant, builder: (column) => column);
 
-  GeneratedColumn<double> get amount =>
+  GeneratedColumn<int> get amount =>
       $composableBuilder(column: $table.amount, builder: (column) => column);
 
   GeneratedColumn<String> get currency =>
@@ -2412,7 +2412,7 @@ class $$TransactionEntriesTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> merchant = const Value.absent(),
-                Value<double> amount = const Value.absent(),
+                Value<int> amount = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> category = const Value.absent(),
                 Value<String> accountId = const Value.absent(),
@@ -2434,7 +2434,7 @@ class $$TransactionEntriesTableTableManager
               ({
                 required String id,
                 required String merchant,
-                required double amount,
+                required int amount,
                 required String currency,
                 required String category,
                 required String accountId,

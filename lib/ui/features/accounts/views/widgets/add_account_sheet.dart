@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../domain/models/account.dart';
 import '../../../../../domain/models/currency.dart';
+import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class AddAccountResult {
   const AddAccountResult({
     required this.name,
-    required this.balance,
+    required this.balanceCents,
     required this.currency,
     required this.type,
     required this.color,
@@ -16,7 +17,7 @@ class AddAccountResult {
   });
 
   final String name;
-  final double balance;
+  final int balanceCents;
   final Currency currency;
   final AccountType type;
   final Color color;
@@ -63,14 +64,15 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
-    final double balance = double.parse(_balanceController.text.trim());
+    final int balanceCents =
+        MoneyFormatter.parseMinorUnits(_balanceController.text) ?? 0;
     Navigator.of(context).pop(
       AddAccountResult(
         name: _nameController.text.trim(),
         subtitle: _subtitleController.text.trim().isEmpty
             ? null
             : _subtitleController.text.trim(),
-        balance: balance,
+        balanceCents: balanceCents,
         currency: _currency,
         type: _type,
         color: _selectedColor,

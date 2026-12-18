@@ -5,6 +5,7 @@ import '../../../../../domain/models/account.dart';
 import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/expense_input.dart';
+import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class AddExpenseSheet extends StatefulWidget {
@@ -137,10 +138,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 
   Future<void> _handleConfirm() async {
-    final String rawAmount = _amountController.text.replaceAll(',', '').trim();
-    final double? amount = double.tryParse(rawAmount);
+    final int? amountCents = MoneyFormatter.parseMinorUnits(
+      _amountController.text,
+    );
 
-    if (amount == null || amount <= 0) {
+    if (amountCents == null || amountCents <= 0) {
       setState(() => _errorText = 'Please enter an amount greater than 0.');
       return;
     }
@@ -184,7 +186,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     try {
       await widget.onConfirm(
         NewExpenseData(
-          amount: amount,
+          amountCents: amountCents,
           merchant: merchant,
           category: category,
           accountId: account.id,

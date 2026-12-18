@@ -72,9 +72,12 @@ class AccountCard extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              MoneyFormatter.formatWithCode(account.balance, account.currency),
+              MoneyFormatter.formatCentsWithCode(
+                account.balanceCents,
+                account.currency,
+              ),
               style: textTheme.titleMedium?.copyWith(
-                color: account.balance < 0
+                color: account.balanceCents < 0
                     ? colorScheme.error
                     : colorScheme.onSurface,
                 fontWeight: FontWeight.w700,

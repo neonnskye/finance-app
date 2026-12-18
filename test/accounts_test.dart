@@ -161,10 +161,14 @@ void main() {
 
   test('formats amounts with currency symbol and code', () {
     expect(MoneyFormatter.format(8950, Currency.lkr), 'Rs8,950');
-    expect(MoneyFormatter.format(1250.5, Currency.usd), r'$1,250.5');
+    expect(MoneyFormatter.format(1250.5, Currency.usd), r'$1,250.50');
     expect(MoneyFormatter.format(-42.25, Currency.eur), '€42.25');
     expect(MoneyFormatter.formatWithCode(13210, Currency.lkr), 'LKR 13,210');
     expect(MoneyFormatter.formatWithCode(-42.25, Currency.usd), '-USD 42.25');
+    expect(MoneyFormatter.toMinorUnits(25.20), 2520);
+    expect(MoneyFormatter.toMinorUnits(19.99), 1999);
+    expect(MoneyFormatter.parseMinorUnits('25.20'), 2520);
+    expect(MoneyFormatter.formatCentsWithCode(2520, Currency.lkr), 'LKR 25.20');
   });
 
   group('DriftAccountRepository', () {
@@ -189,7 +193,7 @@ void main() {
         name: 'Hatton National Bank',
         subtitle: 'General Savings •••• 3319',
         color: Color(0xFF0077C8),
-        balance: 317000,
+        balanceCents: 31700000,
         currency: Currency.lkr,
         type: AccountType.bank,
         isPrimary: true,
@@ -203,7 +207,8 @@ void main() {
         (Account a) => a.id == 'acc_hnb',
       );
       expect(saved.name, 'Hatton National Bank');
-      expect(saved.balance, 317000);
+      expect(saved.balanceCents, 31700000);
+      expect(saved.balance, 317000.0);
       expect(saved.isPrimary, isTrue);
 
       final Account previousPrimary = afterAdd.firstWhere(

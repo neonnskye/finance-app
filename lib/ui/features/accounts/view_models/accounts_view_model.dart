@@ -30,7 +30,7 @@ class AccountsViewModel extends ChangeNotifier {
 
   Future<void> addAccount({
     required String name,
-    required double balance,
+    required int balanceCents,
     required Currency currency,
     required AccountType type,
     required Color color,
@@ -43,7 +43,7 @@ class AccountsViewModel extends ChangeNotifier {
       name: name.trim(),
       subtitle: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
       color: color,
-      balance: balance,
+      balanceCents: balanceCents,
       currency: currency,
       type: type,
       isPrimary: isPrimary,
@@ -94,24 +94,32 @@ class AccountsViewModel extends ChangeNotifier {
     return _accounts.isNotEmpty ? _accounts.first.currency : Currency.lkr;
   }
 
-  double get bankTotal => _sumByType(AccountType.bank);
+  int get bankTotalCents => _sumCentsByType(AccountType.bank);
 
-  double get cashTotal => _sumByType(AccountType.cash);
+  int get cashTotalCents => _sumCentsByType(AccountType.cash);
 
-  double get totalLiquidBalance => bankTotal + cashTotal;
+  int get totalLiquidBalanceCents => bankTotalCents + cashTotalCents;
 
-  double get bankPercentage =>
-      totalLiquidBalance > 0 ? (bankTotal / totalLiquidBalance) * 100 : 0;
+  double get bankTotal => bankTotalCents / 100.0;
 
-  double get cashPercentage =>
-      totalLiquidBalance > 0 ? (cashTotal / totalLiquidBalance) * 100 : 0;
+  double get cashTotal => cashTotalCents / 100.0;
 
-  double _sumByType(AccountType type) {
+  double get totalLiquidBalance => totalLiquidBalanceCents / 100.0;
+
+  double get bankPercentage => totalLiquidBalanceCents > 0
+      ? (bankTotalCents / totalLiquidBalanceCents) * 100
+      : 0;
+
+  double get cashPercentage => totalLiquidBalanceCents > 0
+      ? (cashTotalCents / totalLiquidBalanceCents) * 100
+      : 0;
+
+  int _sumCentsByType(AccountType type) {
     final Currency currency = primaryCurrency;
-    double sum = 0;
+    int sum = 0;
     for (final Account account in _accounts) {
       if (account.type == type && account.currency == currency) {
-        sum += account.balance;
+        sum += account.balanceCents;
       }
     }
     return sum;

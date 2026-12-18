@@ -9,7 +9,7 @@ class Account {
     required this.id,
     required this.name,
     required this.color,
-    required this.balance,
+    required this.balanceCents,
     required this.currency,
     this.type = AccountType.bank,
     this.subtitle,
@@ -20,18 +20,20 @@ class Account {
   final String id;
   final String name;
   final Color color;
-  final double balance;
+  final int balanceCents;
   final Currency currency;
   final AccountType type;
   final String? subtitle;
   final int transactionCount;
   final bool isPrimary;
 
+  double get balance => balanceCents / 100.0;
+
   Account copyWith({
     String? id,
     String? name,
     Color? color,
-    double? balance,
+    int? balanceCents,
     Currency? currency,
     AccountType? type,
     String? subtitle,
@@ -42,7 +44,7 @@ class Account {
       id: id ?? this.id,
       name: name ?? this.name,
       color: color ?? this.color,
-      balance: balance ?? this.balance,
+      balanceCents: balanceCents ?? this.balanceCents,
       currency: currency ?? this.currency,
       type: type ?? this.type,
       subtitle: subtitle ?? this.subtitle,

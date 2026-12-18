@@ -10,8 +10,8 @@ class DashboardTransaction {
     required this.id,
     required this.merchant,
     required this.timestampLabel,
-    required this.amount,
-    required this.cashbackAmount,
+    required this.amountCents,
+    required this.cashbackCents,
     required this.currency,
     required this.category,
     required this.badgeColor,
@@ -23,12 +23,16 @@ class DashboardTransaction {
   final String id;
   final String merchant;
   final String timestampLabel;
-  final double amount;
-  final double cashbackAmount;
+  final int amountCents;
+  final int cashbackCents;
   final Currency currency;
   final TransactionCategory category;
   final Color badgeColor;
   final String badgeLabel;
   final TransactionType type;
   final bool highlightCashback;
+
+  double get amount => amountCents / 100.0;
+
+  double get cashbackAmount => cashbackCents / 100.0;
 }

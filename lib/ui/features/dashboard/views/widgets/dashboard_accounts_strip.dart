@@ -58,7 +58,10 @@ class _DashboardAccountBox extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     final String balanceText = isBalanceVisible
-        ? MoneyFormatter.formatWithCode(account.balance, account.currency)
+        ? MoneyFormatter.formatCentsWithCode(
+            account.balanceCents,
+            account.currency,
+          )
         : '${account.currency.code} ••••';
     final int count = account.transactionCount;
     final String txLabel =
@@ -115,7 +118,7 @@ class _DashboardAccountBox extends StatelessWidget {
                   child: Text(
                     balanceText,
                     style: textTheme.titleSmall?.copyWith(
-                      color: account.balance < 0
+                      color: account.balanceCents < 0
                           ? colorScheme.error
                           : colorScheme.onSurface,
                       fontWeight: FontWeight.w700,

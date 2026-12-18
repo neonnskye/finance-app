@@ -11,7 +11,7 @@ class AccountEntries extends Table {
   TextColumn get name => text()();
   TextColumn get subtitle => text().nullable()();
   IntColumn get color => integer()();
-  RealColumn get balance => real()();
+  IntColumn get balance => integer()();
   TextColumn get currency => text()();
   TextColumn get type => text()();
   IntColumn get transactionCount => integer().withDefault(const Constant(0))();
@@ -26,7 +26,7 @@ class TransactionEntries extends Table {
   TextColumn get id => text()();
 
   TextColumn get merchant => text()();
-  RealColumn get amount => real()();
+  IntColumn get amount => integer()();
   TextColumn get currency => text()();
   TextColumn get category => text()();
 
@@ -63,7 +63,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,6 +87,33 @@ class AppDatabase extends _$AppDatabase {
           await _seedInitialCategories();
         }
       }
+      if (from < 4) {
+        await customStatement('PRAGMA foreign_keys = OFF');
+        try {
+          await m.alterTable(
+            TableMigration(
+              accountEntries,
+              columnTransformer: {
+                accountEntries.balance: const CustomExpression<int>(
+                  'CAST(ROUND(balance * 100.0) AS INTEGER)',
+                ),
+              },
+            ),
+          );
+          await m.alterTable(
+            TableMigration(
+              transactionEntries,
+              columnTransformer: {
+                transactionEntries.amount: const CustomExpression<int>(
+                  'CAST(ROUND(amount * 100.0) AS INTEGER)',
+                ),
+              },
+            ),
+          );
+        } finally {
+          await customStatement('PRAGMA foreign_keys = ON');
+        }
+      }
     },
   );
 
@@ -99,7 +126,7 @@ class AppDatabase extends _$AppDatabase {
           name: 'Commercial Bank',
           subtitle: const Value('Savings •••• 4821'),
           color: 0xFF0077C8,
-          balance: 8950,
+          balance: 895000,
           currency: 'lkr',
           type: 'bank',
           transactionCount: const Value(1),
@@ -110,7 +137,7 @@ class AppDatabase extends _$AppDatabase {
           name: 'Sampath Bank',
           subtitle: const Value('Vishwa Everyday •••• 9014'),
           color: 0xFFF59E0B,
-          balance: 2400,
+          balance: 240000,
           currency: 'lkr',
           type: 'bank',
           transactionCount: const Value(1),
@@ -122,7 +149,7 @@ class AppDatabase extends _$AppDatabase {
           name: 'PayPal',
           subtitle: const Value('Digital Wallet'),
           color: 0xFF2563EB,
-          balance: 1250.5,
+          balance: 125050,
           currency: 'usd',
           type: 'bank',
           transactionCount: const Value(3),
@@ -133,7 +160,7 @@ class AppDatabase extends _$AppDatabase {
           name: 'Cash on Hand',
           subtitle: const Value('Physical Wallet (Daily)'),
           color: 0xFFB45309,
-          balance: 1860,
+          balance: 186000,
           currency: 'lkr',
           type: 'cash',
           transactionCount: const Value(1),

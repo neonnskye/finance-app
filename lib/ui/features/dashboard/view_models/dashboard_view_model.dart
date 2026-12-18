@@ -34,12 +34,10 @@ class DashboardViewModel extends ChangeNotifier {
   TransactionCategory? get selectedCategory => _selectedCategory;
   bool get isFilteringByCategory => _filterByCategory;
 
-  double get monthlySpent => _allTransactions
+  int get monthlySpentCents => _allTransactions
       .where((DashboardTransaction tx) => tx.type == TransactionType.expense)
-      .fold<double>(
-        0,
-        (double sum, DashboardTransaction tx) => sum + tx.amount,
-      );
+      .fold<int>(0, (int sum, DashboardTransaction tx) => sum + tx.amountCents);
+  double get monthlySpent => monthlySpentCents / 100.0;
   double get monthlyBudgetLimit => 1773500;
   double get spendProgress =>
       (monthlySpent / monthlyBudgetLimit).clamp(0.0, 1.0);

@@ -74,7 +74,7 @@ class DriftTransactionRepository implements TransactionRepository {
             TransactionEntriesCompanion.insert(
               id: id,
               merchant: expense.merchant,
-              amount: expense.amount,
+              amount: expense.amountCents,
               currency: accountCurrency.name,
               category: expense.category.id,
               accountId: expense.accountId,
@@ -83,15 +83,15 @@ class DriftTransactionRepository implements TransactionRepository {
             ),
           );
 
-      final double delta = expense.type == TransactionType.income
-          ? expense.amount
-          : -expense.amount;
+      final int deltaCents = expense.type == TransactionType.income
+          ? expense.amountCents
+          : -expense.amountCents;
 
       await (_database.update(
         _database.accountEntries,
       )..where((AccountEntries tbl) => tbl.id.equals(expense.accountId))).write(
         AccountEntriesCompanion(
-          balance: Value(account.balance + delta),
+          balance: Value(account.balance + deltaCents),
           transactionCount: Value(account.transactionCount + 1),
         ),
       );
@@ -118,12 +118,12 @@ class DriftTransactionRepository implements TransactionRepository {
               .getSingleOrNull();
 
       if (account != null) {
-        final double delta = tx.type == 'expense' ? tx.amount : -tx.amount;
+        final int deltaCents = tx.type == 'expense' ? tx.amount : -tx.amount;
         await (_database.update(
           _database.accountEntries,
         )..where((AccountEntries tbl) => tbl.id.equals(tx.accountId))).write(
           AccountEntriesCompanion(
-            balance: Value(account.balance + delta),
+            balance: Value(account.balance + deltaCents),
             transactionCount: Value(
               (account.transactionCount - 1).clamp(0, 1 << 30),
             ),
@@ -149,9 +149,9 @@ class DriftTransactionRepository implements TransactionRepository {
       id: entry.id,
       merchant: entry.merchant,
       timestampLabel: _formatTimestamp(created),
-      amount: entry.amount,
-      cashbackAmount: txType == TransactionType.expense
-          ? (entry.amount * 0.01).roundToDouble()
+      amountCents: entry.amount,
+      cashbackCents: txType == TransactionType.expense
+          ? (entry.amount * 0.01).round()
           : 0,
       currency: Currency.values.byName(entry.currency),
       category: category,
@@ -215,8 +215,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       id: 'tx_keells',
       merchant: 'Keells Super',
       timestampLabel: '9:10 AM',
-      amount: 6900,
-      cashbackAmount: 69,
+      amountCents: 690000,
+      cashbackCents: 6900,
       currency: Currency.lkr,
       category: _seedById('groceries'),
       badgeColor: const Color(0xFF43A047),
@@ -226,8 +226,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       id: 'tx_pizzahut',
       merchant: 'Pizza Hut Sri Lanka',
       timestampLabel: '8:20 PM',
-      amount: 3150,
-      cashbackAmount: 31,
+      amountCents: 315000,
+      cashbackCents: 3100,
       currency: Currency.lkr,
       category: _seedById('dining'),
       badgeColor: const Color(0xFFD32F2F),
@@ -237,8 +237,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
       id: 'tx_dialog',
       merchant: 'Dialog Axiata',
       timestampLabel: 'Yesterday, 6:45 PM',
-      amount: 3450,
-      cashbackAmount: 35,
+      amountCents: 345000,
+      cashbackCents: 3500,
       currency: Currency.lkr,
       category: _seedById('bills'),
       badgeColor: const Color(0xFFFFFFFF),
@@ -283,9 +283,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
         id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
         merchant: expense.merchant,
         timestampLabel: 'Just now',
-        amount: expense.amount,
-        cashbackAmount: expense.type == TransactionType.expense
-            ? (expense.amount * 0.01).roundToDouble()
+        amountCents: expense.amountCents,
+        cashbackCents: expense.type == TransactionType.expense
+            ? (expense.amountCents * 0.01).round()
             : 0,
         currency: expense.currency,
         category: expense.category,
