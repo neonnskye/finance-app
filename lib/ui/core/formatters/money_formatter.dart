@@ -2,50 +2,115 @@ import 'package:intl/intl.dart';
 
 import '../../../domain/models/currency.dart';
 
+/// Formats major and integer minor-unit monetary values consistently.
 class MoneyFormatter {
   const MoneyFormatter._();
 
-  static final NumberFormat _wholeFormatter = NumberFormat('#,##0', 'en_US');
+  static final NumberFormat _majorFormatter = NumberFormat('#,##0', 'en_US');
   static final NumberFormat _decimalFormatter = NumberFormat(
-    '#,##0.00',
+    '#,##0.##',
     'en_US',
   );
 
-  /// Converts a major-unit [double] (e.g. `25.20`) into minor-unit cents (`2520`).
-  static int toMinorUnits(double amount) => (amount * 100).round();
+  /// Formats a floating-point [amount] with [currency] symbol.
+  static String format(double amount, Currency currency) {
+    return '${currency.symbol}${_decimalFormatter.format(amount.abs())}';
+  }
 
-  /// Parses a user-entered numeric string (with optional commas) into minor-unit
-  /// cents, returning `null` if invalid.
-  static int? parseMinorUnits(String rawInput) {
-    final String cleaned = rawInput.replaceAll(',', '').trim();
-    final double? parsed = double.tryParse(cleaned);
-    if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+  /// Formats a floating-point [amount] with comma separators (no currency).
+  static String formatNumber(double amount) {
+    final String sign = amount < 0 ? '-' : '';
+    return '$sign${_decimalFormatter.format(amount.abs())}';
+  }
+
+  /// Formats integer [amountMinor] with comma separators (no currency).
+  static String formatMinorNumber(
+    int amountMinor,
+    Currency currency, {
+    bool alwaysShowDecimals = false,
+  }) {
+    final String sign = amountMinor < 0 ? '-' : '';
+    final String numberText = _formatMinorNumber(
+      amountMinor.abs(),
+      currency,
+      alwaysShowDecimals: alwaysShowDecimals,
+    );
+    return '$sign$numberText';
+  }
+
+  /// Formats a floating-point [amount] with [currency] ISO code.
+  static String formatWithCode(double amount, Currency currency) {
+    final String sign = amount < 0 ? '-' : '';
+    return '$sign${currency.code} ${_decimalFormatter.format(amount.abs())}';
+  }
+
+  /// Formats integer [amountMinor] with [currency] symbol without converting to
+  /// floating-point.
+  static String formatMinor(
+    int amountMinor,
+    Currency currency, {
+    bool alwaysShowDecimals = false,
+  }) {
+    final String sign = amountMinor < 0 ? '-' : '';
+    final String numberText = _formatMinorNumber(
+      amountMinor.abs(),
+      currency,
+      alwaysShowDecimals: alwaysShowDecimals,
+    );
+    return '$sign${currency.symbol}$numberText';
+  }
+
+  /// Formats integer [amountMinor] with [currency] ISO code without converting
+  /// to floating-point.
+  static String formatWithCodeMinor(
+    int amountMinor,
+    Currency currency, {
+    bool alwaysShowDecimals = false,
+  }) {
+    final String sign = amountMinor < 0 ? '-' : '';
+    final String numberText = _formatMinorNumber(
+      amountMinor.abs(),
+      currency,
+      alwaysShowDecimals: alwaysShowDecimals,
+    );
+    return '$sign${currency.code} $numberText';
+  }
+
+  /// Parses a user-entered decimal string (with optional commas) into integer
+  /// minor units (cents) using [currency] (defaults to [Currency.lkr]).
+  static int? parseMinorUnits(String raw, {Currency currency = Currency.lkr}) {
+    final String cleaned = raw.trim().replaceAll(',', '');
+    if (cleaned.isEmpty) {
       return null;
     }
-    return toMinorUnits(parsed);
+    return currency.tryParseMinorUnits(cleaned);
   }
 
-  static String _formatAbsCents(int absCents) {
-    final double major = absCents / 100.0;
-    return absCents % 100 == 0
-        ? _wholeFormatter.format(major)
-        : _decimalFormatter.format(major);
-  }
+  static String _formatMinorNumber(
+    int absMinor,
+    Currency currency, {
+    required bool alwaysShowDecimals,
+  }) {
+    final int factor = currency.minorUnitsFactor;
+    final int major = absMinor ~/ factor;
+    final int fraction = absMinor % factor;
+    final String majorText = _majorFormatter.format(major);
 
-  static String formatCents(int amountCents, Currency currency) {
-    return '${currency.symbol}${_formatAbsCents(amountCents.abs())}';
-  }
+    if (currency.decimalDigits == 0) {
+      return majorText;
+    }
 
-  static String formatCentsWithCode(int amountCents, Currency currency) {
-    final String sign = amountCents < 0 ? '-' : '';
-    return '$sign${currency.code} ${_formatAbsCents(amountCents.abs())}';
-  }
+    if (fraction == 0 && !alwaysShowDecimals) {
+      return majorText;
+    }
 
-  static String format(double amount, Currency currency) {
-    return formatCents(toMinorUnits(amount), currency);
-  }
-
-  static String formatWithCode(double amount, Currency currency) {
-    return formatCentsWithCode(toMinorUnits(amount), currency);
+    final String padded = fraction.toString().padLeft(
+      currency.decimalDigits,
+      '0',
+    );
+    final String fractionText = alwaysShowDecimals
+        ? padded
+        : padded.replaceAll(RegExp(r'0+$'), '');
+    return fractionText.isEmpty ? majorText : '$majorText.$fractionText';
   }
 }

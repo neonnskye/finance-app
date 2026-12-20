@@ -4,8 +4,8 @@ import '../../domain/models/category.dart';
 /// shared by in-memory test repositories.
 ///
 /// Intentionally excludes `transfers`.
-const List<TransactionCategory> defaultSeedCategories = [
-  TransactionCategory(
+const List<CategoryItem> defaultSeedCategories = [
+  CategoryItem(
     id: 'groceries',
     name: 'Groceries',
     subtitle: 'Expense',
@@ -16,7 +16,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 0,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'shopping',
     name: 'Shopping',
     subtitle: 'Expense',
@@ -27,7 +27,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 1,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'education',
     name: 'Education',
     subtitle: 'Expense',
@@ -38,7 +38,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 2,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'dining',
     name: 'Dining',
     subtitle: 'Expense',
@@ -49,7 +49,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 3,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'bills',
     name: 'Bills',
     subtitle: 'Expense',
@@ -60,7 +60,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 4,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'transport',
     name: 'Transport',
     subtitle: 'Expense',
@@ -71,7 +71,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.expense,
     sortOrder: 5,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'salary',
     name: 'Salary',
     subtitle: 'Monthly Pay',
@@ -82,7 +82,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.income,
     sortOrder: 6,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'freelance',
     name: 'Freelance',
     subtitle: 'Consulting',
@@ -93,7 +93,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.income,
     sortOrder: 7,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'dividends',
     name: 'Dividends',
     subtitle: 'Stocks / Units',
@@ -104,7 +104,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.income,
     sortOrder: 8,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'rental',
     name: 'Rental',
     subtitle: 'Tenant Rent',
@@ -115,7 +115,7 @@ const List<TransactionCategory> defaultSeedCategories = [
     type: TransactionType.income,
     sortOrder: 9,
   ),
-  TransactionCategory(
+  CategoryItem(
     id: 'rewards',
     name: 'Rewards',
     subtitle: 'Cashback',

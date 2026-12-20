@@ -21,7 +21,9 @@ class AppBottomNavBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -104,24 +106,25 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (selected)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Icon(icon, color: colorScheme.onPrimary, size: 22),
-              ),
-            )
-          else
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(icon, color: colorScheme.onSurfaceVariant, size: 22),
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: selected
+                  ? colorScheme.primary.withValues(alpha: 0.16)
+                  : Colors.transparent,
+              shape: const StadiumBorder(),
             ),
+            child: SizedBox(
+              width: 52,
+              height: 32,
+              child: Icon(
+                icon,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+                size: 22,
+              ),
+            ),
+          ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             label,

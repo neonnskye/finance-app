@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../domain/models/account.dart';
+import '../../../../../domain/models/category.dart';
 import '../../../../../domain/models/currency.dart';
-import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/expense_input.dart';
 import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -18,14 +18,14 @@ class AddExpenseSheet extends StatefulWidget {
   });
 
   final List<Account> accounts;
-  final List<TransactionCategory> categories;
+  final List<CategoryItem> categories;
   final Future<void> Function(NewExpenseData data) onConfirm;
   final String? initialAccountId;
 
   static Future<void> show(
     BuildContext context, {
     required List<Account> accounts,
-    required List<TransactionCategory> categories,
+    required List<CategoryItem> categories,
     required Future<void> Function(NewExpenseData data) onConfirm,
     String? initialAccountId,
   }) {
@@ -34,9 +34,7 @@ class AddExpenseSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.darkBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: AppShapes.topSquircle(24),
       builder: (BuildContext context) {
         return AddExpenseSheet(
           accounts: accounts,
@@ -59,7 +57,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _merchantController = TextEditingController();
 
-  TransactionCategory? _selectedCategory;
+  CategoryItem? _selectedCategory;
   late String _selectedAccountId;
   Currency? _selectedCurrency;
   bool _isSaving = false;
@@ -72,25 +70,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   Color get _onActiveAccent =>
       _isExpenseSelected ? AppColors.onLime : _onIncomeAccent;
 
-  List<TransactionCategory> get _visibleCategories {
+  List<CategoryItem> get _visibleCategories {
     final TransactionType targetType = _isExpenseSelected
         ? TransactionType.expense
         : TransactionType.income;
     return widget.categories
-        .where((TransactionCategory c) => c.type == targetType)
+        .where((CategoryItem c) => c.type == targetType)
         .toList(growable: false);
   }
 
-  TransactionCategory? _defaultCategoryForMode({required bool isExpense}) {
+  CategoryItem? _defaultCategoryForMode({required bool isExpense}) {
     final TransactionType targetType = isExpense
         ? TransactionType.expense
         : TransactionType.income;
-    final List<TransactionCategory> matching = widget.categories
-        .where((TransactionCategory c) => c.type == targetType)
+    final List<CategoryItem> matching = widget.categories
+        .where((CategoryItem c) => c.type == targetType)
         .toList(growable: false);
     if (matching.isEmpty) return null;
     final String preferredId = isExpense ? 'dining' : 'salary';
-    for (final TransactionCategory category in matching) {
+    for (final CategoryItem category in matching) {
       if (category.id == preferredId) return category;
     }
     return matching.first;
@@ -176,7 +174,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       return;
     }
 
-    final TransactionCategory? category = _selectedCategory;
+    final CategoryItem? category = _selectedCategory;
     if (category == null) {
       setState(() => _errorText = 'Please select a category.');
       return;
@@ -237,7 +235,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final String currencyCode = effectiveCurrency.code;
     final Color accent = _activeAccent;
     final Color onAccent = _onActiveAccent;
-    final List<TransactionCategory> categories = _visibleCategories;
+    final List<CategoryItem> categories = _visibleCategories;
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets.bottom),
@@ -491,7 +489,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 childAspectRatio: 1.15,
               ),
               itemBuilder: (BuildContext context, int index) {
-                final TransactionCategory category = categories[index];
+                final CategoryItem category = categories[index];
                 final bool selected = category == _selectedCategory;
                 return _TransactionCategoryTile(
                   category: category,
@@ -760,7 +758,7 @@ class _TransactionCategoryTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final TransactionCategory category;
+  final CategoryItem category;
   final bool isSelected;
   final Color accentColor;
   final VoidCallback onTap;

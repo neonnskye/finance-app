@@ -1,5 +1,5 @@
+import 'category.dart';
 import 'currency.dart';
-import 'dashboard_transaction.dart';
 
 class NewExpenseData {
   const NewExpenseData({
@@ -14,7 +14,7 @@ class NewExpenseData {
 
   final int amountCents;
   final String merchant;
-  final TransactionCategory category;
+  final CategoryItem category;
   final String accountId;
   final Currency currency;
   final DateTime createdAt;

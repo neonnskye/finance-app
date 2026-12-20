@@ -1,308 +1,551 @@
 import 'package:drift/drift.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/account.dart';
 import '../../domain/models/currency.dart';
 import '../../domain/models/dashboard_transaction.dart';
-import '../../domain/models/expense_input.dart';
+import '../../domain/models/pending_sms_transaction.dart';
+import '../../domain/models/transaction_record.dart';
 import '../database/app_database.dart';
-import '../database/default_categories.dart';
 import 'account_repository.dart';
-import 'category_repository.dart';
+import 'pending_sms_repository.dart';
 
+/// Persistence contract for permanent Dhare ledger transactions and atomic
+/// account balance mutations.
 abstract interface class TransactionRepository {
-  Future<List<DashboardTransaction>> getTransactions();
-  Future<void> addExpense(NewExpenseData expense);
+  /// Returns recorded transactions ordered newest-first.
+  Future<List<TransactionRecord>> getTransactions({
+    String? accountId,
+    int? limit,
+  });
+
+  /// Returns a recorded transaction by [id], or `null` if absent.
+  Future<TransactionRecord?> getById(String id);
+
+  /// Atomically inserts [record] and updates the linked account's
+  /// `balance_minor`, synchronized `balance` mirror, and `transactionCount`.
+  Future<void> recordTransaction(TransactionRecord record);
+
+  /// Atomically transitions a `'pending'` SMS row to [targetStatus], inserts
+  /// [record], and updates the linked account's balance and transaction count.
+  ///
+  /// Returns `true` if committed, or `false` if the pending row was no longer
+  /// `'pending'` (idempotent conflict guard).
+  Future<bool> commitPendingSmsTransaction({
+    required String pendingSmsId,
+    required PendingSmsStatus targetStatus,
+    required TransactionRecord record,
+  });
+
+  /// Atomically updates an existing transaction, reversing any prior balance
+  /// delta on the old account and applying the new delta on the target account.
+  Future<void> updateTransaction(TransactionRecord updated);
+
+  /// Atomically deletes the transaction with [id] and reverses its balance
+  /// delta on the linked account.
   Future<void> deleteTransaction(String id);
+
+  /// Atomically records an explicit user-confirmed balance reconciliation
+  /// adjustment against [accountId] to reach [targetBalanceMinor].
+  ///
+  /// Returns the created [TransactionRecord], or `null` if the account balance
+  /// already equals [targetBalanceMinor].
+  Future<TransactionRecord?> recordBalanceReconciliation({
+    required String accountId,
+    required int targetBalanceMinor,
+    required String description,
+    required DateTime occurredAt,
+    required String transactionId,
+  });
 }
 
+/// Drift/SQLite implementation of [TransactionRepository].
 class DriftTransactionRepository implements TransactionRepository {
+  /// Creates a [DriftTransactionRepository].
   DriftTransactionRepository({required this._database});
 
   final AppDatabase _database;
 
   @override
-  Future<List<DashboardTransaction>> getTransactions() async {
-    final List<TransactionEntry> rows =
-        await (_database.select(_database.transactionEntries)..orderBy([
-              (TransactionEntries tbl) => OrderingTerm.desc(tbl.createdAt),
-            ]))
-            .get();
-    final List<CategoryEntry> categoryRows = await _database
-        .select(_database.categoryEntries)
-        .get();
-    final Map<String, TransactionCategory> categoriesById = {
-      for (final CategoryEntry row in categoryRows)
-        row.id: DriftCategoryRepository.fromEntry(row),
-    };
-    return rows
-        .map(
-          (TransactionEntry row) =>
-              _fromEntry(row, categoriesById[row.category]),
-        )
-        .toList(growable: false);
+  Future<List<TransactionRecord>> getTransactions({
+    String? accountId,
+    int? limit,
+  }) async {
+    final SimpleSelectStatement<$TransactionEntriesTable, TransactionEntry>
+    query = _database.select(_database.transactionEntries);
+    if (accountId != null) {
+      query.where((TransactionEntries tbl) => tbl.accountId.equals(accountId));
+    }
+    query.orderBy([
+      (TransactionEntries tbl) => OrderingTerm.desc(tbl.occurredAt),
+      (TransactionEntries tbl) => OrderingTerm.desc(tbl.createdAt),
+    ]);
+    if (limit != null) {
+      query.limit(limit);
+    }
+    final List<TransactionEntry> rows = await query.get();
+    return rows.map(_fromEntry).toList(growable: false);
   }
 
   @override
-  Future<void> addExpense(NewExpenseData expense) async {
+  Future<TransactionRecord?> getById(String id) async {
+    final TransactionEntry? row = await (_database.select(
+      _database.transactionEntries,
+    )..where((TransactionEntries tbl) => tbl.id.equals(id))).getSingleOrNull();
+    return row == null ? null : _fromEntry(row);
+  }
+
+  @override
+  Future<void> recordTransaction(TransactionRecord record) async {
     await _database.transaction(() async {
-      final AccountEntry? account =
-          await (_database.select(_database.accountEntries)..where(
-                (AccountEntries tbl) => tbl.id.equals(expense.accountId),
-              ))
-              .getSingleOrNull();
+      await _insertAndAdjustAccount(record);
+    });
+  }
 
-      if (account == null) {
-        throw StateError(
-          'Target account "${expense.accountId}" does not exist.',
-        );
-      }
-
-      final Currency accountCurrency = Currency.values.byName(account.currency);
-      if (accountCurrency != expense.currency) {
-        throw CurrencyMismatchException(
-          accountCurrency: accountCurrency,
-          transactionCurrency: expense.currency,
-        );
-      }
-
-      final String id = 'tx_${DateTime.now().microsecondsSinceEpoch}';
-
-      await _database
-          .into(_database.transactionEntries)
-          .insert(
-            TransactionEntriesCompanion.insert(
-              id: id,
-              merchant: expense.merchant,
-              amount: expense.amountCents,
-              currency: accountCurrency.name,
-              category: expense.category.id,
-              accountId: expense.accountId,
-              type: Value(expense.type.name),
-              createdAt: expense.createdAt.millisecondsSinceEpoch,
-            ),
-          );
-
-      final int deltaCents = expense.type == TransactionType.income
-          ? expense.amountCents
-          : -expense.amountCents;
-
-      await (_database.update(
-        _database.accountEntries,
-      )..where((AccountEntries tbl) => tbl.id.equals(expense.accountId))).write(
-        AccountEntriesCompanion(
-          balance: Value(account.balance + deltaCents),
-          transactionCount: Value(account.transactionCount + 1),
-        ),
+  @override
+  Future<bool> commitPendingSmsTransaction({
+    required String pendingSmsId,
+    required PendingSmsStatus targetStatus,
+    required TransactionRecord record,
+  }) async {
+    if (targetStatus == PendingSmsStatus.pending ||
+        targetStatus == PendingSmsStatus.dismissed) {
+      throw ArgumentError.value(
+        targetStatus,
+        'targetStatus',
+        'targetStatus must be accepted, confirmed, or autoRecorded',
       );
+    }
+
+    return _database.transaction(() async {
+      final int transitioned =
+          await (_database.update(_database.pendingSmsTransactions)..where(
+                (PendingSmsTransactions tbl) =>
+                    tbl.id.equals(pendingSmsId) &
+                    tbl.status.equals(PendingSmsStatus.pending.dbValue),
+              ))
+              .write(
+                PendingSmsTransactionsCompanion(
+                  status: Value(targetStatus.dbValue),
+                  resolvedAt: Value(record.createdAt.millisecondsSinceEpoch),
+                ),
+              );
+
+      if (transitioned != 1) {
+        return false;
+      }
+
+      await _insertAndAdjustAccount(record);
+      return true;
+    });
+  }
+
+  @override
+  Future<void> updateTransaction(TransactionRecord updated) async {
+    await _database.transaction(() async {
+      final TransactionEntry? existingRow =
+          await (_database.select(_database.transactionEntries)
+                ..where((TransactionEntries tbl) => tbl.id.equals(updated.id)))
+              .getSingleOrNull();
+      if (existingRow == null) {
+        throw StateError('Transaction "${updated.id}" does not exist.');
+      }
+      final TransactionRecord existing = _fromEntry(existingRow);
+
+      await _applyAccountDelta(
+        accountId: existing.accountId,
+        expectedCurrencyCode: existing.currency,
+        balanceDeltaMinor: -existing.signedBalanceDeltaMinor,
+        countDelta: -1,
+      );
+      await _applyAccountDelta(
+        accountId: updated.accountId,
+        expectedCurrencyCode: updated.currency,
+        balanceDeltaMinor: updated.signedBalanceDeltaMinor,
+        countDelta: 1,
+      );
+
+      await (_database.update(_database.transactionEntries)
+            ..where((TransactionEntries tbl) => tbl.id.equals(updated.id)))
+          .write(_toCompanion(updated));
     });
   }
 
   @override
   Future<void> deleteTransaction(String id) async {
     await _database.transaction(() async {
-      final TransactionEntry? tx =
+      final TransactionEntry? existingRow =
           await (_database.select(_database.transactionEntries)
                 ..where((TransactionEntries tbl) => tbl.id.equals(id)))
               .getSingleOrNull();
-
-      if (tx == null) return;
+      if (existingRow == null) {
+        return;
+      }
+      final TransactionRecord existing = _fromEntry(existingRow);
 
       await (_database.delete(
         _database.transactionEntries,
       )..where((TransactionEntries tbl) => tbl.id.equals(id))).go();
 
-      final AccountEntry? account =
-          await (_database.select(_database.accountEntries)
-                ..where((AccountEntries tbl) => tbl.id.equals(tx.accountId)))
-              .getSingleOrNull();
-
-      if (account != null) {
-        final int deltaCents = tx.type == 'expense' ? tx.amount : -tx.amount;
-        await (_database.update(
-          _database.accountEntries,
-        )..where((AccountEntries tbl) => tbl.id.equals(tx.accountId))).write(
-          AccountEntriesCompanion(
-            balance: Value(account.balance + deltaCents),
-            transactionCount: Value(
-              (account.transactionCount - 1).clamp(0, 1 << 30),
-            ),
-          ),
-        );
-      }
+      await _applyAccountDelta(
+        accountId: existing.accountId,
+        expectedCurrencyCode: existing.currency,
+        balanceDeltaMinor: -existing.signedBalanceDeltaMinor,
+        countDelta: -1,
+      );
     });
   }
 
-  DashboardTransaction _fromEntry(
-    TransactionEntry entry,
-    TransactionCategory? resolvedCategory,
-  ) {
-    final TransactionType txType = TransactionType.values.byName(entry.type);
-    final TransactionCategory category =
-        resolvedCategory ?? _fallbackCategory(entry.category, txType);
-    final DateTime created = DateTime.fromMillisecondsSinceEpoch(
-      entry.createdAt,
-    );
-    final String firstWord = entry.merchant.trim().split(RegExp(r'\s+')).first;
-
-    return DashboardTransaction(
-      id: entry.id,
-      merchant: entry.merchant,
-      timestampLabel: _formatTimestamp(created),
-      amountCents: entry.amount,
-      cashbackCents: txType == TransactionType.expense
-          ? (entry.amount * 0.01).round()
-          : 0,
-      currency: Currency.values.byName(entry.currency),
-      category: category,
-      badgeColor: category.badgeBackground,
-      badgeLabel: firstWord.isEmpty ? category.label : firstWord,
-      accountId: entry.accountId,
-      type: txType,
-    );
-  }
-
-  TransactionCategory _fallbackCategory(String id, TransactionType txType) {
-    final String trimmed = id.trim();
-    final String displayName = trimmed.isEmpty
-        ? 'Other'
-        : '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
-    return TransactionCategory(
-      id: id,
-      name: displayName,
-      iconName: 'category',
-      colorHex: '#64748B',
-      badgeBackgroundHex: '#E2E8F0',
-      iconColorHex: '#334155',
-      type: txType,
-    );
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime dateOnly = DateTime(dt.year, dt.month, dt.day);
-
-    final int hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final String minute = dt.minute.toString().padLeft(2, '0');
-    final String period = dt.hour >= 12 ? 'PM' : 'AM';
-    final String timeStr = '$hour12:$minute $period';
-
-    if (dateOnly == today) {
-      return timeStr;
-    }
-    if (dateOnly == today.subtract(const Duration(days: 1))) {
-      return 'Yesterday, $timeStr';
-    }
-    return '${dt.month}/${dt.day}, $timeStr';
-  }
-}
-
-class InMemoryTransactionRepository implements TransactionRepository {
-  InMemoryTransactionRepository({
-    List<DashboardTransaction>? initialTransactions,
-    this._accountRepository,
-  }) : _transactions = List<DashboardTransaction>.of(
-         initialTransactions ?? _defaultTransactions,
-       );
-
-  final AccountRepository? _accountRepository;
-
-  static TransactionCategory _seedById(String id) =>
-      defaultSeedCategories.firstWhere((TransactionCategory c) => c.id == id);
-
-  static final List<DashboardTransaction> _defaultTransactions = [
-    DashboardTransaction(
-      id: 'tx_keells',
-      merchant: 'Keells Super',
-      timestampLabel: '9:10 AM',
-      amountCents: 690000,
-      cashbackCents: 6900,
-      currency: Currency.lkr,
-      category: _seedById('groceries'),
-      badgeColor: const Color(0xFF43A047),
-      badgeLabel: 'Keells',
-      accountId: 'acc_commercial',
-    ),
-    DashboardTransaction(
-      id: 'tx_pizzahut',
-      merchant: 'Pizza Hut Sri Lanka',
-      timestampLabel: '8:20 PM',
-      amountCents: 315000,
-      cashbackCents: 3100,
-      currency: Currency.lkr,
-      category: _seedById('dining'),
-      badgeColor: const Color(0xFFD32F2F),
-      badgeLabel: 'Pizza',
-      accountId: 'acc_sampath',
-    ),
-    DashboardTransaction(
-      id: 'tx_dialog',
-      merchant: 'Dialog Axiata',
-      timestampLabel: 'Yesterday, 6:45 PM',
-      amountCents: 345000,
-      cashbackCents: 3500,
-      currency: Currency.lkr,
-      category: _seedById('bills'),
-      badgeColor: const Color(0xFFFFFFFF),
-      badgeLabel: 'Dialog',
-      accountId: 'acc_cash',
-      highlightCashback: true,
-    ),
-  ];
-
-  final List<DashboardTransaction> _transactions;
-
   @override
-  Future<List<DashboardTransaction>> getTransactions() async =>
-      List.unmodifiable(_transactions);
-
-  @override
-  Future<void> addExpense(NewExpenseData expense) async {
-    if (_accountRepository != null) {
-      final List<Account> accounts = await _accountRepository.getAccounts();
-      final Account? account = accounts.cast<Account?>().firstWhere(
-        (Account? a) => a?.id == expense.accountId,
-        orElse: () => null,
-      );
+  Future<TransactionRecord?> recordBalanceReconciliation({
+    required String accountId,
+    required int targetBalanceMinor,
+    required String description,
+    required DateTime occurredAt,
+    required String transactionId,
+  }) async {
+    return _database.transaction(() async {
+      final AccountEntry? account =
+          await (_database.select(_database.accountEntries)
+                ..where((AccountEntries tbl) => tbl.id.equals(accountId)))
+              .getSingleOrNull();
       if (account == null) {
-        throw StateError(
-          'Target account "${expense.accountId}" does not exist.',
-        );
+        throw StateError('Account "$accountId" does not exist.');
       }
-      if (account.currency != expense.currency) {
-        throw CurrencyMismatchException(
-          accountCurrency: account.currency,
-          transactionCurrency: expense.currency,
-        );
+
+      final int deltaMinor = targetBalanceMinor - account.balanceMinor;
+      if (deltaMinor == 0) {
+        return null;
       }
+
+      final Currency currency = Currency.values.byName(account.currency);
+      final TransactionRecord adjustment = TransactionRecord(
+        id: transactionId,
+        accountId: accountId,
+        transactionType: deltaMinor > 0
+            ? TransactionDirection.credit
+            : TransactionDirection.debit,
+        amountMinor: deltaMinor.abs(),
+        currency: currency.code,
+        bankName: account.name,
+        description: description,
+        category: TransactionCategory.bills,
+        occurredAt: occurredAt,
+        source: TransactionSource.manual,
+        createdAt: occurredAt,
+        updatedAt: occurredAt,
+      );
+
+      await _insertAndAdjustAccount(adjustment);
+      return adjustment;
+    });
+  }
+
+  Future<void> _insertAndAdjustAccount(TransactionRecord record) async {
+    await _database
+        .into(_database.transactionEntries)
+        .insert(_toCompanion(record));
+    await _applyAccountDelta(
+      accountId: record.accountId,
+      expectedCurrencyCode: record.currency,
+      balanceDeltaMinor: record.signedBalanceDeltaMinor,
+      countDelta: 1,
+    );
+  }
+
+  Future<void> _applyAccountDelta({
+    required String accountId,
+    required String expectedCurrencyCode,
+    required int balanceDeltaMinor,
+    required int countDelta,
+  }) async {
+    final AccountEntry? account =
+        await (_database.select(_database.accountEntries)
+              ..where((AccountEntries tbl) => tbl.id.equals(accountId)))
+            .getSingleOrNull();
+    if (account == null) {
+      throw StateError('Account "$accountId" does not exist.');
     }
-    final String firstWord = expense.merchant
-        .trim()
-        .split(RegExp(r'\s+'))
-        .first;
-    _transactions.insert(
+
+    final Currency accountCurrency = Currency.values.byName(account.currency);
+    if (accountCurrency.code != expectedCurrencyCode.trim().toUpperCase()) {
+      throw ArgumentError(
+        'Currency mismatch: transaction is $expectedCurrencyCode but account '
+        '"${account.name}" is ${accountCurrency.code}.',
+      );
+    }
+
+    final int nextBalanceMinor = account.balanceMinor + balanceDeltaMinor;
+    final double nextMirrorBalance = accountCurrency.toMajorDouble(
+      nextBalanceMinor,
+    );
+    final int nextCount = (account.transactionCount + countDelta).clamp(
       0,
-      DashboardTransaction(
-        id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
-        merchant: expense.merchant,
-        timestampLabel: 'Just now',
-        amountCents: expense.amountCents,
-        cashbackCents: expense.type == TransactionType.expense
-            ? (expense.amountCents * 0.01).round()
-            : 0,
-        currency: expense.currency,
-        category: expense.category,
-        badgeColor: expense.category.badgeBackground,
-        badgeLabel: firstWord.isEmpty ? expense.category.label : firstWord,
-        accountId: expense.accountId,
-        type: expense.type,
+      1 << 30,
+    );
+
+    await (_database.update(
+      _database.accountEntries,
+    )..where((AccountEntries tbl) => tbl.id.equals(accountId))).write(
+      AccountEntriesCompanion(
+        balanceMinor: Value(nextBalanceMinor),
+        balance: Value(nextMirrorBalance),
+        transactionCount: Value(nextCount),
       ),
     );
   }
 
+  TransactionEntriesCompanion _toCompanion(TransactionRecord record) {
+    return TransactionEntriesCompanion.insert(
+      id: record.id,
+      accountId: record.accountId,
+      transactionType: record.transactionType.dbValue,
+      amountMinor: record.amountMinor,
+      currency: record.currency.trim().toUpperCase(),
+      bankName: record.bankName,
+      accountReference: Value(record.accountReference),
+      availableBalanceMinor: Value(record.availableBalanceMinor),
+      description: record.description,
+      category: Value(record.effectiveCategoryId),
+      occurredAt: record.occurredAt.millisecondsSinceEpoch,
+      source: record.source.dbValue,
+      pendingSmsId: Value(record.pendingSmsId),
+      smsDedupKey: Value(record.smsDedupKey),
+      createdAt: record.createdAt.millisecondsSinceEpoch,
+      updatedAt: record.updatedAt.millisecondsSinceEpoch,
+    );
+  }
+
+  TransactionRecord _fromEntry(TransactionEntry entry) {
+    return TransactionRecord(
+      id: entry.id,
+      accountId: entry.accountId,
+      transactionType: TransactionDirection.fromDbValue(entry.transactionType),
+      amountMinor: entry.amountMinor,
+      currency: entry.currency,
+      bankName: entry.bankName,
+      accountReference: entry.accountReference,
+      availableBalanceMinor: entry.availableBalanceMinor,
+      description: entry.description,
+      category:
+          TransactionCategory.values.asNameMap()[entry.category] ??
+          TransactionCategory.bills,
+      categoryId: entry.category,
+      occurredAt: DateTime.fromMillisecondsSinceEpoch(entry.occurredAt),
+      source: TransactionSource.fromDbValue(entry.source),
+      pendingSmsId: entry.pendingSmsId,
+      smsDedupKey: entry.smsDedupKey,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(entry.updatedAt),
+    );
+  }
+}
+
+/// In-memory [TransactionRepository] for unit tests.
+class InMemoryTransactionRepository implements TransactionRepository {
+  /// Creates an [InMemoryTransactionRepository].
+  InMemoryTransactionRepository({
+    required this.accountRepository,
+    required this.pendingSmsRepository,
+    List<TransactionRecord>? initialTransactions,
+  }) : _transactions = List<TransactionRecord>.of(
+         initialTransactions ?? const [],
+       ) {
+    pendingSmsRepository.attachTransactionsProvider(() => _transactions);
+  }
+
+  final InMemoryAccountRepository accountRepository;
+  final InMemoryPendingSmsRepository pendingSmsRepository;
+  final List<TransactionRecord> _transactions;
+
+  @override
+  Future<List<TransactionRecord>> getTransactions({
+    String? accountId,
+    int? limit,
+  }) async {
+    Iterable<TransactionRecord> items = accountId == null
+        ? _transactions
+        : _transactions.where(
+            (TransactionRecord t) => t.accountId == accountId,
+          );
+    final List<TransactionRecord> sorted = items.toList(growable: false)
+      ..sort(
+        (TransactionRecord a, TransactionRecord b) =>
+            b.occurredAt.compareTo(a.occurredAt),
+      );
+    if (limit != null && sorted.length > limit) {
+      return List.unmodifiable(sorted.take(limit));
+    }
+    return List.unmodifiable(sorted);
+  }
+
+  @override
+  Future<TransactionRecord?> getById(String id) async {
+    for (final TransactionRecord tx in _transactions) {
+      if (tx.id == id) {
+        return tx;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> recordTransaction(TransactionRecord record) async {
+    _assertNoDuplicateKeys(record);
+    _applyAccountDelta(
+      accountId: record.accountId,
+      expectedCurrencyCode: record.currency,
+      balanceDeltaMinor: record.signedBalanceDeltaMinor,
+      countDelta: 1,
+    );
+    _transactions.add(record);
+  }
+
+  @override
+  Future<bool> commitPendingSmsTransaction({
+    required String pendingSmsId,
+    required PendingSmsStatus targetStatus,
+    required TransactionRecord record,
+  }) async {
+    if (targetStatus == PendingSmsStatus.pending ||
+        targetStatus == PendingSmsStatus.dismissed) {
+      throw ArgumentError.value(targetStatus, 'targetStatus');
+    }
+
+    final int pendingIndex = pendingSmsRepository.rawItems.indexWhere(
+      (PendingSmsTransaction p) =>
+          p.id == pendingSmsId && p.status == PendingSmsStatus.pending,
+    );
+    if (pendingIndex < 0) {
+      return false;
+    }
+
+    _assertNoDuplicateKeys(record);
+    _applyAccountDelta(
+      accountId: record.accountId,
+      expectedCurrencyCode: record.currency,
+      balanceDeltaMinor: record.signedBalanceDeltaMinor,
+      countDelta: 1,
+    );
+    pendingSmsRepository.rawItems[pendingIndex] = pendingSmsRepository
+        .rawItems[pendingIndex]
+        .copyWith(status: targetStatus, resolvedAt: record.createdAt);
+    _transactions.add(record);
+    return true;
+  }
+
+  @override
+  Future<void> updateTransaction(TransactionRecord updated) async {
+    final int index = _transactions.indexWhere(
+      (TransactionRecord t) => t.id == updated.id,
+    );
+    if (index < 0) {
+      throw StateError('Transaction "${updated.id}" does not exist.');
+    }
+    final TransactionRecord existing = _transactions[index];
+    _applyAccountDelta(
+      accountId: existing.accountId,
+      expectedCurrencyCode: existing.currency,
+      balanceDeltaMinor: -existing.signedBalanceDeltaMinor,
+      countDelta: -1,
+    );
+    _applyAccountDelta(
+      accountId: updated.accountId,
+      expectedCurrencyCode: updated.currency,
+      balanceDeltaMinor: updated.signedBalanceDeltaMinor,
+      countDelta: 1,
+    );
+    _transactions[index] = updated;
+  }
+
   @override
   Future<void> deleteTransaction(String id) async {
-    _transactions.removeWhere((DashboardTransaction tx) => tx.id == id);
+    final int index = _transactions.indexWhere(
+      (TransactionRecord t) => t.id == id,
+    );
+    if (index < 0) {
+      return;
+    }
+    final TransactionRecord existing = _transactions[index];
+    _applyAccountDelta(
+      accountId: existing.accountId,
+      expectedCurrencyCode: existing.currency,
+      balanceDeltaMinor: -existing.signedBalanceDeltaMinor,
+      countDelta: -1,
+    );
+    _transactions.removeAt(index);
+  }
+
+  @override
+  Future<TransactionRecord?> recordBalanceReconciliation({
+    required String accountId,
+    required int targetBalanceMinor,
+    required String description,
+    required DateTime occurredAt,
+    required String transactionId,
+  }) async {
+    final Account? account = await accountRepository.getAccountById(accountId);
+    if (account == null) {
+      throw StateError('Account "$accountId" does not exist.');
+    }
+    final int deltaMinor = targetBalanceMinor - account.balanceMinor;
+    if (deltaMinor == 0) {
+      return null;
+    }
+    final TransactionRecord adjustment = TransactionRecord(
+      id: transactionId,
+      accountId: accountId,
+      transactionType: deltaMinor > 0
+          ? TransactionDirection.credit
+          : TransactionDirection.debit,
+      amountMinor: deltaMinor.abs(),
+      currency: account.currency.code,
+      bankName: account.name,
+      description: description,
+      category: TransactionCategory.bills,
+      occurredAt: occurredAt,
+      source: TransactionSource.manual,
+      createdAt: occurredAt,
+      updatedAt: occurredAt,
+    );
+    await recordTransaction(adjustment);
+    return adjustment;
+  }
+
+  void _assertNoDuplicateKeys(TransactionRecord record) {
+    final bool dup = _transactions.any(
+      (TransactionRecord existing) =>
+          existing.id == record.id ||
+          (record.pendingSmsId != null &&
+              existing.pendingSmsId == record.pendingSmsId) ||
+          (record.smsDedupKey != null &&
+              existing.smsDedupKey == record.smsDedupKey),
+    );
+    if (dup) {
+      throw StateError('Duplicate transaction constraint violated.');
+    }
+  }
+
+  void _applyAccountDelta({
+    required String accountId,
+    required String expectedCurrencyCode,
+    required int balanceDeltaMinor,
+    required int countDelta,
+  }) {
+    final List<Account> accounts = accountRepository.rawAccounts;
+    final int index = accounts.indexWhere((Account a) => a.id == accountId);
+    if (index < 0) {
+      throw StateError('Account "$accountId" does not exist.');
+    }
+    final Account current = accounts[index];
+    if (current.currency.code != expectedCurrencyCode.trim().toUpperCase()) {
+      throw ArgumentError('Currency mismatch for account "$accountId".');
+    }
+    accounts[index] = current.copyWith(
+      balanceMinor: current.balanceMinor + balanceDeltaMinor,
+      transactionCount: (current.transactionCount + countDelta).clamp(
+        0,
+        1 << 30,
+      ),
+    );
   }
 }

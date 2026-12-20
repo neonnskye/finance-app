@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dashboard_transaction.dart';
+
 enum TransactionType { expense, income }
 
 /// Maps a persisted icon identifier to a compile-time constant [IconData]
@@ -42,8 +44,8 @@ Color parseCategoryHexColor(
 }
 
 /// Database-backed transaction category model.
-class TransactionCategory {
-  const TransactionCategory({
+class CategoryItem {
+  const CategoryItem({
     required this.id,
     required this.name,
     required this.iconName,
@@ -78,10 +80,16 @@ class TransactionCategory {
   Color get iconColor =>
       iconColorHex != null ? parseCategoryHexColor(iconColorHex!) : accentColor;
 
+  /// Maps this DB-backed category to the closest legacy [TransactionCategory]
+  /// enum value for components that still consume the enum.
+  TransactionCategory toEnumCategory() {
+    return TransactionCategory.values.asNameMap()[id] ??
+        TransactionCategory.bills;
+  }
+
   @override
   bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is TransactionCategory && other.id == id);
+    return identical(this, other) || (other is CategoryItem && other.id == id);
   }
 
   @override

@@ -5,26 +5,39 @@ import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class AccountCard extends StatelessWidget {
-  const AccountCard({super.key, required this.account, this.onDelete});
+  const AccountCard({super.key, required this.account, this.onTap});
 
   final Account account;
-  final VoidCallback? onDelete;
+  final VoidCallback? onTap;
+
+  String? _compactSubtitle() {
+    if (account.isPrimary) {
+      return 'Primary';
+    }
+    final String raw = account.subtitle?.trim() ?? '';
+    if (raw.isEmpty) {
+      return account.type == AccountType.cash ? 'Cash' : 'Bank';
+    }
+    final RegExp parenMatch = RegExp(r'\(([^)]+)\)');
+    final RegExpMatch? match = parenMatch.firstMatch(raw);
+    if (match != null) {
+      final String inside = match.group(1)!.trim();
+      if (inside.isNotEmpty) {
+        return inside.split(RegExp(r'\s+')).first;
+      }
+    }
+    final String firstWord = raw.split(RegExp(r'[\s•·]+')).first.trim();
+    return firstWord.isEmpty ? null : firstWord;
+  }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool isCash = account.type == AccountType.cash;
-    final Color borderColor = isCash
-        ? colorScheme.primary.withValues(alpha: 0.35)
-        : colorScheme.outlineVariant;
+    final String? shortSubtitle = _compactSubtitle();
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: borderColor),
-      ),
+    return InkWell(
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -32,34 +45,27 @@ class AccountCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _AccountIconBadge(account: account),
+            _SolidIconBadge(account: account),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: 2,
-                    children: [
-                      Text(
-                        account.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (account.isPrimary) const _PrimaryTag(),
-                    ],
+                  Text(
+                    account.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
-                  if (account.subtitle != null) ...[
+                  if (shortSubtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      account.subtitle!,
+                      shortSubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(
@@ -71,33 +77,38 @@ class AccountCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              MoneyFormatter.formatCentsWithCode(
-                account.balanceCents,
-                account.currency,
-              ),
-              style: textTheme.titleMedium?.copyWith(
-                color: account.balanceCents < 0
-                    ? colorScheme.error
-                    : colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            if (onDelete != null) ...[
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: onDelete,
-                tooltip: 'Delete ${account.name}',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  account.currency.code,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.3,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 5),
+                Text(
+                  MoneyFormatter.formatNumber(account.balance),
+                  style: textTheme.titleMedium?.copyWith(
+                    color: account.balance < 0
+                        ? colorScheme.error
+                        : colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+            ),
           ],
         ),
       ),
@@ -105,8 +116,8 @@ class AccountCard extends StatelessWidget {
   }
 }
 
-class _AccountIconBadge extends StatelessWidget {
-  const _AccountIconBadge({required this.account});
+class _SolidIconBadge extends StatelessWidget {
+  const _SolidIconBadge({required this.account});
 
   final Account account;
 
@@ -115,46 +126,19 @@ class _AccountIconBadge extends StatelessWidget {
     final bool isCash = account.type == AccountType.cash;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: account.color.withValues(alpha: 0.18),
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
-        border: Border.all(color: account.color.withValues(alpha: 0.45)),
+      decoration: ShapeDecoration(
+        color: account.color,
+        shape: AppShapes.squircle(12),
       ),
       child: SizedBox(
         width: 42,
         height: 42,
         child: Icon(
-          isCash ? Icons.account_balance_wallet_rounded : Icons.account_balance,
-          color: account.color,
-          size: 22,
-        ),
-      ),
-    );
-  }
-}
-
-class _PrimaryTag extends StatelessWidget {
-  const _PrimaryTag();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(6)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          'Primary',
-          style: textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSecondaryContainer,
-            fontWeight: FontWeight.w600,
-            fontSize: 10,
-          ),
+          isCash
+              ? Icons.account_balance_wallet_outlined
+              : Icons.account_balance_rounded,
+          color: Colors.white,
+          size: 21,
         ),
       ),
     );

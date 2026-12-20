@@ -30,25 +30,70 @@ class AccountsViewModel extends ChangeNotifier {
 
   Future<void> addAccount({
     required String name,
-    required int balanceCents,
+    int? balanceMinor,
+    double? balance,
     required Currency currency,
     required AccountType type,
     required Color color,
     String? subtitle,
     bool isPrimary = false,
   }) async {
+    final int resolvedMinor =
+        balanceMinor ??
+        currency.minorUnitsFromLegacyDouble(
+          balance ??
+              (throw ArgumentError(
+                'Either balanceMinor or balance must be provided',
+              )),
+        );
     final String trimmedSubtitle = subtitle?.trim() ?? '';
     final Account account = Account(
       id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
       name: name.trim(),
       subtitle: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
       color: color,
-      balanceCents: balanceCents,
+      balanceMinor: resolvedMinor,
       currency: currency,
       type: type,
       isPrimary: isPrimary,
     );
     await _accountRepository.addAccount(account);
+    _accounts = await _accountRepository.getAccounts();
+    _notifyIfActive();
+  }
+
+  Future<void> updateAccount({
+    required Account existing,
+    required String name,
+    int? balanceMinor,
+    double? balance,
+    required Currency currency,
+    required AccountType type,
+    required Color color,
+    String? subtitle,
+    bool isPrimary = false,
+  }) async {
+    final int resolvedMinor =
+        balanceMinor ??
+        currency.minorUnitsFromLegacyDouble(
+          balance ??
+              (throw ArgumentError(
+                'Either balanceMinor or balance must be provided',
+              )),
+        );
+    final String trimmedSubtitle = subtitle?.trim() ?? '';
+    final Account updated = Account(
+      id: existing.id,
+      name: name.trim(),
+      subtitle: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
+      color: color,
+      balanceMinor: resolvedMinor,
+      currency: currency,
+      type: type,
+      transactionCount: existing.transactionCount,
+      isPrimary: isPrimary,
+    );
+    await _accountRepository.updateAccount(updated);
     _accounts = await _accountRepository.getAccounts();
     _notifyIfActive();
   }
@@ -94,32 +139,36 @@ class AccountsViewModel extends ChangeNotifier {
     return _accounts.isNotEmpty ? _accounts.first.currency : Currency.lkr;
   }
 
-  int get bankTotalCents => _sumCentsByType(AccountType.bank);
+  /// Sum of primary-currency bank account balances in integer minor units.
+  int get bankTotalMinor => _sumByTypeMinor(AccountType.bank);
 
-  int get cashTotalCents => _sumCentsByType(AccountType.cash);
+  /// Sum of primary-currency cash wallet balances in integer minor units.
+  int get cashTotalMinor => _sumByTypeMinor(AccountType.cash);
 
-  int get totalLiquidBalanceCents => bankTotalCents + cashTotalCents;
+  /// Total primary-currency liquid balance in integer minor units.
+  int get totalLiquidBalanceMinor => bankTotalMinor + cashTotalMinor;
 
-  double get bankTotal => bankTotalCents / 100.0;
+  double get bankTotal => primaryCurrency.toMajorDouble(bankTotalMinor);
 
-  double get cashTotal => cashTotalCents / 100.0;
+  double get cashTotal => primaryCurrency.toMajorDouble(cashTotalMinor);
 
-  double get totalLiquidBalance => totalLiquidBalanceCents / 100.0;
+  double get totalLiquidBalance =>
+      primaryCurrency.toMajorDouble(totalLiquidBalanceMinor);
 
-  double get bankPercentage => totalLiquidBalanceCents > 0
-      ? (bankTotalCents / totalLiquidBalanceCents) * 100
+  double get bankPercentage => totalLiquidBalanceMinor > 0
+      ? (bankTotalMinor / totalLiquidBalanceMinor) * 100
       : 0;
 
-  double get cashPercentage => totalLiquidBalanceCents > 0
-      ? (cashTotalCents / totalLiquidBalanceCents) * 100
+  double get cashPercentage => totalLiquidBalanceMinor > 0
+      ? (cashTotalMinor / totalLiquidBalanceMinor) * 100
       : 0;
 
-  int _sumCentsByType(AccountType type) {
+  int _sumByTypeMinor(AccountType type) {
     final Currency currency = primaryCurrency;
     int sum = 0;
     for (final Account account in _accounts) {
       if (account.type == type && account.currency == currency) {
-        sum += account.balanceCents;
+        sum += account.balanceMinor;
       }
     }
     return sum;

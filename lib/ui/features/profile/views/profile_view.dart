@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/account.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
+import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../../accounts/views/accounts_view.dart';
 import '../view_models/profile_view_model.dart';
@@ -12,10 +13,14 @@ class ProfileView extends StatelessWidget {
     super.key,
     required this.profileViewModel,
     required this.accountsViewModel,
+    this.onOpenTransactions,
+    this.onOpenSmsSync,
   });
 
   final ProfileViewModel profileViewModel;
   final AccountsViewModel accountsViewModel;
+  final VoidCallback? onOpenTransactions;
+  final VoidCallback? onOpenSmsSync;
 
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
@@ -34,6 +39,7 @@ class ProfileView extends StatelessWidget {
     ]);
 
     return Scaffold(
+      backgroundColor: AppColors.darkBackground,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.profile,
         onTabSelected: (AppNavTab tab) {
@@ -44,165 +50,195 @@ class ProfileView extends StatelessWidget {
           }
         },
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: combined,
-          builder: (BuildContext context, Widget? child) {
-            final List<Account> bankAccounts = accountsViewModel.bankAccounts;
-            final String bankNames = bankAccounts.isEmpty
-                ? 'No bank accounts linked'
-                : bankAccounts.map((Account a) => a.name).join(', ');
-            final int bankCount = bankAccounts.length;
-            final String bankCountLabel =
-                '$bankCount ${bankCount == 1 ? 'Account' : 'Accounts'}';
+      body: Stack(
+        children: [
+          const AtmosphericLimeGlow(height: 280, alpha: 0.24),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: combined,
+              builder: (BuildContext context, Widget? child) {
+                final List<Account> bankAccounts =
+                    accountsViewModel.bankAccounts;
+                final String bankNames = bankAccounts.isEmpty
+                    ? 'No bank accounts linked'
+                    : bankAccounts.map((Account a) => a.name).join(', ');
+                final int bankCount = bankAccounts.length;
 
-            return CustomScrollView(
-              slivers: [
-                const SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(child: _ProfileHeader()),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _UserIdentityCard(
-                      name: profileViewModel.userName,
-                      email: profileViewModel.userEmail,
+                return CustomScrollView(
+                  slivers: [
+                    const SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        12,
+                      ),
+                      sliver: SliverToBoxAdapter(child: _ProfileHeader()),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    12,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _ProfileStatsCard(
-                      linkedBanksLabel: bankCountLabel,
-                      budgetMode: profileViewModel.budgetMode,
-                      cribScore: profileViewModel.cribScore,
-                      cribRating: profileViewModel.cribRating,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        4,
+                        AppSpacing.md,
+                        20,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _FloatingUserIdentity(
+                          name: profileViewModel.userName,
+                          email: profileViewModel.userEmail,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _SettingsGroupCard(
-                      children: [
-                        _SettingsRow(
-                          icon: Icons.home_outlined,
-                          iconBackground: const Color(0xFF17253B),
-                          iconColor: const Color(0xFF38BDF8),
-                          title: 'Bank Accounts',
-                          subtitle: bankNames,
-                          onTap: () => _openAccountsScreen(context),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        20,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _ProfileStatsCard(
+                          linkedBanksCount: '$bankCount',
+                          budgetMode: profileViewModel.budgetMode,
+                          cribScore: profileViewModel.cribScore,
+                          cribRating: profileViewModel.cribRating,
                         ),
-                        _SettingsRow(
-                          icon: Icons.sms_outlined,
-                          iconBackground: const Color(0xFF17220B),
-                          iconColor: AppColors.lime,
-                          iconBorderColor: AppColors.lime.withValues(
-                            alpha: 0.6,
-                          ),
-                          title: 'Bank SMS Auto-Sync',
-                          subtitle: 'Auto-log transactions from bank SMS',
-                          subtitleColor: AppColors.lime,
-                          trailing: const _SetupPill(),
-                          onTap: () {},
-                        ),
-                        _SettingsRow(
-                          icon: Icons.currency_exchange_rounded,
-                          iconBackground: const Color(0xFF2B2210),
-                          iconColor: const Color(0xFFF59E0B),
-                          title: 'Primary Currency',
-                          subtitle: profileViewModel.currencyDisplayLabel(
-                            accountsViewModel.primaryCurrency,
-                          ),
-                          onTap: () {},
-                        ),
-                        _SettingsRow(
-                          icon: Icons.notifications_outlined,
-                          iconBackground: const Color(0xFF231936),
-                          iconColor: const Color(0xFFA855F7),
-                          title: 'Budget Limit Alerts',
-                          subtitle: 'Notify at 80% and 100% threshold',
-                          trailing: Switch(
-                            value: profileViewModel.budgetAlertsEnabled,
-                            onChanged: profileViewModel.setBudgetAlertsEnabled,
-                            activeThumbColor: AppColors.onLime,
-                            activeTrackColor: AppColors.lime,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _SettingsGroupCard(
-                      children: [
-                        _SettingsRow(
-                          icon: Icons.settings_outlined,
-                          iconBackground: const Color(0xFF1F242D),
-                          iconColor: AppColors.lime,
-                          title: 'App Settings',
-                          subtitle: 'Preferences, dark theme & notifications',
-                          onTap: () {},
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _SettingsGroupCard(
+                          children: [
+                            _SettingsRow(
+                              icon: Icons.account_balance_rounded,
+                              iconBackground: const Color(0xFF2563EB),
+                              iconColor: Colors.white,
+                              title: 'Bank Accounts',
+                              subtitle: bankNames,
+                              onTap: () => _openAccountsScreen(context),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.sms_outlined,
+                              iconBackground: AppColors.lime,
+                              iconColor: AppColors.onLime,
+                              title: 'Bank SMS Auto-Sync',
+                              subtitle: profileViewModel.smsSyncSubtitle,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _StatusPill(
+                                    label: profileViewModel.smsSyncStatusBadge,
+                                    isActive: profileViewModel.isSmsSyncEnabled,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                        .withValues(alpha: 0.65),
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
+                              onTap:
+                                  onOpenSmsSync ??
+                                  (profileViewModel.hasSmsSyncCoordinator
+                                      ? () =>
+                                            profileViewModel.setSmsSyncEnabled(
+                                              !profileViewModel
+                                                  .isSmsSyncEnabled,
+                                            )
+                                      : () {}),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.currency_exchange_rounded,
+                              iconBackground: const Color(0xFFEA580C),
+                              iconColor: Colors.white,
+                              title: 'Primary Currency',
+                              subtitle: profileViewModel.currencyDisplayLabel(
+                                accountsViewModel.primaryCurrency,
+                              ),
+                              onTap: () {},
+                            ),
+                            _SettingsRow(
+                              icon: Icons.notifications_outlined,
+                              iconBackground: const Color(0xFF9333EA),
+                              iconColor: Colors.white,
+                              title: 'Budget Limit Alerts',
+                              subtitle: 'Notify at 80% and 100% threshold',
+                              trailing: Switch(
+                                value: profileViewModel.budgetAlertsEnabled,
+                                onChanged:
+                                    profileViewModel.setBudgetAlertsEnabled,
+                                activeThumbColor: AppColors.onLime,
+                                activeTrackColor: AppColors.lime,
+                              ),
+                            ),
+                          ],
                         ),
-                        _SettingsRow(
-                          icon: Icons.description_outlined,
-                          iconBackground: const Color(0xFF1F242D),
-                          iconColor: AppColors.darkOnSurfaceVariant,
-                          title: 'Download Statements',
-                          subtitle: 'Monthly PDF & CSV tax reports',
-                          onTap: () {},
-                        ),
-                        _SettingsRow(
-                          icon: Icons.history_rounded,
-                          iconBackground: const Color(0xFF1F242D),
-                          iconColor: const Color(0xFFA855F7),
-                          title: 'Transaction History',
-                          subtitle:
-                              'Overall information of transaction History',
-                          onTap: () {},
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: _LogOutButton(onPressed: () {}),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _SettingsGroupCard(
+                          children: [
+                            _SettingsRow(
+                              icon: Icons.settings_outlined,
+                              iconBackground: const Color(0xFF475569),
+                              iconColor: Colors.white,
+                              title: 'App Settings',
+                              subtitle:
+                                  'Preferences, dark theme & notifications',
+                              onTap: () {},
+                            ),
+                            _SettingsRow(
+                              icon: Icons.description_outlined,
+                              iconBackground: const Color(0xFF0EA5E9),
+                              iconColor: Colors.white,
+                              title: 'Download Statements',
+                              subtitle: 'Monthly PDF & CSV tax reports',
+                              onTap: () {},
+                            ),
+                            _SettingsRow(
+                              icon: Icons.history_rounded,
+                              iconBackground: const Color(0xFF7C3AED),
+                              iconColor: Colors.white,
+                              title: 'Transaction History',
+                              subtitle:
+                                  'Overall information of transaction History',
+                              onTap: onOpenTransactions ?? () {},
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _LogOutButton(onPressed: () {}),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -221,76 +257,111 @@ class _ProfileHeader extends StatelessWidget {
       style: textTheme.headlineMedium?.copyWith(
         color: colorScheme.onSurface,
         fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
       ),
     );
   }
 }
 
-class _UserIdentityCard extends StatelessWidget {
-  const _UserIdentityCard({required this.name, required this.email});
+class _FloatingUserIdentity extends StatelessWidget {
+  const _FloatingUserIdentity({required this.name, required this.email});
 
   final String name;
   final String email;
+
+  String get _initials {
+    final List<String> parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String p) => p.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) {
+      return 'U';
+    }
+    if (parts.length == 1) {
+      return parts.first[0].toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.primary, width: 1.25),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-                border: Border.all(color: colorScheme.primary, width: 2),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: 0.45),
+                width: 1.5,
               ),
-              child: SizedBox(
-                width: 62,
-                height: 62,
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: colorScheme.primary,
-                  size: 34,
+            ),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: Center(
+                child: Text(
+                  _initials,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+                size: 18,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -298,13 +369,13 @@ class _UserIdentityCard extends StatelessWidget {
 
 class _ProfileStatsCard extends StatelessWidget {
   const _ProfileStatsCard({
-    required this.linkedBanksLabel,
+    required this.linkedBanksCount,
     required this.budgetMode,
     required this.cribScore,
     required this.cribRating,
   });
 
-  final String linkedBanksLabel;
+  final String linkedBanksCount;
   final String budgetMode;
   final int cribScore;
   final String cribRating;
@@ -314,40 +385,42 @@ class _ProfileStatsCard extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        border: Border.all(color: colorScheme.outlineVariant),
+        shape: AppShapes.squircle(
+          20,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: IntrinsicHeight(
           child: Row(
             children: [
               Expanded(
                 child: _StatColumn(
+                  value: linkedBanksCount,
                   label: 'Linked Banks',
-                  value: linkedBanksLabel,
                 ),
               ),
               VerticalDivider(
                 width: 16,
                 thickness: 1,
-                color: colorScheme.outlineVariant,
+                color: Colors.white.withValues(alpha: 0.06),
               ),
               Expanded(
-                child: _StatColumn(label: 'Budget Mode', value: budgetMode),
+                child: _StatColumn(value: budgetMode, label: 'Budget Mode'),
               ),
               VerticalDivider(
                 width: 16,
                 thickness: 1,
-                color: colorScheme.outlineVariant,
+                color: Colors.white.withValues(alpha: 0.06),
               ),
               Expanded(
                 child: _StatColumn(
-                  label: 'CRIB Score',
                   value: '$cribScore',
-                  valueSuffix: ' $cribRating',
+                  badgeLabel: cribRating,
+                  label: 'CRIB Score',
                 ),
               ),
             ],
@@ -360,14 +433,14 @@ class _ProfileStatsCard extends StatelessWidget {
 
 class _StatColumn extends StatelessWidget {
   const _StatColumn({
-    required this.label,
     required this.value,
-    this.valueSuffix,
+    required this.label,
+    this.badgeLabel,
   });
 
-  final String label;
   final String value;
-  final String? valueSuffix;
+  final String label;
+  final String? badgeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -379,35 +452,50 @@ class _StatColumn extends StatelessWidget {
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (badgeLabel != null) ...[
+                const SizedBox(width: 5),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.16),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      badgeLabel!,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
           child: Text(
             label,
             style: textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (valueSuffix != null)
-                  TextSpan(
-                    text: valueSuffix,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
             ),
           ),
         ),
@@ -425,28 +513,26 @@ class _SettingsGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      shape: AppShapes.squircle(
+        20,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        child: Column(
-          children: [
-            for (int i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i < children.length - 1)
-                Divider(
-                  height: 1,
-                  indent: 66,
-                  endIndent: AppSpacing.md,
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
-            ],
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(
+                height: 1,
+                indent: 68,
+                endIndent: AppSpacing.md,
+                color: Colors.white.withValues(alpha: 0.06),
+              ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -459,8 +545,6 @@ class _SettingsRow extends StatelessWidget {
     required this.iconColor,
     required this.title,
     required this.subtitle,
-    this.iconBorderColor,
-    this.subtitleColor,
     this.trailing,
     this.onTap,
   });
@@ -468,10 +552,8 @@ class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final Color iconBackground;
   final Color iconColor;
-  final Color? iconBorderColor;
   final String title;
   final String subtitle;
-  final Color? subtitleColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -492,12 +574,9 @@ class _SettingsRow extends StatelessWidget {
           child: Row(
             children: [
               DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: iconBackground,
-                  borderRadius: const BorderRadius.all(Radius.circular(10)),
-                  border: iconBorderColor != null
-                      ? Border.all(color: iconBorderColor!)
-                      : null,
+                  shape: AppShapes.squircle(11),
                 ),
                 child: SizedBox(
                   width: 38,
@@ -525,7 +604,7 @@ class _SettingsRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(
-                        color: subtitleColor ?? colorScheme.onSurfaceVariant,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -535,8 +614,8 @@ class _SettingsRow extends StatelessWidget {
               trailing ??
                   Icon(
                     Icons.chevron_right_rounded,
-                    color: colorScheme.primary,
-                    size: 22,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                    size: 18,
                   ),
             ],
           ),
@@ -546,8 +625,11 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-class _SetupPill extends StatelessWidget {
-  const _SetupPill();
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.isActive});
+
+  final String label;
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
@@ -555,16 +637,20 @@ class _SetupPill extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.primary,
-        borderRadius: const BorderRadius.all(Radius.circular(999)),
+      decoration: ShapeDecoration(
+        color: isActive
+            ? colorScheme.primary.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.06),
+        shape: const StadiumBorder(),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
-          'Setup',
-          style: textTheme.labelMedium?.copyWith(
-            color: colorScheme.onPrimary,
+          label,
+          style: textTheme.labelSmall?.copyWith(
+            color: isActive
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -587,9 +673,9 @@ class _LogOutButton extends StatelessWidget {
 
     return Material(
       color: _logoutFill,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppSpacing.md)),
-        side: BorderSide(color: _logoutRed, width: 1.25),
+      shape: AppShapes.squircle(
+        AppSpacing.md,
+        side: const BorderSide(color: _logoutRed, width: 1.25),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

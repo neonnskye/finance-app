@@ -2,10 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:finance_app/data/repositories/account_repository.dart';
+import 'package:finance_app/data/repositories/pending_sms_repository.dart';
+import 'package:finance_app/data/repositories/sms_account_mapping_repository.dart';
+import 'package:finance_app/data/repositories/sms_sync_settings_repository.dart';
+import 'package:finance_app/data/repositories/transaction_repository.dart';
+import 'package:finance_app/domain/models/sms_sync_settings.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/profile/view_models/profile_view_model.dart';
 import 'package:finance_app/ui/features/profile/views/profile_view.dart';
+import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 
 Future<({ProfileViewModel profile, AccountsViewModel accounts})>
 _createViewModels() async {
@@ -39,14 +46,17 @@ void main() {
 
     await tester.pumpWidget(_app(profile, accounts));
 
+    expect(find.text('KP'), findsOneWidget);
     expect(find.text('Kavinda Perera'), findsOneWidget);
     expect(find.text('kavinda.perera@email.lk'), findsOneWidget);
     expect(find.text('Linked Banks'), findsOneWidget);
-    expect(find.text('3 Accounts'), findsOneWidget);
-    expect(find.text('Auto-Track'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
+    expect(find.text('785'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget);
     expect(find.text('Bank Accounts'), findsOneWidget);
     expect(find.text('Bank SMS Auto-Sync'), findsOneWidget);
-    expect(find.text('Setup'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Log Out'),
@@ -101,7 +111,7 @@ void main() {
     await tester.tap(find.text('Bank Accounts'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bank & Cash Balances'), findsOneWidget);
+    expect(find.text('Balances'), findsOneWidget);
   });
 
   testWidgets('fits a phone-sized viewport without overflow', (
@@ -121,5 +131,77 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Kavinda Perera'), findsOneWidget);
+  });
+
+  testWidgets('reflects and toggles persisted Bank SMS Auto-Sync settings', (
+    WidgetTester tester,
+  ) async {
+    final DateTime now = DateTime(2026, 12, 6, 15, 0);
+    final InMemoryAccountRepository accountRepo = InMemoryAccountRepository();
+    final InMemoryPendingSmsRepository pendingRepo =
+        InMemoryPendingSmsRepository();
+    final InMemoryTransactionRepository txnRepo = InMemoryTransactionRepository(
+      accountRepository: accountRepo,
+      pendingSmsRepository: pendingRepo,
+    );
+    final InMemorySmsSyncSettingsRepository settingsRepo =
+        InMemorySmsSyncSettingsRepository(
+          initialSettings: SmsSyncSettings(
+            isEnabled: false,
+            syncMode: SmsSyncMode.review,
+            updatedAt: now,
+          ),
+        );
+    final InMemorySmsAccountMappingRepository mappingRepo =
+        InMemorySmsAccountMappingRepository();
+    final FakeSmsNotificationSource notificationSource =
+        FakeSmsNotificationSource(clock: () => now);
+    final SmsSyncCoordinator coordinator = SmsSyncCoordinator(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepo,
+      mappingRepository: mappingRepo,
+      pendingSmsRepository: pendingRepo,
+      transactionRepository: txnRepo,
+      accountRepository: accountRepo,
+      clock: () => now,
+    );
+    await coordinator.initialize();
+
+    final AccountsViewModel accounts = AccountsViewModel(
+      accountRepository: accountRepo,
+    );
+    await accounts.loadAccounts();
+    final ProfileViewModel profile = ProfileViewModel(
+      smsSyncCoordinator: coordinator,
+    );
+
+    addTearDown(() async {
+      profile.dispose();
+      coordinator.dispose();
+      accounts.dispose();
+      await notificationSource.dispose();
+    });
+
+    await tester.pumpWidget(_app(profile, accounts));
+
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
+    expect(find.text('Tap to enable bank SMS sync'), findsOneWidget);
+
+    await tester.tap(find.text('Bank SMS Auto-Sync'));
+    await tester.pumpAndSettle();
+
+    expect(profile.isSmsSyncEnabled, isTrue);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Review'), findsOneWidget);
+    expect(find.text('Review mode enabled'), findsOneWidget);
+    expect((await settingsRepo.getSettings()).isEnabled, isTrue);
+
+    await profile.setSmsSyncMode(SmsSyncMode.autoSync);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Auto-Sync'), findsOneWidget);
+    expect(find.text('Auto-Sync enabled'), findsOneWidget);
   });
 }
