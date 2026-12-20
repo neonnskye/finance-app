@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:finance_app/data/repositories/account_repository.dart';
+import 'package:finance_app/data/repositories/deferred_sms_repository.dart';
 import 'package:finance_app/data/repositories/pending_sms_repository.dart';
 import 'package:finance_app/data/repositories/sms_account_mapping_repository.dart';
 import 'package:finance_app/data/repositories/sms_sync_settings_repository.dart';
@@ -11,14 +12,18 @@ import 'package:finance_app/data/repositories/transaction_repository.dart';
 import 'package:finance_app/domain/models/account.dart';
 import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/domain/models/dashboard_transaction.dart';
+import 'package:finance_app/domain/models/deferred_sms_interpretation.dart';
 import 'package:finance_app/domain/models/pending_sms_transaction.dart';
 import 'package:finance_app/domain/models/sms_account_mapping.dart';
+import 'package:finance_app/domain/models/sms_parsing_provenance.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:finance_app/ui/features/profile/view_models/profile_view_model.dart';
@@ -227,6 +232,20 @@ void main() {
       pendingSmsRepository: pendingRepository,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      processor: SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: const SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        ),
+        clock: () => baseTime,
+      ),
       onLedgerChanged: refreshLedgerViews,
       clock: () => baseTime,
     );
@@ -636,6 +655,20 @@ void main() {
       pendingSmsRepository: flakyPending,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      processor: SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: flakyPending,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: const SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        ),
+        clock: () => baseTime,
+      ),
       onLedgerChanged: refreshLedgerViews,
       clock: () => baseTime,
     );
@@ -845,5 +878,121 @@ void main() {
           .balanceMinor,
       1000000 - 270000,
     );
+  });
+
+  test('confirmPendingTransaction propagates provenance and notificationReceivedAt to ledger record', () async {
+    await coordinator.initialize();
+    final DateTime notifTime = baseTime.add(const Duration(seconds: 45));
+    final DateTime txnTime = baseTime;
+    final PendingSmsTransaction item = PendingSmsTransaction(
+      id: 'psms_prov_coord',
+      exactFingerprint: 'fp_prov_coord',
+      notificationKey: 'k_prov_coord',
+      sender: 'BOC',
+      bankFormat: SmsBankFormat.bankOfCeylon.name,
+      bankName: SmsBankFormat.bankOfCeylon.bankName,
+      transactionType: 'debit',
+      amountMinor: 35000,
+      currency: 'LKR',
+      description: 'Dialog Bill',
+      occurredAt: txnTime,
+      confidence: 0.95,
+      matchedAccountId: 'acc_boc',
+      matchConfidence: AccountMatchConfidence.exactMapping,
+      parsingSource: SmsParsingSource.learnedTemplate,
+      templateId: 'tpl_boc_1',
+      templateVersion: 3,
+      notificationReceivedAt: notifTime,
+      createdAt: notifTime,
+    );
+    await pendingRepository.insertIfAbsent(item);
+
+    final Account bocAccount = accountsViewModel.accounts.firstWhere(
+      (Account a) => a.id == 'acc_boc',
+    );
+    final bool confirmed = await coordinator.confirmPendingTransaction(
+      pending: item,
+      account: bocAccount,
+      transactionType: TransactionDirection.debit,
+      amountMinor: 35000,
+      description: 'Dialog Bill',
+      category: TransactionCategory.bills,
+      occurredAt: txnTime,
+    );
+    expect(confirmed, isTrue);
+    final TransactionRecord recorded =
+        transactionsViewModel.transactions.single;
+    expect(recorded.parsingSource, SmsParsingSource.learnedTemplate);
+    expect(recorded.templateId, 'tpl_boc_1');
+    expect(recorded.templateVersion, 3);
+    expect(recorded.notificationReceivedAt, notifTime);
+    expect(recorded.occurredAt, txnTime);
+  });
+
+  test('onAppResumed drains eligible due deferred records cleanly', () async {
+    final InMemoryDeferredSmsRepository
+    deferredRepo = InMemoryDeferredSmsRepository(
+      initial: [
+        DeferredSmsInterpretation(
+          id: 'def_resume_boc',
+          idempotencyFingerprint: 'fp_def_resume_boc',
+          originalSender: 'BOC',
+          normalizedSender: 'BOC',
+          originalBody:
+              'Online Transfer Debit Rs 1500.00 From A/C No XXXXXXXXXX906. '
+              'Balance available Rs 8500.00 - Thank you for banking with BOC',
+          normalizedBody:
+              'Online Transfer Debit Rs 1500.00 From A/C No XXXXXXXXXX906. '
+              'Balance available Rs 8500.00 - Thank you for banking with BOC',
+          notificationReceivedAt: baseTime,
+          bankFormat: SmsBankFormat.bankOfCeylon.name,
+          senderTrustStatus: 'legacy_unverified',
+          processingStatus: DeferredSmsProcessingStatus.deferred,
+          deferralReason: 'unrecognized_trusted_bank_template',
+          nextRetryAt: baseTime.subtract(const Duration(minutes: 1)),
+          createdAt: baseTime.subtract(const Duration(minutes: 10)),
+          updatedAt: baseTime.subtract(const Duration(minutes: 10)),
+          expiresAt: baseTime.add(const Duration(days: 30)),
+        ),
+      ],
+    );
+
+    final SmsSyncCoordinator resumeCoordinator = SmsSyncCoordinator(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      deferredSmsRepository: deferredRepo,
+      processor: SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        deferredSmsRepository: deferredRepo,
+        parser: const SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        ),
+        clock: () => baseTime,
+      ),
+      onLedgerChanged: refreshLedgerViews,
+      clock: () => baseTime,
+    );
+    addTearDown(resumeCoordinator.dispose);
+
+    await resumeCoordinator.initialize();
+    await resumeCoordinator.onAppResumed();
+
+    expect(resumeCoordinator.pendingCount, 1);
+    expect(resumeCoordinator.pendingTransactions.single.amountMinor, 150000);
+    final DeferredSmsInterpretation? resolved = await deferredRepo.getById(
+      'def_resume_boc',
+    );
+    expect(resolved?.processingStatus, DeferredSmsProcessingStatus.resolved);
   });
 }

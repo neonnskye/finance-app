@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/repositories/account_repository.dart';
+import '../../../../data/repositories/deferred_sms_repository.dart';
+import '../../../../data/repositories/learned_sms_template_repository.dart';
 import '../../../../data/repositories/pending_sms_repository.dart';
 import '../../../../data/repositories/sms_account_mapping_repository.dart';
 import '../../../../data/repositories/sms_sync_settings_repository.dart';
@@ -10,11 +12,18 @@ import '../../../../data/repositories/transaction_repository.dart';
 import '../../../../domain/models/account.dart';
 import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
+import '../../../../domain/models/deferred_sms_interpretation.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
+import '../../../../domain/models/sms_parsing_provenance.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/incoming_sms_notification.dart';
+import '../../../../sms_parser/domain/models/llm_sms_interpretation.dart';
+import '../../../../sms_parser/domain/services/llm_sms_api_client.dart';
+import '../../../../sms_parser/domain/services/llm_sms_interpreter.dart';
+import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
+import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 
@@ -30,11 +39,25 @@ class SmsSyncCoordinator extends ChangeNotifier {
     required this._pendingSmsRepository,
     required this._transactionRepository,
     required AccountRepository accountRepository,
+    DeferredSmsRepository? deferredSmsRepository,
+    LocalSmsTemplateMatcher? localTemplateMatcher,
+    LearnedSmsTemplateRepository? learnedTemplateRepository,
+    LlmSmsInterpreter? llmSmsInterpreter,
+    LlmSmsApiClient? llmApiClient,
+    this._backendHealthChecker,
+    this._reviewedTemplateLearner,
     SmsSyncProcessor? processor,
     this._onLedgerChanged,
     DateTime Function()? clock,
     this._ownerTokenGenerator,
   }) : _clock = clock ?? DateTime.now,
+       _deferredSmsRepository = deferredSmsRepository,
+       _llmApiClient = llmApiClient ?? llmSmsInterpreter?.apiClient,
+       _learnedTemplateRepository =
+           learnedTemplateRepository ??
+           (localTemplateMatcher is RepositoryLocalSmsTemplateMatcher
+               ? localTemplateMatcher.templateRepository
+               : null),
        _processor =
            processor ??
            SmsSyncProcessor(
@@ -44,6 +67,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
              pendingSmsRepository: _pendingSmsRepository,
              transactionRepository: _transactionRepository,
              accountRepository: accountRepository,
+             deferredSmsRepository: deferredSmsRepository,
+             localTemplateMatcher: localTemplateMatcher,
+             learnedTemplateRepository: learnedTemplateRepository,
+             llmSmsInterpreter: llmSmsInterpreter,
              clock: clock,
            ),
        _settings = SmsSyncSettings.defaults(now: (clock ?? DateTime.now)());
@@ -53,6 +80,11 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final SmsAccountMappingRepository _mappingRepository;
   final PendingSmsRepository _pendingSmsRepository;
   final TransactionRepository _transactionRepository;
+  final DeferredSmsRepository? _deferredSmsRepository;
+  final LlmSmsApiClient? _llmApiClient;
+  final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
+  final LearnedSmsTemplateRepository? _learnedTemplateRepository;
+  final ReviewedLlmTemplateLearner? _reviewedTemplateLearner;
   final SmsSyncProcessor _processor;
   final FutureOr<void> Function()? _onLedgerChanged;
   final DateTime Function() _clock;
@@ -61,15 +93,18 @@ class SmsSyncCoordinator extends ChangeNotifier {
   SmsSyncSettings _settings;
   List<SmsAccountMapping> _mappings = const [];
   List<PendingSmsTransaction> _pendingTransactions = const [];
+  List<DeferredSmsInterpretation> _deferredRecords = const [];
   NativeQueueDiagnostics _queueDiagnostics = NativeQueueDiagnostics.empty;
   NativeNotificationNavigationIntent? _pendingNavigationIntent;
   SmsSyncCycleResult? _lastCycleResult;
+  BackendHealthCheckResult? _backendHealthResult;
 
   bool _isNotificationAccessEnabled = false;
   bool _areAppNotificationsEnabled = false;
   bool _isLoading = true;
   bool _isSyncing = false;
   bool _isSaving = false;
+  bool _isCheckingBackendHealth = false;
   String? _errorMessage;
 
   bool _isInitialized = false;
@@ -86,6 +121,56 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
   /// Current persisted SMS synchronization settings.
   SmsSyncSettings get settings => _settings;
+
+  /// Optional repository for managing locally learned SMS templates.
+  LearnedSmsTemplateRepository? get learnedTemplateRepository =>
+      _learnedTemplateRepository;
+
+  /// Optional repository for inspecting and recovering deferred SMS records.
+  DeferredSmsRepository? get deferredSmsRepository => _deferredSmsRepository;
+
+  /// Snapshot of persisted deferred SMS interpretation records.
+  List<DeferredSmsInterpretation> get deferredRecords =>
+      List.unmodifiable(_deferredRecords);
+
+  /// Count of permanent (non-uncertain) failed deferred SMS records.
+  int get deferredFailedCount => _deferredRecords
+      .where(
+        (DeferredSmsInterpretation r) =>
+            r.processingStatus == DeferredSmsProcessingStatus.failed &&
+            !r.isUncertain,
+      )
+      .length;
+
+  /// Count of uncertain idempotency (`HTTP 409`) deferred SMS records.
+  int get deferredUncertainCount => _deferredRecords
+      .where(
+        (DeferredSmsInterpretation r) =>
+            r.processingStatus == DeferredSmsProcessingStatus.failed &&
+            r.isUncertain,
+      )
+      .length;
+
+  /// Count of active queued, scheduled-retry, or processing deferred records.
+  int get deferredActiveRetryCount => _deferredRecords
+      .where(
+        (DeferredSmsInterpretation r) =>
+            r.processingStatus.isRunnable ||
+            r.processingStatus == DeferredSmsProcessingStatus.processing,
+      )
+      .length;
+
+  /// Whether a Cloud AI backend client is currently configured.
+  bool get isBackendConfigured => _llmApiClient?.isAvailable ?? false;
+
+  /// Latest manual Cloud AI backend health check result, if checked.
+  BackendHealthCheckResult? get backendHealthResult => _backendHealthResult;
+
+  /// Whether a manual backend health check is currently in flight.
+  bool get isCheckingBackendHealth => _isCheckingBackendHealth;
+
+  /// Returns the coordinator's current timestamp (supports deterministic tests).
+  DateTime currentTime() => _clock();
 
   /// Configured bank-to-account SMS mappings.
   List<SmsAccountMapping> get mappings => List.unmodifiable(_mappings);
@@ -305,6 +390,8 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
       if (triggerSyncIfEnabled && stamped.isEnabled) {
         await syncPendingQueue();
+      } else if (!stamped.isEnabled) {
+        await _processor.reconcileDeferredRetrySchedule();
       }
       return true;
     } catch (_) {
@@ -462,6 +549,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
         source: TransactionSource.smsReview,
         pendingSmsId: pending.id,
         smsDedupKey: pending.exactFingerprint,
+        parsingSource: pending.parsingSource,
+        templateId: pending.templateId,
+        templateVersion: pending.templateVersion,
+        notificationReceivedAt: pending.notificationReceivedAt,
         createdAt: now,
         updatedAt: now,
       );
@@ -479,6 +570,26 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _notificationSource.dismissTransactionConfirmationNotification(
         pending.id,
       );
+      if (committed && pending.parsingSource == SmsParsingSource.cloudLlm) {
+        final ReviewedLlmTemplateLearner? learner =
+            _reviewedTemplateLearner ??
+            (_learnedTemplateRepository == null
+                ? null
+                : ReviewedLlmTemplateLearner(
+                    templateRepository: _learnedTemplateRepository,
+                    clock: _clock,
+                  ));
+        if (learner != null) {
+          try {
+            await learner.learnFromReviewedPending(
+              reviewedPending: pending.copyWith(status: targetStatus),
+              confirmedRecord: record,
+            );
+          } catch (_) {
+            // Candidate learning failure must never roll back or block confirmed ledger writes.
+          }
+        }
+      }
       await _reloadSnapshotState();
       if (committed) {
         await _onLedgerChanged?.call();
@@ -590,6 +701,151 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _notifyIfActive();
       }
       return 0;
+    }
+  }
+
+  /// Runs a manual, non-sensitive Cloud AI backend health check (`GET /health`).
+  ///
+  /// Never polls automatically, never leaks credentials or raw backend errors,
+  /// and preserves safe NoOp behaviour when the backend is unconfigured.
+  Future<BackendHealthCheckResult> checkBackendHealth() async {
+    if (_isDisposed) {
+      return BackendHealthCheckResult(
+        state: BackendHealthCheckState.notConfigured,
+        checkedAt: _clock(),
+      );
+    }
+    if (_isCheckingBackendHealth) {
+      return _backendHealthResult ??
+          BackendHealthCheckResult(
+            state: isBackendConfigured
+                ? BackendHealthCheckState.unavailable
+                : BackendHealthCheckState.notConfigured,
+            checkedAt: _clock(),
+          );
+    }
+
+    _isCheckingBackendHealth = true;
+    _notifyIfActive();
+
+    try {
+      final Future<BackendHealthCheckResult> Function()? customChecker =
+          _backendHealthChecker;
+      final BackendHealthCheckResult result = customChecker != null
+          ? await customChecker()
+          : await LlmBackendHealthChecker.check(_llmApiClient, clock: _clock);
+      if (!_isDisposed) {
+        _backendHealthResult = result;
+      }
+      return result;
+    } catch (_) {
+      final BackendHealthCheckResult fallback = BackendHealthCheckResult(
+        state: isBackendConfigured
+            ? BackendHealthCheckState.unavailable
+            : BackendHealthCheckState.notConfigured,
+        checkedAt: _clock(),
+      );
+      if (!_isDisposed) {
+        _backendHealthResult = fallback;
+      }
+      return fallback;
+    } finally {
+      if (!_isDisposed) {
+        _isCheckingBackendHealth = false;
+        _notifyIfActive();
+      }
+    }
+  }
+
+  /// Explicitly retries an eligible deferred SMS record after user approval
+  /// and triggers a standard sync cycle (preserving all deterministic,
+  /// trusted-sender, validation, and Review First safeguards).
+  Future<bool> retryDeferredRecord(String deferredId) async {
+    final DeferredSmsRepository? repo = _deferredSmsRepository;
+    if (_isDisposed || _isSaving || repo == null) {
+      return false;
+    }
+    final String trimmedId = deferredId.trim();
+    if (trimmedId.isEmpty) {
+      return false;
+    }
+
+    _isSaving = true;
+    _errorMessage = null;
+    _notifyIfActive();
+
+    try {
+      final bool requeued = await repo.requeueForManualRetry(
+        id: trimmedId,
+        now: _clock(),
+      );
+      if (_isDisposed) {
+        return false;
+      }
+      if (!requeued) {
+        _errorMessage = 'This deferred SMS is not eligible for manual retry.';
+        await _reloadSnapshotState();
+        _isSaving = false;
+        _notifyIfActive();
+        return false;
+      }
+      _isSaving = false;
+      await _reloadSnapshotState();
+      _notifyIfActive();
+      await syncPendingQueue();
+      return true;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to retry deferred SMS record.';
+        _isSaving = false;
+        _notifyIfActive();
+      }
+      return false;
+    }
+  }
+
+  /// Explicitly dismisses/discards a deferred SMS record using repository lease
+  /// and content-scrubbing safeguards, then reconciles background retry
+  /// scheduling.
+  Future<bool> dismissDeferredRecord(String deferredId) async {
+    final DeferredSmsRepository? repo = _deferredSmsRepository;
+    if (_isDisposed || _isSaving || repo == null) {
+      return false;
+    }
+    final String trimmedId = deferredId.trim();
+    if (trimmedId.isEmpty) {
+      return false;
+    }
+
+    _isSaving = true;
+    _errorMessage = null;
+    _notifyIfActive();
+
+    try {
+      final bool dismissed = await repo.dismissManually(
+        id: trimmedId,
+        resolvedAt: _clock(),
+      );
+      if (_isDisposed) {
+        return false;
+      }
+      if (!dismissed) {
+        _errorMessage = 'This deferred SMS cannot be dismissed right now.';
+      } else {
+        await _processor.reconcileDeferredRetrySchedule();
+      }
+      await _reloadSnapshotState();
+      return dismissed;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to dismiss deferred SMS record.';
+      }
+      return false;
+    } finally {
+      if (!_isDisposed) {
+        _isSaving = false;
+        _notifyIfActive();
+      }
     }
   }
 
@@ -714,12 +970,17 @@ class SmsSyncCoordinator extends ChangeNotifier {
         );
     final NativeQueueDiagnostics loadedDiagnostics = await _notificationSource
         .getQueueDiagnostics();
+    final List<DeferredSmsInterpretation> loadedDeferred =
+        _deferredSmsRepository == null
+        ? const <DeferredSmsInterpretation>[]
+        : await _deferredSmsRepository.getRecords();
     if (_isDisposed) {
       return;
     }
     _settings = loadedSettings;
     _mappings = List.unmodifiable(loadedMappings);
     _pendingTransactions = List.unmodifiable(loadedPending);
+    _deferredRecords = List.unmodifiable(loadedDeferred);
     _queueDiagnostics = loadedDiagnostics;
   }
 

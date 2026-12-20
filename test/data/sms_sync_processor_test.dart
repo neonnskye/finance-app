@@ -15,8 +15,10 @@ import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 
 class _FailingPendingRepository implements PendingSmsRepository {
   _FailingPendingRepository(this._delegate);
@@ -133,6 +135,8 @@ void main() {
       ],
     );
     notificationSource = FakeSmsNotificationSource(clock: () => baseTime);
+    // Non-release strict processor explicitly enabling legacy BOC aliases for
+    // pre-verification BOC sync/deduplication/Auto-Sync fixture tests.
     processor = SmsSyncProcessor(
       notificationSource: notificationSource,
       settingsRepository: settingsRepository,
@@ -140,9 +144,30 @@ void main() {
       pendingSmsRepository: pendingRepository,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      parser: const SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      ),
       clock: () => baseTime,
     );
   });
+
+  // Explicit development content-matching processor (with open-sender
+  // disabled) for legacy Phase 2D-2F tests covering banks without verified
+  // production sender aliases yet.
+  SmsSyncProcessor createDevContentProcessor() {
+    return SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      parser: const SmsTransactionParser.development(
+        allowOpenSenderFallback: false,
+      ),
+      clock: () => baseTime,
+    );
+  }
 
   tearDown(() async {
     await notificationSource.dispose();
@@ -212,7 +237,7 @@ void main() {
       ),
     );
 
-    final SmsSyncCycleResult perBankResult = await processor
+    final SmsSyncCycleResult perBankResult = await createDevContentProcessor()
         .processPendingQueue(
           engineKind: SmsEngineKind.main,
           ownerToken: 'main_2',
@@ -403,10 +428,11 @@ void main() {
       ),
     );
 
-    final SmsSyncCycleResult result = await processor.processPendingQueue(
-      engineKind: SmsEngineKind.main,
-      ownerToken: 'main_auto',
-    );
+    final SmsSyncCycleResult result = await createDevContentProcessor()
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_auto',
+        );
     expect(result.autoRecorded, 1);
     expect(result.duplicatesFlagged, 1);
     expect(result.pendingSaved, 2);
@@ -445,6 +471,9 @@ void main() {
       pendingSmsRepository: failingPending,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      parser: const SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      ),
       clock: () => baseTime,
     );
 
@@ -729,10 +758,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_hnb_internet',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_hnb_internet',
+            );
         expect(result.autoRecorded, 0);
         expect(result.pendingSaved, 1);
         expect(await transactionRepository.getTransactions(), isEmpty);
@@ -805,10 +835,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_pb_phase2d',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_pb_phase2d',
+            );
         expect(result.incomingClaimed, 2);
         expect(result.incomingSkipped, 1);
         expect(result.pendingSaved, 1);
@@ -945,10 +976,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_phase2e',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_phase2e',
+            );
         expect(result.incomingClaimed, 4);
         expect(result.incomingSkipped, 2);
         expect(result.autoRecorded, 1);
@@ -1021,10 +1053,11 @@ void main() {
       ),
     );
 
-    final SmsSyncCycleResult firstCycle = await processor.processPendingQueue(
-      engineKind: SmsEngineKind.main,
-      ownerToken: 'main_rf_1',
-    );
+    final SmsSyncCycleResult firstCycle = await createDevContentProcessor()
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_rf_1',
+        );
     expect(firstCycle.pendingSaved, 2);
     expect(firstCycle.incomingSkipped, 2);
     expect(firstCycle.autoRecorded, 0);
@@ -1112,5 +1145,168 @@ void main() {
     expect(offResult.autoRecorded, 1);
     expect(notificationSource.shownConfirmationNotifications, isEmpty);
     expect(notificationSource.shownAddedNotifications, hasLength(1));
+  });
+
+  test('strict production SmsSyncProcessor rejects unknown senders, arbitrary phone numbers, and open-sender alerts', () async {
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        updatedAt: baseTime,
+      ),
+    );
+    notificationSource.setAppNotificationsEnabled(true);
+
+    // 1. Arbitrary phone number with familiar Sampath body -> rejected.
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_phone_1',
+        packageName: 'com.google.android.apps.messaging',
+        sender: '+94770000001',
+        body:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        receivedAt: baseTime,
+        exactFingerprint: 'fp_strict_phone_1',
+      ),
+    );
+    // 2. Open-sender merchant alert -> rejected.
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_merchant_1',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'PickMe',
+        body: 'PickMe: Paid LKR 890.00 for your ride via Visa ****4102.',
+        receivedAt: baseTime.add(const Duration(minutes: 1)),
+        exactFingerprint: 'fp_strict_merchant_1',
+      ),
+    );
+
+    final SmsSyncCycleResult result = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_strict_reject',
+    );
+    expect(result.incomingClaimed, 2);
+    expect(result.incomingSkipped, 2);
+    expect(result.pendingSaved, 0);
+    expect(result.autoRecorded, 0);
+    expect(await pendingRepository.getPendingTransactions(), isEmpty);
+    expect(await transactionRepository.getTransactions(), isEmpty);
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, isEmpty);
+
+    // Even if a dev parser with open-sender enabled were supplied,
+    // SmsSyncProcessor never records or queues unknown-sender notifications.
+    final SmsSyncProcessor devOpenProcessor = SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      parser: const SmsTransactionParser.development(
+        allowOpenSenderFallback: true,
+      ),
+      clock: () => baseTime,
+    );
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_open_guard',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'PickMe',
+        body: 'PickMe: Paid LKR 890.00 for your ride via Visa ****4102.',
+        receivedAt: baseTime.add(const Duration(minutes: 2)),
+        exactFingerprint: 'fp_strict_open_guard',
+      ),
+    );
+    final SmsSyncCycleResult guarded = await devOpenProcessor
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_open_guard',
+        );
+    expect(guarded.incomingSkipped, 1);
+    expect(guarded.pendingSaved, 0);
+    expect(guarded.autoRecorded, 0);
+  });
+
+  test('strict production fails closed across all six unconfigured banks without creating transactions or selecting unrelated accounts', () async {
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        updatedAt: baseTime,
+      ),
+    );
+    notificationSource.setAppNotificationsEnabled(true);
+
+    final List<({String id, String sender, String body})> unconfiguredSms = [
+      (
+        id: 'comb',
+        sender: 'COMB',
+        body: 'Dear Cardholder, Purchase at My Fees lk COLOMBO 01 LK for LKR 22,500.00 on 15/07/26 08:09 PM has been authorised on your debit card ending #**.',
+      ),
+      (
+        id: 'hnb',
+        sender: 'HNB',
+        body: 'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, Location : SUPER MART, LK, Amount : 4530.00 LKR, Av.Bal : 7792.66 LKR, Date : 16.11.26, Time : 20:33',
+      ),
+      (
+        id: 'pb',
+        sender: 'PB',
+        body: 'Dear Sir/Madam, Your A/C 053-2001****18 has been Credited by Rs. 1,000.00 (CDM @09:20 04/09/2026 at Nawalapitiya). [Av_Bal: Rs. 91,593.63 as of SMS]',
+      ),
+      (
+        id: 'pabc',
+        sender: 'PABC',
+        body: 'Yr A/C **1000 Debited LKR 3,935.00:[CEFTOUT/6010/0004681906/shoe rack/CFT] on 10-08 14:20:00 As of available bal : 21,394.56 - 0114667222',
+      ),
+      (
+        id: 'seylan',
+        sender: 'SEYLAN',
+        body: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+      ),
+      (
+        id: 'sampath',
+        sender: 'SAMPATH',
+        body: 'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+      ),
+    ];
+
+    for (final item in unconfiguredSms) {
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'strict_unconf_${item.id}',
+          packageName: 'com.google.android.apps.messaging',
+          sender: item.sender,
+          body: item.body,
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_strict_unconf_${item.id}',
+        ),
+      );
+    }
+
+    final SmsSyncCycleResult result = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_unconf_6',
+    );
+    expect(result.incomingClaimed, 6);
+    expect(result.incomingSkipped, 6);
+    expect(result.pendingSaved, 0);
+    expect(result.autoRecorded, 0);
+    expect(await pendingRepository.getPendingTransactions(), isEmpty);
+    expect(await transactionRepository.getTransactions(), isEmpty);
+    expect(
+      (await accountRepository.getAccountById('acc_boc'))!.balanceMinor,
+      1000000,
+    );
+    expect(
+      (await accountRepository.getAccountById('acc_sampath'))!.balanceMinor,
+      50000,
+    );
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, isEmpty);
   });
 }

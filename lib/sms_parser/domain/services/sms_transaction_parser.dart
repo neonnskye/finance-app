@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../domain/models/currency.dart';
 import '../../data/mock_sms_samples.dart';
 import '../models/incoming_sms_notification.dart';
 import '../models/parsed_sms_transaction.dart';
 import '../models/sms_bank_format.dart';
 import 'bank_format_detector.dart';
+import 'sms_parsing_confidence_evaluator.dart';
+import 'sms_preprocessor.dart';
 
 /// Reason why an SMS message could not be parsed into a transaction.
 enum SmsParseFailureReason {
@@ -71,17 +75,75 @@ typedef SmsTransactionIdGenerator = String Function(
 /// supported bank format. Leaves missing optional fields such as dates as
 /// `null` rather than inventing values.
 class SmsTransactionParser {
-  /// Creates an [SmsTransactionParser].
+  /// Creates a strict production [SmsTransactionParser] with open-sender
+  /// fallback disabled.
   const SmsTransactionParser({
     this.formatDetector = const BankFormatDetector(),
     this.idGenerator,
+    this.preprocessor = const SmsPreprocessor(),
+    this.confidenceEvaluator = const SmsParsingConfidenceEvaluator(),
+    this.allowOpenSenderFallback = false,
+    this.isReleaseBuild = kReleaseMode,
   });
+
+  /// Creates a development/testing [SmsTransactionParser] enabling content-based
+  /// bank detection and optional open-sender demo parsing when `!isReleaseBuild`.
+  const SmsTransactionParser.development({
+    BankFormatDetector? formatDetector,
+    this.idGenerator,
+    this.preprocessor = const SmsPreprocessor(),
+    this.confidenceEvaluator = const SmsParsingConfidenceEvaluator(),
+    this.allowOpenSenderFallback = true,
+    this.isReleaseBuild = kReleaseMode,
+  }) : formatDetector =
+           formatDetector ?? const BankFormatDetector.development();
 
   /// Detector used to identify supported bank SMS formats.
   final BankFormatDetector formatDetector;
 
   /// Optional custom ID generator for parsed transactions.
   final SmsTransactionIdGenerator? idGenerator;
+
+  /// Preprocessor used to safely normalize SMS bodies without altering raw text.
+  final SmsPreprocessor preprocessor;
+
+  /// Evaluator computing parsing confidence across deterministic and demo paths.
+  final SmsParsingConfidenceEvaluator confidenceEvaluator;
+
+  /// Whether unknown-sender notifications may use heuristic open-sender
+  /// parsing (development/demo only; always disabled in release builds).
+  final bool allowOpenSenderFallback;
+
+  /// Whether the parser is running in a release build (`kReleaseMode`).
+  final bool isReleaseBuild;
+
+  /// Whether open-sender fallback is effectively permitted in this instance.
+  bool get isOpenSenderFallbackActive =>
+      allowOpenSenderFallback && !isReleaseBuild;
+
+  /// Effective release-build flag combining parser and detector settings.
+  bool get effectiveIsReleaseBuild =>
+      isReleaseBuild || formatDetector.isReleaseBuild;
+
+  /// Effective [BankFormatDetector] enforcing release-build fail-closed rules
+  /// even if a non-release detector was injected into a release parser.
+  BankFormatDetector get effectiveFormatDetector =>
+      (isReleaseBuild && !formatDetector.isReleaseBuild)
+      ? BankFormatDetector(
+          mode: formatDetector.mode,
+          senderRegistry: formatDetector.senderRegistry,
+          preprocessor: formatDetector.preprocessor,
+          allowLegacyUnverifiedSenders:
+              formatDetector.allowLegacyUnverifiedSenders,
+          isReleaseBuild: true,
+        )
+      : formatDetector;
+
+  /// Effective legacy-unverified sender policy after enforcing release-build
+  /// fail-closed protection.
+  bool get effectiveAllowLegacyUnverifiedSenders =>
+      !effectiveIsReleaseBuild &&
+      formatDetector.effectiveAllowLegacyUnverifiedSenders;
 
   // Supports ungrouped digits, international 3-digit grouping, and Sri Lankan
   // 2/3-digit grouping while avoiding partial prefix matches on malformed
@@ -295,7 +357,11 @@ class SmsTransactionParser {
     IncomingSmsNotification notification,
   ) {
     final String rawSms = notification.body.trim();
-    if (rawSms.isEmpty) {
+    final PreprocessedSms preprocessed = preprocessor.preprocess(
+      sender: notification.sender,
+      body: rawSms,
+    );
+    if (rawSms.isEmpty || preprocessed.isEmpty) {
       return const SmsParseResult.failure(
         detection: BankFormatDetectionResult.unknown(),
         failureReason: SmsParseFailureReason.emptyInput,
@@ -303,25 +369,39 @@ class SmsTransactionParser {
       );
     }
 
-    final BankFormatDetectionResult detection = formatDetector.detect(
+    final BankFormatDetectionResult detection = effectiveFormatDetector.detect(
       sender: notification.sender,
-      message: rawSms,
+      message: preprocessed.normalizedBody,
     );
 
-    return _parseDetectedMessage(
+    final SmsParseResult result = _parseDetectedMessage(
       rawSms: rawSms,
+      workingSms: preprocessed.normalizedBody,
       detection: detection,
       idKey: '${notification.notificationKey}|${notification.sender}',
       sender: notification.sender,
       fallbackTimestamp: notification.effectiveTimestamp,
       isLiveNotification: true,
     );
+    if (result.isSuccess && result.transaction != null) {
+      return SmsParseResult.success(
+        detection: result.detection,
+        transaction: result.transaction!.copyWith(
+          notificationReceivedAt: notification.effectiveTimestamp,
+        ),
+      );
+    }
+    return result;
   }
 
   /// Parses an SMS [message] with an optional [sender] ID.
   SmsParseResult parse({String? sender, required String message}) {
     final String rawSms = message.trim();
-    if (rawSms.isEmpty) {
+    final PreprocessedSms preprocessed = preprocessor.preprocess(
+      sender: sender,
+      body: rawSms,
+    );
+    if (rawSms.isEmpty || preprocessed.isEmpty) {
       return const SmsParseResult.failure(
         detection: BankFormatDetectionResult.unknown(),
         failureReason: SmsParseFailureReason.emptyInput,
@@ -329,13 +409,14 @@ class SmsTransactionParser {
       );
     }
 
-    final BankFormatDetectionResult detection = formatDetector.detect(
+    final BankFormatDetectionResult detection = effectiveFormatDetector.detect(
       sender: sender,
-      message: rawSms,
+      message: preprocessed.normalizedBody,
     );
 
     return _parseDetectedMessage(
       rawSms: rawSms,
+      workingSms: preprocessed.normalizedBody,
       detection: detection,
       idKey: sender ?? '',
       sender: sender,
@@ -344,8 +425,19 @@ class SmsTransactionParser {
     );
   }
 
+  /// Returns whether [message] is a non-transaction alert (OTP, login, promo,
+  /// reminder, or failed notice) after safe preprocessing.
+  bool isNonTransactionMessage(String message) {
+    final String normalized = preprocessor.normalizeBody(message);
+    if (normalized.isEmpty) {
+      return false;
+    }
+    return _isNonTransactionMessage(normalized);
+  }
+
   SmsParseResult _parseDetectedMessage({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
     required String? sender,
@@ -364,6 +456,7 @@ class SmsTransactionParser {
       case SmsBankFormat.bankOfCeylon:
         return _parseBankOfCeylon(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
           fallbackTimestamp: fallbackTimestamp,
@@ -371,6 +464,7 @@ class SmsTransactionParser {
       case SmsBankFormat.commercialBankOfCeylon:
         return _parseCommercialBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
           fallbackTimestamp: fallbackTimestamp,
@@ -378,18 +472,21 @@ class SmsTransactionParser {
       case SmsBankFormat.hattonNationalBank:
         return _parseHattonNationalBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
         );
       case SmsBankFormat.peoplesBank:
         return _parsePeoplesBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
         );
       case SmsBankFormat.panAsiaBank:
         return _parsePanAsiaBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
           fallbackTimestamp: fallbackTimestamp,
@@ -397,17 +494,19 @@ class SmsTransactionParser {
       case SmsBankFormat.seylanBank:
         return _parseSeylanBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
         );
       case SmsBankFormat.sampathBank:
         return _parseSampathBank(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
         );
       case SmsBankFormat.unknown:
-        if (!isLiveNotification) {
+        if (!isLiveNotification || !isOpenSenderFallbackActive) {
           return SmsParseResult.failure(
             detection: detection,
             failureReason: SmsParseFailureReason.unsupportedBankFormat,
@@ -418,6 +517,7 @@ class SmsTransactionParser {
         }
         return _parseOpenSenderNotification(
           rawSms: rawSms,
+          workingSms: workingSms,
           detection: detection,
           idKey: idKey,
           sender: sender ?? '',
@@ -428,11 +528,12 @@ class SmsTransactionParser {
 
   SmsParseResult _parseBankOfCeylon({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
     required DateTime? fallbackTimestamp,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -442,11 +543,11 @@ class SmsTransactionParser {
       );
     }
 
-    final RegExpMatch? match = _bocTransactionPattern.firstMatch(rawSms);
+    final RegExpMatch? match = _bocTransactionPattern.firstMatch(workingSms);
     if (match == null) {
       final bool looksLikeMissingAmount =
-          _bocHeaderCheckPattern.hasMatch(rawSms) &&
-          !_amountCurrencyPattern.hasMatch(rawSms);
+          _bocHeaderCheckPattern.hasMatch(workingSms) &&
+          !_amountCurrencyPattern.hasMatch(workingSms);
       return SmsParseResult.failure(
         detection: detection,
         failureReason: looksLikeMissingAmount
@@ -510,7 +611,7 @@ class SmsTransactionParser {
         ? rawAccountRef
         : null;
 
-    final double confidence = _computeConfidence(
+    final double confidence = confidenceEvaluator.evaluateDeterministic(
       detectionConfidence: detection.confidence,
       transactionType: transactionType,
       accountReference: accountReference,
@@ -540,11 +641,12 @@ class SmsTransactionParser {
 
   SmsParseResult _parseCommercialBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
     required DateTime? fallbackTimestamp,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -555,7 +657,7 @@ class SmsTransactionParser {
     }
 
     final RegExpMatch? namedDebitMatch = _combAnnualOrNamedDebitPattern
-        .firstMatch(rawSms);
+        .firstMatch(workingSms);
     if (namedDebitMatch != null) {
       final String label = _cleanDescription(namedDebitMatch.group(1)!);
       final ({double amount, int amountMinor, String currency})? money =
@@ -616,7 +718,7 @@ class SmsTransactionParser {
           description: description,
           occurredAt: occurredAt,
           rawSms: rawSms,
-          confidence: _computeConfidence(
+          confidence: confidenceEvaluator.evaluateDeterministic(
             detectionConfidence: detection.confidence,
             transactionType: SmsTransactionType.debit,
             accountReference: accountReference,
@@ -627,7 +729,7 @@ class SmsTransactionParser {
     }
 
     final RegExpMatch? cardPurchaseMatch = _combCardPurchasePattern.firstMatch(
-      rawSms,
+      workingSms,
     );
     if (cardPurchaseMatch != null) {
       final String description = _formatCombMerchantAndLocation(
@@ -693,7 +795,7 @@ class SmsTransactionParser {
           description: description,
           occurredAt: occurredAt,
           rawSms: rawSms,
-          confidence: _computeConfidence(
+          confidence: confidenceEvaluator.evaluateDeterministic(
             detectionConfidence: detection.confidence,
             transactionType: SmsTransactionType.debit,
             accountReference: accountReference,
@@ -704,7 +806,7 @@ class SmsTransactionParser {
     }
 
     final RegExpMatch? incomingCreditMatch = _combIncomingCreditPattern
-        .firstMatch(rawSms);
+        .firstMatch(workingSms);
     if (incomingCreditMatch != null) {
       final ({double amount, int amountMinor, String currency})? money =
           _parseMoneyTokens(
@@ -757,7 +859,7 @@ class SmsTransactionParser {
           description: description,
           occurredAt: occurredAt,
           rawSms: rawSms,
-          confidence: _computeConfidence(
+          confidence: confidenceEvaluator.evaluateDeterministic(
             detectionConfidence: detection.confidence,
             transactionType: SmsTransactionType.credit,
             accountReference: accountReference,
@@ -778,10 +880,11 @@ class SmsTransactionParser {
 
   SmsParseResult _parseHattonNationalBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -791,7 +894,9 @@ class SmsTransactionParser {
       );
     }
 
-    final RegExpMatch? match = _hnbStructuredAlertPattern.firstMatch(rawSms);
+    final RegExpMatch? match = _hnbStructuredAlertPattern.firstMatch(
+      workingSms,
+    );
     if (match == null) {
       return SmsParseResult.failure(
         detection: detection,
@@ -905,14 +1010,14 @@ class SmsTransactionParser {
 
     // Ambiguous HNB Internet alerts keep low confidence (< 0.75) so review is
     // required and Auto-Sync / quick Accept never confirm an unverified guess.
-    final double confidence = transactionType == SmsTransactionType.unknown
-        ? 0.45
-        : _computeConfidence(
-            detectionConfidence: detection.confidence,
-            transactionType: transactionType,
-            accountReference: accountReference,
-            occurredAt: occurredAt,
-          );
+    final double confidence = confidenceEvaluator.evaluateDeterministic(
+      detectionConfidence: detection.confidence,
+      transactionType: transactionType,
+      accountReference: accountReference,
+      occurredAt: occurredAt,
+      forceAmbiguousDirectionConfidence:
+          transactionType == SmsTransactionType.unknown,
+    );
 
     return SmsParseResult.success(
       detection: detection,
@@ -940,10 +1045,11 @@ class SmsTransactionParser {
 
   SmsParseResult _parsePeoplesBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -954,7 +1060,7 @@ class SmsTransactionParser {
     }
 
     final RegExpMatch? cdmAtmMatch = _peoplesBankCdmAtmPattern.firstMatch(
-      rawSms,
+      workingSms,
     );
     if (cdmAtmMatch != null) {
       final String accountReference = cdmAtmMatch.group(1)!.trim();
@@ -1032,7 +1138,7 @@ class SmsTransactionParser {
           description: description,
           occurredAt: occurredAt,
           rawSms: rawSms,
-          confidence: _computeConfidence(
+          confidence: confidenceEvaluator.evaluateDeterministic(
             detectionConfidence: detection.confidence,
             transactionType: transactionType,
             accountReference: accountReference,
@@ -1043,7 +1149,7 @@ class SmsTransactionParser {
     }
 
     final RegExpMatch? lankaPayMatch = _peoplesBankLankaPayPattern.firstMatch(
-      rawSms,
+      workingSms,
     );
     if (lankaPayMatch != null) {
       final ({double amount, int amountMinor, String currency})? money =
@@ -1113,7 +1219,7 @@ class SmsTransactionParser {
           description: description,
           occurredAt: occurredAt,
           rawSms: rawSms,
-          confidence: _computeConfidence(
+          confidence: confidenceEvaluator.evaluateDeterministic(
             detectionConfidence: detection.confidence,
             transactionType: SmsTransactionType.debit,
             accountReference: null,
@@ -1139,11 +1245,12 @@ class SmsTransactionParser {
 
   SmsParseResult _parsePanAsiaBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
     required DateTime? fallbackTimestamp,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -1153,7 +1260,7 @@ class SmsTransactionParser {
       );
     }
 
-    final RegExpMatch? match = _pabcTransactionPattern.firstMatch(rawSms);
+    final RegExpMatch? match = _pabcTransactionPattern.firstMatch(workingSms);
     if (match == null) {
       return SmsParseResult.failure(
         detection: detection,
@@ -1297,7 +1404,7 @@ class SmsTransactionParser {
         description: description,
         occurredAt: occurredAt,
         rawSms: rawSms,
-        confidence: _computeConfidence(
+        confidence: confidenceEvaluator.evaluateDeterministic(
           detectionConfidence: detection.confidence,
           transactionType: transactionType,
           accountReference: accountReference,
@@ -1309,10 +1416,11 @@ class SmsTransactionParser {
 
   SmsParseResult _parseSeylanBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -1322,7 +1430,7 @@ class SmsTransactionParser {
       );
     }
 
-    final RegExpMatch? match = _seylanTransactionPattern.firstMatch(rawSms);
+    final RegExpMatch? match = _seylanTransactionPattern.firstMatch(workingSms);
     if (match == null) {
       return SmsParseResult.failure(
         detection: detection,
@@ -1420,7 +1528,7 @@ class SmsTransactionParser {
         description: description,
         occurredAt: occurredAt,
         rawSms: rawSms,
-        confidence: _computeConfidence(
+        confidence: confidenceEvaluator.evaluateDeterministic(
           detectionConfidence: detection.confidence,
           transactionType: transactionType,
           accountReference: accountReference,
@@ -1432,18 +1540,19 @@ class SmsTransactionParser {
 
   SmsParseResult _parseSampathBank({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
   }) {
     final RegExpMatch? footerMatch = _sampathSecurityFooterPattern.firstMatch(
-      rawSms,
+      workingSms,
     );
     // Strip only the exact confirmed trailing Sampath security footer into a
     // temporary string so real OTPs (including any carrying that footer)
     // remain rejected by _isNonTransactionMessage while rawSms stays verbatim.
     final String workingText = footerMatch != null
-        ? rawSms.substring(0, footerMatch.start).trim()
-        : rawSms;
+        ? workingSms.substring(0, footerMatch.start).trim()
+        : workingSms;
 
     if (_isNonTransactionMessage(workingText)) {
       return SmsParseResult.failure(
@@ -1563,7 +1672,7 @@ class SmsTransactionParser {
         description: description,
         occurredAt: occurredAt,
         rawSms: rawSms,
-        confidence: _computeConfidence(
+        confidence: confidenceEvaluator.evaluateDeterministic(
           detectionConfidence: detection.confidence,
           transactionType: transactionType,
           accountReference: accountReference,
@@ -1575,12 +1684,13 @@ class SmsTransactionParser {
 
   SmsParseResult _parseOpenSenderNotification({
     required String rawSms,
+    required String workingSms,
     required BankFormatDetectionResult detection,
     required String idKey,
     required String sender,
     required DateTime fallbackTimestamp,
   }) {
-    if (_isNonTransactionMessage(rawSms)) {
+    if (_isNonTransactionMessage(workingSms)) {
       return SmsParseResult.failure(
         detection: detection,
         failureReason: SmsParseFailureReason.nonTransactionMessage,
@@ -1589,7 +1699,7 @@ class SmsTransactionParser {
       );
     }
 
-    final String workingText = _stripNonTransactionClausesSafely(rawSms);
+    final String workingText = _stripNonTransactionClausesSafely(workingSms);
     final ({double amount, int amountMinor, String currency})? money =
         _extractAmountAndCurrency(workingText, allowSuffix: true);
     if (money == null) {
@@ -1601,7 +1711,7 @@ class SmsTransactionParser {
     }
 
     final ({double major, int minor})? availableBalance =
-        _extractAvailableBalance(rawSms, fallbackCurrency: money.currency);
+        _extractAvailableBalance(workingSms, fallbackCurrency: money.currency);
 
     final SmsTransactionType transactionType = _extractTransactionType(
       workingText,
@@ -1629,7 +1739,7 @@ class SmsTransactionParser {
         ? extractedDescription
         : '$sourceName ${transactionType.label}';
 
-    final double confidence = _computeOpenSenderConfidence(
+    final double confidence = confidenceEvaluator.evaluateOpenSenderDemo(
       hasExplicitDescription: extractedDescription != null,
       accountReference: accountReference,
       hasSender: sender.trim().isNotEmpty,
@@ -2065,47 +2175,8 @@ class SmsTransactionParser {
     return trimmed.isNotEmpty ? trimmed : 'SMS Notification';
   }
 
-  static double _computeOpenSenderConfidence({
-    required bool hasExplicitDescription,
-    required String? accountReference,
-    required bool hasSender,
-  }) {
-    double score = 0.65;
-    if (hasSender) {
-      score += 0.05;
-    }
-    if (hasExplicitDescription) {
-      score += 0.10;
-    }
-    if (accountReference != null) {
-      score += 0.05;
-    }
-    return score.clamp(0.0, 1.0);
-  }
-
   static String _cleanDescription(String raw) {
     return raw.trim().replaceAll(RegExp(r'[.,;:]+$'), '').trim();
-  }
-
-  static double _computeConfidence({
-    required double detectionConfidence,
-    required SmsTransactionType transactionType,
-    required String? accountReference,
-    required DateTime? occurredAt,
-  }) {
-    // 0.50 bank detection + 0.30 core (amount + description) + 0.10 type
-    // + 0.05 occurredAt + 0.05 accountReference.
-    double score = (detectionConfidence * 0.50) + 0.30;
-    if (transactionType != SmsTransactionType.unknown) {
-      score += 0.10;
-    }
-    if (occurredAt != null) {
-      score += 0.05;
-    }
-    if (accountReference != null) {
-      score += 0.05;
-    }
-    return score.clamp(0.0, 1.0);
   }
 
   static String _defaultIdGenerator(String sender, String rawSms) {

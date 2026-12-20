@@ -47,7 +47,7 @@ void main() {
         FakeSmsNotificationSource();
     addTearDown(notificationSource.dispose);
     return SmsParserDemoViewModel(
-      parser: parser ?? const SmsTransactionParser(),
+      parser: parser ?? const SmsTransactionParser.development(),
       validator: SmsTransactionValidator(clock: () => fixedNow),
       notificationSource: notificationSource,
     );

@@ -1,4 +1,5 @@
 import '../../../domain/models/currency.dart';
+import '../../../domain/models/sms_parsing_provenance.dart';
 import 'sms_bank_format.dart';
 
 /// Transaction direction parsed from a bank SMS message.
@@ -37,6 +38,11 @@ class ParsedSmsTransaction {
     this.occurredAt,
     required this.rawSms,
     required this.confidence,
+    this.parsingSource = SmsParsingSource.deterministic,
+    this.templateId,
+    this.templateVersion,
+    this.modelIdentifier,
+    this.notificationReceivedAt,
   }) : assert(
          confidence >= 0.0 && confidence <= 1.0,
          'confidence must be between 0.0 and 1.0',
@@ -85,6 +91,22 @@ class ParsedSmsTransaction {
 
   /// Parser confidence score in the range `0.0` (lowest) to `1.0` (highest).
   final double confidence;
+
+  /// Strategy source that interpreted this transaction.
+  final SmsParsingSource parsingSource;
+
+  /// Optional learned template identifier when parsed via `learnedTemplate`.
+  final String? templateId;
+
+  /// Optional learned template version when parsed via `learnedTemplate`.
+  final int? templateVersion;
+
+  /// Optional LLM model identifier when parsed via `cloudLlm`.
+  final String? modelIdentifier;
+
+  /// Timestamp when the SMS notification was received on the device (distinct
+  /// from [occurredAt]).
+  final DateTime? notificationReceivedAt;
 
   /// Resolves exact integer minor units for [amountMinor] (or safely falls back
   /// from finite [amount] using [Currency.minorUnitsFromLegacyDouble]).
@@ -141,6 +163,15 @@ class ParsedSmsTransaction {
     bool clearOccurredAt = false,
     String? rawSms,
     double? confidence,
+    SmsParsingSource? parsingSource,
+    String? templateId,
+    bool clearTemplateId = false,
+    int? templateVersion,
+    bool clearTemplateVersion = false,
+    String? modelIdentifier,
+    bool clearModelIdentifier = false,
+    DateTime? notificationReceivedAt,
+    bool clearNotificationReceivedAt = false,
   }) {
     final double nextConfidence = confidence ?? this.confidence;
     if (nextConfidence.isNaN || nextConfidence < 0.0 || nextConfidence > 1.0) {
@@ -180,6 +211,17 @@ class ParsedSmsTransaction {
       occurredAt: clearOccurredAt ? null : (occurredAt ?? this.occurredAt),
       rawSms: rawSms ?? this.rawSms,
       confidence: nextConfidence,
+      parsingSource: parsingSource ?? this.parsingSource,
+      templateId: clearTemplateId ? null : (templateId ?? this.templateId),
+      templateVersion: clearTemplateVersion
+          ? null
+          : (templateVersion ?? this.templateVersion),
+      modelIdentifier: clearModelIdentifier
+          ? null
+          : (modelIdentifier ?? this.modelIdentifier),
+      notificationReceivedAt: clearNotificationReceivedAt
+          ? null
+          : (notificationReceivedAt ?? this.notificationReceivedAt),
     );
   }
 
@@ -200,6 +242,11 @@ class ParsedSmsTransaction {
       'occurredAt': occurredAt?.millisecondsSinceEpoch,
       'rawSms': rawSms,
       'confidence': confidence,
+      'parsingSource': parsingSource.dbValue,
+      'templateId': templateId,
+      'templateVersion': templateVersion,
+      'modelIdentifier': modelIdentifier,
+      'notificationReceivedAt': notificationReceivedAt?.millisecondsSinceEpoch,
     };
   }
 
@@ -287,6 +334,30 @@ class ParsedSmsTransaction {
       _ => null,
     };
 
+    final SmsParsingSource parsingSource =
+        SmsParsingSource.tryFromDbValue(
+          raw['parsingSource'] is String
+              ? raw['parsingSource'] as String
+              : null,
+        ) ??
+        SmsParsingSource.deterministic;
+    final String? templateId = _readNonEmptyString(raw['templateId']);
+    final String? modelIdentifier = _readNonEmptyString(raw['modelIdentifier']);
+    final Object? rawTemplateVersion = raw['templateVersion'];
+    final int? templateVersion =
+        rawTemplateVersion is int && rawTemplateVersion >= 1
+        ? rawTemplateVersion
+        : null;
+    final Object? rawNotificationReceivedAt = raw['notificationReceivedAt'];
+    final DateTime? notificationReceivedAt =
+        switch (rawNotificationReceivedAt) {
+          int millis when millis >= 0 => DateTime.fromMillisecondsSinceEpoch(
+            millis,
+          ),
+          String iso => DateTime.tryParse(iso.trim()),
+          _ => null,
+        };
+
     return ParsedSmsTransaction(
       id: id,
       transactionType: transactionType,
@@ -302,6 +373,11 @@ class ParsedSmsTransaction {
       occurredAt: occurredAt,
       rawSms: rawSms,
       confidence: confidence,
+      parsingSource: parsingSource,
+      templateId: templateId,
+      templateVersion: templateVersion,
+      modelIdentifier: modelIdentifier,
+      notificationReceivedAt: notificationReceivedAt,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/sms_parser/ui/view_models/sms_parser_demo_view_model.dart';
@@ -126,7 +127,9 @@ void main() {
 
   group('SmsTransactionParser minor-unit extraction compatibility', () {
     test('extracts exact integer minor units for Bank of Ceylon SMS', () {
-      const SmsTransactionParser parser = SmsTransactionParser();
+      const SmsTransactionParser parser = SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      );
       final DateTime smsTimestamp = DateTime(2026, 12, 5, 10, 15);
 
       final SmsParseResult result = parser.parseIncomingNotification(
@@ -173,7 +176,13 @@ void main() {
     test(
       'parses international and Sri Lankan comma-grouped amounts in SMS',
       () {
-        const SmsTransactionParser parser = SmsTransactionParser();
+        const SmsTransactionParser strictParser = SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        );
+        const SmsTransactionParser demoParser =
+            SmsTransactionParser.development();
         final List<({String rawAmount, int expectedMinor})> cases = [
           (rawAmount: '1,000.00', expectedMinor: 100000),
           (rawAmount: '10,000.00', expectedMinor: 1000000),
@@ -183,7 +192,7 @@ void main() {
         ];
 
         for (final ({String rawAmount, int expectedMinor}) testCase in cases) {
-          final SmsParseResult bankResult = parser.parse(
+          final SmsParseResult bankResult = strictParser.parse(
             sender: 'BOC',
             message:
                 'Online Transfer Debit Rs ${testCase.rawAmount} From A/C No '
@@ -198,7 +207,7 @@ void main() {
           expect(bankResult.transaction!.amountMinor, testCase.expectedMinor);
           expect(bankResult.transaction!.availableBalanceMinor, 250000075);
 
-          final SmsParseResult suffixLiveResult = parser
+          final SmsParseResult suffixLiveResult = demoParser
               .parseIncomingNotification(
                 IncomingSmsNotification(
                   notificationKey: 'lakh_${testCase.rawAmount}',
@@ -227,21 +236,26 @@ void main() {
     );
 
     test('handles trailing punctuation and rejects malformed comma/decimal SMS amounts', () {
-      const SmsTransactionParser parser = SmsTransactionParser();
-
-      final SmsParseResult trailingPeriod = parser.parseIncomingNotification(
-        IncomingSmsNotification(
-          notificationKey: 'trail_period',
-          packageName: 'com.android.mms',
-          sender: 'PayAlert',
-          body: 'PayAlert: Your Acct XX-7890 credited Rs. 1,00,000.',
-          receivedAt: DateTime(2026, 12, 5, 12, 0),
-        ),
+      const SmsTransactionParser strictParser = SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
       );
+      const SmsTransactionParser demoParser =
+          SmsTransactionParser.development();
+
+      final SmsParseResult trailingPeriod = demoParser
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'trail_period',
+              packageName: 'com.android.mms',
+              sender: 'PayAlert',
+              body: 'PayAlert: Your Acct XX-7890 credited Rs. 1,00,000.',
+              receivedAt: DateTime(2026, 12, 5, 12, 0),
+            ),
+          );
       expect(trailingPeriod.isSuccess, isTrue);
       expect(trailingPeriod.transaction!.amountMinor, 10000000);
 
-      final SmsParseResult trailingComma = parser.parseIncomingNotification(
+      final SmsParseResult trailingComma = demoParser.parseIncomingNotification(
         IncomingSmsNotification(
           notificationKey: 'trail_comma',
           packageName: 'com.android.mms',
@@ -272,7 +286,7 @@ void main() {
             'Thank you for banking with BOC',
       ];
       for (final String body in malformedBodies) {
-        final SmsParseResult rejected = parser.parse(
+        final SmsParseResult rejected = strictParser.parse(
           sender: 'BOC',
           message: body,
         );
@@ -287,7 +301,7 @@ void main() {
         'Payment of 1,2345.00 LKR received from Keells Loyalty.',
       ];
       for (final String body in malformedSuffixBodies) {
-        final SmsParseResult rejected = parser.parseIncomingNotification(
+        final SmsParseResult rejected = demoParser.parseIncomingNotification(
           IncomingSmsNotification(
             notificationKey: 'malformed_suffix_${body.hashCode}',
             packageName: 'com.android.mms',
@@ -300,7 +314,7 @@ void main() {
         expect(rejected.failureReason, SmsParseFailureReason.missingAmount);
       }
 
-      final SmsParseResult malformedBalance = parser.parse(
+      final SmsParseResult malformedBalance = strictParser.parse(
         sender: 'BOC',
         message:
             'Online Transfer Debit Rs 100000.00 From A/C No XXXXXXXXXX906. '
@@ -312,7 +326,9 @@ void main() {
     });
 
     test('uses messageTimestamp -> postTime -> receivedAt precedence for fallback occurredAt and deduplication', () async {
-      const SmsTransactionParser parser = SmsTransactionParser();
+      const SmsTransactionParser parser = SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      );
       final DateTime msgTime = DateTime(2026, 12, 5, 9, 0, 0);
       final DateTime postTime = DateTime(2026, 12, 5, 9, 5, 0);
       final DateTime receivedTime = DateTime(2026, 12, 5, 9, 10, 0);

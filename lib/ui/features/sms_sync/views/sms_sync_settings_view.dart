@@ -1,14 +1,19 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/account.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
+import '../../../../sms_parser/domain/models/llm_sms_interpretation.dart';
 import '../../../../sms_parser/domain/models/sms_bank_format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../models/supported_sync_bank.dart';
 import '../view_models/sms_sync_coordinator.dart';
+import '../view_models/sms_templates_view_model.dart';
+import 'deferred_sms_recovery_view.dart';
 import 'pending_sms_review_view.dart';
+import 'sms_templates_view.dart';
 import 'widgets/sms_account_mapping_sheet.dart';
 
 /// Settings and bank-to-account mapping screen for Dhare Bank SMS Auto-Sync.
@@ -49,6 +54,36 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
         ),
       ),
     );
+  }
+
+  void _openLearnedTemplates() {
+    final repo = widget.coordinator.learnedTemplateRepository;
+    if (repo == null) {
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => SmsTemplatesView(
+          viewModel: SmsTemplatesViewModel(templateRepository: repo),
+        ),
+      ),
+    );
+  }
+
+  void _openDeferredRecovery() {
+    if (widget.coordinator.deferredSmsRepository == null) {
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            DeferredSmsRecoveryView(coordinator: widget.coordinator),
+      ),
+    );
+  }
+
+  Future<void> _checkBackendHealth() async {
+    await widget.coordinator.checkBackendHealth();
   }
 
   Future<void> _openAddMappingSheet({SmsAccountMapping? initialMapping}) async {
@@ -443,6 +478,57 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                           ],
                         ),
                 ),
+                if (widget.coordinator.learnedTemplateRepository != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _SectionHeader(
+                    title: 'Learned SMS Templates',
+                    textTheme: textTheme,
+                    colorScheme: colorScheme,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Card(
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.auto_fix_high_outlined,
+                        color: colorScheme.primary,
+                      ),
+                      title: const Text('Manage Learned Templates'),
+                      subtitle: const Text(
+                        'Review candidates, inspect validation, approve, suspend, or roll back',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _openLearnedTemplates,
+                    ),
+                  ),
+                ],
+                if (widget.coordinator.deferredSmsRepository != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _SectionHeader(
+                    title: 'Deferred SMS & Recovery',
+                    textTheme: textTheme,
+                    colorScheme: colorScheme,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _DeferredRecoverySummaryCard(
+                    scheduledCount: widget.coordinator.deferredActiveRetryCount,
+                    failedCount: widget.coordinator.deferredFailedCount,
+                    uncertainCount: widget.coordinator.deferredUncertainCount,
+                    onOpen: _openDeferredRecovery,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                _SectionHeader(
+                  title: 'Cloud AI Backend',
+                  textTheme: textTheme,
+                  colorScheme: colorScheme,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _CloudBackendHealthCard(
+                  isConfigured: widget.coordinator.isBackendConfigured,
+                  isChecking: widget.coordinator.isCheckingBackendHealth,
+                  result: widget.coordinator.backendHealthResult,
+                  onRefresh: _checkBackendHealth,
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 _SectionHeader(
                   title: 'Device Permissions',
@@ -759,6 +845,178 @@ class _SettingsErrorCard extends StatelessWidget {
             IconButton(
               onPressed: onDismiss,
               icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DeferredRecoverySummaryCard extends StatelessWidget {
+  const _DeferredRecoverySummaryCard({
+    required this.scheduledCount,
+    required this.failedCount,
+    required this.uncertainCount,
+    required this.onOpen,
+  });
+
+  final int scheduledCount;
+  final int failedCount;
+  final int uncertainCount;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool hasIssues = failedCount > 0 || uncertainCount > 0;
+    final String summary = hasIssues
+        ? 'Failed: $failedCount · Uncertain: $uncertainCount · Scheduled: $scheduledCount'
+        : scheduledCount > 0
+        ? '$scheduledCount message(s) scheduled for automatic retry'
+        : 'Inspect deferred retries, permanent failures, or uncertain outcomes';
+
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          hasIssues ? Icons.report_problem_outlined : Icons.history_toggle_off,
+          color: hasIssues ? const Color(0xFFFBBF24) : colorScheme.primary,
+        ),
+        title: const Text('Deferred SMS Recovery'),
+        subtitle: Text(summary),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: onOpen,
+      ),
+    );
+  }
+}
+
+class _CloudBackendHealthCard extends StatelessWidget {
+  const _CloudBackendHealthCard({
+    required this.isConfigured,
+    required this.isChecking,
+    required this.result,
+    required this.onRefresh,
+  });
+
+  static final DateFormat _checkedFormat = DateFormat('hh:mm:ss a');
+
+  final bool isConfigured;
+  final bool isChecking;
+  final BackendHealthCheckResult? result;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    final BackendHealthCheckState? effectiveState =
+        result?.state ??
+        (isConfigured ? null : BackendHealthCheckState.notConfigured);
+
+    final (
+      IconData icon,
+      Color tint,
+      String title,
+      String detail,
+    ) = switch (effectiveState) {
+      null => (
+        Icons.cloud_queue_rounded,
+        colorScheme.onSurfaceVariant,
+        'Status not checked yet',
+        'Tap Check Health to verify whether the Dhare Cloud AI backend is '
+            'currently reachable.',
+      ),
+      BackendHealthCheckState.notConfigured => (
+        Icons.cloud_off_rounded,
+        colorScheme.onSurfaceVariant,
+        'Backend not configured',
+        result?.description ??
+            'Cloud AI fallback is disabled. Dhare continues using built-in '
+                'bank parsers and approved local templates.',
+      ),
+      BackendHealthCheckState.reachable => (
+        Icons.cloud_done_rounded,
+        const Color(0xFF4ADE80),
+        result!.label,
+        result!.description,
+      ),
+      BackendHealthCheckState.unavailable => (
+        Icons.cloud_off_rounded,
+        colorScheme.error,
+        result!.label,
+        result!.description,
+      ),
+      BackendHealthCheckState.authOrConfigProblem => (
+        Icons.gpp_maybe_outlined,
+        const Color(0xFFFBBF24),
+        result!.label,
+        result!.description,
+      ),
+      BackendHealthCheckState.timedOut => (
+        Icons.timer_off_outlined,
+        const Color(0xFFFBBF24),
+        result!.label,
+        result!.description,
+      ),
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: tint),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: isChecking ? null : onRefresh,
+                  icon: isChecking
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(result == null ? 'Check Health' : 'Refresh'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              detail,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (result != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Last checked: ${_checkedFormat.format(result!.checkedAt)}',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Note: Backend availability does not guarantee successful Cloud '
+              'AI interpretation for every SMS.',
+              style: textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

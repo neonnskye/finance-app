@@ -4,10 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/database/app_database.dart';
 import 'data/repositories/account_repository.dart';
+import 'data/repositories/deferred_sms_repository.dart';
+import 'data/repositories/learned_sms_template_repository.dart';
 import 'data/repositories/pending_sms_repository.dart';
 import 'data/repositories/sms_account_mapping_repository.dart';
 import 'data/repositories/sms_sync_settings_repository.dart';
 import 'data/repositories/transaction_repository.dart';
+import 'sms_parser/domain/models/llm_sms_interpretation.dart';
+import 'sms_parser/domain/services/llm_sms_api_client.dart';
+import 'sms_parser/domain/services/llm_sms_interpreter.dart';
+import 'sms_parser/domain/services/local_sms_template_matcher.dart';
+import 'sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
@@ -36,6 +43,8 @@ class _MyAppState extends State<MyApp> {
   late final PendingSmsRepository _pendingSmsRepository;
   late final SmsAccountMappingRepository _mappingRepository;
   late final SmsSyncSettingsRepository _settingsRepository;
+  late final DeferredSmsRepository _deferredSmsRepository;
+  late final LearnedSmsTemplateRepository _learnedTemplateRepository;
   late final SmsNotificationSource _notificationSource;
   late final AccountsViewModel _accountsViewModel;
   late final DashboardViewModel _dashboardViewModel;
@@ -56,6 +65,10 @@ class _MyAppState extends State<MyApp> {
     _pendingSmsRepository = DriftPendingSmsRepository(database: _database);
     _mappingRepository = DriftSmsAccountMappingRepository(database: _database);
     _settingsRepository = DriftSmsSyncSettingsRepository(database: _database);
+    _deferredSmsRepository = DriftDeferredSmsRepository(database: _database);
+    _learnedTemplateRepository = DriftLearnedSmsTemplateRepository(
+      database: _database,
+    );
     _notificationSource = const MethodChannelSmsNotificationSource();
 
     _accountsViewModel = AccountsViewModel(
@@ -68,6 +81,18 @@ class _MyAppState extends State<MyApp> {
       transactionRepository: _transactionRepository,
       onLedgerChanged: _refreshLedgerViews,
     );
+    const LlmBackendConfig backendConfig = LlmBackendConfig();
+    final LlmSmsApiClient llmApiClient = backendConfig.isConfigured
+        ? HttpLlmSmsApiClient(config: backendConfig)
+        : const NoOpLlmSmsApiClient();
+    final LlmSmsInterpreter llmSmsInterpreter = LlmSmsInterpreter(
+      apiClient: llmApiClient,
+    );
+    final ReviewedLlmTemplateLearner reviewedTemplateLearner =
+        ReviewedLlmTemplateLearner(
+          templateRepository: _learnedTemplateRepository,
+        );
+
     _smsSyncCoordinator = SmsSyncCoordinator(
       notificationSource: _notificationSource,
       settingsRepository: _settingsRepository,
@@ -75,6 +100,13 @@ class _MyAppState extends State<MyApp> {
       pendingSmsRepository: _pendingSmsRepository,
       transactionRepository: _transactionRepository,
       accountRepository: _accountRepository,
+      deferredSmsRepository: _deferredSmsRepository,
+      localTemplateMatcher: RepositoryLocalSmsTemplateMatcher(
+        templateRepository: _learnedTemplateRepository,
+      ),
+      learnedTemplateRepository: _learnedTemplateRepository,
+      llmSmsInterpreter: llmSmsInterpreter,
+      reviewedTemplateLearner: reviewedTemplateLearner,
       onLedgerChanged: _refreshLedgerViews,
     );
     _profileViewModel = ProfileViewModel(

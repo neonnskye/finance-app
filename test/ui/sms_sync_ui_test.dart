@@ -14,7 +14,10 @@ import 'package:finance_app/domain/models/sms_account_mapping.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -24,6 +27,7 @@ import 'package:finance_app/ui/features/sms_sync/models/supported_sync_bank.dart
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 import 'package:finance_app/ui/features/sms_sync/views/pending_sms_review_view.dart';
 import 'package:finance_app/ui/features/sms_sync/views/sms_sync_settings_view.dart';
+import 'package:finance_app/ui/features/sms_sync/views/widgets/pending_sms_edit_sheet.dart';
 import 'package:finance_app/ui/features/sms_sync/views/widgets/sms_account_mapping_sheet.dart';
 import 'package:finance_app/ui/features/transactions/view_models/transactions_view_model.dart';
 
@@ -229,6 +233,18 @@ Future<_TestHarness> _createHarness({
     pendingSmsRepository: pendingRepo,
     transactionRepository: transactionRepo,
     accountRepository: accountRepo,
+    processor: SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepo,
+      mappingRepository: mappingRepo,
+      pendingSmsRepository: pendingRepo,
+      transactionRepository: transactionRepo,
+      accountRepository: accountRepo,
+      parser: const SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      ),
+      clock: () => baseTime,
+    ),
     onLedgerChanged: onLedgerChanged,
     clock: () => baseTime,
   );
@@ -1592,6 +1608,109 @@ void main() {
         2,
       );
       expect(harness.coordinator.areAppNotificationsEnabled, isTrue);
+    },
+  );
+
+  testWidgets(
+    'PendingSmsEditSheet excludes Cash on Hand, never silently substitutes unavailable matched account, and shows empty state when only Cash on Hand exists',
+    (WidgetTester tester) async {
+      final DateTime now = DateTime(2026, 12, 10, 10, 0);
+      const Account cashWallet = Account(
+        id: 'acc_cash',
+        name: 'Cash on Hand',
+        subtitle: 'Physical Wallet (Daily)',
+        color: Color(0xFFB45309),
+        balanceMinor: 100000,
+        currency: Currency.lkr,
+        type: AccountType.cash,
+      );
+      const Account bocBank = Account(
+        id: 'acc_boc_bank',
+        name: 'Bank of Ceylon',
+        subtitle: 'Savings •••• 0906',
+        color: Color(0xFFF59E0B),
+        balanceMinor: 500000,
+        currency: Currency.lkr,
+        type: AccountType.bank,
+      );
+      const Account usdBank = Account(
+        id: 'acc_usd_bank',
+        name: 'USD Foreign Account',
+        subtitle: 'Savings •••• 7788',
+        color: Color(0xFF2563EB),
+        balanceMinor: 25000,
+        currency: Currency.usd,
+        type: AccountType.bank,
+      );
+
+      // 1. Only Cash on Hand exists -> shows No Eligible Bank Accounts & disables confirm.
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: PendingSmsEditSheet(
+              pending: _pendingItem(time: now, matchedAccountId: null),
+              accounts: const [cashWallet],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('No Eligible Bank Accounts'), findsOneWidget);
+      expect(find.text('Cash on Hand (LKR)'), findsNothing);
+      final FilledButton disabledConfirmOnlyCash = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Confirm Transaction'),
+      );
+      expect(disabledConfirmOnlyCash.onPressed, isNull);
+
+      // 2. Bank accounts exist alongside Cash on Hand, and matchedAccountId points
+      // to an unavailable/cash account -> Cash on Hand excluded, no silent
+      // substitution of bocBank/usdBank, confirm disabled until chosen.
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: PendingSmsEditSheet(
+              pending: _pendingItem(time: now, matchedAccountId: 'acc_cash'),
+              accounts: const [cashWallet, bocBank, usdBank],
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Select a LKR bank account to confirm.'),
+        findsOneWidget,
+      );
+      final FilledButton disabledMissingSelection = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Confirm Transaction'),
+      );
+      expect(disabledMissingSelection.onPressed, isNull);
+
+      // Open account dropdown: Bank of Ceylon and USD appear; Cash on Hand does NOT.
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Cash on Hand (LKR)'), findsNothing);
+      expect(find.text('Bank of Ceylon (LKR)'), findsWidgets);
+      expect(find.text('USD Foreign Account (USD)'), findsWidgets);
+
+      // Selecting USD currency account blocks confirm due to currency mismatch.
+      await tester.tap(find.text('USD Foreign Account (USD)').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Currency Mismatch — Confirmation Blocked'),
+        findsOneWidget,
+      );
+      final FilledButton mismatchButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Confirm Transaction'),
+      );
+      expect(mismatchButton.onPressed, isNull);
+
+      // Selecting LKR Bank of Ceylon enables Confirm Transaction cleanly.
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bank of Ceylon (LKR)').last);
+      await tester.pumpAndSettle();
+      final FilledButton enabledButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Confirm Transaction'),
+      );
+      expect(enabledButton.onPressed, isNotNull);
     },
   );
 }

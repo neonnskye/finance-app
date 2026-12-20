@@ -2000,6 +2000,49 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
     requiredDuringInsert: false,
     defaultValue: const Constant('pending'),
   );
+  static const VerificationMeta _parsingSourceMeta = const VerificationMeta(
+    'parsingSource',
+  );
+  @override
+  late final GeneratedColumn<String> parsingSource = GeneratedColumn<String>(
+    'parsing_source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _templateVersionMeta = const VerificationMeta(
+    'templateVersion',
+  );
+  @override
+  late final GeneratedColumn<int> templateVersion = GeneratedColumn<int>(
+    'template_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notificationReceivedAtMeta =
+      const VerificationMeta('notificationReceivedAt');
+  @override
+  late final GeneratedColumn<int> notificationReceivedAt = GeneratedColumn<int>(
+    'notification_received_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2046,6 +2089,10 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
     isPossibleDuplicate,
     possibleDuplicateOfId,
     status,
+    parsingSource,
+    templateId,
+    templateVersion,
+    notificationReceivedAt,
     createdAt,
     resolvedAt,
   ];
@@ -2259,6 +2306,39 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('parsing_source')) {
+      context.handle(
+        _parsingSourceMeta,
+        parsingSource.isAcceptableOrUnknown(
+          data['parsing_source']!,
+          _parsingSourceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    }
+    if (data.containsKey('template_version')) {
+      context.handle(
+        _templateVersionMeta,
+        templateVersion.isAcceptableOrUnknown(
+          data['template_version']!,
+          _templateVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notification_received_at')) {
+      context.handle(
+        _notificationReceivedAtMeta,
+        notificationReceivedAt.isAcceptableOrUnknown(
+          data['notification_received_at']!,
+          _notificationReceivedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2373,6 +2453,22 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      parsingSource: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parsing_source'],
+      ),
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      ),
+      templateVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}template_version'],
+      ),
+      notificationReceivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_received_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -2414,6 +2510,10 @@ class PendingSmsTransactionEntry extends DataClass
   final bool isPossibleDuplicate;
   final String? possibleDuplicateOfId;
   final String status;
+  final String? parsingSource;
+  final String? templateId;
+  final int? templateVersion;
+  final int? notificationReceivedAt;
   final int createdAt;
   final int? resolvedAt;
   const PendingSmsTransactionEntry({
@@ -2439,6 +2539,10 @@ class PendingSmsTransactionEntry extends DataClass
     required this.isPossibleDuplicate,
     this.possibleDuplicateOfId,
     required this.status,
+    this.parsingSource,
+    this.templateId,
+    this.templateVersion,
+    this.notificationReceivedAt,
     required this.createdAt,
     this.resolvedAt,
   });
@@ -2477,6 +2581,18 @@ class PendingSmsTransactionEntry extends DataClass
       map['possible_duplicate_of_id'] = Variable<String>(possibleDuplicateOfId);
     }
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || parsingSource != null) {
+      map['parsing_source'] = Variable<String>(parsingSource);
+    }
+    if (!nullToAbsent || templateId != null) {
+      map['template_id'] = Variable<String>(templateId);
+    }
+    if (!nullToAbsent || templateVersion != null) {
+      map['template_version'] = Variable<int>(templateVersion);
+    }
+    if (!nullToAbsent || notificationReceivedAt != null) {
+      map['notification_received_at'] = Variable<int>(notificationReceivedAt);
+    }
     map['created_at'] = Variable<int>(createdAt);
     if (!nullToAbsent || resolvedAt != null) {
       map['resolved_at'] = Variable<int>(resolvedAt);
@@ -2518,6 +2634,18 @@ class PendingSmsTransactionEntry extends DataClass
           ? const Value.absent()
           : Value(possibleDuplicateOfId),
       status: Value(status),
+      parsingSource: parsingSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parsingSource),
+      templateId: templateId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateId),
+      templateVersion: templateVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateVersion),
+      notificationReceivedAt: notificationReceivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notificationReceivedAt),
       createdAt: Value(createdAt),
       resolvedAt: resolvedAt == null && nullToAbsent
           ? const Value.absent()
@@ -2563,6 +2691,12 @@ class PendingSmsTransactionEntry extends DataClass
         json['possibleDuplicateOfId'],
       ),
       status: serializer.fromJson<String>(json['status']),
+      parsingSource: serializer.fromJson<String?>(json['parsingSource']),
+      templateId: serializer.fromJson<String?>(json['templateId']),
+      templateVersion: serializer.fromJson<int?>(json['templateVersion']),
+      notificationReceivedAt: serializer.fromJson<int?>(
+        json['notificationReceivedAt'],
+      ),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       resolvedAt: serializer.fromJson<int?>(json['resolvedAt']),
     );
@@ -2597,6 +2731,10 @@ class PendingSmsTransactionEntry extends DataClass
         possibleDuplicateOfId,
       ),
       'status': serializer.toJson<String>(status),
+      'parsingSource': serializer.toJson<String?>(parsingSource),
+      'templateId': serializer.toJson<String?>(templateId),
+      'templateVersion': serializer.toJson<int?>(templateVersion),
+      'notificationReceivedAt': serializer.toJson<int?>(notificationReceivedAt),
       'createdAt': serializer.toJson<int>(createdAt),
       'resolvedAt': serializer.toJson<int?>(resolvedAt),
     };
@@ -2625,6 +2763,10 @@ class PendingSmsTransactionEntry extends DataClass
     bool? isPossibleDuplicate,
     Value<String?> possibleDuplicateOfId = const Value.absent(),
     String? status,
+    Value<String?> parsingSource = const Value.absent(),
+    Value<String?> templateId = const Value.absent(),
+    Value<int?> templateVersion = const Value.absent(),
+    Value<int?> notificationReceivedAt = const Value.absent(),
     int? createdAt,
     Value<int?> resolvedAt = const Value.absent(),
   }) => PendingSmsTransactionEntry(
@@ -2659,6 +2801,16 @@ class PendingSmsTransactionEntry extends DataClass
         ? possibleDuplicateOfId.value
         : this.possibleDuplicateOfId,
     status: status ?? this.status,
+    parsingSource: parsingSource.present
+        ? parsingSource.value
+        : this.parsingSource,
+    templateId: templateId.present ? templateId.value : this.templateId,
+    templateVersion: templateVersion.present
+        ? templateVersion.value
+        : this.templateVersion,
+    notificationReceivedAt: notificationReceivedAt.present
+        ? notificationReceivedAt.value
+        : this.notificationReceivedAt,
     createdAt: createdAt ?? this.createdAt,
     resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
   );
@@ -2720,6 +2872,18 @@ class PendingSmsTransactionEntry extends DataClass
           ? data.possibleDuplicateOfId.value
           : this.possibleDuplicateOfId,
       status: data.status.present ? data.status.value : this.status,
+      parsingSource: data.parsingSource.present
+          ? data.parsingSource.value
+          : this.parsingSource,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      templateVersion: data.templateVersion.present
+          ? data.templateVersion.value
+          : this.templateVersion,
+      notificationReceivedAt: data.notificationReceivedAt.present
+          ? data.notificationReceivedAt.value
+          : this.notificationReceivedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       resolvedAt: data.resolvedAt.present
           ? data.resolvedAt.value
@@ -2752,6 +2916,10 @@ class PendingSmsTransactionEntry extends DataClass
           ..write('isPossibleDuplicate: $isPossibleDuplicate, ')
           ..write('possibleDuplicateOfId: $possibleDuplicateOfId, ')
           ..write('status: $status, ')
+          ..write('parsingSource: $parsingSource, ')
+          ..write('templateId: $templateId, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('resolvedAt: $resolvedAt')
           ..write(')'))
@@ -2782,6 +2950,10 @@ class PendingSmsTransactionEntry extends DataClass
     isPossibleDuplicate,
     possibleDuplicateOfId,
     status,
+    parsingSource,
+    templateId,
+    templateVersion,
+    notificationReceivedAt,
     createdAt,
     resolvedAt,
   ]);
@@ -2811,6 +2983,10 @@ class PendingSmsTransactionEntry extends DataClass
           other.isPossibleDuplicate == this.isPossibleDuplicate &&
           other.possibleDuplicateOfId == this.possibleDuplicateOfId &&
           other.status == this.status &&
+          other.parsingSource == this.parsingSource &&
+          other.templateId == this.templateId &&
+          other.templateVersion == this.templateVersion &&
+          other.notificationReceivedAt == this.notificationReceivedAt &&
           other.createdAt == this.createdAt &&
           other.resolvedAt == this.resolvedAt);
 }
@@ -2839,6 +3015,10 @@ class PendingSmsTransactionsCompanion
   final Value<bool> isPossibleDuplicate;
   final Value<String?> possibleDuplicateOfId;
   final Value<String> status;
+  final Value<String?> parsingSource;
+  final Value<String?> templateId;
+  final Value<int?> templateVersion;
+  final Value<int?> notificationReceivedAt;
   final Value<int> createdAt;
   final Value<int?> resolvedAt;
   final Value<int> rowid;
@@ -2865,6 +3045,10 @@ class PendingSmsTransactionsCompanion
     this.isPossibleDuplicate = const Value.absent(),
     this.possibleDuplicateOfId = const Value.absent(),
     this.status = const Value.absent(),
+    this.parsingSource = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.templateVersion = const Value.absent(),
+    this.notificationReceivedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.resolvedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2892,6 +3076,10 @@ class PendingSmsTransactionsCompanion
     this.isPossibleDuplicate = const Value.absent(),
     this.possibleDuplicateOfId = const Value.absent(),
     this.status = const Value.absent(),
+    this.parsingSource = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.templateVersion = const Value.absent(),
+    this.notificationReceivedAt = const Value.absent(),
     required int createdAt,
     this.resolvedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2934,6 +3122,10 @@ class PendingSmsTransactionsCompanion
     Expression<bool>? isPossibleDuplicate,
     Expression<String>? possibleDuplicateOfId,
     Expression<String>? status,
+    Expression<String>? parsingSource,
+    Expression<String>? templateId,
+    Expression<int>? templateVersion,
+    Expression<int>? notificationReceivedAt,
     Expression<int>? createdAt,
     Expression<int>? resolvedAt,
     Expression<int>? rowid,
@@ -2966,6 +3158,11 @@ class PendingSmsTransactionsCompanion
       if (possibleDuplicateOfId != null)
         'possible_duplicate_of_id': possibleDuplicateOfId,
       if (status != null) 'status': status,
+      if (parsingSource != null) 'parsing_source': parsingSource,
+      if (templateId != null) 'template_id': templateId,
+      if (templateVersion != null) 'template_version': templateVersion,
+      if (notificationReceivedAt != null)
+        'notification_received_at': notificationReceivedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (resolvedAt != null) 'resolved_at': resolvedAt,
       if (rowid != null) 'rowid': rowid,
@@ -2995,6 +3192,10 @@ class PendingSmsTransactionsCompanion
     Value<bool>? isPossibleDuplicate,
     Value<String?>? possibleDuplicateOfId,
     Value<String>? status,
+    Value<String?>? parsingSource,
+    Value<String?>? templateId,
+    Value<int?>? templateVersion,
+    Value<int?>? notificationReceivedAt,
     Value<int>? createdAt,
     Value<int?>? resolvedAt,
     Value<int>? rowid,
@@ -3025,6 +3226,11 @@ class PendingSmsTransactionsCompanion
       possibleDuplicateOfId:
           possibleDuplicateOfId ?? this.possibleDuplicateOfId,
       status: status ?? this.status,
+      parsingSource: parsingSource ?? this.parsingSource,
+      templateId: templateId ?? this.templateId,
+      templateVersion: templateVersion ?? this.templateVersion,
+      notificationReceivedAt:
+          notificationReceivedAt ?? this.notificationReceivedAt,
       createdAt: createdAt ?? this.createdAt,
       resolvedAt: resolvedAt ?? this.resolvedAt,
       rowid: rowid ?? this.rowid,
@@ -3108,6 +3314,20 @@ class PendingSmsTransactionsCompanion
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (parsingSource.present) {
+      map['parsing_source'] = Variable<String>(parsingSource.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (templateVersion.present) {
+      map['template_version'] = Variable<int>(templateVersion.value);
+    }
+    if (notificationReceivedAt.present) {
+      map['notification_received_at'] = Variable<int>(
+        notificationReceivedAt.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -3145,6 +3365,10 @@ class PendingSmsTransactionsCompanion
           ..write('isPossibleDuplicate: $isPossibleDuplicate, ')
           ..write('possibleDuplicateOfId: $possibleDuplicateOfId, ')
           ..write('status: $status, ')
+          ..write('parsingSource: $parsingSource, ')
+          ..write('templateId: $templateId, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('resolvedAt: $resolvedAt, ')
           ..write('rowid: $rowid')
@@ -3316,6 +3540,49 @@ class $TransactionEntriesTable extends TransactionEntries
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _parsingSourceMeta = const VerificationMeta(
+    'parsingSource',
+  );
+  @override
+  late final GeneratedColumn<String> parsingSource = GeneratedColumn<String>(
+    'parsing_source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _templateVersionMeta = const VerificationMeta(
+    'templateVersion',
+  );
+  @override
+  late final GeneratedColumn<int> templateVersion = GeneratedColumn<int>(
+    'template_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notificationReceivedAtMeta =
+      const VerificationMeta('notificationReceivedAt');
+  @override
+  late final GeneratedColumn<int> notificationReceivedAt = GeneratedColumn<int>(
+    'notification_received_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -3354,6 +3621,10 @@ class $TransactionEntriesTable extends TransactionEntries
     source,
     pendingSmsId,
     smsDedupKey,
+    parsingSource,
+    templateId,
+    templateVersion,
+    notificationReceivedAt,
     createdAt,
     updatedAt,
   ];
@@ -3489,6 +3760,39 @@ class $TransactionEntriesTable extends TransactionEntries
         ),
       );
     }
+    if (data.containsKey('parsing_source')) {
+      context.handle(
+        _parsingSourceMeta,
+        parsingSource.isAcceptableOrUnknown(
+          data['parsing_source']!,
+          _parsingSourceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    }
+    if (data.containsKey('template_version')) {
+      context.handle(
+        _templateVersionMeta,
+        templateVersion.isAcceptableOrUnknown(
+          data['template_version']!,
+          _templateVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notification_received_at')) {
+      context.handle(
+        _notificationReceivedAtMeta,
+        notificationReceivedAt.isAcceptableOrUnknown(
+          data['notification_received_at']!,
+          _notificationReceivedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -3570,6 +3874,22 @@ class $TransactionEntriesTable extends TransactionEntries
         DriftSqlType.string,
         data['${effectivePrefix}sms_dedup_key'],
       ),
+      parsingSource: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parsing_source'],
+      ),
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      ),
+      templateVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}template_version'],
+      ),
+      notificationReceivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_received_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -3603,6 +3923,10 @@ class TransactionEntry extends DataClass
   final String source;
   final String? pendingSmsId;
   final String? smsDedupKey;
+  final String? parsingSource;
+  final String? templateId;
+  final int? templateVersion;
+  final int? notificationReceivedAt;
   final int createdAt;
   final int updatedAt;
   const TransactionEntry({
@@ -3620,6 +3944,10 @@ class TransactionEntry extends DataClass
     required this.source,
     this.pendingSmsId,
     this.smsDedupKey,
+    this.parsingSource,
+    this.templateId,
+    this.templateVersion,
+    this.notificationReceivedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -3647,6 +3975,18 @@ class TransactionEntry extends DataClass
     }
     if (!nullToAbsent || smsDedupKey != null) {
       map['sms_dedup_key'] = Variable<String>(smsDedupKey);
+    }
+    if (!nullToAbsent || parsingSource != null) {
+      map['parsing_source'] = Variable<String>(parsingSource);
+    }
+    if (!nullToAbsent || templateId != null) {
+      map['template_id'] = Variable<String>(templateId);
+    }
+    if (!nullToAbsent || templateVersion != null) {
+      map['template_version'] = Variable<int>(templateVersion);
+    }
+    if (!nullToAbsent || notificationReceivedAt != null) {
+      map['notification_received_at'] = Variable<int>(notificationReceivedAt);
     }
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -3677,6 +4017,18 @@ class TransactionEntry extends DataClass
       smsDedupKey: smsDedupKey == null && nullToAbsent
           ? const Value.absent()
           : Value(smsDedupKey),
+      parsingSource: parsingSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parsingSource),
+      templateId: templateId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateId),
+      templateVersion: templateVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateVersion),
+      notificationReceivedAt: notificationReceivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notificationReceivedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -3704,6 +4056,12 @@ class TransactionEntry extends DataClass
       source: serializer.fromJson<String>(json['source']),
       pendingSmsId: serializer.fromJson<String?>(json['pendingSmsId']),
       smsDedupKey: serializer.fromJson<String?>(json['smsDedupKey']),
+      parsingSource: serializer.fromJson<String?>(json['parsingSource']),
+      templateId: serializer.fromJson<String?>(json['templateId']),
+      templateVersion: serializer.fromJson<int?>(json['templateVersion']),
+      notificationReceivedAt: serializer.fromJson<int?>(
+        json['notificationReceivedAt'],
+      ),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -3726,6 +4084,10 @@ class TransactionEntry extends DataClass
       'source': serializer.toJson<String>(source),
       'pendingSmsId': serializer.toJson<String?>(pendingSmsId),
       'smsDedupKey': serializer.toJson<String?>(smsDedupKey),
+      'parsingSource': serializer.toJson<String?>(parsingSource),
+      'templateId': serializer.toJson<String?>(templateId),
+      'templateVersion': serializer.toJson<int?>(templateVersion),
+      'notificationReceivedAt': serializer.toJson<int?>(notificationReceivedAt),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -3746,6 +4108,10 @@ class TransactionEntry extends DataClass
     String? source,
     Value<String?> pendingSmsId = const Value.absent(),
     Value<String?> smsDedupKey = const Value.absent(),
+    Value<String?> parsingSource = const Value.absent(),
+    Value<String?> templateId = const Value.absent(),
+    Value<int?> templateVersion = const Value.absent(),
+    Value<int?> notificationReceivedAt = const Value.absent(),
     int? createdAt,
     int? updatedAt,
   }) => TransactionEntry(
@@ -3767,6 +4133,16 @@ class TransactionEntry extends DataClass
     source: source ?? this.source,
     pendingSmsId: pendingSmsId.present ? pendingSmsId.value : this.pendingSmsId,
     smsDedupKey: smsDedupKey.present ? smsDedupKey.value : this.smsDedupKey,
+    parsingSource: parsingSource.present
+        ? parsingSource.value
+        : this.parsingSource,
+    templateId: templateId.present ? templateId.value : this.templateId,
+    templateVersion: templateVersion.present
+        ? templateVersion.value
+        : this.templateVersion,
+    notificationReceivedAt: notificationReceivedAt.present
+        ? notificationReceivedAt.value
+        : this.notificationReceivedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -3802,6 +4178,18 @@ class TransactionEntry extends DataClass
       smsDedupKey: data.smsDedupKey.present
           ? data.smsDedupKey.value
           : this.smsDedupKey,
+      parsingSource: data.parsingSource.present
+          ? data.parsingSource.value
+          : this.parsingSource,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      templateVersion: data.templateVersion.present
+          ? data.templateVersion.value
+          : this.templateVersion,
+      notificationReceivedAt: data.notificationReceivedAt.present
+          ? data.notificationReceivedAt.value
+          : this.notificationReceivedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -3824,6 +4212,10 @@ class TransactionEntry extends DataClass
           ..write('source: $source, ')
           ..write('pendingSmsId: $pendingSmsId, ')
           ..write('smsDedupKey: $smsDedupKey, ')
+          ..write('parsingSource: $parsingSource, ')
+          ..write('templateId: $templateId, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -3846,6 +4238,10 @@ class TransactionEntry extends DataClass
     source,
     pendingSmsId,
     smsDedupKey,
+    parsingSource,
+    templateId,
+    templateVersion,
+    notificationReceivedAt,
     createdAt,
     updatedAt,
   );
@@ -3867,6 +4263,10 @@ class TransactionEntry extends DataClass
           other.source == this.source &&
           other.pendingSmsId == this.pendingSmsId &&
           other.smsDedupKey == this.smsDedupKey &&
+          other.parsingSource == this.parsingSource &&
+          other.templateId == this.templateId &&
+          other.templateVersion == this.templateVersion &&
+          other.notificationReceivedAt == this.notificationReceivedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -3886,6 +4286,10 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
   final Value<String> source;
   final Value<String?> pendingSmsId;
   final Value<String?> smsDedupKey;
+  final Value<String?> parsingSource;
+  final Value<String?> templateId;
+  final Value<int?> templateVersion;
+  final Value<int?> notificationReceivedAt;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int> rowid;
@@ -3904,6 +4308,10 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
     this.source = const Value.absent(),
     this.pendingSmsId = const Value.absent(),
     this.smsDedupKey = const Value.absent(),
+    this.parsingSource = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.templateVersion = const Value.absent(),
+    this.notificationReceivedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3923,6 +4331,10 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
     required String source,
     this.pendingSmsId = const Value.absent(),
     this.smsDedupKey = const Value.absent(),
+    this.parsingSource = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.templateVersion = const Value.absent(),
+    this.notificationReceivedAt = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.rowid = const Value.absent(),
@@ -3952,6 +4364,10 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
     Expression<String>? source,
     Expression<String>? pendingSmsId,
     Expression<String>? smsDedupKey,
+    Expression<String>? parsingSource,
+    Expression<String>? templateId,
+    Expression<int>? templateVersion,
+    Expression<int>? notificationReceivedAt,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
@@ -3972,6 +4388,11 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
       if (source != null) 'source': source,
       if (pendingSmsId != null) 'pending_sms_id': pendingSmsId,
       if (smsDedupKey != null) 'sms_dedup_key': smsDedupKey,
+      if (parsingSource != null) 'parsing_source': parsingSource,
+      if (templateId != null) 'template_id': templateId,
+      if (templateVersion != null) 'template_version': templateVersion,
+      if (notificationReceivedAt != null)
+        'notification_received_at': notificationReceivedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -3993,6 +4414,10 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
     Value<String>? source,
     Value<String?>? pendingSmsId,
     Value<String?>? smsDedupKey,
+    Value<String?>? parsingSource,
+    Value<String?>? templateId,
+    Value<int?>? templateVersion,
+    Value<int?>? notificationReceivedAt,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int>? rowid,
@@ -4013,6 +4438,11 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
       source: source ?? this.source,
       pendingSmsId: pendingSmsId ?? this.pendingSmsId,
       smsDedupKey: smsDedupKey ?? this.smsDedupKey,
+      parsingSource: parsingSource ?? this.parsingSource,
+      templateId: templateId ?? this.templateId,
+      templateVersion: templateVersion ?? this.templateVersion,
+      notificationReceivedAt:
+          notificationReceivedAt ?? this.notificationReceivedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -4066,6 +4496,20 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
     if (smsDedupKey.present) {
       map['sms_dedup_key'] = Variable<String>(smsDedupKey.value);
     }
+    if (parsingSource.present) {
+      map['parsing_source'] = Variable<String>(parsingSource.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (templateVersion.present) {
+      map['template_version'] = Variable<int>(templateVersion.value);
+    }
+    if (notificationReceivedAt.present) {
+      map['notification_received_at'] = Variable<int>(
+        notificationReceivedAt.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -4095,8 +4539,2333 @@ class TransactionEntriesCompanion extends UpdateCompanion<TransactionEntry> {
           ..write('source: $source, ')
           ..write('pendingSmsId: $pendingSmsId, ')
           ..write('smsDedupKey: $smsDedupKey, ')
+          ..write('parsingSource: $parsingSource, ')
+          ..write('templateId: $templateId, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
+    with TableInfo<$LearnedSmsTemplatesTable, LearnedSmsTemplateEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LearnedSmsTemplatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateFingerprintMeta =
+      const VerificationMeta('templateFingerprint');
+  @override
+  late final GeneratedColumn<String> templateFingerprint =
+      GeneratedColumn<String>(
+        'template_fingerprint',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+      );
+  static const VerificationMeta _bankFormatMeta = const VerificationMeta(
+    'bankFormat',
+  );
+  @override
+  late final GeneratedColumn<String> bankFormat = GeneratedColumn<String>(
+    'bank_format',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _extractionSpecJsonMeta =
+      const VerificationMeta('extractionSpecJson');
+  @override
+  late final GeneratedColumn<String> extractionSpecJson =
+      GeneratedColumn<String>(
+        'extraction_spec_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _structuralPreviewMeta = const VerificationMeta(
+    'structuralPreview',
+  );
+  @override
+  late final GeneratedColumn<String> structuralPreview =
+      GeneratedColumn<String>(
+        'structural_preview',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _templateVersionMeta = const VerificationMeta(
+    'templateVersion',
+  );
+  @override
+  late final GeneratedColumn<int> templateVersion = GeneratedColumn<int>(
+    'template_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _templateGroupIdMeta = const VerificationMeta(
+    'templateGroupId',
+  );
+  @override
+  late final GeneratedColumn<String> templateGroupId = GeneratedColumn<String>(
+    'template_group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _supersededTemplateIdMeta =
+      const VerificationMeta('supersededTemplateId');
+  @override
+  late final GeneratedColumn<String> supersededTemplateId =
+      GeneratedColumn<String>(
+        'superseded_template_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lifecycleStatusMeta = const VerificationMeta(
+    'lifecycleStatus',
+  );
+  @override
+  late final GeneratedColumn<String> lifecycleStatus = GeneratedColumn<String>(
+    'lifecycle_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('candidate'),
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('learned_template'),
+  );
+  static const VerificationMeta _successCountMeta = const VerificationMeta(
+    'successCount',
+  );
+  @override
+  late final GeneratedColumn<int> successCount = GeneratedColumn<int>(
+    'success_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _failureCountMeta = const VerificationMeta(
+    'failureCount',
+  );
+  @override
+  late final GeneratedColumn<int> failureCount = GeneratedColumn<int>(
+    'failure_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _consecutiveFailureCountMeta =
+      const VerificationMeta('consecutiveFailureCount');
+  @override
+  late final GeneratedColumn<int> consecutiveFailureCount =
+      GeneratedColumn<int>(
+        'consecutive_failure_count',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _approvedAtMeta = const VerificationMeta(
+    'approvedAt',
+  );
+  @override
+  late final GeneratedColumn<int> approvedAt = GeneratedColumn<int>(
+    'approved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _suspendedAtMeta = const VerificationMeta(
+    'suspendedAt',
+  );
+  @override
+  late final GeneratedColumn<int> suspendedAt = GeneratedColumn<int>(
+    'suspended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _retiredAtMeta = const VerificationMeta(
+    'retiredAt',
+  );
+  @override
+  late final GeneratedColumn<int> retiredAt = GeneratedColumn<int>(
+    'retired_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateFingerprint,
+    bankFormat,
+    extractionSpecJson,
+    structuralPreview,
+    templateVersion,
+    templateGroupId,
+    supersededTemplateId,
+    lifecycleStatus,
+    source,
+    successCount,
+    failureCount,
+    consecutiveFailureCount,
+    createdAt,
+    updatedAt,
+    approvedAt,
+    suspendedAt,
+    retiredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'learned_sms_templates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LearnedSmsTemplateEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('template_fingerprint')) {
+      context.handle(
+        _templateFingerprintMeta,
+        templateFingerprint.isAcceptableOrUnknown(
+          data['template_fingerprint']!,
+          _templateFingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_templateFingerprintMeta);
+    }
+    if (data.containsKey('bank_format')) {
+      context.handle(
+        _bankFormatMeta,
+        bankFormat.isAcceptableOrUnknown(data['bank_format']!, _bankFormatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bankFormatMeta);
+    }
+    if (data.containsKey('extraction_spec_json')) {
+      context.handle(
+        _extractionSpecJsonMeta,
+        extractionSpecJson.isAcceptableOrUnknown(
+          data['extraction_spec_json']!,
+          _extractionSpecJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_extractionSpecJsonMeta);
+    }
+    if (data.containsKey('structural_preview')) {
+      context.handle(
+        _structuralPreviewMeta,
+        structuralPreview.isAcceptableOrUnknown(
+          data['structural_preview']!,
+          _structuralPreviewMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_structuralPreviewMeta);
+    }
+    if (data.containsKey('template_version')) {
+      context.handle(
+        _templateVersionMeta,
+        templateVersion.isAcceptableOrUnknown(
+          data['template_version']!,
+          _templateVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('template_group_id')) {
+      context.handle(
+        _templateGroupIdMeta,
+        templateGroupId.isAcceptableOrUnknown(
+          data['template_group_id']!,
+          _templateGroupIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_templateGroupIdMeta);
+    }
+    if (data.containsKey('superseded_template_id')) {
+      context.handle(
+        _supersededTemplateIdMeta,
+        supersededTemplateId.isAcceptableOrUnknown(
+          data['superseded_template_id']!,
+          _supersededTemplateIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lifecycle_status')) {
+      context.handle(
+        _lifecycleStatusMeta,
+        lifecycleStatus.isAcceptableOrUnknown(
+          data['lifecycle_status']!,
+          _lifecycleStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('success_count')) {
+      context.handle(
+        _successCountMeta,
+        successCount.isAcceptableOrUnknown(
+          data['success_count']!,
+          _successCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('failure_count')) {
+      context.handle(
+        _failureCountMeta,
+        failureCount.isAcceptableOrUnknown(
+          data['failure_count']!,
+          _failureCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('consecutive_failure_count')) {
+      context.handle(
+        _consecutiveFailureCountMeta,
+        consecutiveFailureCount.isAcceptableOrUnknown(
+          data['consecutive_failure_count']!,
+          _consecutiveFailureCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('approved_at')) {
+      context.handle(
+        _approvedAtMeta,
+        approvedAt.isAcceptableOrUnknown(data['approved_at']!, _approvedAtMeta),
+      );
+    }
+    if (data.containsKey('suspended_at')) {
+      context.handle(
+        _suspendedAtMeta,
+        suspendedAt.isAcceptableOrUnknown(
+          data['suspended_at']!,
+          _suspendedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('retired_at')) {
+      context.handle(
+        _retiredAtMeta,
+        retiredAt.isAcceptableOrUnknown(data['retired_at']!, _retiredAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {templateGroupId, templateVersion},
+  ];
+  @override
+  LearnedSmsTemplateEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LearnedSmsTemplateEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateFingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_fingerprint'],
+      )!,
+      bankFormat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_format'],
+      )!,
+      extractionSpecJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}extraction_spec_json'],
+      )!,
+      structuralPreview: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}structural_preview'],
+      )!,
+      templateVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}template_version'],
+      )!,
+      templateGroupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_group_id'],
+      )!,
+      supersededTemplateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}superseded_template_id'],
+      ),
+      lifecycleStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lifecycle_status'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      successCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}success_count'],
+      )!,
+      failureCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}failure_count'],
+      )!,
+      consecutiveFailureCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}consecutive_failure_count'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      approvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}approved_at'],
+      ),
+      suspendedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}suspended_at'],
+      ),
+      retiredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retired_at'],
+      ),
+    );
+  }
+
+  @override
+  $LearnedSmsTemplatesTable createAlias(String alias) {
+    return $LearnedSmsTemplatesTable(attachedDatabase, alias);
+  }
+}
+
+class LearnedSmsTemplateEntry extends DataClass
+    implements Insertable<LearnedSmsTemplateEntry> {
+  final String id;
+  final String templateFingerprint;
+  final String bankFormat;
+  final String extractionSpecJson;
+  final String structuralPreview;
+  final int templateVersion;
+  final String templateGroupId;
+  final String? supersededTemplateId;
+  final String lifecycleStatus;
+  final String source;
+  final int successCount;
+  final int failureCount;
+  final int consecutiveFailureCount;
+  final int createdAt;
+  final int updatedAt;
+  final int? approvedAt;
+  final int? suspendedAt;
+  final int? retiredAt;
+  const LearnedSmsTemplateEntry({
+    required this.id,
+    required this.templateFingerprint,
+    required this.bankFormat,
+    required this.extractionSpecJson,
+    required this.structuralPreview,
+    required this.templateVersion,
+    required this.templateGroupId,
+    this.supersededTemplateId,
+    required this.lifecycleStatus,
+    required this.source,
+    required this.successCount,
+    required this.failureCount,
+    required this.consecutiveFailureCount,
+    required this.createdAt,
+    required this.updatedAt,
+    this.approvedAt,
+    this.suspendedAt,
+    this.retiredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_fingerprint'] = Variable<String>(templateFingerprint);
+    map['bank_format'] = Variable<String>(bankFormat);
+    map['extraction_spec_json'] = Variable<String>(extractionSpecJson);
+    map['structural_preview'] = Variable<String>(structuralPreview);
+    map['template_version'] = Variable<int>(templateVersion);
+    map['template_group_id'] = Variable<String>(templateGroupId);
+    if (!nullToAbsent || supersededTemplateId != null) {
+      map['superseded_template_id'] = Variable<String>(supersededTemplateId);
+    }
+    map['lifecycle_status'] = Variable<String>(lifecycleStatus);
+    map['source'] = Variable<String>(source);
+    map['success_count'] = Variable<int>(successCount);
+    map['failure_count'] = Variable<int>(failureCount);
+    map['consecutive_failure_count'] = Variable<int>(consecutiveFailureCount);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || approvedAt != null) {
+      map['approved_at'] = Variable<int>(approvedAt);
+    }
+    if (!nullToAbsent || suspendedAt != null) {
+      map['suspended_at'] = Variable<int>(suspendedAt);
+    }
+    if (!nullToAbsent || retiredAt != null) {
+      map['retired_at'] = Variable<int>(retiredAt);
+    }
+    return map;
+  }
+
+  LearnedSmsTemplatesCompanion toCompanion(bool nullToAbsent) {
+    return LearnedSmsTemplatesCompanion(
+      id: Value(id),
+      templateFingerprint: Value(templateFingerprint),
+      bankFormat: Value(bankFormat),
+      extractionSpecJson: Value(extractionSpecJson),
+      structuralPreview: Value(structuralPreview),
+      templateVersion: Value(templateVersion),
+      templateGroupId: Value(templateGroupId),
+      supersededTemplateId: supersededTemplateId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(supersededTemplateId),
+      lifecycleStatus: Value(lifecycleStatus),
+      source: Value(source),
+      successCount: Value(successCount),
+      failureCount: Value(failureCount),
+      consecutiveFailureCount: Value(consecutiveFailureCount),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      approvedAt: approvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(approvedAt),
+      suspendedAt: suspendedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suspendedAt),
+      retiredAt: retiredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(retiredAt),
+    );
+  }
+
+  factory LearnedSmsTemplateEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LearnedSmsTemplateEntry(
+      id: serializer.fromJson<String>(json['id']),
+      templateFingerprint: serializer.fromJson<String>(
+        json['templateFingerprint'],
+      ),
+      bankFormat: serializer.fromJson<String>(json['bankFormat']),
+      extractionSpecJson: serializer.fromJson<String>(
+        json['extractionSpecJson'],
+      ),
+      structuralPreview: serializer.fromJson<String>(json['structuralPreview']),
+      templateVersion: serializer.fromJson<int>(json['templateVersion']),
+      templateGroupId: serializer.fromJson<String>(json['templateGroupId']),
+      supersededTemplateId: serializer.fromJson<String?>(
+        json['supersededTemplateId'],
+      ),
+      lifecycleStatus: serializer.fromJson<String>(json['lifecycleStatus']),
+      source: serializer.fromJson<String>(json['source']),
+      successCount: serializer.fromJson<int>(json['successCount']),
+      failureCount: serializer.fromJson<int>(json['failureCount']),
+      consecutiveFailureCount: serializer.fromJson<int>(
+        json['consecutiveFailureCount'],
+      ),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      approvedAt: serializer.fromJson<int?>(json['approvedAt']),
+      suspendedAt: serializer.fromJson<int?>(json['suspendedAt']),
+      retiredAt: serializer.fromJson<int?>(json['retiredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateFingerprint': serializer.toJson<String>(templateFingerprint),
+      'bankFormat': serializer.toJson<String>(bankFormat),
+      'extractionSpecJson': serializer.toJson<String>(extractionSpecJson),
+      'structuralPreview': serializer.toJson<String>(structuralPreview),
+      'templateVersion': serializer.toJson<int>(templateVersion),
+      'templateGroupId': serializer.toJson<String>(templateGroupId),
+      'supersededTemplateId': serializer.toJson<String?>(supersededTemplateId),
+      'lifecycleStatus': serializer.toJson<String>(lifecycleStatus),
+      'source': serializer.toJson<String>(source),
+      'successCount': serializer.toJson<int>(successCount),
+      'failureCount': serializer.toJson<int>(failureCount),
+      'consecutiveFailureCount': serializer.toJson<int>(
+        consecutiveFailureCount,
+      ),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'approvedAt': serializer.toJson<int?>(approvedAt),
+      'suspendedAt': serializer.toJson<int?>(suspendedAt),
+      'retiredAt': serializer.toJson<int?>(retiredAt),
+    };
+  }
+
+  LearnedSmsTemplateEntry copyWith({
+    String? id,
+    String? templateFingerprint,
+    String? bankFormat,
+    String? extractionSpecJson,
+    String? structuralPreview,
+    int? templateVersion,
+    String? templateGroupId,
+    Value<String?> supersededTemplateId = const Value.absent(),
+    String? lifecycleStatus,
+    String? source,
+    int? successCount,
+    int? failureCount,
+    int? consecutiveFailureCount,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> approvedAt = const Value.absent(),
+    Value<int?> suspendedAt = const Value.absent(),
+    Value<int?> retiredAt = const Value.absent(),
+  }) => LearnedSmsTemplateEntry(
+    id: id ?? this.id,
+    templateFingerprint: templateFingerprint ?? this.templateFingerprint,
+    bankFormat: bankFormat ?? this.bankFormat,
+    extractionSpecJson: extractionSpecJson ?? this.extractionSpecJson,
+    structuralPreview: structuralPreview ?? this.structuralPreview,
+    templateVersion: templateVersion ?? this.templateVersion,
+    templateGroupId: templateGroupId ?? this.templateGroupId,
+    supersededTemplateId: supersededTemplateId.present
+        ? supersededTemplateId.value
+        : this.supersededTemplateId,
+    lifecycleStatus: lifecycleStatus ?? this.lifecycleStatus,
+    source: source ?? this.source,
+    successCount: successCount ?? this.successCount,
+    failureCount: failureCount ?? this.failureCount,
+    consecutiveFailureCount:
+        consecutiveFailureCount ?? this.consecutiveFailureCount,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    approvedAt: approvedAt.present ? approvedAt.value : this.approvedAt,
+    suspendedAt: suspendedAt.present ? suspendedAt.value : this.suspendedAt,
+    retiredAt: retiredAt.present ? retiredAt.value : this.retiredAt,
+  );
+  LearnedSmsTemplateEntry copyWithCompanion(LearnedSmsTemplatesCompanion data) {
+    return LearnedSmsTemplateEntry(
+      id: data.id.present ? data.id.value : this.id,
+      templateFingerprint: data.templateFingerprint.present
+          ? data.templateFingerprint.value
+          : this.templateFingerprint,
+      bankFormat: data.bankFormat.present
+          ? data.bankFormat.value
+          : this.bankFormat,
+      extractionSpecJson: data.extractionSpecJson.present
+          ? data.extractionSpecJson.value
+          : this.extractionSpecJson,
+      structuralPreview: data.structuralPreview.present
+          ? data.structuralPreview.value
+          : this.structuralPreview,
+      templateVersion: data.templateVersion.present
+          ? data.templateVersion.value
+          : this.templateVersion,
+      templateGroupId: data.templateGroupId.present
+          ? data.templateGroupId.value
+          : this.templateGroupId,
+      supersededTemplateId: data.supersededTemplateId.present
+          ? data.supersededTemplateId.value
+          : this.supersededTemplateId,
+      lifecycleStatus: data.lifecycleStatus.present
+          ? data.lifecycleStatus.value
+          : this.lifecycleStatus,
+      source: data.source.present ? data.source.value : this.source,
+      successCount: data.successCount.present
+          ? data.successCount.value
+          : this.successCount,
+      failureCount: data.failureCount.present
+          ? data.failureCount.value
+          : this.failureCount,
+      consecutiveFailureCount: data.consecutiveFailureCount.present
+          ? data.consecutiveFailureCount.value
+          : this.consecutiveFailureCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      approvedAt: data.approvedAt.present
+          ? data.approvedAt.value
+          : this.approvedAt,
+      suspendedAt: data.suspendedAt.present
+          ? data.suspendedAt.value
+          : this.suspendedAt,
+      retiredAt: data.retiredAt.present ? data.retiredAt.value : this.retiredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LearnedSmsTemplateEntry(')
+          ..write('id: $id, ')
+          ..write('templateFingerprint: $templateFingerprint, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('extractionSpecJson: $extractionSpecJson, ')
+          ..write('structuralPreview: $structuralPreview, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('templateGroupId: $templateGroupId, ')
+          ..write('supersededTemplateId: $supersededTemplateId, ')
+          ..write('lifecycleStatus: $lifecycleStatus, ')
+          ..write('source: $source, ')
+          ..write('successCount: $successCount, ')
+          ..write('failureCount: $failureCount, ')
+          ..write('consecutiveFailureCount: $consecutiveFailureCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('approvedAt: $approvedAt, ')
+          ..write('suspendedAt: $suspendedAt, ')
+          ..write('retiredAt: $retiredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    templateFingerprint,
+    bankFormat,
+    extractionSpecJson,
+    structuralPreview,
+    templateVersion,
+    templateGroupId,
+    supersededTemplateId,
+    lifecycleStatus,
+    source,
+    successCount,
+    failureCount,
+    consecutiveFailureCount,
+    createdAt,
+    updatedAt,
+    approvedAt,
+    suspendedAt,
+    retiredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LearnedSmsTemplateEntry &&
+          other.id == this.id &&
+          other.templateFingerprint == this.templateFingerprint &&
+          other.bankFormat == this.bankFormat &&
+          other.extractionSpecJson == this.extractionSpecJson &&
+          other.structuralPreview == this.structuralPreview &&
+          other.templateVersion == this.templateVersion &&
+          other.templateGroupId == this.templateGroupId &&
+          other.supersededTemplateId == this.supersededTemplateId &&
+          other.lifecycleStatus == this.lifecycleStatus &&
+          other.source == this.source &&
+          other.successCount == this.successCount &&
+          other.failureCount == this.failureCount &&
+          other.consecutiveFailureCount == this.consecutiveFailureCount &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.approvedAt == this.approvedAt &&
+          other.suspendedAt == this.suspendedAt &&
+          other.retiredAt == this.retiredAt);
+}
+
+class LearnedSmsTemplatesCompanion
+    extends UpdateCompanion<LearnedSmsTemplateEntry> {
+  final Value<String> id;
+  final Value<String> templateFingerprint;
+  final Value<String> bankFormat;
+  final Value<String> extractionSpecJson;
+  final Value<String> structuralPreview;
+  final Value<int> templateVersion;
+  final Value<String> templateGroupId;
+  final Value<String?> supersededTemplateId;
+  final Value<String> lifecycleStatus;
+  final Value<String> source;
+  final Value<int> successCount;
+  final Value<int> failureCount;
+  final Value<int> consecutiveFailureCount;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> approvedAt;
+  final Value<int?> suspendedAt;
+  final Value<int?> retiredAt;
+  final Value<int> rowid;
+  const LearnedSmsTemplatesCompanion({
+    this.id = const Value.absent(),
+    this.templateFingerprint = const Value.absent(),
+    this.bankFormat = const Value.absent(),
+    this.extractionSpecJson = const Value.absent(),
+    this.structuralPreview = const Value.absent(),
+    this.templateVersion = const Value.absent(),
+    this.templateGroupId = const Value.absent(),
+    this.supersededTemplateId = const Value.absent(),
+    this.lifecycleStatus = const Value.absent(),
+    this.source = const Value.absent(),
+    this.successCount = const Value.absent(),
+    this.failureCount = const Value.absent(),
+    this.consecutiveFailureCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.approvedAt = const Value.absent(),
+    this.suspendedAt = const Value.absent(),
+    this.retiredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LearnedSmsTemplatesCompanion.insert({
+    required String id,
+    required String templateFingerprint,
+    required String bankFormat,
+    required String extractionSpecJson,
+    required String structuralPreview,
+    this.templateVersion = const Value.absent(),
+    required String templateGroupId,
+    this.supersededTemplateId = const Value.absent(),
+    this.lifecycleStatus = const Value.absent(),
+    this.source = const Value.absent(),
+    this.successCount = const Value.absent(),
+    this.failureCount = const Value.absent(),
+    this.consecutiveFailureCount = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.approvedAt = const Value.absent(),
+    this.suspendedAt = const Value.absent(),
+    this.retiredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       templateFingerprint = Value(templateFingerprint),
+       bankFormat = Value(bankFormat),
+       extractionSpecJson = Value(extractionSpecJson),
+       structuralPreview = Value(structuralPreview),
+       templateGroupId = Value(templateGroupId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<LearnedSmsTemplateEntry> custom({
+    Expression<String>? id,
+    Expression<String>? templateFingerprint,
+    Expression<String>? bankFormat,
+    Expression<String>? extractionSpecJson,
+    Expression<String>? structuralPreview,
+    Expression<int>? templateVersion,
+    Expression<String>? templateGroupId,
+    Expression<String>? supersededTemplateId,
+    Expression<String>? lifecycleStatus,
+    Expression<String>? source,
+    Expression<int>? successCount,
+    Expression<int>? failureCount,
+    Expression<int>? consecutiveFailureCount,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? approvedAt,
+    Expression<int>? suspendedAt,
+    Expression<int>? retiredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateFingerprint != null)
+        'template_fingerprint': templateFingerprint,
+      if (bankFormat != null) 'bank_format': bankFormat,
+      if (extractionSpecJson != null)
+        'extraction_spec_json': extractionSpecJson,
+      if (structuralPreview != null) 'structural_preview': structuralPreview,
+      if (templateVersion != null) 'template_version': templateVersion,
+      if (templateGroupId != null) 'template_group_id': templateGroupId,
+      if (supersededTemplateId != null)
+        'superseded_template_id': supersededTemplateId,
+      if (lifecycleStatus != null) 'lifecycle_status': lifecycleStatus,
+      if (source != null) 'source': source,
+      if (successCount != null) 'success_count': successCount,
+      if (failureCount != null) 'failure_count': failureCount,
+      if (consecutiveFailureCount != null)
+        'consecutive_failure_count': consecutiveFailureCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (approvedAt != null) 'approved_at': approvedAt,
+      if (suspendedAt != null) 'suspended_at': suspendedAt,
+      if (retiredAt != null) 'retired_at': retiredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LearnedSmsTemplatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateFingerprint,
+    Value<String>? bankFormat,
+    Value<String>? extractionSpecJson,
+    Value<String>? structuralPreview,
+    Value<int>? templateVersion,
+    Value<String>? templateGroupId,
+    Value<String?>? supersededTemplateId,
+    Value<String>? lifecycleStatus,
+    Value<String>? source,
+    Value<int>? successCount,
+    Value<int>? failureCount,
+    Value<int>? consecutiveFailureCount,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? approvedAt,
+    Value<int?>? suspendedAt,
+    Value<int?>? retiredAt,
+    Value<int>? rowid,
+  }) {
+    return LearnedSmsTemplatesCompanion(
+      id: id ?? this.id,
+      templateFingerprint: templateFingerprint ?? this.templateFingerprint,
+      bankFormat: bankFormat ?? this.bankFormat,
+      extractionSpecJson: extractionSpecJson ?? this.extractionSpecJson,
+      structuralPreview: structuralPreview ?? this.structuralPreview,
+      templateVersion: templateVersion ?? this.templateVersion,
+      templateGroupId: templateGroupId ?? this.templateGroupId,
+      supersededTemplateId: supersededTemplateId ?? this.supersededTemplateId,
+      lifecycleStatus: lifecycleStatus ?? this.lifecycleStatus,
+      source: source ?? this.source,
+      successCount: successCount ?? this.successCount,
+      failureCount: failureCount ?? this.failureCount,
+      consecutiveFailureCount:
+          consecutiveFailureCount ?? this.consecutiveFailureCount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      approvedAt: approvedAt ?? this.approvedAt,
+      suspendedAt: suspendedAt ?? this.suspendedAt,
+      retiredAt: retiredAt ?? this.retiredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateFingerprint.present) {
+      map['template_fingerprint'] = Variable<String>(templateFingerprint.value);
+    }
+    if (bankFormat.present) {
+      map['bank_format'] = Variable<String>(bankFormat.value);
+    }
+    if (extractionSpecJson.present) {
+      map['extraction_spec_json'] = Variable<String>(extractionSpecJson.value);
+    }
+    if (structuralPreview.present) {
+      map['structural_preview'] = Variable<String>(structuralPreview.value);
+    }
+    if (templateVersion.present) {
+      map['template_version'] = Variable<int>(templateVersion.value);
+    }
+    if (templateGroupId.present) {
+      map['template_group_id'] = Variable<String>(templateGroupId.value);
+    }
+    if (supersededTemplateId.present) {
+      map['superseded_template_id'] = Variable<String>(
+        supersededTemplateId.value,
+      );
+    }
+    if (lifecycleStatus.present) {
+      map['lifecycle_status'] = Variable<String>(lifecycleStatus.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (successCount.present) {
+      map['success_count'] = Variable<int>(successCount.value);
+    }
+    if (failureCount.present) {
+      map['failure_count'] = Variable<int>(failureCount.value);
+    }
+    if (consecutiveFailureCount.present) {
+      map['consecutive_failure_count'] = Variable<int>(
+        consecutiveFailureCount.value,
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (approvedAt.present) {
+      map['approved_at'] = Variable<int>(approvedAt.value);
+    }
+    if (suspendedAt.present) {
+      map['suspended_at'] = Variable<int>(suspendedAt.value);
+    }
+    if (retiredAt.present) {
+      map['retired_at'] = Variable<int>(retiredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LearnedSmsTemplatesCompanion(')
+          ..write('id: $id, ')
+          ..write('templateFingerprint: $templateFingerprint, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('extractionSpecJson: $extractionSpecJson, ')
+          ..write('structuralPreview: $structuralPreview, ')
+          ..write('templateVersion: $templateVersion, ')
+          ..write('templateGroupId: $templateGroupId, ')
+          ..write('supersededTemplateId: $supersededTemplateId, ')
+          ..write('lifecycleStatus: $lifecycleStatus, ')
+          ..write('source: $source, ')
+          ..write('successCount: $successCount, ')
+          ..write('failureCount: $failureCount, ')
+          ..write('consecutiveFailureCount: $consecutiveFailureCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('approvedAt: $approvedAt, ')
+          ..write('suspendedAt: $suspendedAt, ')
+          ..write('retiredAt: $retiredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DeferredSmsInterpretationsTable extends DeferredSmsInterpretations
+    with
+        TableInfo<
+          $DeferredSmsInterpretationsTable,
+          DeferredSmsInterpretationEntry
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeferredSmsInterpretationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idempotencyFingerprintMeta =
+      const VerificationMeta('idempotencyFingerprint');
+  @override
+  late final GeneratedColumn<String> idempotencyFingerprint =
+      GeneratedColumn<String>(
+        'idempotency_fingerprint',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+      );
+  static const VerificationMeta _originalSenderMeta = const VerificationMeta(
+    'originalSender',
+  );
+  @override
+  late final GeneratedColumn<String> originalSender = GeneratedColumn<String>(
+    'original_sender',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _normalizedSenderMeta = const VerificationMeta(
+    'normalizedSender',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedSender = GeneratedColumn<String>(
+    'normalized_sender',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originalBodyMeta = const VerificationMeta(
+    'originalBody',
+  );
+  @override
+  late final GeneratedColumn<String> originalBody = GeneratedColumn<String>(
+    'original_body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _normalizedBodyMeta = const VerificationMeta(
+    'normalizedBody',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedBody = GeneratedColumn<String>(
+    'normalized_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notificationReceivedAtMeta =
+      const VerificationMeta('notificationReceivedAt');
+  @override
+  late final GeneratedColumn<int> notificationReceivedAt = GeneratedColumn<int>(
+    'notification_received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankFormatMeta = const VerificationMeta(
+    'bankFormat',
+  );
+  @override
+  late final GeneratedColumn<String> bankFormat = GeneratedColumn<String>(
+    'bank_format',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _senderTrustStatusMeta = const VerificationMeta(
+    'senderTrustStatus',
+  );
+  @override
+  late final GeneratedColumn<String> senderTrustStatus =
+      GeneratedColumn<String>(
+        'sender_trust_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _processingStatusMeta = const VerificationMeta(
+    'processingStatus',
+  );
+  @override
+  late final GeneratedColumn<String> processingStatus = GeneratedColumn<String>(
+    'processing_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('deferred'),
+  );
+  static const VerificationMeta _deferralReasonMeta = const VerificationMeta(
+    'deferralReason',
+  );
+  @override
+  late final GeneratedColumn<String> deferralReason = GeneratedColumn<String>(
+    'deferral_reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _retryCountMeta = const VerificationMeta(
+    'retryCount',
+  );
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+    'retry_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastAttemptedAtMeta = const VerificationMeta(
+    'lastAttemptedAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastAttemptedAt = GeneratedColumn<int>(
+    'last_attempted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextRetryAtMeta = const VerificationMeta(
+    'nextRetryAt',
+  );
+  @override
+  late final GeneratedColumn<int> nextRetryAt = GeneratedColumn<int>(
+    'next_retry_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _processingTokenMeta = const VerificationMeta(
+    'processingToken',
+  );
+  @override
+  late final GeneratedColumn<String> processingToken = GeneratedColumn<String>(
+    'processing_token',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _processingStartedAtMeta =
+      const VerificationMeta('processingStartedAt');
+  @override
+  late final GeneratedColumn<int> processingStartedAt = GeneratedColumn<int>(
+    'processing_started_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resolvedAtMeta = const VerificationMeta(
+    'resolvedAt',
+  );
+  @override
+  late final GeneratedColumn<int> resolvedAt = GeneratedColumn<int>(
+    'resolved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    idempotencyFingerprint,
+    originalSender,
+    normalizedSender,
+    originalBody,
+    normalizedBody,
+    notificationReceivedAt,
+    bankFormat,
+    senderTrustStatus,
+    processingStatus,
+    deferralReason,
+    retryCount,
+    lastAttemptedAt,
+    nextRetryAt,
+    processingToken,
+    processingStartedAt,
+    lastError,
+    createdAt,
+    updatedAt,
+    resolvedAt,
+    expiresAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deferred_sms_interpretations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DeferredSmsInterpretationEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('idempotency_fingerprint')) {
+      context.handle(
+        _idempotencyFingerprintMeta,
+        idempotencyFingerprint.isAcceptableOrUnknown(
+          data['idempotency_fingerprint']!,
+          _idempotencyFingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_idempotencyFingerprintMeta);
+    }
+    if (data.containsKey('original_sender')) {
+      context.handle(
+        _originalSenderMeta,
+        originalSender.isAcceptableOrUnknown(
+          data['original_sender']!,
+          _originalSenderMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_originalSenderMeta);
+    }
+    if (data.containsKey('normalized_sender')) {
+      context.handle(
+        _normalizedSenderMeta,
+        normalizedSender.isAcceptableOrUnknown(
+          data['normalized_sender']!,
+          _normalizedSenderMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_normalizedSenderMeta);
+    }
+    if (data.containsKey('original_body')) {
+      context.handle(
+        _originalBodyMeta,
+        originalBody.isAcceptableOrUnknown(
+          data['original_body']!,
+          _originalBodyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('normalized_body')) {
+      context.handle(
+        _normalizedBodyMeta,
+        normalizedBody.isAcceptableOrUnknown(
+          data['normalized_body']!,
+          _normalizedBodyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_normalizedBodyMeta);
+    }
+    if (data.containsKey('notification_received_at')) {
+      context.handle(
+        _notificationReceivedAtMeta,
+        notificationReceivedAt.isAcceptableOrUnknown(
+          data['notification_received_at']!,
+          _notificationReceivedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_notificationReceivedAtMeta);
+    }
+    if (data.containsKey('bank_format')) {
+      context.handle(
+        _bankFormatMeta,
+        bankFormat.isAcceptableOrUnknown(data['bank_format']!, _bankFormatMeta),
+      );
+    }
+    if (data.containsKey('sender_trust_status')) {
+      context.handle(
+        _senderTrustStatusMeta,
+        senderTrustStatus.isAcceptableOrUnknown(
+          data['sender_trust_status']!,
+          _senderTrustStatusMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_senderTrustStatusMeta);
+    }
+    if (data.containsKey('processing_status')) {
+      context.handle(
+        _processingStatusMeta,
+        processingStatus.isAcceptableOrUnknown(
+          data['processing_status']!,
+          _processingStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deferral_reason')) {
+      context.handle(
+        _deferralReasonMeta,
+        deferralReason.isAcceptableOrUnknown(
+          data['deferral_reason']!,
+          _deferralReasonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_deferralReasonMeta);
+    }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+        _retryCountMeta,
+        retryCount.isAcceptableOrUnknown(data['retry_count']!, _retryCountMeta),
+      );
+    }
+    if (data.containsKey('last_attempted_at')) {
+      context.handle(
+        _lastAttemptedAtMeta,
+        lastAttemptedAt.isAcceptableOrUnknown(
+          data['last_attempted_at']!,
+          _lastAttemptedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_retry_at')) {
+      context.handle(
+        _nextRetryAtMeta,
+        nextRetryAt.isAcceptableOrUnknown(
+          data['next_retry_at']!,
+          _nextRetryAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('processing_token')) {
+      context.handle(
+        _processingTokenMeta,
+        processingToken.isAcceptableOrUnknown(
+          data['processing_token']!,
+          _processingTokenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('processing_started_at')) {
+      context.handle(
+        _processingStartedAtMeta,
+        processingStartedAt.isAcceptableOrUnknown(
+          data['processing_started_at']!,
+          _processingStartedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('resolved_at')) {
+      context.handle(
+        _resolvedAtMeta,
+        resolvedAt.isAcceptableOrUnknown(data['resolved_at']!, _resolvedAtMeta),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DeferredSmsInterpretationEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeferredSmsInterpretationEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      idempotencyFingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}idempotency_fingerprint'],
+      )!,
+      originalSender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_sender'],
+      )!,
+      normalizedSender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_sender'],
+      )!,
+      originalBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_body'],
+      ),
+      normalizedBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_body'],
+      )!,
+      notificationReceivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_received_at'],
+      )!,
+      bankFormat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_format'],
+      ),
+      senderTrustStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender_trust_status'],
+      )!,
+      processingStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}processing_status'],
+      )!,
+      deferralReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deferral_reason'],
+      )!,
+      retryCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retry_count'],
+      )!,
+      lastAttemptedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_attempted_at'],
+      ),
+      nextRetryAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_retry_at'],
+      ),
+      processingToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}processing_token'],
+      ),
+      processingStartedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}processing_started_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      resolvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}resolved_at'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DeferredSmsInterpretationsTable createAlias(String alias) {
+    return $DeferredSmsInterpretationsTable(attachedDatabase, alias);
+  }
+}
+
+class DeferredSmsInterpretationEntry extends DataClass
+    implements Insertable<DeferredSmsInterpretationEntry> {
+  final String id;
+  final String idempotencyFingerprint;
+  final String originalSender;
+  final String normalizedSender;
+  final String? originalBody;
+  final String normalizedBody;
+  final int notificationReceivedAt;
+  final String? bankFormat;
+  final String senderTrustStatus;
+  final String processingStatus;
+  final String deferralReason;
+  final int retryCount;
+  final int? lastAttemptedAt;
+  final int? nextRetryAt;
+  final String? processingToken;
+  final int? processingStartedAt;
+  final String? lastError;
+  final int createdAt;
+  final int updatedAt;
+  final int? resolvedAt;
+  final int expiresAt;
+  const DeferredSmsInterpretationEntry({
+    required this.id,
+    required this.idempotencyFingerprint,
+    required this.originalSender,
+    required this.normalizedSender,
+    this.originalBody,
+    required this.normalizedBody,
+    required this.notificationReceivedAt,
+    this.bankFormat,
+    required this.senderTrustStatus,
+    required this.processingStatus,
+    required this.deferralReason,
+    required this.retryCount,
+    this.lastAttemptedAt,
+    this.nextRetryAt,
+    this.processingToken,
+    this.processingStartedAt,
+    this.lastError,
+    required this.createdAt,
+    required this.updatedAt,
+    this.resolvedAt,
+    required this.expiresAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['idempotency_fingerprint'] = Variable<String>(idempotencyFingerprint);
+    map['original_sender'] = Variable<String>(originalSender);
+    map['normalized_sender'] = Variable<String>(normalizedSender);
+    if (!nullToAbsent || originalBody != null) {
+      map['original_body'] = Variable<String>(originalBody);
+    }
+    map['normalized_body'] = Variable<String>(normalizedBody);
+    map['notification_received_at'] = Variable<int>(notificationReceivedAt);
+    if (!nullToAbsent || bankFormat != null) {
+      map['bank_format'] = Variable<String>(bankFormat);
+    }
+    map['sender_trust_status'] = Variable<String>(senderTrustStatus);
+    map['processing_status'] = Variable<String>(processingStatus);
+    map['deferral_reason'] = Variable<String>(deferralReason);
+    map['retry_count'] = Variable<int>(retryCount);
+    if (!nullToAbsent || lastAttemptedAt != null) {
+      map['last_attempted_at'] = Variable<int>(lastAttemptedAt);
+    }
+    if (!nullToAbsent || nextRetryAt != null) {
+      map['next_retry_at'] = Variable<int>(nextRetryAt);
+    }
+    if (!nullToAbsent || processingToken != null) {
+      map['processing_token'] = Variable<String>(processingToken);
+    }
+    if (!nullToAbsent || processingStartedAt != null) {
+      map['processing_started_at'] = Variable<int>(processingStartedAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<int>(resolvedAt);
+    }
+    map['expires_at'] = Variable<int>(expiresAt);
+    return map;
+  }
+
+  DeferredSmsInterpretationsCompanion toCompanion(bool nullToAbsent) {
+    return DeferredSmsInterpretationsCompanion(
+      id: Value(id),
+      idempotencyFingerprint: Value(idempotencyFingerprint),
+      originalSender: Value(originalSender),
+      normalizedSender: Value(normalizedSender),
+      originalBody: originalBody == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalBody),
+      normalizedBody: Value(normalizedBody),
+      notificationReceivedAt: Value(notificationReceivedAt),
+      bankFormat: bankFormat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bankFormat),
+      senderTrustStatus: Value(senderTrustStatus),
+      processingStatus: Value(processingStatus),
+      deferralReason: Value(deferralReason),
+      retryCount: Value(retryCount),
+      lastAttemptedAt: lastAttemptedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAttemptedAt),
+      nextRetryAt: nextRetryAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextRetryAt),
+      processingToken: processingToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(processingToken),
+      processingStartedAt: processingStartedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(processingStartedAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+      expiresAt: Value(expiresAt),
+    );
+  }
+
+  factory DeferredSmsInterpretationEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeferredSmsInterpretationEntry(
+      id: serializer.fromJson<String>(json['id']),
+      idempotencyFingerprint: serializer.fromJson<String>(
+        json['idempotencyFingerprint'],
+      ),
+      originalSender: serializer.fromJson<String>(json['originalSender']),
+      normalizedSender: serializer.fromJson<String>(json['normalizedSender']),
+      originalBody: serializer.fromJson<String?>(json['originalBody']),
+      normalizedBody: serializer.fromJson<String>(json['normalizedBody']),
+      notificationReceivedAt: serializer.fromJson<int>(
+        json['notificationReceivedAt'],
+      ),
+      bankFormat: serializer.fromJson<String?>(json['bankFormat']),
+      senderTrustStatus: serializer.fromJson<String>(json['senderTrustStatus']),
+      processingStatus: serializer.fromJson<String>(json['processingStatus']),
+      deferralReason: serializer.fromJson<String>(json['deferralReason']),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
+      lastAttemptedAt: serializer.fromJson<int?>(json['lastAttemptedAt']),
+      nextRetryAt: serializer.fromJson<int?>(json['nextRetryAt']),
+      processingToken: serializer.fromJson<String?>(json['processingToken']),
+      processingStartedAt: serializer.fromJson<int?>(
+        json['processingStartedAt'],
+      ),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      resolvedAt: serializer.fromJson<int?>(json['resolvedAt']),
+      expiresAt: serializer.fromJson<int>(json['expiresAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'idempotencyFingerprint': serializer.toJson<String>(
+        idempotencyFingerprint,
+      ),
+      'originalSender': serializer.toJson<String>(originalSender),
+      'normalizedSender': serializer.toJson<String>(normalizedSender),
+      'originalBody': serializer.toJson<String?>(originalBody),
+      'normalizedBody': serializer.toJson<String>(normalizedBody),
+      'notificationReceivedAt': serializer.toJson<int>(notificationReceivedAt),
+      'bankFormat': serializer.toJson<String?>(bankFormat),
+      'senderTrustStatus': serializer.toJson<String>(senderTrustStatus),
+      'processingStatus': serializer.toJson<String>(processingStatus),
+      'deferralReason': serializer.toJson<String>(deferralReason),
+      'retryCount': serializer.toJson<int>(retryCount),
+      'lastAttemptedAt': serializer.toJson<int?>(lastAttemptedAt),
+      'nextRetryAt': serializer.toJson<int?>(nextRetryAt),
+      'processingToken': serializer.toJson<String?>(processingToken),
+      'processingStartedAt': serializer.toJson<int?>(processingStartedAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'resolvedAt': serializer.toJson<int?>(resolvedAt),
+      'expiresAt': serializer.toJson<int>(expiresAt),
+    };
+  }
+
+  DeferredSmsInterpretationEntry copyWith({
+    String? id,
+    String? idempotencyFingerprint,
+    String? originalSender,
+    String? normalizedSender,
+    Value<String?> originalBody = const Value.absent(),
+    String? normalizedBody,
+    int? notificationReceivedAt,
+    Value<String?> bankFormat = const Value.absent(),
+    String? senderTrustStatus,
+    String? processingStatus,
+    String? deferralReason,
+    int? retryCount,
+    Value<int?> lastAttemptedAt = const Value.absent(),
+    Value<int?> nextRetryAt = const Value.absent(),
+    Value<String?> processingToken = const Value.absent(),
+    Value<int?> processingStartedAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> resolvedAt = const Value.absent(),
+    int? expiresAt,
+  }) => DeferredSmsInterpretationEntry(
+    id: id ?? this.id,
+    idempotencyFingerprint:
+        idempotencyFingerprint ?? this.idempotencyFingerprint,
+    originalSender: originalSender ?? this.originalSender,
+    normalizedSender: normalizedSender ?? this.normalizedSender,
+    originalBody: originalBody.present ? originalBody.value : this.originalBody,
+    normalizedBody: normalizedBody ?? this.normalizedBody,
+    notificationReceivedAt:
+        notificationReceivedAt ?? this.notificationReceivedAt,
+    bankFormat: bankFormat.present ? bankFormat.value : this.bankFormat,
+    senderTrustStatus: senderTrustStatus ?? this.senderTrustStatus,
+    processingStatus: processingStatus ?? this.processingStatus,
+    deferralReason: deferralReason ?? this.deferralReason,
+    retryCount: retryCount ?? this.retryCount,
+    lastAttemptedAt: lastAttemptedAt.present
+        ? lastAttemptedAt.value
+        : this.lastAttemptedAt,
+    nextRetryAt: nextRetryAt.present ? nextRetryAt.value : this.nextRetryAt,
+    processingToken: processingToken.present
+        ? processingToken.value
+        : this.processingToken,
+    processingStartedAt: processingStartedAt.present
+        ? processingStartedAt.value
+        : this.processingStartedAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+  );
+  DeferredSmsInterpretationEntry copyWithCompanion(
+    DeferredSmsInterpretationsCompanion data,
+  ) {
+    return DeferredSmsInterpretationEntry(
+      id: data.id.present ? data.id.value : this.id,
+      idempotencyFingerprint: data.idempotencyFingerprint.present
+          ? data.idempotencyFingerprint.value
+          : this.idempotencyFingerprint,
+      originalSender: data.originalSender.present
+          ? data.originalSender.value
+          : this.originalSender,
+      normalizedSender: data.normalizedSender.present
+          ? data.normalizedSender.value
+          : this.normalizedSender,
+      originalBody: data.originalBody.present
+          ? data.originalBody.value
+          : this.originalBody,
+      normalizedBody: data.normalizedBody.present
+          ? data.normalizedBody.value
+          : this.normalizedBody,
+      notificationReceivedAt: data.notificationReceivedAt.present
+          ? data.notificationReceivedAt.value
+          : this.notificationReceivedAt,
+      bankFormat: data.bankFormat.present
+          ? data.bankFormat.value
+          : this.bankFormat,
+      senderTrustStatus: data.senderTrustStatus.present
+          ? data.senderTrustStatus.value
+          : this.senderTrustStatus,
+      processingStatus: data.processingStatus.present
+          ? data.processingStatus.value
+          : this.processingStatus,
+      deferralReason: data.deferralReason.present
+          ? data.deferralReason.value
+          : this.deferralReason,
+      retryCount: data.retryCount.present
+          ? data.retryCount.value
+          : this.retryCount,
+      lastAttemptedAt: data.lastAttemptedAt.present
+          ? data.lastAttemptedAt.value
+          : this.lastAttemptedAt,
+      nextRetryAt: data.nextRetryAt.present
+          ? data.nextRetryAt.value
+          : this.nextRetryAt,
+      processingToken: data.processingToken.present
+          ? data.processingToken.value
+          : this.processingToken,
+      processingStartedAt: data.processingStartedAt.present
+          ? data.processingStartedAt.value
+          : this.processingStartedAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      resolvedAt: data.resolvedAt.present
+          ? data.resolvedAt.value
+          : this.resolvedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeferredSmsInterpretationEntry(')
+          ..write('id: $id, ')
+          ..write('idempotencyFingerprint: $idempotencyFingerprint, ')
+          ..write('originalSender: $originalSender, ')
+          ..write('normalizedSender: $normalizedSender, ')
+          ..write('originalBody: $originalBody, ')
+          ..write('normalizedBody: $normalizedBody, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('senderTrustStatus: $senderTrustStatus, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('deferralReason: $deferralReason, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('processingToken: $processingToken, ')
+          ..write('processingStartedAt: $processingStartedAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('expiresAt: $expiresAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    idempotencyFingerprint,
+    originalSender,
+    normalizedSender,
+    originalBody,
+    normalizedBody,
+    notificationReceivedAt,
+    bankFormat,
+    senderTrustStatus,
+    processingStatus,
+    deferralReason,
+    retryCount,
+    lastAttemptedAt,
+    nextRetryAt,
+    processingToken,
+    processingStartedAt,
+    lastError,
+    createdAt,
+    updatedAt,
+    resolvedAt,
+    expiresAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeferredSmsInterpretationEntry &&
+          other.id == this.id &&
+          other.idempotencyFingerprint == this.idempotencyFingerprint &&
+          other.originalSender == this.originalSender &&
+          other.normalizedSender == this.normalizedSender &&
+          other.originalBody == this.originalBody &&
+          other.normalizedBody == this.normalizedBody &&
+          other.notificationReceivedAt == this.notificationReceivedAt &&
+          other.bankFormat == this.bankFormat &&
+          other.senderTrustStatus == this.senderTrustStatus &&
+          other.processingStatus == this.processingStatus &&
+          other.deferralReason == this.deferralReason &&
+          other.retryCount == this.retryCount &&
+          other.lastAttemptedAt == this.lastAttemptedAt &&
+          other.nextRetryAt == this.nextRetryAt &&
+          other.processingToken == this.processingToken &&
+          other.processingStartedAt == this.processingStartedAt &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.resolvedAt == this.resolvedAt &&
+          other.expiresAt == this.expiresAt);
+}
+
+class DeferredSmsInterpretationsCompanion
+    extends UpdateCompanion<DeferredSmsInterpretationEntry> {
+  final Value<String> id;
+  final Value<String> idempotencyFingerprint;
+  final Value<String> originalSender;
+  final Value<String> normalizedSender;
+  final Value<String?> originalBody;
+  final Value<String> normalizedBody;
+  final Value<int> notificationReceivedAt;
+  final Value<String?> bankFormat;
+  final Value<String> senderTrustStatus;
+  final Value<String> processingStatus;
+  final Value<String> deferralReason;
+  final Value<int> retryCount;
+  final Value<int?> lastAttemptedAt;
+  final Value<int?> nextRetryAt;
+  final Value<String?> processingToken;
+  final Value<int?> processingStartedAt;
+  final Value<String?> lastError;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> resolvedAt;
+  final Value<int> expiresAt;
+  final Value<int> rowid;
+  const DeferredSmsInterpretationsCompanion({
+    this.id = const Value.absent(),
+    this.idempotencyFingerprint = const Value.absent(),
+    this.originalSender = const Value.absent(),
+    this.normalizedSender = const Value.absent(),
+    this.originalBody = const Value.absent(),
+    this.normalizedBody = const Value.absent(),
+    this.notificationReceivedAt = const Value.absent(),
+    this.bankFormat = const Value.absent(),
+    this.senderTrustStatus = const Value.absent(),
+    this.processingStatus = const Value.absent(),
+    this.deferralReason = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.lastAttemptedAt = const Value.absent(),
+    this.nextRetryAt = const Value.absent(),
+    this.processingToken = const Value.absent(),
+    this.processingStartedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeferredSmsInterpretationsCompanion.insert({
+    required String id,
+    required String idempotencyFingerprint,
+    required String originalSender,
+    required String normalizedSender,
+    this.originalBody = const Value.absent(),
+    required String normalizedBody,
+    required int notificationReceivedAt,
+    this.bankFormat = const Value.absent(),
+    required String senderTrustStatus,
+    this.processingStatus = const Value.absent(),
+    required String deferralReason,
+    this.retryCount = const Value.absent(),
+    this.lastAttemptedAt = const Value.absent(),
+    this.nextRetryAt = const Value.absent(),
+    this.processingToken = const Value.absent(),
+    this.processingStartedAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.resolvedAt = const Value.absent(),
+    required int expiresAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       idempotencyFingerprint = Value(idempotencyFingerprint),
+       originalSender = Value(originalSender),
+       normalizedSender = Value(normalizedSender),
+       normalizedBody = Value(normalizedBody),
+       notificationReceivedAt = Value(notificationReceivedAt),
+       senderTrustStatus = Value(senderTrustStatus),
+       deferralReason = Value(deferralReason),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       expiresAt = Value(expiresAt);
+  static Insertable<DeferredSmsInterpretationEntry> custom({
+    Expression<String>? id,
+    Expression<String>? idempotencyFingerprint,
+    Expression<String>? originalSender,
+    Expression<String>? normalizedSender,
+    Expression<String>? originalBody,
+    Expression<String>? normalizedBody,
+    Expression<int>? notificationReceivedAt,
+    Expression<String>? bankFormat,
+    Expression<String>? senderTrustStatus,
+    Expression<String>? processingStatus,
+    Expression<String>? deferralReason,
+    Expression<int>? retryCount,
+    Expression<int>? lastAttemptedAt,
+    Expression<int>? nextRetryAt,
+    Expression<String>? processingToken,
+    Expression<int>? processingStartedAt,
+    Expression<String>? lastError,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? resolvedAt,
+    Expression<int>? expiresAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (idempotencyFingerprint != null)
+        'idempotency_fingerprint': idempotencyFingerprint,
+      if (originalSender != null) 'original_sender': originalSender,
+      if (normalizedSender != null) 'normalized_sender': normalizedSender,
+      if (originalBody != null) 'original_body': originalBody,
+      if (normalizedBody != null) 'normalized_body': normalizedBody,
+      if (notificationReceivedAt != null)
+        'notification_received_at': notificationReceivedAt,
+      if (bankFormat != null) 'bank_format': bankFormat,
+      if (senderTrustStatus != null) 'sender_trust_status': senderTrustStatus,
+      if (processingStatus != null) 'processing_status': processingStatus,
+      if (deferralReason != null) 'deferral_reason': deferralReason,
+      if (retryCount != null) 'retry_count': retryCount,
+      if (lastAttemptedAt != null) 'last_attempted_at': lastAttemptedAt,
+      if (nextRetryAt != null) 'next_retry_at': nextRetryAt,
+      if (processingToken != null) 'processing_token': processingToken,
+      if (processingStartedAt != null)
+        'processing_started_at': processingStartedAt,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeferredSmsInterpretationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? idempotencyFingerprint,
+    Value<String>? originalSender,
+    Value<String>? normalizedSender,
+    Value<String?>? originalBody,
+    Value<String>? normalizedBody,
+    Value<int>? notificationReceivedAt,
+    Value<String?>? bankFormat,
+    Value<String>? senderTrustStatus,
+    Value<String>? processingStatus,
+    Value<String>? deferralReason,
+    Value<int>? retryCount,
+    Value<int?>? lastAttemptedAt,
+    Value<int?>? nextRetryAt,
+    Value<String?>? processingToken,
+    Value<int?>? processingStartedAt,
+    Value<String?>? lastError,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? resolvedAt,
+    Value<int>? expiresAt,
+    Value<int>? rowid,
+  }) {
+    return DeferredSmsInterpretationsCompanion(
+      id: id ?? this.id,
+      idempotencyFingerprint:
+          idempotencyFingerprint ?? this.idempotencyFingerprint,
+      originalSender: originalSender ?? this.originalSender,
+      normalizedSender: normalizedSender ?? this.normalizedSender,
+      originalBody: originalBody ?? this.originalBody,
+      normalizedBody: normalizedBody ?? this.normalizedBody,
+      notificationReceivedAt:
+          notificationReceivedAt ?? this.notificationReceivedAt,
+      bankFormat: bankFormat ?? this.bankFormat,
+      senderTrustStatus: senderTrustStatus ?? this.senderTrustStatus,
+      processingStatus: processingStatus ?? this.processingStatus,
+      deferralReason: deferralReason ?? this.deferralReason,
+      retryCount: retryCount ?? this.retryCount,
+      lastAttemptedAt: lastAttemptedAt ?? this.lastAttemptedAt,
+      nextRetryAt: nextRetryAt ?? this.nextRetryAt,
+      processingToken: processingToken ?? this.processingToken,
+      processingStartedAt: processingStartedAt ?? this.processingStartedAt,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (idempotencyFingerprint.present) {
+      map['idempotency_fingerprint'] = Variable<String>(
+        idempotencyFingerprint.value,
+      );
+    }
+    if (originalSender.present) {
+      map['original_sender'] = Variable<String>(originalSender.value);
+    }
+    if (normalizedSender.present) {
+      map['normalized_sender'] = Variable<String>(normalizedSender.value);
+    }
+    if (originalBody.present) {
+      map['original_body'] = Variable<String>(originalBody.value);
+    }
+    if (normalizedBody.present) {
+      map['normalized_body'] = Variable<String>(normalizedBody.value);
+    }
+    if (notificationReceivedAt.present) {
+      map['notification_received_at'] = Variable<int>(
+        notificationReceivedAt.value,
+      );
+    }
+    if (bankFormat.present) {
+      map['bank_format'] = Variable<String>(bankFormat.value);
+    }
+    if (senderTrustStatus.present) {
+      map['sender_trust_status'] = Variable<String>(senderTrustStatus.value);
+    }
+    if (processingStatus.present) {
+      map['processing_status'] = Variable<String>(processingStatus.value);
+    }
+    if (deferralReason.present) {
+      map['deferral_reason'] = Variable<String>(deferralReason.value);
+    }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
+    if (lastAttemptedAt.present) {
+      map['last_attempted_at'] = Variable<int>(lastAttemptedAt.value);
+    }
+    if (nextRetryAt.present) {
+      map['next_retry_at'] = Variable<int>(nextRetryAt.value);
+    }
+    if (processingToken.present) {
+      map['processing_token'] = Variable<String>(processingToken.value);
+    }
+    if (processingStartedAt.present) {
+      map['processing_started_at'] = Variable<int>(processingStartedAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<int>(resolvedAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeferredSmsInterpretationsCompanion(')
+          ..write('id: $id, ')
+          ..write('idempotencyFingerprint: $idempotencyFingerprint, ')
+          ..write('originalSender: $originalSender, ')
+          ..write('normalizedSender: $normalizedSender, ')
+          ..write('originalBody: $originalBody, ')
+          ..write('normalizedBody: $normalizedBody, ')
+          ..write('notificationReceivedAt: $notificationReceivedAt, ')
+          ..write('bankFormat: $bankFormat, ')
+          ..write('senderTrustStatus: $senderTrustStatus, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('deferralReason: $deferralReason, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('processingToken: $processingToken, ')
+          ..write('processingStartedAt: $processingStartedAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('expiresAt: $expiresAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4115,9 +6884,29 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PendingSmsTransactionsTable(this);
   late final $TransactionEntriesTable transactionEntries =
       $TransactionEntriesTable(this);
+  late final $LearnedSmsTemplatesTable learnedSmsTemplates =
+      $LearnedSmsTemplatesTable(this);
+  late final $DeferredSmsInterpretationsTable deferredSmsInterpretations =
+      $DeferredSmsInterpretationsTable(this);
   late final Index idxTxnAccountOccurred = Index(
     'idx_txn_account_occurred',
     'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
+  );
+  late final Index idxLearnedTemplatesBankStatus = Index(
+    'idx_learned_templates_bank_status',
+    'CREATE INDEX idx_learned_templates_bank_status ON learned_sms_templates (bank_format, lifecycle_status)',
+  );
+  late final Index idxLearnedTemplatesGroupVersion = Index(
+    'idx_learned_templates_group_version',
+    'CREATE INDEX idx_learned_templates_group_version ON learned_sms_templates (template_group_id, template_version)',
+  );
+  late final Index idxDeferredSmsStatusRetry = Index(
+    'idx_deferred_sms_status_retry',
+    'CREATE INDEX idx_deferred_sms_status_retry ON deferred_sms_interpretations (processing_status, next_retry_at)',
+  );
+  late final Index idxDeferredSmsExpiry = Index(
+    'idx_deferred_sms_expiry',
+    'CREATE INDEX idx_deferred_sms_expiry ON deferred_sms_interpretations (expires_at, processing_status)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -4129,7 +6918,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     smsAccountMappings,
     pendingSmsTransactions,
     transactionEntries,
+    learnedSmsTemplates,
+    deferredSmsInterpretations,
     idxTxnAccountOccurred,
+    idxLearnedTemplatesBankStatus,
+    idxLearnedTemplatesGroupVersion,
+    idxDeferredSmsStatusRetry,
+    idxDeferredSmsExpiry,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5518,6 +8313,10 @@ typedef $$PendingSmsTransactionsTableCreateCompanionBuilder =
       Value<bool> isPossibleDuplicate,
       Value<String?> possibleDuplicateOfId,
       Value<String> status,
+      Value<String?> parsingSource,
+      Value<String?> templateId,
+      Value<int?> templateVersion,
+      Value<int?> notificationReceivedAt,
       required int createdAt,
       Value<int?> resolvedAt,
       Value<int> rowid,
@@ -5546,6 +8345,10 @@ typedef $$PendingSmsTransactionsTableUpdateCompanionBuilder =
       Value<bool> isPossibleDuplicate,
       Value<String?> possibleDuplicateOfId,
       Value<String> status,
+      Value<String?> parsingSource,
+      Value<String?> templateId,
+      Value<int?> templateVersion,
+      Value<int?> notificationReceivedAt,
       Value<int> createdAt,
       Value<int?> resolvedAt,
       Value<int> rowid,
@@ -5717,6 +8520,26 @@ class $$PendingSmsTransactionsTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5893,6 +8716,26 @@ class $$PendingSmsTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -6029,6 +8872,26 @@ class $$PendingSmsTransactionsTableAnnotationComposer
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
+  GeneratedColumn<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -6151,6 +9014,10 @@ class $$PendingSmsTransactionsTableTableManager
                 Value<bool> isPossibleDuplicate = const Value.absent(),
                 Value<String?> possibleDuplicateOfId = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> parsingSource = const Value.absent(),
+                Value<String?> templateId = const Value.absent(),
+                Value<int?> templateVersion = const Value.absent(),
+                Value<int?> notificationReceivedAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int?> resolvedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6177,6 +9044,10 @@ class $$PendingSmsTransactionsTableTableManager
                 isPossibleDuplicate: isPossibleDuplicate,
                 possibleDuplicateOfId: possibleDuplicateOfId,
                 status: status,
+                parsingSource: parsingSource,
+                templateId: templateId,
+                templateVersion: templateVersion,
+                notificationReceivedAt: notificationReceivedAt,
                 createdAt: createdAt,
                 resolvedAt: resolvedAt,
                 rowid: rowid,
@@ -6205,6 +9076,10 @@ class $$PendingSmsTransactionsTableTableManager
                 Value<bool> isPossibleDuplicate = const Value.absent(),
                 Value<String?> possibleDuplicateOfId = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> parsingSource = const Value.absent(),
+                Value<String?> templateId = const Value.absent(),
+                Value<int?> templateVersion = const Value.absent(),
+                Value<int?> notificationReceivedAt = const Value.absent(),
                 required int createdAt,
                 Value<int?> resolvedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6231,6 +9106,10 @@ class $$PendingSmsTransactionsTableTableManager
                 isPossibleDuplicate: isPossibleDuplicate,
                 possibleDuplicateOfId: possibleDuplicateOfId,
                 status: status,
+                parsingSource: parsingSource,
+                templateId: templateId,
+                templateVersion: templateVersion,
+                notificationReceivedAt: notificationReceivedAt,
                 createdAt: createdAt,
                 resolvedAt: resolvedAt,
                 rowid: rowid,
@@ -6349,6 +9228,10 @@ typedef $$TransactionEntriesTableCreateCompanionBuilder =
       required String source,
       Value<String?> pendingSmsId,
       Value<String?> smsDedupKey,
+      Value<String?> parsingSource,
+      Value<String?> templateId,
+      Value<int?> templateVersion,
+      Value<int?> notificationReceivedAt,
       required int createdAt,
       required int updatedAt,
       Value<int> rowid,
@@ -6369,6 +9252,10 @@ typedef $$TransactionEntriesTableUpdateCompanionBuilder =
       Value<String> source,
       Value<String?> pendingSmsId,
       Value<String?> smsDedupKey,
+      Value<String?> parsingSource,
+      Value<String?> templateId,
+      Value<int?> templateVersion,
+      Value<int?> notificationReceivedAt,
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int> rowid,
@@ -6491,6 +9378,26 @@ class $$TransactionEntriesTableFilterComposer
 
   ColumnFilters<String> get smsDedupKey => $composableBuilder(
     column: $table.smsDedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6621,6 +9528,26 @@ class $$TransactionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -6738,6 +9665,26 @@ class $$TransactionEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get parsingSource => $composableBuilder(
+    column: $table.parsingSource,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -6839,6 +9786,10 @@ class $$TransactionEntriesTableTableManager
                 Value<String> source = const Value.absent(),
                 Value<String?> pendingSmsId = const Value.absent(),
                 Value<String?> smsDedupKey = const Value.absent(),
+                Value<String?> parsingSource = const Value.absent(),
+                Value<String?> templateId = const Value.absent(),
+                Value<int?> templateVersion = const Value.absent(),
+                Value<int?> notificationReceivedAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6857,6 +9808,10 @@ class $$TransactionEntriesTableTableManager
                 source: source,
                 pendingSmsId: pendingSmsId,
                 smsDedupKey: smsDedupKey,
+                parsingSource: parsingSource,
+                templateId: templateId,
+                templateVersion: templateVersion,
+                notificationReceivedAt: notificationReceivedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -6877,6 +9832,10 @@ class $$TransactionEntriesTableTableManager
                 required String source,
                 Value<String?> pendingSmsId = const Value.absent(),
                 Value<String?> smsDedupKey = const Value.absent(),
+                Value<String?> parsingSource = const Value.absent(),
+                Value<String?> templateId = const Value.absent(),
+                Value<int?> templateVersion = const Value.absent(),
+                Value<int?> notificationReceivedAt = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -6895,6 +9854,10 @@ class $$TransactionEntriesTableTableManager
                 source: source,
                 pendingSmsId: pendingSmsId,
                 smsDedupKey: smsDedupKey,
+                parsingSource: parsingSource,
+                templateId: templateId,
+                templateVersion: templateVersion,
+                notificationReceivedAt: notificationReceivedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -6977,6 +9940,1074 @@ typedef $$TransactionEntriesTableProcessedTableManager =
       TransactionEntry,
       PrefetchHooks Function({bool accountId, bool pendingSmsId})
     >;
+typedef $$LearnedSmsTemplatesTableCreateCompanionBuilder =
+    LearnedSmsTemplatesCompanion Function({
+      required String id,
+      required String templateFingerprint,
+      required String bankFormat,
+      required String extractionSpecJson,
+      required String structuralPreview,
+      Value<int> templateVersion,
+      required String templateGroupId,
+      Value<String?> supersededTemplateId,
+      Value<String> lifecycleStatus,
+      Value<String> source,
+      Value<int> successCount,
+      Value<int> failureCount,
+      Value<int> consecutiveFailureCount,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> approvedAt,
+      Value<int?> suspendedAt,
+      Value<int?> retiredAt,
+      Value<int> rowid,
+    });
+typedef $$LearnedSmsTemplatesTableUpdateCompanionBuilder =
+    LearnedSmsTemplatesCompanion Function({
+      Value<String> id,
+      Value<String> templateFingerprint,
+      Value<String> bankFormat,
+      Value<String> extractionSpecJson,
+      Value<String> structuralPreview,
+      Value<int> templateVersion,
+      Value<String> templateGroupId,
+      Value<String?> supersededTemplateId,
+      Value<String> lifecycleStatus,
+      Value<String> source,
+      Value<int> successCount,
+      Value<int> failureCount,
+      Value<int> consecutiveFailureCount,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> approvedAt,
+      Value<int?> suspendedAt,
+      Value<int?> retiredAt,
+      Value<int> rowid,
+    });
+
+class $$LearnedSmsTemplatesTableFilterComposer
+    extends Composer<_$AppDatabase, $LearnedSmsTemplatesTable> {
+  $$LearnedSmsTemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get templateFingerprint => $composableBuilder(
+    column: $table.templateFingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get extractionSpecJson => $composableBuilder(
+    column: $table.extractionSpecJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get structuralPreview => $composableBuilder(
+    column: $table.structuralPreview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get templateGroupId => $composableBuilder(
+    column: $table.templateGroupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supersededTemplateId => $composableBuilder(
+    column: $table.supersededTemplateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lifecycleStatus => $composableBuilder(
+    column: $table.lifecycleStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get successCount => $composableBuilder(
+    column: $table.successCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get consecutiveFailureCount => $composableBuilder(
+    column: $table.consecutiveFailureCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get approvedAt => $composableBuilder(
+    column: $table.approvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get suspendedAt => $composableBuilder(
+    column: $table.suspendedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retiredAt => $composableBuilder(
+    column: $table.retiredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LearnedSmsTemplatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LearnedSmsTemplatesTable> {
+  $$LearnedSmsTemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get templateFingerprint => $composableBuilder(
+    column: $table.templateFingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get extractionSpecJson => $composableBuilder(
+    column: $table.extractionSpecJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get structuralPreview => $composableBuilder(
+    column: $table.structuralPreview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get templateGroupId => $composableBuilder(
+    column: $table.templateGroupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supersededTemplateId => $composableBuilder(
+    column: $table.supersededTemplateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lifecycleStatus => $composableBuilder(
+    column: $table.lifecycleStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get successCount => $composableBuilder(
+    column: $table.successCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get consecutiveFailureCount => $composableBuilder(
+    column: $table.consecutiveFailureCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get approvedAt => $composableBuilder(
+    column: $table.approvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get suspendedAt => $composableBuilder(
+    column: $table.suspendedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retiredAt => $composableBuilder(
+    column: $table.retiredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LearnedSmsTemplatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LearnedSmsTemplatesTable> {
+  $$LearnedSmsTemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get templateFingerprint => $composableBuilder(
+    column: $table.templateFingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get extractionSpecJson => $composableBuilder(
+    column: $table.extractionSpecJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get structuralPreview => $composableBuilder(
+    column: $table.structuralPreview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get templateVersion => $composableBuilder(
+    column: $table.templateVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get templateGroupId => $composableBuilder(
+    column: $table.templateGroupId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get supersededTemplateId => $composableBuilder(
+    column: $table.supersededTemplateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lifecycleStatus => $composableBuilder(
+    column: $table.lifecycleStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get successCount => $composableBuilder(
+    column: $table.successCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get consecutiveFailureCount => $composableBuilder(
+    column: $table.consecutiveFailureCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get approvedAt => $composableBuilder(
+    column: $table.approvedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get suspendedAt => $composableBuilder(
+    column: $table.suspendedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retiredAt =>
+      $composableBuilder(column: $table.retiredAt, builder: (column) => column);
+}
+
+class $$LearnedSmsTemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LearnedSmsTemplatesTable,
+          LearnedSmsTemplateEntry,
+          $$LearnedSmsTemplatesTableFilterComposer,
+          $$LearnedSmsTemplatesTableOrderingComposer,
+          $$LearnedSmsTemplatesTableAnnotationComposer,
+          $$LearnedSmsTemplatesTableCreateCompanionBuilder,
+          $$LearnedSmsTemplatesTableUpdateCompanionBuilder,
+          (
+            LearnedSmsTemplateEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $LearnedSmsTemplatesTable,
+              LearnedSmsTemplateEntry
+            >,
+          ),
+          LearnedSmsTemplateEntry,
+          PrefetchHooks Function()
+        > {
+  $$LearnedSmsTemplatesTableTableManager(
+    _$AppDatabase db,
+    $LearnedSmsTemplatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LearnedSmsTemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LearnedSmsTemplatesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LearnedSmsTemplatesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateFingerprint = const Value.absent(),
+                Value<String> bankFormat = const Value.absent(),
+                Value<String> extractionSpecJson = const Value.absent(),
+                Value<String> structuralPreview = const Value.absent(),
+                Value<int> templateVersion = const Value.absent(),
+                Value<String> templateGroupId = const Value.absent(),
+                Value<String?> supersededTemplateId = const Value.absent(),
+                Value<String> lifecycleStatus = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> successCount = const Value.absent(),
+                Value<int> failureCount = const Value.absent(),
+                Value<int> consecutiveFailureCount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> approvedAt = const Value.absent(),
+                Value<int?> suspendedAt = const Value.absent(),
+                Value<int?> retiredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LearnedSmsTemplatesCompanion(
+                id: id,
+                templateFingerprint: templateFingerprint,
+                bankFormat: bankFormat,
+                extractionSpecJson: extractionSpecJson,
+                structuralPreview: structuralPreview,
+                templateVersion: templateVersion,
+                templateGroupId: templateGroupId,
+                supersededTemplateId: supersededTemplateId,
+                lifecycleStatus: lifecycleStatus,
+                source: source,
+                successCount: successCount,
+                failureCount: failureCount,
+                consecutiveFailureCount: consecutiveFailureCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                approvedAt: approvedAt,
+                suspendedAt: suspendedAt,
+                retiredAt: retiredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String templateFingerprint,
+                required String bankFormat,
+                required String extractionSpecJson,
+                required String structuralPreview,
+                Value<int> templateVersion = const Value.absent(),
+                required String templateGroupId,
+                Value<String?> supersededTemplateId = const Value.absent(),
+                Value<String> lifecycleStatus = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> successCount = const Value.absent(),
+                Value<int> failureCount = const Value.absent(),
+                Value<int> consecutiveFailureCount = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> approvedAt = const Value.absent(),
+                Value<int?> suspendedAt = const Value.absent(),
+                Value<int?> retiredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LearnedSmsTemplatesCompanion.insert(
+                id: id,
+                templateFingerprint: templateFingerprint,
+                bankFormat: bankFormat,
+                extractionSpecJson: extractionSpecJson,
+                structuralPreview: structuralPreview,
+                templateVersion: templateVersion,
+                templateGroupId: templateGroupId,
+                supersededTemplateId: supersededTemplateId,
+                lifecycleStatus: lifecycleStatus,
+                source: source,
+                successCount: successCount,
+                failureCount: failureCount,
+                consecutiveFailureCount: consecutiveFailureCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                approvedAt: approvedAt,
+                suspendedAt: suspendedAt,
+                retiredAt: retiredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $LearnedSmsTemplatesTable,
+                    LearnedSmsTemplateEntry
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LearnedSmsTemplatesTable,
+                    LearnedSmsTemplateEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LearnedSmsTemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LearnedSmsTemplatesTable,
+      LearnedSmsTemplateEntry,
+      $$LearnedSmsTemplatesTableFilterComposer,
+      $$LearnedSmsTemplatesTableOrderingComposer,
+      $$LearnedSmsTemplatesTableAnnotationComposer,
+      $$LearnedSmsTemplatesTableCreateCompanionBuilder,
+      $$LearnedSmsTemplatesTableUpdateCompanionBuilder,
+      (
+        LearnedSmsTemplateEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $LearnedSmsTemplatesTable,
+          LearnedSmsTemplateEntry
+        >,
+      ),
+      LearnedSmsTemplateEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$DeferredSmsInterpretationsTableCreateCompanionBuilder =
+    DeferredSmsInterpretationsCompanion Function({
+      required String id,
+      required String idempotencyFingerprint,
+      required String originalSender,
+      required String normalizedSender,
+      Value<String?> originalBody,
+      required String normalizedBody,
+      required int notificationReceivedAt,
+      Value<String?> bankFormat,
+      required String senderTrustStatus,
+      Value<String> processingStatus,
+      required String deferralReason,
+      Value<int> retryCount,
+      Value<int?> lastAttemptedAt,
+      Value<int?> nextRetryAt,
+      Value<String?> processingToken,
+      Value<int?> processingStartedAt,
+      Value<String?> lastError,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> resolvedAt,
+      required int expiresAt,
+      Value<int> rowid,
+    });
+typedef $$DeferredSmsInterpretationsTableUpdateCompanionBuilder =
+    DeferredSmsInterpretationsCompanion Function({
+      Value<String> id,
+      Value<String> idempotencyFingerprint,
+      Value<String> originalSender,
+      Value<String> normalizedSender,
+      Value<String?> originalBody,
+      Value<String> normalizedBody,
+      Value<int> notificationReceivedAt,
+      Value<String?> bankFormat,
+      Value<String> senderTrustStatus,
+      Value<String> processingStatus,
+      Value<String> deferralReason,
+      Value<int> retryCount,
+      Value<int?> lastAttemptedAt,
+      Value<int?> nextRetryAt,
+      Value<String?> processingToken,
+      Value<int?> processingStartedAt,
+      Value<String?> lastError,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> resolvedAt,
+      Value<int> expiresAt,
+      Value<int> rowid,
+    });
+
+class $$DeferredSmsInterpretationsTableFilterComposer
+    extends Composer<_$AppDatabase, $DeferredSmsInterpretationsTable> {
+  $$DeferredSmsInterpretationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get idempotencyFingerprint => $composableBuilder(
+    column: $table.idempotencyFingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalSender => $composableBuilder(
+    column: $table.originalSender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedSender => $composableBuilder(
+    column: $table.normalizedSender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalBody => $composableBuilder(
+    column: $table.originalBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedBody => $composableBuilder(
+    column: $table.normalizedBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get senderTrustStatus => $composableBuilder(
+    column: $table.senderTrustStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deferralReason => $composableBuilder(
+    column: $table.deferralReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get processingToken => $composableBuilder(
+    column: $table.processingToken,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get processingStartedAt => $composableBuilder(
+    column: $table.processingStartedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DeferredSmsInterpretationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeferredSmsInterpretationsTable> {
+  $$DeferredSmsInterpretationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get idempotencyFingerprint => $composableBuilder(
+    column: $table.idempotencyFingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalSender => $composableBuilder(
+    column: $table.originalSender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get normalizedSender => $composableBuilder(
+    column: $table.normalizedSender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalBody => $composableBuilder(
+    column: $table.originalBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get normalizedBody => $composableBuilder(
+    column: $table.normalizedBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get senderTrustStatus => $composableBuilder(
+    column: $table.senderTrustStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deferralReason => $composableBuilder(
+    column: $table.deferralReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get processingToken => $composableBuilder(
+    column: $table.processingToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get processingStartedAt => $composableBuilder(
+    column: $table.processingStartedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DeferredSmsInterpretationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeferredSmsInterpretationsTable> {
+  $$DeferredSmsInterpretationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get idempotencyFingerprint => $composableBuilder(
+    column: $table.idempotencyFingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originalSender => $composableBuilder(
+    column: $table.originalSender,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get normalizedSender => $composableBuilder(
+    column: $table.normalizedSender,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originalBody => $composableBuilder(
+    column: $table.originalBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get normalizedBody => $composableBuilder(
+    column: $table.normalizedBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get notificationReceivedAt => $composableBuilder(
+    column: $table.notificationReceivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bankFormat => $composableBuilder(
+    column: $table.bankFormat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get senderTrustStatus => $composableBuilder(
+    column: $table.senderTrustStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deferralReason => $composableBuilder(
+    column: $table.deferralReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get processingToken => $composableBuilder(
+    column: $table.processingToken,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get processingStartedAt => $composableBuilder(
+    column: $table.processingStartedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+}
+
+class $$DeferredSmsInterpretationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DeferredSmsInterpretationsTable,
+          DeferredSmsInterpretationEntry,
+          $$DeferredSmsInterpretationsTableFilterComposer,
+          $$DeferredSmsInterpretationsTableOrderingComposer,
+          $$DeferredSmsInterpretationsTableAnnotationComposer,
+          $$DeferredSmsInterpretationsTableCreateCompanionBuilder,
+          $$DeferredSmsInterpretationsTableUpdateCompanionBuilder,
+          (
+            DeferredSmsInterpretationEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $DeferredSmsInterpretationsTable,
+              DeferredSmsInterpretationEntry
+            >,
+          ),
+          DeferredSmsInterpretationEntry,
+          PrefetchHooks Function()
+        > {
+  $$DeferredSmsInterpretationsTableTableManager(
+    _$AppDatabase db,
+    $DeferredSmsInterpretationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeferredSmsInterpretationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$DeferredSmsInterpretationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DeferredSmsInterpretationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> idempotencyFingerprint = const Value.absent(),
+                Value<String> originalSender = const Value.absent(),
+                Value<String> normalizedSender = const Value.absent(),
+                Value<String?> originalBody = const Value.absent(),
+                Value<String> normalizedBody = const Value.absent(),
+                Value<int> notificationReceivedAt = const Value.absent(),
+                Value<String?> bankFormat = const Value.absent(),
+                Value<String> senderTrustStatus = const Value.absent(),
+                Value<String> processingStatus = const Value.absent(),
+                Value<String> deferralReason = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<int?> lastAttemptedAt = const Value.absent(),
+                Value<int?> nextRetryAt = const Value.absent(),
+                Value<String?> processingToken = const Value.absent(),
+                Value<int?> processingStartedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> resolvedAt = const Value.absent(),
+                Value<int> expiresAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DeferredSmsInterpretationsCompanion(
+                id: id,
+                idempotencyFingerprint: idempotencyFingerprint,
+                originalSender: originalSender,
+                normalizedSender: normalizedSender,
+                originalBody: originalBody,
+                normalizedBody: normalizedBody,
+                notificationReceivedAt: notificationReceivedAt,
+                bankFormat: bankFormat,
+                senderTrustStatus: senderTrustStatus,
+                processingStatus: processingStatus,
+                deferralReason: deferralReason,
+                retryCount: retryCount,
+                lastAttemptedAt: lastAttemptedAt,
+                nextRetryAt: nextRetryAt,
+                processingToken: processingToken,
+                processingStartedAt: processingStartedAt,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                resolvedAt: resolvedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String idempotencyFingerprint,
+                required String originalSender,
+                required String normalizedSender,
+                Value<String?> originalBody = const Value.absent(),
+                required String normalizedBody,
+                required int notificationReceivedAt,
+                Value<String?> bankFormat = const Value.absent(),
+                required String senderTrustStatus,
+                Value<String> processingStatus = const Value.absent(),
+                required String deferralReason,
+                Value<int> retryCount = const Value.absent(),
+                Value<int?> lastAttemptedAt = const Value.absent(),
+                Value<int?> nextRetryAt = const Value.absent(),
+                Value<String?> processingToken = const Value.absent(),
+                Value<int?> processingStartedAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> resolvedAt = const Value.absent(),
+                required int expiresAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DeferredSmsInterpretationsCompanion.insert(
+                id: id,
+                idempotencyFingerprint: idempotencyFingerprint,
+                originalSender: originalSender,
+                normalizedSender: normalizedSender,
+                originalBody: originalBody,
+                normalizedBody: normalizedBody,
+                notificationReceivedAt: notificationReceivedAt,
+                bankFormat: bankFormat,
+                senderTrustStatus: senderTrustStatus,
+                processingStatus: processingStatus,
+                deferralReason: deferralReason,
+                retryCount: retryCount,
+                lastAttemptedAt: lastAttemptedAt,
+                nextRetryAt: nextRetryAt,
+                processingToken: processingToken,
+                processingStartedAt: processingStartedAt,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                resolvedAt: resolvedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $DeferredSmsInterpretationsTable,
+                    DeferredSmsInterpretationEntry
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DeferredSmsInterpretationsTable,
+                    DeferredSmsInterpretationEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DeferredSmsInterpretationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DeferredSmsInterpretationsTable,
+      DeferredSmsInterpretationEntry,
+      $$DeferredSmsInterpretationsTableFilterComposer,
+      $$DeferredSmsInterpretationsTableOrderingComposer,
+      $$DeferredSmsInterpretationsTableAnnotationComposer,
+      $$DeferredSmsInterpretationsTableCreateCompanionBuilder,
+      $$DeferredSmsInterpretationsTableUpdateCompanionBuilder,
+      (
+        DeferredSmsInterpretationEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $DeferredSmsInterpretationsTable,
+          DeferredSmsInterpretationEntry
+        >,
+      ),
+      DeferredSmsInterpretationEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6994,4 +11025,12 @@ class $AppDatabaseManager {
       );
   $$TransactionEntriesTableTableManager get transactionEntries =>
       $$TransactionEntriesTableTableManager(_db, _db.transactionEntries);
+  $$LearnedSmsTemplatesTableTableManager get learnedSmsTemplates =>
+      $$LearnedSmsTemplatesTableTableManager(_db, _db.learnedSmsTemplates);
+  $$DeferredSmsInterpretationsTableTableManager
+  get deferredSmsInterpretations =>
+      $$DeferredSmsInterpretationsTableTableManager(
+        _db,
+        _db.deferredSmsInterpretations,
+      );
 }

@@ -19,7 +19,10 @@ import android.provider.Settings
 import androidx.annotation.VisibleForTesting
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
+import kotlin.math.abs
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -75,7 +78,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
   const val UNIQUE_SYNC_WORK_NAME = "dhare_sms_sync_work"
   const val UNIQUE_RECOVERY_WORK_NAME = "dhare_sms_sync_recovery"
+  const val UNIQUE_DEFERRED_RETRY_WORK_NAME = "dhare_sms_deferred_retry_work"
+  const val WORK_INPUT_TRIGGER = "workTrigger"
+  const val WORK_TRIGGER_DEFERRED_RETRY = "deferred_retry"
   const val RECOVERY_DELAY_SECONDS = 20L
+  const val MIN_DEFERRED_RETRY_DELAY_MS = 5_000L
+  private const val DEFERRED_SCHEDULE_COALESCE_TOLERANCE_MS = 5_000L
+  private const val PREFS_DEFERRED_SCHEDULE = "dhare_sms_deferred_schedule"
+  private const val KEY_DEFERRED_NEXT_RETRY_AT_MS = "next_retry_at_ms"
 
   const val REQUEST_POST_NOTIFICATIONS = 9031
 
@@ -103,8 +113,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private const val METHOD_FAIL_NATIVE_ACTION = "failNativeAction"
   private const val METHOD_GET_QUEUE_DIAGNOSTICS = "getQueueDiagnostics"
   private const val METHOD_RETRY_FAILED_QUEUE_ITEMS = "retryFailedQueueItems"
+  private const val METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS =
+    "cleanupExpiredFailedQueueItems"
   private const val METHOD_CONSUME_PENDING_NAVIGATION_INTENT =
     "consumePendingNavigationIntent"
+  private const val METHOD_SYNC_DEFERRED_RETRY_SCHEDULE =
+    "syncDeferredRetrySchedule"
 
   private const val METHOD_GET_WORKER_CONTEXT = "getWorkerContext"
   private const val METHOD_REPORT_BACKGROUND_COMPLETE = "reportBackgroundSyncComplete"
@@ -118,6 +132,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private val pendingActionQueue = ArrayDeque<Map<String, Any?>>()
   private var pendingNavigationIntent: Map<String, Any?>? = null
   private var pendingSyncReschedule = false
+  private var pendingDeferredScheduleCommit = false
 
   private var appContext: Context? = null
   private var activityRef: WeakReference<Activity>? = null
@@ -785,6 +800,178 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
   }
 
+  /**
+   * Returns the persisted earliest deferred retry timestamp (epoch ms) saved
+   * across process restarts, or `null` if no deferred retry is scheduled.
+   */
+  fun getScheduledDeferredRetryAtMs(context: Context): Long? {
+    val prefs = context.applicationContext.getSharedPreferences(
+      PREFS_DEFERRED_SCHEDULE,
+      Context.MODE_PRIVATE,
+    )
+    val value = prefs.getLong(KEY_DEFERRED_NEXT_RETRY_AT_MS, -1L)
+    return if (value > 0L) value else null
+  }
+
+  /**
+   * Returns `true` when a persisted deferred retry timestamp exists and is due
+   * at or before [nowMs].
+   */
+  fun isDeferredRetryDue(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val scheduled = getScheduledDeferredRetryAtMs(context) ?: return false
+    return scheduled <= nowMs
+  }
+
+  private fun setScheduledDeferredRetryAtMs(context: Context, nextRetryAtMs: Long?) {
+    val editor = context.applicationContext.getSharedPreferences(
+      PREFS_DEFERRED_SCHEDULE,
+      Context.MODE_PRIVATE,
+    ).edit()
+    if (nextRetryAtMs == null || nextRetryAtMs <= 0L) {
+      editor.remove(KEY_DEFERRED_NEXT_RETRY_AT_MS)
+    } else {
+      editor.putLong(KEY_DEFERRED_NEXT_RETRY_AT_MS, nextRetryAtMs)
+    }
+    editor.commit()
+  }
+
+  @VisibleForTesting
+  internal fun clearDeferredRetryScheduleForTesting(context: Context) {
+    synchronized(lock) {
+      pendingDeferredScheduleCommit = false
+    }
+    setScheduledDeferredRetryAtMs(context, null)
+  }
+
+  /**
+   * Reconciles Android WorkManager's unique deferred SMS retry job
+   * ([UNIQUE_DEFERRED_RETRY_WORK_NAME]) with the earliest eligible retry
+   * timestamp [nextRetryAtMs] from Drift.
+   *
+   * - When [nextRetryAtMs] is `null`, clears the persisted schedule and cancels
+   *   any enqueued deferred retry work (without cancelling an actively running
+   *   worker mid-execution).
+   * - When [nextRetryAtMs] is non-null, uses a minimum valid WorkManager delay
+   *   ([MIN_DEFERRED_RETRY_DELAY_MS]), avoids redundant churn when the same
+   *   schedule is already enqueued, replaces with earlier retries immediately,
+   *   and defers follow-up enqueue until worker completion when
+   *   [UNIQUE_DEFERRED_RETRY_WORK_NAME] is currently `RUNNING`.
+   */
+  fun syncDeferredRetrySchedule(
+    context: Context,
+    nextRetryAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+    preserveEarlierExisting: Boolean = false,
+  ): Boolean {
+    val appCtx = context.applicationContext
+    return try {
+      val manager = WorkManager.getInstance(appCtx)
+      val existingInfos = try {
+        manager.getWorkInfosForUniqueWork(UNIQUE_DEFERRED_RETRY_WORK_NAME).get()
+      } catch (_: Exception) {
+        emptyList()
+      }
+      val hasRunningDeferredWorker = existingInfos.any {
+        it.state == WorkInfo.State.RUNNING
+      }
+      val hasEnqueuedDeferredWorker = existingInfos.any {
+        it.state == WorkInfo.State.ENQUEUED
+      }
+      val existingScheduledMs = getScheduledDeferredRetryAtMs(appCtx)
+
+      if (nextRetryAtMs == null || nextRetryAtMs <= 0L) {
+        setScheduledDeferredRetryAtMs(appCtx, null)
+        synchronized(lock) {
+          pendingDeferredScheduleCommit = false
+        }
+        if (!hasRunningDeferredWorker) {
+          manager.cancelUniqueWork(UNIQUE_DEFERRED_RETRY_WORK_NAME)
+        }
+        return true
+      }
+
+      if (preserveEarlierExisting &&
+        hasEnqueuedDeferredWorker &&
+        existingScheduledMs != null &&
+        existingScheduledMs <= nextRetryAtMs
+      ) {
+        return true
+      }
+
+      if (hasRunningDeferredWorker) {
+        setScheduledDeferredRetryAtMs(appCtx, nextRetryAtMs)
+        synchronized(lock) {
+          pendingDeferredScheduleCommit = true
+        }
+        return true
+      }
+
+      if (hasEnqueuedDeferredWorker &&
+        existingScheduledMs != null &&
+        abs(existingScheduledMs - nextRetryAtMs) <= DEFERRED_SCHEDULE_COALESCE_TOLERANCE_MS
+      ) {
+        return true
+      }
+
+      val delayMs = maxOf(MIN_DEFERRED_RETRY_DELAY_MS, nextRetryAtMs - nowMs)
+      setScheduledDeferredRetryAtMs(appCtx, nextRetryAtMs)
+      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        .setInputData(workDataOf(WORK_INPUT_TRIGGER to WORK_TRIGGER_DEFERRED_RETRY))
+        .addTag(UNIQUE_DEFERRED_RETRY_WORK_NAME)
+        .build()
+      manager.enqueueUniqueWork(
+        UNIQUE_DEFERRED_RETRY_WORK_NAME,
+        ExistingWorkPolicy.REPLACE,
+        request,
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  /**
+   * Commits any deferred retry schedule recorded while
+   * [UNIQUE_DEFERRED_RETRY_WORK_NAME] was actively `RUNNING`, using
+   * `ExistingWorkPolicy.APPEND_OR_REPLACE` so the finishing worker is never
+   * cancelled and only a single delayed follow-up request is queued.
+   */
+  internal fun commitPendingDeferredRetryScheduleAfterRun(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val shouldCommit = synchronized(lock) {
+      val pending = pendingDeferredScheduleCommit
+      pendingDeferredScheduleCommit = false
+      pending
+    }
+    if (!shouldCommit) {
+      return false
+    }
+    val appCtx = context.applicationContext
+    val nextRetryAtMs = getScheduledDeferredRetryAtMs(appCtx) ?: return false
+    return try {
+      val delayMs = maxOf(MIN_DEFERRED_RETRY_DELAY_MS, nextRetryAtMs - nowMs)
+      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        .setInputData(workDataOf(WORK_INPUT_TRIGGER to WORK_TRIGGER_DEFERRED_RETRY))
+        .addTag(UNIQUE_DEFERRED_RETRY_WORK_NAME)
+        .build()
+      WorkManager.getInstance(appCtx).enqueueUniqueWork(
+        UNIQUE_DEFERRED_RETRY_WORK_NAME,
+        ExistingWorkPolicy.APPEND_OR_REPLACE,
+        request,
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
   /** Resolves pending `POST_NOTIFICATIONS` permission requests from [MainActivity]. */
   fun onRequestPermissionsResult(
     requestCode: Int,
@@ -1131,6 +1318,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           resetCount
         }
       }
+      METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS -> {
+        val requestedTtlMs = call.argument<Number>("failedTtlMs")?.toLong()
+        val effectiveTtlMs = requestedTtlMs
+          ?.coerceIn(0L, NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS)
+          ?: NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS
+        runDbMethodAsync(context, token, result) { db ->
+          db.cleanupExpiredFailedItems(failedTtlMs = effectiveTtlMs)
+        }
+      }
       METHOD_CONSUME_PENDING_NAVIGATION_INTENT -> {
         val nextIntent = synchronized(lock) {
           val value = pendingNavigationIntent
@@ -1142,6 +1338,17 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           value
         }
         result.success(nextIntent)
+      }
+      METHOD_SYNC_DEFERRED_RETRY_SCHEDULE -> {
+        val rawNextRetryAtMs = call.argument<Number>("nextRetryAtMs")?.toLong()
+        val preserveEarlier = call.argument<Boolean>("preserveEarlierExisting") ?: false
+        runDbMethodAsync(context, token, result) {
+          syncDeferredRetrySchedule(
+            context = context,
+            nextRetryAtMs = rawNextRetryAtMs,
+            preserveEarlierExisting = preserveEarlier,
+          )
+        }
       }
       else -> result.notImplemented()
     }

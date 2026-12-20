@@ -8,6 +8,7 @@ import '../../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
 import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'sms_parsing_provenance_badge.dart';
 
 /// Action returned by [PendingSmsEditSheet].
 enum PendingSmsEditAction { confirm, dismiss }
@@ -93,6 +94,10 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   late DateTime _occurredAt;
   String? _selectedAccountId;
 
+  List<Account> get _eligibleAccounts => widget.accounts
+      .where((Account account) => !account.isPhysicalCashWallet)
+      .toList(growable: false);
+
   Currency? get _pendingCurrency =>
       Currency.tryFromToken(widget.pending.currency);
 
@@ -101,12 +106,12 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     if (id == null) {
       return null;
     }
-    for (final Account account in widget.accounts) {
+    for (final Account account in _eligibleAccounts) {
       if (account.id == id) {
         return account;
       }
     }
-    return widget.accounts.isNotEmpty ? widget.accounts.first : null;
+    return null;
   }
 
   bool get _hasCompatibleCurrency {
@@ -114,6 +119,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final Account? account = _selectedAccount;
     return pendingCurrency != null &&
         account != null &&
+        !account.isPhysicalCashWallet &&
         account.currency == pendingCurrency;
   }
 
@@ -141,22 +147,25 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   }
 
   Account? _resolveInitialAccount() {
-    if (widget.accounts.isEmpty) {
+    final List<Account> eligible = _eligibleAccounts;
+    if (eligible.isEmpty) {
       return null;
     }
     final String? matchedId = widget.pending.matchedAccountId;
     if (matchedId != null) {
-      for (final Account account in widget.accounts) {
+      for (final Account account in eligible) {
         if (account.id == matchedId) {
           return account;
         }
       }
+      // Previous selection is unavailable or points to a physical cash wallet:
+      // never silently substitute another account.
+      return null;
     }
     final Currency? pendingCurrency = _pendingCurrency;
     if (pendingCurrency != null) {
-      for (final Account account in widget.accounts) {
-        if (!account.isPhysicalCashWallet &&
-            account.currency == pendingCurrency) {
+      for (final Account account in eligible) {
+        if (account.currency == pendingCurrency) {
           return account;
         }
       }
@@ -229,6 +238,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final Account? account = _selectedAccount;
     final Currency? pendingCurrency = _pendingCurrency;
     if (account == null ||
+        account.isPhysicalCashWallet ||
         pendingCurrency == null ||
         account.currency != pendingCurrency) {
       return;
@@ -393,15 +403,18 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              if (widget.accounts.isNotEmpty)
+              if (_eligibleAccounts.isNotEmpty)
                 DropdownButtonFormField<String>(
                   initialValue: selectedAccount?.id,
                   isExpanded: true,
+                  hint: Text(
+                    'Select a ${pendingCurrency?.code ?? widget.pending.currency} bank account',
+                  ),
                   decoration: InputDecoration(
                     labelText: 'Account (${widget.pending.currency} required)',
                     border: const OutlineInputBorder(),
                   ),
-                  items: widget.accounts
+                  items: _eligibleAccounts
                       .map(
                         (Account acc) => DropdownMenuItem<String>(
                           value: acc.id,
@@ -412,6 +425,12 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                         ),
                       )
                       .toList(growable: false),
+                  validator: (String? value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Select an eligible bank account.';
+                    }
+                    return null;
+                  },
                   onChanged: (String? value) {
                     if (value == null) {
                       return;
@@ -420,6 +439,17 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                       _selectedAccountId = value;
                     });
                   },
+                )
+              else
+                _AlertBanner(
+                  icon: Icons.account_balance_outlined,
+                  title: 'No Eligible Bank Accounts',
+                  message:
+                      'Cash on Hand wallets cannot receive bank SMS transactions. '
+                      'Add a ${widget.pending.currency} bank account before confirming.',
+                  borderColor: colorScheme.error,
+                  backgroundColor: colorScheme.error.withValues(alpha: 0.14),
+                  foregroundColor: colorScheme.error,
                 ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -489,6 +519,16 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                     .toList(growable: false),
               ),
               const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SmsParsingProvenanceBadge(
+                  parsingSource: widget.pending.parsingSource,
+                  templateId: widget.pending.templateId,
+                  templateVersion: widget.pending.templateVersion,
+                  isPendingReview: true,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
                   Expanded(
@@ -543,14 +583,14 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     required Currency? pendingCurrency,
     required Account? selectedAccount,
   }) {
-    if (widget.accounts.isEmpty) {
-      return 'No accounts found. Add a ${widget.pending.currency} account before confirming.';
+    if (_eligibleAccounts.isEmpty) {
+      return null;
     }
     if (pendingCurrency == null) {
       return 'SMS currency "${widget.pending.currency}" is not supported.';
     }
     if (selectedAccount == null) {
-      return 'Select a ${pendingCurrency.code} account to confirm.';
+      return 'Select a ${pendingCurrency.code} bank account to confirm.';
     }
     if (selectedAccount.currency != pendingCurrency) {
       return 'SMS is in ${pendingCurrency.code}, but "${selectedAccount.name}" '

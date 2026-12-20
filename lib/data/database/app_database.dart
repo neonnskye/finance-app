@@ -116,6 +116,12 @@ class PendingSmsTransactions extends Table {
   TextColumn get possibleDuplicateOfId =>
       text().named('possible_duplicate_of_id').nullable()();
   TextColumn get status => text().withDefault(const Constant('pending'))();
+  TextColumn get parsingSource => text().named('parsing_source').nullable()();
+  TextColumn get templateId => text().named('template_id').nullable()();
+  IntColumn get templateVersion =>
+      integer().named('template_version').nullable()();
+  IntColumn get notificationReceivedAt =>
+      integer().named('notification_received_at').nullable()();
   IntColumn get createdAt => integer().named('created_at')();
   IntColumn get resolvedAt => integer().named('resolved_at').nullable()();
 
@@ -153,8 +159,110 @@ class TransactionEntries extends Table {
       .references(PendingSmsTransactions, #id, onDelete: KeyAction.setNull)();
   TextColumn get smsDedupKey =>
       text().named('sms_dedup_key').nullable().unique()();
+  TextColumn get parsingSource => text().named('parsing_source').nullable()();
+  TextColumn get templateId => text().named('template_id').nullable()();
+  IntColumn get templateVersion =>
+      integer().named('template_version').nullable()();
+  IntColumn get notificationReceivedAt =>
+      integer().named('notification_received_at').nullable()();
   IntColumn get createdAt => integer().named('created_at')();
   IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Registry of redacted locally learned structural SMS templates.
+@DataClassName('LearnedSmsTemplateEntry')
+@TableIndex(
+  name: 'idx_learned_templates_bank_status',
+  columns: {#bankFormat, #lifecycleStatus},
+)
+@TableIndex(
+  name: 'idx_learned_templates_group_version',
+  columns: {#templateGroupId, #templateVersion},
+)
+class LearnedSmsTemplates extends Table {
+  TextColumn get id => text()();
+  TextColumn get templateFingerprint =>
+      text().named('template_fingerprint').unique()();
+  TextColumn get bankFormat => text().named('bank_format')();
+  TextColumn get extractionSpecJson => text().named('extraction_spec_json')();
+  TextColumn get structuralPreview => text().named('structural_preview')();
+  IntColumn get templateVersion =>
+      integer().named('template_version').withDefault(const Constant(1))();
+  TextColumn get templateGroupId => text().named('template_group_id')();
+  TextColumn get supersededTemplateId =>
+      text().named('superseded_template_id').nullable()();
+  TextColumn get lifecycleStatus => text()
+      .named('lifecycle_status')
+      .withDefault(const Constant('candidate'))();
+  TextColumn get source =>
+      text().withDefault(const Constant('learned_template'))();
+  IntColumn get successCount =>
+      integer().named('success_count').withDefault(const Constant(0))();
+  IntColumn get failureCount =>
+      integer().named('failure_count').withDefault(const Constant(0))();
+  IntColumn get consecutiveFailureCount => integer()
+      .named('consecutive_failure_count')
+      .withDefault(const Constant(0))();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+  IntColumn get approvedAt => integer().named('approved_at').nullable()();
+  IntColumn get suspendedAt => integer().named('suspended_at').nullable()();
+  IntColumn get retiredAt => integer().named('retired_at').nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {templateGroupId, templateVersion},
+  ];
+}
+
+/// Durable quarantine and deferred interpretation queue for unfamiliar SMS
+/// notifications that cannot yet be resolved by deterministic parsers or
+/// approved local templates.
+@DataClassName('DeferredSmsInterpretationEntry')
+@TableIndex(
+  name: 'idx_deferred_sms_status_retry',
+  columns: {#processingStatus, #nextRetryAt},
+)
+@TableIndex(
+  name: 'idx_deferred_sms_expiry',
+  columns: {#expiresAt, #processingStatus},
+)
+class DeferredSmsInterpretations extends Table {
+  TextColumn get id => text()();
+  TextColumn get idempotencyFingerprint =>
+      text().named('idempotency_fingerprint').unique()();
+  TextColumn get originalSender => text().named('original_sender')();
+  TextColumn get normalizedSender => text().named('normalized_sender')();
+  TextColumn get originalBody => text().named('original_body').nullable()();
+  TextColumn get normalizedBody => text().named('normalized_body')();
+  IntColumn get notificationReceivedAt =>
+      integer().named('notification_received_at')();
+  TextColumn get bankFormat => text().named('bank_format').nullable()();
+  TextColumn get senderTrustStatus => text().named('sender_trust_status')();
+  TextColumn get processingStatus => text()
+      .named('processing_status')
+      .withDefault(const Constant('deferred'))();
+  TextColumn get deferralReason => text().named('deferral_reason')();
+  IntColumn get retryCount =>
+      integer().named('retry_count').withDefault(const Constant(0))();
+  IntColumn get lastAttemptedAt =>
+      integer().named('last_attempted_at').nullable()();
+  IntColumn get nextRetryAt => integer().named('next_retry_at').nullable()();
+  TextColumn get processingToken =>
+      text().named('processing_token').nullable()();
+  IntColumn get processingStartedAt =>
+      integer().named('processing_started_at').nullable()();
+  TextColumn get lastError => text().named('last_error').nullable()();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+  IntColumn get resolvedAt => integer().named('resolved_at').nullable()();
+  IntColumn get expiresAt => integer().named('expires_at')();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -167,6 +275,8 @@ class TransactionEntries extends Table {
     SmsAccountMappings,
     PendingSmsTransactions,
     TransactionEntries,
+    LearnedSmsTemplates,
+    DeferredSmsInterpretations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -176,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -198,6 +308,42 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(pendingSmsTransactions);
         await m.createTable(transactionEntries);
         await m.createIndex(idxTxnAccountOccurred);
+      }
+      if (from >= 2 && from < 3) {
+        await m.addColumn(
+          pendingSmsTransactions,
+          pendingSmsTransactions.parsingSource,
+        );
+        await m.addColumn(
+          pendingSmsTransactions,
+          pendingSmsTransactions.templateId,
+        );
+        await m.addColumn(
+          pendingSmsTransactions,
+          pendingSmsTransactions.templateVersion,
+        );
+        await m.addColumn(
+          pendingSmsTransactions,
+          pendingSmsTransactions.notificationReceivedAt,
+        );
+        await m.addColumn(transactionEntries, transactionEntries.parsingSource);
+        await m.addColumn(transactionEntries, transactionEntries.templateId);
+        await m.addColumn(
+          transactionEntries,
+          transactionEntries.templateVersion,
+        );
+        await m.addColumn(
+          transactionEntries,
+          transactionEntries.notificationReceivedAt,
+        );
+      }
+      if (from < 3) {
+        await m.createTable(learnedSmsTemplates);
+        await m.createIndex(idxLearnedTemplatesBankStatus);
+        await m.createIndex(idxLearnedTemplatesGroupVersion);
+        await m.createTable(deferredSmsInterpretations);
+        await m.createIndex(idxDeferredSmsStatusRetry);
+        await m.createIndex(idxDeferredSmsExpiry);
       }
     },
   );

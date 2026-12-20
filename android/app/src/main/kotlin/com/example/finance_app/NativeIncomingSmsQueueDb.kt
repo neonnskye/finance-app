@@ -104,6 +104,13 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     const val LEASE_TTL_MS = 120_000L
     const val MAX_ATTEMPTS = 3
 
+    /**
+     * Conservative maximum retention TTL (7 days) for terminal `'failed'`
+     * staging records so raw SMS payloads are never retained indefinitely after
+     * exhausting retries.
+     */
+    const val FAILED_ITEM_RETENTION_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+
     private val BACKOFF_DELAYS_MS = longArrayOf(10_000L, 60_000L, 300_000L)
 
     @Volatile
@@ -720,6 +727,37 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         arrayOf(STATUS_FAILED),
       )
       incomingCount + actionCount
+    }
+  }
+
+  /**
+   * Deletes terminal `'failed'` incoming SMS and native action staging rows
+   * older than [failedTtlMs] so raw SMS payloads cannot persist indefinitely.
+   *
+   * Preserves:
+   * - All retryable `'queued'` records.
+   * - All actively leased `'processing'` records (and any row with a non-null
+   *   `worker_token`).
+   * - Terminal `'failed'` rows still within the retention window.
+   */
+  fun cleanupExpiredFailedItems(
+    nowMs: Long = System.currentTimeMillis(),
+    failedTtlMs: Long = FAILED_ITEM_RETENTION_TTL_MS,
+  ): Int {
+    val safeTtlMs = failedTtlMs.coerceAtLeast(0L)
+    val cutoffMs = nowMs - safeTtlMs
+    return inWriteTransaction { db ->
+      val incomingDeleted = db.delete(
+        TABLE_INCOMING,
+        "status = ? AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, cutoffMs.toString()),
+      )
+      val actionsDeleted = db.delete(
+        TABLE_ACTIONS,
+        "status = ? AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, cutoffMs.toString()),
+      )
+      incomingDeleted + actionsDeleted
     }
   }
 

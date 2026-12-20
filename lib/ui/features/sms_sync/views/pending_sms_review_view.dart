@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../view_models/sms_sync_coordinator.dart';
 import 'widgets/pending_sms_edit_sheet.dart';
+import 'widgets/sms_parsing_provenance_badge.dart';
 
 /// Screen for reviewing, editing, confirming, dismissing, and retrying parsed
 /// pending bank SMS transactions.
@@ -450,6 +451,15 @@ class _PendingSmsReviewCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: SmsParsingProvenanceBadge(
+                parsingSource: item.parsingSource,
+                templateId: item.templateId,
+                templateVersion: item.templateVersion,
+                isPendingReview: true,
+              ),
+            ),
             Text(
               '${_dateFormat.format(item.occurredAt)} · Sender: ${item.sender}'
               '${item.accountReference != null ? ' · A/C ${item.accountReference}' : ''}',

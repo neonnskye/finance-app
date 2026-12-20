@@ -185,6 +185,18 @@ abstract interface class SmsNotificationSource {
   /// Consumes any pending notification launch/tap navigation target (`review`
   /// or `viewDetails`).
   Future<NativeNotificationNavigationIntent?> consumePendingNavigationIntent();
+
+  /// Reconciles Android WorkManager's unique deferred SMS retry schedule with
+  /// [nextRetryAt].
+  ///
+  /// Passing `null` cancels any pending deferred retry work. Passing a
+  /// timestamp schedules or updates the unique background retry work for the
+  /// earliest eligible deferred SMS retry.
+  Future<bool> syncDeferredRetrySchedule({DateTime? nextRetryAt});
+
+  /// Removes terminal `'failed'` entries from Android's native incoming/action
+  /// staging queue once their retention TTL ([failedTtl]) has elapsed.
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl});
 }
 
 /// Platform channel implementation of [SmsNotificationSource] backed by
@@ -613,6 +625,20 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
     }
   }
 
+  @override
+  Future<bool> syncDeferredRetrySchedule({DateTime? nextRetryAt}) {
+    return _invokeBool('syncDeferredRetrySchedule', <String, Object?>{
+      'nextRetryAtMs': nextRetryAt?.millisecondsSinceEpoch,
+    });
+  }
+
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) {
+    return _invokeInt('cleanupExpiredFailedQueueItems', <String, Object?>{
+      if (failedTtl != null) 'failedTtlMs': failedTtl.inMilliseconds,
+    });
+  }
+
   Future<bool> _invokeBool(String method, [Object? arguments]) async {
     try {
       final bool? result = await methodChannel.invokeMethod<bool>(
@@ -763,6 +789,8 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   int _nextQueueId = 1;
   String? _activeLeaseOwner;
   SmsEngineKind? _activeLeaseKind;
+  DateTime? _scheduledDeferredRetryAt;
+  final List<DateTime?> _deferredRetryScheduleHistory = <DateTime?>[];
   DateTime? _activeLeaseExpiresAt;
   NativeNotificationNavigationIntent? _pendingNavigationIntent;
 
@@ -1256,6 +1284,59 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     final NativeNotificationNavigationIntent? next = _pendingNavigationIntent;
     _pendingNavigationIntent = null;
     return next;
+  }
+
+  /// Latest deferred retry timestamp synced to this fake notification source.
+  DateTime? get scheduledDeferredRetryAt => _scheduledDeferredRetryAt;
+
+  /// Chronological log of all `syncDeferredRetrySchedule` targets (`null` means
+  /// cancelled).
+  List<DateTime?> get deferredRetryScheduleHistory =>
+      List<DateTime?>.unmodifiable(_deferredRetryScheduleHistory);
+
+  @override
+  Future<bool> syncDeferredRetrySchedule({DateTime? nextRetryAt}) async {
+    _scheduledDeferredRetryAt = nextRetryAt;
+    _deferredRetryScheduleHistory.add(nextRetryAt);
+    return true;
+  }
+
+  /// Default bounded TTL for terminal `'failed'` native queue records.
+  static const Duration defaultFailedNativeQueueTtl = Duration(days: 7);
+
+  int _cleanupExpiredFailedQueueCalls = 0;
+  Duration? _lastCleanupFailedTtl;
+
+  /// Number of times [cleanupExpiredFailedQueueItems] was invoked in tests.
+  int get cleanupExpiredFailedQueueCalls => _cleanupExpiredFailedQueueCalls;
+
+  /// Most recent [failedTtl] passed to [cleanupExpiredFailedQueueItems].
+  Duration? get lastCleanupFailedTtl => _lastCleanupFailedTtl;
+
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) async {
+    _cleanupExpiredFailedQueueCalls += 1;
+    _lastCleanupFailedTtl = failedTtl;
+    final Duration ttl = failedTtl ?? defaultFailedNativeQueueTtl;
+    final DateTime cutoff = _clock().subtract(
+      ttl.isNegative ? Duration.zero : ttl,
+    );
+    final int beforeIncoming = _incomingQueue.length;
+    _incomingQueue.removeWhere(
+      (_FakeIncomingEntry e) =>
+          e.status == 'failed' &&
+          e.ownerToken == null &&
+          !e.notification.effectiveTimestamp.isAfter(cutoff),
+    );
+    final int beforeActions = _actionQueue.length;
+    _actionQueue.removeWhere(
+      (String _, _FakeNativeActionEntry e) =>
+          e.status == 'failed' &&
+          e.ownerToken == null &&
+          !e.action.createdAt.isAfter(cutoff),
+    );
+    return (beforeIncoming - _incomingQueue.length) +
+        (beforeActions - _actionQueue.length);
   }
 
   /// Releases stream resources held by this fake source.

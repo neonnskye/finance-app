@@ -1,6 +1,7 @@
 package com.example.finance_app
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import io.flutter.FlutterInjector
@@ -31,6 +32,10 @@ class SmsSyncBackgroundWorker(
       "package:finance_app/sms_parser/domain/services/sms_background_entrypoint.dart"
     const val ENTRYPOINT_FUNCTION = "smsSyncBackgroundMain"
     const val ENGINE_EXECUTION_TIMEOUT_MS = 25_000L
+
+    @VisibleForTesting
+    @Volatile
+    internal var engineRunnerOverride: (suspend (Context, String) -> Boolean)? = null
   }
 
   private data class BackgroundOutcome(
@@ -43,9 +48,15 @@ class SmsSyncBackgroundWorker(
     val workerToken = "bg_${UUID.randomUUID()}"
     val db = NativeIncomingSmsQueueDb.getInstance(applicationContext)
     db.reclaimStaleLeases()
+    db.cleanupExpiredFailedItems()
 
+    val isDeferredRetryTrigger =
+      inputData.getString(NotificationListenerBridge.WORK_INPUT_TRIGGER) ==
+        NotificationListenerBridge.WORK_TRIGGER_DEFERRED_RETRY
+    val hasDueDeferredWork =
+      NotificationListenerBridge.isDeferredRetryDue(applicationContext)
     val diagnostics = db.getQueueDiagnostics()
-    if (!diagnostics.hasRunnableWork) {
+    if (!diagnostics.hasRunnableWork && !isDeferredRetryTrigger && !hasDueDeferredWork) {
       NotificationListenerBridge.consumeSyncRescheduleFlag()
       return Result.success()
     }
@@ -92,46 +103,59 @@ class SmsSyncBackgroundWorker(
     var succeeded = false
 
     return try {
-      withContext(Dispatchers.Main) {
-        val loader = FlutterInjector.instance().flutterLoader()
-        loader.ensureInitializationComplete(applicationContext, null)
+      val overrideRunner = engineRunnerOverride
+      if (overrideRunner != null) {
+        val overrideSuccess = withTimeoutOrNull(ENGINE_EXECUTION_TIMEOUT_MS) {
+          overrideRunner(applicationContext, workerToken)
+        } ?: false
+        if (!overrideSuccess) {
+          Result.retry()
+        } else {
+          succeeded = true
+          Result.success()
+        }
+      } else {
+        withContext(Dispatchers.Main) {
+          val loader = FlutterInjector.instance().flutterLoader()
+          loader.ensureInitializationComplete(applicationContext, null)
 
-        val engine = FlutterEngine(applicationContext)
-        headlessEngine = engine
-        GeneratedPluginRegistrant.registerWith(engine)
+          val engine = FlutterEngine(applicationContext)
+          headlessEngine = engine
+          GeneratedPluginRegistrant.registerWith(engine)
 
-        NotificationListenerBridge.attachHeadless(
-          context = applicationContext,
-          messenger = engine.dartExecutor.binaryMessenger,
-          workerToken = workerToken,
-        ) { success, processedCount, error ->
-          if (!completion.isCompleted) {
-            completion.complete(
-              BackgroundOutcome(
-                success = success,
-                processedCount = processedCount,
-                error = error,
-              ),
-            )
+          NotificationListenerBridge.attachHeadless(
+            context = applicationContext,
+            messenger = engine.dartExecutor.binaryMessenger,
+            workerToken = workerToken,
+          ) { success, processedCount, error ->
+            if (!completion.isCompleted) {
+              completion.complete(
+                BackgroundOutcome(
+                  success = success,
+                  processedCount = processedCount,
+                  error = error,
+                ),
+              )
+            }
           }
+
+          val entrypoint = DartExecutor.DartEntrypoint(
+            loader.findAppBundlePath(),
+            ENTRYPOINT_LIBRARY_URI,
+            ENTRYPOINT_FUNCTION,
+          )
+          engine.dartExecutor.executeDartEntrypoint(entrypoint)
         }
 
-        val entrypoint = DartExecutor.DartEntrypoint(
-          loader.findAppBundlePath(),
-          ENTRYPOINT_LIBRARY_URI,
-          ENTRYPOINT_FUNCTION,
-        )
-        engine.dartExecutor.executeDartEntrypoint(entrypoint)
-      }
-
-      val outcome = withTimeoutOrNull(ENGINE_EXECUTION_TIMEOUT_MS) {
-        completion.await()
-      }
-      if (outcome == null || !outcome.success) {
-        Result.retry()
-      } else {
-        succeeded = true
-        Result.success()
+        val outcome = withTimeoutOrNull(ENGINE_EXECUTION_TIMEOUT_MS) {
+          completion.await()
+        }
+        if (outcome == null || !outcome.success) {
+          Result.retry()
+        } else {
+          succeeded = true
+          Result.success()
+        }
       }
     } catch (e: CancellationException) {
       throw e
@@ -139,17 +163,25 @@ class SmsSyncBackgroundWorker(
       Result.retry()
     } finally {
       try {
-        withContext(NonCancellable + Dispatchers.Main) {
-          try {
-            NotificationListenerBridge.detachHeadless(workerToken)
-          } finally {
-            headlessEngine?.destroy()
+        val engineToDestroy = headlessEngine
+        if (engineToDestroy != null) {
+          withContext(NonCancellable + Dispatchers.Main) {
+            try {
+              NotificationListenerBridge.detachHeadless(workerToken)
+            } finally {
+              engineToDestroy.destroy()
+            }
           }
         }
       } finally {
         db.releaseSyncLease(workerToken)
-        if (succeeded && NotificationListenerBridge.consumeSyncRescheduleFlag()) {
-          NotificationListenerBridge.enqueueFollowUpSyncWork(applicationContext)
+        if (succeeded) {
+          if (NotificationListenerBridge.consumeSyncRescheduleFlag()) {
+            NotificationListenerBridge.enqueueFollowUpSyncWork(applicationContext)
+          }
+          NotificationListenerBridge.commitPendingDeferredRetryScheduleAfterRun(
+            applicationContext,
+          )
         }
       }
     }

@@ -4,6 +4,7 @@ import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 
@@ -14,7 +15,13 @@ MockSmsSample _sampleById(String id) {
 }
 
 void main() {
-  const SmsTransactionParser parser = SmsTransactionParser();
+  // Explicitly opt into development content-based detection (with open-sender
+  // fallback disabled) for existing 7-bank template & sample regression tests.
+  const SmsTransactionParser parser = SmsTransactionParser.development(
+    allowOpenSenderFallback: false,
+  );
+  const SmsTransactionParser openSenderParser =
+      SmsTransactionParser.development();
 
   group('SmsTransactionParser mock samples', () {
     test('parses all supported bank mock samples cleanly', () {
@@ -216,7 +223,7 @@ void main() {
     final DateTime edgeNow = DateTime(2026, 11, 25, 10, 0);
 
     test('excludes available balance when transaction amount is missing', () {
-      final SmsParseResult result = parser.parseIncomingNotification(
+      final SmsParseResult result = openSenderParser.parseIncomingNotification(
         IncomingSmsNotification(
           notificationKey: 'edge_missing_amt',
           packageName: 'com.google.android.apps.messaging',
@@ -236,17 +243,18 @@ void main() {
     test(
       'does not mistake numeric reference numbers for account ref or amount',
       () {
-        final SmsParseResult result = parser.parseIncomingNotification(
-          IncomingSmsNotification(
-            notificationKey: 'edge_ref_num',
-            packageName: 'com.google.android.apps.messaging',
-            sender: 'Brightline',
-            body:
-                'Brightline: Incoming transfer of USD 125.00 received '
-                'from Brightline Labs on 2026-11-24 10:15. Ref: 445566.',
-            receivedAt: edgeNow,
-          ),
-        );
+        final SmsParseResult result = openSenderParser
+            .parseIncomingNotification(
+              IncomingSmsNotification(
+                notificationKey: 'edge_ref_num',
+                packageName: 'com.google.android.apps.messaging',
+                sender: 'Brightline',
+                body:
+                    'Brightline: Incoming transfer of USD 125.00 received '
+                    'from Brightline Labs on 2026-11-24 10:15. Ref: 445566.',
+                receivedAt: edgeNow,
+              ),
+            );
 
         expect(result.isSuccess, isTrue);
         final ParsedSmsTransaction tx = result.transaction!;
@@ -256,7 +264,7 @@ void main() {
     );
 
     test('falls back to notification timestamp for invalid calendar dates in open-sender alerts', () {
-      final SmsParseResult result = parser.parseIncomingNotification(
+      final SmsParseResult result = openSenderParser.parseIncomingNotification(
         IncomingSmsNotification(
           notificationKey: 'edge_invalid_date',
           packageName: 'com.google.android.apps.messaging',
@@ -290,9 +298,10 @@ void main() {
       expect(first.transaction!.id, second.transaction!.id);
       expect(first.transaction!.id, startsWith('sms_tx_'));
 
-      final SmsTransactionParser customParser = SmsTransactionParser(
-        idGenerator: (String sender, String rawSms) => 'custom_id_001',
-      );
+      final SmsTransactionParser customParser =
+          SmsTransactionParser.development(
+            idGenerator: (String sender, String rawSms) => 'custom_id_001',
+          );
       final SmsParseResult custom = customParser.parseSample(sample);
       expect(custom.transaction!.id, 'custom_id_001');
     });
@@ -426,15 +435,16 @@ void main() {
       ];
 
       for (final item in cases) {
-        final SmsParseResult result = parser.parseIncomingNotification(
-          IncomingSmsNotification(
-            notificationKey: 'k_${item.expectedRef}',
-            packageName: 'com.google.android.apps.messaging',
-            sender: item.sender,
-            body: item.body,
-            receivedAt: receivedAt,
-          ),
-        );
+        final SmsParseResult result = openSenderParser
+            .parseIncomingNotification(
+              IncomingSmsNotification(
+                notificationKey: 'k_${item.expectedRef}',
+                packageName: 'com.google.android.apps.messaging',
+                sender: item.sender,
+                body: item.body,
+                receivedAt: receivedAt,
+              ),
+            );
         expect(result.isSuccess, isTrue, reason: item.body);
         expect(
           result.transaction!.accountReference,
@@ -445,27 +455,29 @@ void main() {
     });
 
     test('excludes ordinary reference numbers, unmasked tokens, and OTPs', () {
-      final SmsParseResult refResult = parser.parseIncomingNotification(
-        IncomingSmsNotification(
-          notificationKey: 'k_ref_only',
-          packageName: 'com.google.android.apps.messaging',
-          sender: 'PickMe',
-          body: 'PickMe: Paid LKR 890.00 for your ride Ref #LC90421.',
-          receivedAt: receivedAt,
-        ),
-      );
+      final SmsParseResult refResult = openSenderParser
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'k_ref_only',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'PickMe',
+              body: 'PickMe: Paid LKR 890.00 for your ride Ref #LC90421.',
+              receivedAt: receivedAt,
+            ),
+          );
       expect(refResult.isSuccess, isTrue);
       expect(refResult.transaction!.accountReference, isNull);
 
-      final SmsParseResult unmaskedCard = parser.parseIncomingNotification(
-        IncomingSmsNotification(
-          notificationKey: 'k_unmasked',
-          packageName: 'com.google.android.apps.messaging',
-          sender: 'ShopPay',
-          body: 'ShopPay: Paid LKR 500.00 via Visa 4102 at City Store.',
-          receivedAt: receivedAt,
-        ),
-      );
+      final SmsParseResult unmaskedCard = openSenderParser
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'k_unmasked',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'ShopPay',
+              body: 'ShopPay: Paid LKR 500.00 via Visa 4102 at City Store.',
+              receivedAt: receivedAt,
+            ),
+          );
       expect(unmaskedCard.isSuccess, isTrue);
       expect(unmaskedCard.transaction!.accountReference, isNull);
 
@@ -1588,6 +1600,84 @@ void main() {
         SmsParseFailureReason.unsupportedBankFormat,
       );
       expect(conflict.transaction, isNull);
+    });
+  });
+
+  group('SmsTransactionParser strict production and preprocessing', () {
+    const SmsTransactionParser strictParser = SmsTransactionParser();
+    final DateTime receivedAt = DateTime(2026, 3, 15, 14, 30);
+
+    test('rejects unknown sender and phone number even with familiar body', () {
+      final SmsParseResult phoneResult = strictParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'strict_phone_1',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94771234567',
+          body: 'Your A/C 1234567890 Debited LKR 2,500.00 on 15/03/2026 at 14:25:00 Bal LKR 10,000.00',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(phoneResult.isFailure, isTrue);
+      expect(phoneResult.detection.format, SmsBankFormat.unknown);
+      expect(
+        phoneResult.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+      expect(phoneResult.transaction, isNull);
+    });
+
+    test(
+      'blocks open-sender demo fallback in strict mode and release builds',
+      () {
+        final IncomingSmsNotification demoNotification =
+            IncomingSmsNotification(
+              notificationKey: 'strict_open_1',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'Keells',
+              body: 'Spent LKR 1,250.00 at KEELLS on 15/03/2026',
+              receivedAt: receivedAt,
+            );
+
+        final SmsParseResult strictOpen = strictParser
+            .parseIncomingNotification(demoNotification);
+        expect(strictOpen.isFailure, isTrue);
+        expect(strictOpen.transaction, isNull);
+
+        const SmsTransactionParser releaseGuarded =
+            SmsTransactionParser.development(
+              allowOpenSenderFallback: true,
+              isReleaseBuild: true,
+            );
+        final SmsParseResult releaseOpen = releaseGuarded
+            .parseIncomingNotification(demoNotification);
+        expect(releaseOpen.isFailure, isTrue);
+        expect(releaseOpen.transaction, isNull);
+      },
+    );
+
+    test('preprocesses zero-width and multiline BOC SMS while preserving rawSms and reference numbers', () {
+      const SmsTransactionParser legacyOptInParser = SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      );
+      const String rawBody =
+          'Online\u200B Transfer  Debit\u00A0 Rs 2,500.50\r\n'
+          'From A/C No XXXXXXXXXX906.\uFEFF\n'
+          'Balance available Rs 10,000.00 - Thank you for banking with BOC';
+      final SmsParseResult result = legacyOptInParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'strict_boc_preproc',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: rawBody,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(result.isSuccess, isTrue);
+      expect(result.transaction, isNotNull);
+      expect(result.transaction!.resolvedAmountMinor, 250050);
+      expect(result.transaction!.resolvedAvailableBalanceMinor, 1000000);
+      expect(result.transaction!.accountReference, 'XXXXXXXXXX906');
+      expect(result.transaction!.rawSms, rawBody);
     });
   });
 }
