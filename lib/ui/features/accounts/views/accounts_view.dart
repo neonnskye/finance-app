@@ -16,11 +16,13 @@ class AccountsView extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.onOpenProfile,
+    this.onOpenAnalytics,
     this.openAddAccountOnLoad = false,
   });
 
   final AccountsViewModel viewModel;
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenAnalytics;
   final bool openAddAccountOnLoad;
 
   @override
@@ -161,6 +163,8 @@ class _AccountsViewState extends State<AccountsView> {
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.overview) {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+          } else if (tab == AppNavTab.analytics) {
+            widget.onOpenAnalytics?.call();
           } else if (tab == AppNavTab.profile) {
             widget.onOpenProfile?.call();
           }

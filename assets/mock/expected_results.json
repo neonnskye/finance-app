@@ -1,0 +1,676 @@
+{
+  "_readme": "Answer key. Months/weeks/years are grouped in Asia/Colombo local time (UTC+5:30), weeks start Monday. Money is in cents. expenses EXCLUDE goal_savings. savings = income - expenses.",
+  "monthly": {
+    "2025-01": {
+      "income": 374128,
+      "expenses": 1332483,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 67078,
+        "grocery": 95048,
+        "shopping": 287032,
+        "transportation": 435598,
+        "utilities": 447727
+      },
+      "income_by_method": {
+        "salary": 374128
+      },
+      "savings": -958355
+    },
+    "2025-02": {
+      "income": 244822,
+      "expenses": 1681440,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 154831,
+        "grocery": 123222,
+        "shopping": 437742,
+        "transportation": 446849,
+        "utilities": 518796
+      },
+      "income_by_method": {
+        "salary": 244822
+      },
+      "savings": -1436618
+    },
+    "2025-03": {
+      "income": 434432,
+      "expenses": 1902145,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 281107,
+        "grocery": 388151,
+        "shopping": 409200,
+        "transportation": 349598,
+        "utilities": 474089
+      },
+      "income_by_method": {
+        "salary": 434432
+      },
+      "savings": -1467713
+    },
+    "2025-04": {
+      "income": 433748,
+      "expenses": 1900399,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 215123,
+        "grocery": 69100,
+        "shopping": 354836,
+        "transportation": 617302,
+        "utilities": 644038
+      },
+      "income_by_method": {
+        "salary": 433748
+      },
+      "savings": -1466651
+    },
+    "2025-05": {
+      "income": 532141,
+      "expenses": 1690588,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 137610,
+        "grocery": 324926,
+        "shopping": 478388,
+        "transportation": 383617,
+        "utilities": 366047
+      },
+      "income_by_method": {
+        "salary": 532141
+      },
+      "savings": -1158447
+    },
+    "2025-06": {
+      "income": 522140,
+      "expenses": 1664794,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 446428,
+        "grocery": 178905,
+        "shopping": 433370,
+        "transportation": 359239,
+        "utilities": 246852
+      },
+      "income_by_method": {
+        "salary": 522140
+      },
+      "savings": -1142654
+    },
+    "2025-07": {
+      "income": 235393,
+      "expenses": 2027797,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 191716,
+        "grocery": 82293,
+        "shopping": 928126,
+        "transportation": 373043,
+        "utilities": 452619
+      },
+      "income_by_method": {
+        "salary": 235393
+      },
+      "savings": -1792404
+    },
+    "2025-08": {
+      "income": 467792,
+      "expenses": 1235194,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 167895,
+        "grocery": 173159,
+        "shopping": 379521,
+        "transportation": 319562,
+        "utilities": 195057
+      },
+      "income_by_method": {
+        "salary": 467792
+      },
+      "savings": -767402
+    },
+    "2025-09": {
+      "income": 353215,
+      "expenses": 2148565,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 113060,
+        "grocery": 256987,
+        "shopping": 521559,
+        "transportation": 377941,
+        "utilities": 879018
+      },
+      "income_by_method": {
+        "salary": 353215
+      },
+      "savings": -1795350
+    },
+    "2025-10": {
+      "income": 502085,
+      "expenses": 1810921,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 88953,
+        "grocery": 170429,
+        "shopping": 591305,
+        "transportation": 546174,
+        "utilities": 414060
+      },
+      "income_by_method": {
+        "salary": 502085
+      },
+      "savings": -1308836
+    },
+    "2025-11": {
+      "income": 406809,
+      "expenses": 1632404,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 76852,
+        "grocery": 255012,
+        "shopping": 349909,
+        "transportation": 450224,
+        "utilities": 500407
+      },
+      "income_by_method": {
+        "salary": 406809
+      },
+      "savings": -1225595
+    },
+    "2025-12": {
+      "income": 405894,
+      "expenses": 2474165,
+      "goal_savings": 0,
+      "by_category": {
+        "food": 604364,
+        "grocery": 164176,
+        "shopping": 1053627,
+        "transportation": 365885,
+        "utilities": 286113
+      },
+      "income_by_method": {
+        "salary": 405894
+      },
+      "savings": -2068271
+    }
+  },
+  "weekly": {
+    "2024-12-30": {
+      "income": 0,
+      "expenses": 159087,
+      "goal_savings": 0,
+      "savings": -159087
+    },
+    "2025-01-06": {
+      "income": 153095,
+      "expenses": 201013,
+      "goal_savings": 0,
+      "savings": -47918
+    },
+    "2025-01-13": {
+      "income": 97992,
+      "expenses": 459456,
+      "goal_savings": 0,
+      "savings": -361464
+    },
+    "2025-01-20": {
+      "income": 74415,
+      "expenses": 443658,
+      "goal_savings": 0,
+      "savings": -369243
+    },
+    "2025-01-27": {
+      "income": 48626,
+      "expenses": 165402,
+      "goal_savings": 0,
+      "savings": -116776
+    },
+    "2025-02-03": {
+      "income": 43127,
+      "expenses": 331082,
+      "goal_savings": 0,
+      "savings": -287955
+    },
+    "2025-02-10": {
+      "income": 70637,
+      "expenses": 281352,
+      "goal_savings": 0,
+      "savings": -210715
+    },
+    "2025-02-17": {
+      "income": 120019,
+      "expenses": 559898,
+      "goal_savings": 0,
+      "savings": -439879
+    },
+    "2025-02-24": {
+      "income": 44681,
+      "expenses": 490863,
+      "goal_savings": 0,
+      "savings": -446182
+    },
+    "2025-03-03": {
+      "income": 25787,
+      "expenses": 509006,
+      "goal_savings": 0,
+      "savings": -483219
+    },
+    "2025-03-10": {
+      "income": 144854,
+      "expenses": 467981,
+      "goal_savings": 0,
+      "savings": -323127
+    },
+    "2025-03-17": {
+      "income": 190513,
+      "expenses": 533648,
+      "goal_savings": 0,
+      "savings": -343135
+    },
+    "2025-03-24": {
+      "income": 39636,
+      "expenses": 313622,
+      "goal_savings": 0,
+      "savings": -273986
+    },
+    "2025-03-31": {
+      "income": 91599,
+      "expenses": 363092,
+      "goal_savings": 0,
+      "savings": -271493
+    },
+    "2025-04-07": {
+      "income": 221768,
+      "expenses": 656974,
+      "goal_savings": 0,
+      "savings": -435206
+    },
+    "2025-04-14": {
+      "income": 72307,
+      "expenses": 210141,
+      "goal_savings": 0,
+      "savings": -137834
+    },
+    "2025-04-21": {
+      "income": 48074,
+      "expenses": 633327,
+      "goal_savings": 0,
+      "savings": -585253
+    },
+    "2025-04-28": {
+      "income": 49404,
+      "expenses": 127811,
+      "goal_savings": 0,
+      "savings": -78407
+    },
+    "2025-05-05": {
+      "income": 69372,
+      "expenses": 624710,
+      "goal_savings": 0,
+      "savings": -555338
+    },
+    "2025-05-12": {
+      "income": 152377,
+      "expenses": 445528,
+      "goal_savings": 0,
+      "savings": -293151
+    },
+    "2025-05-19": {
+      "income": 204832,
+      "expenses": 375317,
+      "goal_savings": 0,
+      "savings": -170485
+    },
+    "2025-05-26": {
+      "income": 56156,
+      "expenses": 154087,
+      "goal_savings": 0,
+      "savings": -97931
+    },
+    "2025-06-02": {
+      "income": 163414,
+      "expenses": 434397,
+      "goal_savings": 0,
+      "savings": -270983
+    },
+    "2025-06-09": {
+      "income": 178142,
+      "expenses": 505863,
+      "goal_savings": 0,
+      "savings": -327721
+    },
+    "2025-06-16": {
+      "income": 123625,
+      "expenses": 436450,
+      "goal_savings": 0,
+      "savings": -312825
+    },
+    "2025-06-23": {
+      "income": 56959,
+      "expenses": 288084,
+      "goal_savings": 0,
+      "savings": -231125
+    },
+    "2025-06-30": {
+      "income": 34404,
+      "expenses": 350257,
+      "goal_savings": 0,
+      "savings": -315853
+    },
+    "2025-07-07": {
+      "income": 48910,
+      "expenses": 293721,
+      "goal_savings": 0,
+      "savings": -244811
+    },
+    "2025-07-14": {
+      "income": 35155,
+      "expenses": 723515,
+      "goal_savings": 0,
+      "savings": -688360
+    },
+    "2025-07-21": {
+      "income": 103256,
+      "expenses": 518255,
+      "goal_savings": 0,
+      "savings": -414999
+    },
+    "2025-07-28": {
+      "income": 50527,
+      "expenses": 215979,
+      "goal_savings": 0,
+      "savings": -165452
+    },
+    "2025-08-04": {
+      "income": 36882,
+      "expenses": 252712,
+      "goal_savings": 0,
+      "savings": -215830
+    },
+    "2025-08-11": {
+      "income": 99738,
+      "expenses": 275124,
+      "goal_savings": 0,
+      "savings": -175386
+    },
+    "2025-08-18": {
+      "income": 176478,
+      "expenses": 429838,
+      "goal_savings": 0,
+      "savings": -253360
+    },
+    "2025-08-25": {
+      "income": 117835,
+      "expenses": 203590,
+      "goal_savings": 0,
+      "savings": -85755
+    },
+    "2025-09-01": {
+      "income": 100334,
+      "expenses": 475988,
+      "goal_savings": 0,
+      "savings": -375654
+    },
+    "2025-09-08": {
+      "income": 87923,
+      "expenses": 809610,
+      "goal_savings": 0,
+      "savings": -721687
+    },
+    "2025-09-15": {
+      "income": 65039,
+      "expenses": 344667,
+      "goal_savings": 0,
+      "savings": -279628
+    },
+    "2025-09-22": {
+      "income": 99919,
+      "expenses": 518300,
+      "goal_savings": 0,
+      "savings": -418381
+    },
+    "2025-09-29": {
+      "income": 156092,
+      "expenses": 604641,
+      "goal_savings": 0,
+      "savings": -448549
+    },
+    "2025-10-06": {
+      "income": 74643,
+      "expenses": 577561,
+      "goal_savings": 0,
+      "savings": -502918
+    },
+    "2025-10-13": {
+      "income": 131363,
+      "expenses": 379512,
+      "goal_savings": 0,
+      "savings": -248149
+    },
+    "2025-10-20": {
+      "income": 139987,
+      "expenses": 188347,
+      "goal_savings": 0,
+      "savings": -48360
+    },
+    "2025-10-27": {
+      "income": 5944,
+      "expenses": 173149,
+      "goal_savings": 0,
+      "savings": -167205
+    },
+    "2025-11-03": {
+      "income": 87849,
+      "expenses": 495544,
+      "goal_savings": 0,
+      "savings": -407695
+    },
+    "2025-11-10": {
+      "income": 134114,
+      "expenses": 241092,
+      "goal_savings": 0,
+      "savings": -106978
+    },
+    "2025-11-17": {
+      "income": 87198,
+      "expenses": 595772,
+      "goal_savings": 0,
+      "savings": -508574
+    },
+    "2025-11-24": {
+      "income": 91704,
+      "expenses": 187707,
+      "goal_savings": 0,
+      "savings": -96003
+    },
+    "2025-12-01": {
+      "income": 141226,
+      "expenses": 589429,
+      "goal_savings": 0,
+      "savings": -448203
+    },
+    "2025-12-08": {
+      "income": 42453,
+      "expenses": 394608,
+      "goal_savings": 0,
+      "savings": -352155
+    },
+    "2025-12-15": {
+      "income": 132019,
+      "expenses": 671625,
+      "goal_savings": 0,
+      "savings": -539606
+    },
+    "2025-12-22": {
+      "income": 90196,
+      "expenses": 818503,
+      "goal_savings": 0,
+      "savings": -728307
+    }
+  },
+  "yearly": {
+    "2025": {
+      "income": 4912599,
+      "expenses": 21500895,
+      "goal_savings": 0,
+      "savings": -16588296
+    }
+  },
+  "detected_spikes": [
+    {
+      "month": "2025-02",
+      "category": "food",
+      "actual": 154831,
+      "expected": 67078,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Perera & Sons",
+      "top_amount": 49695,
+      "flagged_tx_count": 2
+    },
+    {
+      "month": "2025-02",
+      "category": "grocery",
+      "actual": 123222,
+      "expected": 95048,
+      "modified_z_score": null,
+      "is_category_total_anomalous": false,
+      "top_merchant": "Arpico Supercentre",
+      "top_amount": 49818,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-02",
+      "category": "shopping",
+      "actual": 437742,
+      "expected": 287032,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Nolimit",
+      "top_amount": 48465,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-03",
+      "category": "food",
+      "actual": 281107,
+      "expected": 110955,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Perera & Sons",
+      "top_amount": 49090,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-03",
+      "category": "grocery",
+      "actual": 388151,
+      "expected": 109135,
+      "modified_z_score": null,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Cargills Food City",
+      "top_amount": 48646,
+      "flagged_tx_count": 4
+    },
+    {
+      "month": "2025-04",
+      "category": "transportation",
+      "actual": 617302,
+      "expected": 435598,
+      "modified_z_score": 10.89,
+      "is_category_total_anomalous": true,
+      "top_merchant": "PickMe",
+      "top_amount": 47194,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-04",
+      "category": "utilities",
+      "actual": 644038,
+      "expected": 474089,
+      "modified_z_score": 4.35,
+      "is_category_total_anomalous": true,
+      "top_merchant": "LECO",
+      "top_amount": 47597,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-05",
+      "category": "grocery",
+      "actual": 324926,
+      "expected": 109135,
+      "modified_z_score": 5.38,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Arpico Supercentre",
+      "top_amount": 47488,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-06",
+      "category": "food",
+      "actual": 446428,
+      "expected": 184977,
+      "modified_z_score": 4.55,
+      "is_category_total_anomalous": true,
+      "top_merchant": "KFC",
+      "top_amount": 48269,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-07",
+      "category": "shopping",
+      "actual": 928126,
+      "expected": 421285,
+      "modified_z_score": 9.88,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Apple Store",
+      "top_amount": 320000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-09",
+      "category": "utilities",
+      "actual": 879018,
+      "expected": 306450,
+      "modified_z_score": 4.52,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Ceylon Electricity Board",
+      "top_amount": 520000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-10",
+      "category": "transportation",
+      "actual": 546174,
+      "expected": 366141,
+      "modified_z_score": 12.99,
+      "is_category_total_anomalous": true,
+      "top_merchant": "PickMe",
+      "top_amount": 48915,
+      "flagged_tx_count": 0
+    },
+    {
+      "month": "2025-12",
+      "category": "food",
+      "actual": 604364,
+      "expected": 101007,
+      "modified_z_score": 18.75,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Cinnamon Grand Dining",
+      "top_amount": 285000,
+      "flagged_tx_count": 1
+    },
+    {
+      "month": "2025-12",
+      "category": "shopping",
+      "actual": 1053627,
+      "expected": 450540,
+      "modified_z_score": 4.74,
+      "is_category_total_anomalous": true,
+      "top_merchant": "Singer Mega",
+      "top_amount": 580000,
+      "flagged_tx_count": 1
+    }
+  ],
+  "timezone_boundary_rows": []
+}

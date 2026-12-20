@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/expense_input.dart';
+import '../../../../features/analytics/ui/views/analytics_dashboard_screen.dart';
 import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
@@ -131,12 +132,48 @@ class _DashboardViewState extends State<DashboardView> {
   }) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => AccountsView(
+        builder: (BuildContext routeContext) => AccountsView(
           viewModel: widget.accountsViewModel,
           openAddAccountOnLoad: openAddAccount,
           onOpenProfile: widget.profileViewModel == null
               ? null
-              : () => _openProfileScreen(context),
+              : () {
+                  Navigator.of(routeContext)
+                      .popUntil((Route<dynamic> r) => r.isFirst);
+                  _openProfileScreen(context);
+                },
+          onOpenAnalytics: () {
+            Navigator.of(routeContext)
+                .popUntil((Route<dynamic> r) => r.isFirst);
+            _openAnalyticsScreen(context);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAnalyticsScreen(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/analytics'),
+        builder: (BuildContext routeContext) => AnalyticsDashboardScreen(
+          onNavTabSelected: (AppNavTab tab) {
+            final NavigatorState nav = Navigator.of(routeContext);
+            if (tab == AppNavTab.overview) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+            } else if (tab == AppNavTab.analytics) {
+              nav.popUntil(
+                (Route<dynamic> r) =>
+                    r.settings.name == '/analytics' || r.isFirst,
+              );
+            } else if (tab == AppNavTab.budget) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+              _openAccountsScreen(context);
+            } else if (tab == AppNavTab.profile) {
+              nav.popUntil((Route<dynamic> r) => r.isFirst);
+              _openProfileScreen(context);
+            }
+          },
         ),
       ),
     );
@@ -208,6 +245,11 @@ class _DashboardViewState extends State<DashboardView> {
           onOpenSmsSync: widget.smsSyncCoordinator == null
               ? null
               : () => _openSmsSyncSettingsScreen(profileContext),
+          onOpenAnalytics: () {
+            Navigator.of(profileContext)
+                .popUntil((Route<dynamic> r) => r.isFirst);
+            _openAnalyticsScreen(context);
+          },
         ),
       ),
     );
@@ -227,6 +269,8 @@ class _DashboardViewState extends State<DashboardView> {
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.budget) {
             _openAccountsScreen(context);
+          } else if (tab == AppNavTab.analytics) {
+            _openAnalyticsScreen(context);
           } else if (tab == AppNavTab.profile) {
             _openProfileScreen(context);
           }

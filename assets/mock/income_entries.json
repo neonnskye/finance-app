@@ -1,0 +1,1586 @@
+[
+  {
+    "id": "23608f35-5437-5cd9-b9b1-4e73f1e156e5",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 2331,
+    "received_at": "2025-01-06T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "31110f0e-0b15-54d2-b139-8c387e53d8be",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 32561,
+    "received_at": "2025-01-06T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "675014c3-c119-59df-aace-abed3493a7f3",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 31092,
+    "received_at": "2025-01-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "83856a08-455e-54b4-b7db-8b3a520631b8",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 34784,
+    "received_at": "2025-01-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "e659d70c-300f-5b40-99d8-5506b39d6a3c",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 19480,
+    "received_at": "2025-01-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "33c3f9f9-7caf-551d-8e1e-835f01078d29",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 2999,
+    "received_at": "2025-01-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "f6d1a5df-b8aa-508b-a2e2-95f5c5526d8f",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 2748,
+    "received_at": "2025-01-10T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "7fc7f02e-31b4-5962-a7d8-d9f84e48b7de",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 27100,
+    "received_at": "2025-01-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "8c87b6ca-2e60-5f16-a4d3-e80c5b087e7a",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 9400,
+    "received_at": "2025-01-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "b01f4e85-79fc-5ba9-8452-78877d62e1b5",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 4129,
+    "received_at": "2025-01-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "b8500720-a391-5a94-9082-6dee86d0ced0",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 46232,
+    "received_at": "2025-01-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "20517ff2-593c-51e6-bac0-5a90eed247a2",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 38231,
+    "received_at": "2025-01-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "86923ab4-b057-5e60-b2ca-3a3ad51238e4",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 13833,
+    "received_at": "2025-01-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "2e1348ec-f817-5580-ae3b-c616fb56dc1c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 14862,
+    "received_at": "2025-01-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "bec951f8-f7a0-5c34-912d-92a28c0ce528",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 7687,
+    "received_at": "2025-01-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "af591cd4-e030-5a78-81b3-99a27dd9e484",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 21434,
+    "received_at": "2025-01-25T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "51eca220-a3a2-52ec-8974-ea42206d69d0",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 16599,
+    "received_at": "2025-01-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "8487aa32-3660-5bae-acd3-f4a4530871e2",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 48626,
+    "received_at": "2025-01-27T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "3bd0d284-6ca8-5028-9e2b-6882091465b4",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 43127,
+    "received_at": "2025-02-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "3dd31441-fe96-59dd-a437-74670b16a771",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 7174,
+    "received_at": "2025-02-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "dd5730cf-1642-52c3-8c70-1735abd7f87f",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 28080,
+    "received_at": "2025-02-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "e7579a08-4120-5f24-a2cb-973eb49b2d38",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 35383,
+    "received_at": "2025-02-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "8683302a-c05b-54be-b2d9-44c45503f7da",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 1029,
+    "received_at": "2025-02-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "859477b8-bf59-5494-b5cc-7d8a54153f68",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 18504,
+    "received_at": "2025-02-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "f4556fe8-361e-5f3c-9bc9-4da241983998",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 23591,
+    "received_at": "2025-02-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "80d6fc4b-2ab0-512f-b0dd-65514f57c3fb",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 44896,
+    "received_at": "2025-02-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "fa8f1fb9-b454-5615-a2d1-a64fc90fe769",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 31999,
+    "received_at": "2025-02-23T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "655cdd90-b712-5e5c-9cda-9856b29fa740",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 11039,
+    "received_at": "2025-02-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "98e69e14-42d3-5ab0-87ff-847a676765c4",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 32077,
+    "received_at": "2025-03-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "8d87b85d-2f60-50a9-a5d3-e99f5c08800d",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 1565,
+    "received_at": "2025-03-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "5cf1309f-a6a6-54d3-906f-ae992b71f84f",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 1693,
+    "received_at": "2025-03-03T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "715f2f0b-bb14-533f-b0d3-328d3ea2c23b",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 9763,
+    "received_at": "2025-03-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "f648a71b-c825-50d7-adee-3ad1c38c3a4b",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 6988,
+    "received_at": "2025-03-06T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "534d298a-9e8f-541e-8b80-277821cdf13a",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 7343,
+    "received_at": "2025-03-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "9504acdc-c6dd-54d8-83f5-ba52e384ab0c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 27092,
+    "received_at": "2025-03-10T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "2c043b3c-7e1c-55a0-b04a-d3c6f947ce6c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 33479,
+    "received_at": "2025-03-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "2e043e62-801c-58c6-ae4a-d0a0fb47d192",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 38945,
+    "received_at": "2025-03-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "e5e53c57-1fae-5f13-8d77-2f25b4660407",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 20620,
+    "received_at": "2025-03-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1a5e4273-eb35-58f7-b8af-0e49e8df0a23",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 24718,
+    "received_at": "2025-03-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "6b5259a6-451c-5842-9ed0-d7a03895ecd6",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 39119,
+    "received_at": "2025-03-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "828329de-c45b-5b0a-aed9-3e785103f18e",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 36109,
+    "received_at": "2025-03-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "f98aa0f8-3b63-5224-b1d7-049ac80b68a8",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 40380,
+    "received_at": "2025-03-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "f9466d3d-c323-5a61-a8eb-f45bc68a006d",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 23243,
+    "received_at": "2025-03-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "3d374099-2878-540d-8d73-5eab0bb80849",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 2394,
+    "received_at": "2025-03-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "f2c05672-ac99-5486-9aef-5550c1411e22",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 49268,
+    "received_at": "2025-03-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "7e71da71-4072-548d-aec7-f5574cf2a221",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 34175,
+    "received_at": "2025-03-24T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "09ee0bbc-c3c7-59d0-b506-ebd6d86ed36c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 5461,
+    "received_at": "2025-03-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "e46884f5-153f-5299-8764-0ce3b2e94ca5",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 49245,
+    "received_at": "2025-04-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "efcf5c43-b9a8-5387-9fe0-52a5be5023f3",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 29452,
+    "received_at": "2025-04-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "80c7f1c1-32b4-5af5-a8d8-db8b4f48b971",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 12902,
+    "received_at": "2025-04-06T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "f78cdc69-3151-5945-b3cf-827bc60da419",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 38654,
+    "received_at": "2025-04-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "eecd1c19-c0ba-57ad-9ad3-7ed3bd4de3c9",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 27675,
+    "received_at": "2025-04-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "2b067840-8d1f-5bd4-bf43-661ef84a0b70",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 34497,
+    "received_at": "2025-04-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "735cf39a-bd12-57ce-a6da-a814c09fbd4a",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 28743,
+    "received_at": "2025-04-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "b3c70210-f4b2-509c-9621-980e0109cbc0",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 42494,
+    "received_at": "2025-04-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "f3cf628f-b5a8-5d3b-9be0-4c59c2502a3f",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 11159,
+    "received_at": "2025-04-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1b5e4406-ec35-5a8a-b5af-0990e9df0bb6",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 38546,
+    "received_at": "2025-04-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "44d55ddd-7d99-5061-8f3a-5b6f1218f10d",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 6603,
+    "received_at": "2025-04-16T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "5e5c7910-a747-5434-996a-e4feacdc7740",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 30947,
+    "received_at": "2025-04-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "42d55ab7-7b99-5d3b-913a-5e951018ede7",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 34757,
+    "received_at": "2025-04-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "205e4be5-e935-55d1-baaf-116feedf1395",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 2556,
+    "received_at": "2025-04-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "8b87b537-2d60-5d83-a7d3-ecc55a087ce7",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 27340,
+    "received_at": "2025-04-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "f1d19e00-bbaa-5544-9de2-8e16c05265b0",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 18178,
+    "received_at": "2025-04-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "7361174d-a438-54f1-8e66-567f41e1defd",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 49404,
+    "received_at": "2025-05-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "f655730e-381e-5262-99c9-4a7c43983cbe",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 36350,
+    "received_at": "2025-05-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "2fbf767f-68aa-5873-9223-d059fd0309af",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 6000,
+    "received_at": "2025-05-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "5deef39b-a7a4-57cf-956d-77e12c6fbb4b",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 5037,
+    "received_at": "2025-05-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "8fe45152-41d1-5a86-befd-37b85e651902",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 21985,
+    "received_at": "2025-05-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "1c4f3b0f-553a-5d03-bebd-58c5ead002bf",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 9112,
+    "received_at": "2025-05-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "df5733f5-1842-55e9-8a70-140fadd7fba5",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 15665,
+    "received_at": "2025-05-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "c73ed59c-926c-5ef8-877a-da7e15bed3cc",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 23448,
+    "received_at": "2025-05-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "735027a7-c519-502b-9ece-99094093bad7",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 15996,
+    "received_at": "2025-05-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "80c5b32a-2ab2-5fc6-9cd6-8a104f467ada",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 45209,
+    "received_at": "2025-05-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "de687b83-173f-55bf-8d64-1655ace94333",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 27648,
+    "received_at": "2025-05-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "3d350202-2076-58de-8171-0d308bb50032",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 15299,
+    "received_at": "2025-05-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "a0548809-e93f-532d-8ab8-ee7beed48639",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 27084,
+    "received_at": "2025-05-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "b1682a84-522b-5dc0-bfcc-64e27fe8f234",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 46975,
+    "received_at": "2025-05-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "dfe2f44e-39ab-596a-9b7e-ca742e62f27e",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 41112,
+    "received_at": "2025-05-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "3934fbb6-2476-5f2a-8571-137c87b4f9e6",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 38163,
+    "received_at": "2025-05-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "716352be-aa3a-5cfa-9868-a4d43fe41a6e",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 1418,
+    "received_at": "2025-05-23T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "71c35cf6-bb9b-5aba-9df1-98a0c0435b26",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 20471,
+    "received_at": "2025-05-23T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "1701a7eb-d8da-5297-89f3-852de5826f9b",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 29609,
+    "received_at": "2025-05-24T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "9a04b4bb-c3dd-501f-88f5-c231e884b2eb",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 47860,
+    "received_at": "2025-05-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "c4cb9a01-fda3-543d-8f2f-ce13920f2d31",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 8296,
+    "received_at": "2025-05-27T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "726115ba-a338-535e-8d66-54ec40e1dd6a",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 35963,
+    "received_at": "2025-06-03T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "41d31a8d-fa96-5391-a037-6e1b0f16adbd",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 1730,
+    "received_at": "2025-06-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "74c361af-b69b-52db-a4f1-a3a5c3435fdf",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 3869,
+    "received_at": "2025-06-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "d5412a3d-906f-5a69-857d-df6fa3c1f1ed",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 47374,
+    "received_at": "2025-06-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "f68cdad6-3051-57b2-b2cf-80e8c50da286",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 33319,
+    "received_at": "2025-06-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "bd099cad-8f21-5d91-8145-a7db0a4c665d",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 41159,
+    "received_at": "2025-06-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "31c1b83c-6aac-5a30-a026-24faff054b6c",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 20224,
+    "received_at": "2025-06-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "98e45f7d-4ad1-58b1-b7fd-2cb36765272d",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 5569,
+    "received_at": "2025-06-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "04def953-d6cb-54e7-8c01-c95dd35fc103",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 48179,
+    "received_at": "2025-06-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "60dfedca-32a9-5fce-987b-bda42f60b57a",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 41013,
+    "received_at": "2025-06-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "dd6879f0-163f-542c-8c64-14c2abe941a0",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 33825,
+    "received_at": "2025-06-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "2b0439a9-851c-50a5-b34a-d87ff847ccd9",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 29332,
+    "received_at": "2025-06-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "1d4f3ca2-563a-5e96-bbbd-540cebd00452",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 47904,
+    "received_at": "2025-06-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "e259d0c0-340f-518c-9dd8-5b52af9d63f0",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 13202,
+    "received_at": "2025-06-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "9904b328-c2dd-5e8c-87f5-c09ee784b158",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 29227,
+    "received_at": "2025-06-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "f3d1a126-bdaa-586a-9be2-8af0c25268d6",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 18297,
+    "received_at": "2025-06-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "6b5ecc1e-ac49-5aaa-9e6d-f4f439df93ce",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 14995,
+    "received_at": "2025-06-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "f8d1a905-baaa-53b1-a0e2-92cfc75270b5",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 13577,
+    "received_at": "2025-06-24T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "56dd9f75-20ba-5c99-865c-1723255e6725",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 4798,
+    "received_at": "2025-06-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "3e350395-2176-5a71-8271-0ec38cb501c5",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 38584,
+    "received_at": "2025-06-27T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "8194716c-b359-51b0-a9cc-6aa65015391c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 4822,
+    "received_at": "2025-07-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "4a3bd23e-957e-5cd2-be6e-c9e018bc99ee",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 22021,
+    "received_at": "2025-07-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "50db576c-b2b7-50d8-8859-12321f5c1f1c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 7561,
+    "received_at": "2025-07-06T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "9d04b974-bedd-5840-8bf5-c6eaeb84b7a4",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 48102,
+    "received_at": "2025-07-09T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "9ae6a13a-44d3-5dd6-85ff-8154696768ea",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 808,
+    "received_at": "2025-07-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "1c01afca-d5da-5dde-82f3-7a28ea82777a",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 23023,
+    "received_at": "2025-07-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "e459d3e6-360f-54b2-9bd8-582cb19d6716",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 12132,
+    "received_at": "2025-07-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "b61f57f7-7ffc-551b-be52-6f158362eb27",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 8126,
+    "received_at": "2025-07-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "2bbf7033-6caa-5ebf-9623-d6a5f9030363",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 38799,
+    "received_at": "2025-07-25T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "31ce842f-faa5-5e1b-a028-63917f114ddf",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 23498,
+    "received_at": "2025-07-25T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "ad56db17-e641-5d0b-8fbb-34f17bd7a2c7",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 32833,
+    "received_at": "2025-07-25T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "5edfeaa4-30a9-5ca8-9a7b-c0ca2d60b254",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 13668,
+    "received_at": "2025-07-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "05defae6-d7cb-567a-8901-c4a4d45fc296",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 32447,
+    "received_at": "2025-08-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "32bf7b38-73aa-59c4-9d23-e1aa00030e68",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 4412,
+    "received_at": "2025-08-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "ba0997f4-8c21-58d8-8245-a96e074c61a4",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 14976,
+    "received_at": "2025-08-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "695ce3dc-b312-5810-a0da-9ea2b69fad8c",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 21906,
+    "received_at": "2025-08-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "06defc79-d8cb-580d-8a01-c637d55fc429",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 20632,
+    "received_at": "2025-08-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "94e8d65f-46c2-57db-bc0c-3d8963699e0f",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 7295,
+    "received_at": "2025-08-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "97e45dea-49d1-571e-b6fd-2b206665259a",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 26795,
+    "received_at": "2025-08-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "a91f4380-7afc-5d3c-8152-73ce7662d6b0",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 45016,
+    "received_at": "2025-08-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "e3688362-143f-5106-8664-0b50b1e94b12",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 10504,
+    "received_at": "2025-08-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "7c922af6-be57-546a-a4ca-2430cb122926",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 4054,
+    "received_at": "2025-08-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "ab54995a-dc3f-5eb6-85b8-e69cf9d4978a",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 31336,
+    "received_at": "2025-08-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "1e4f3e35-573a-5029-bcbd-559fecd005e5",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 46499,
+    "received_at": "2025-08-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "3a068fdd-841f-5da9-ba43-5e3f074a230d",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 45277,
+    "received_at": "2025-08-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "76635a9d-a73a-5841-9568-a01b44e4224d",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 12783,
+    "received_at": "2025-08-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "ae591b41-e730-557d-bcb3-91c37cd9e2f1",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 19932,
+    "received_at": "2025-08-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "5fecb82a-a9a2-5c5e-8b74-ed682e6d7fda",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 6093,
+    "received_at": "2025-08-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "ae1f4b5f-77fc-5883-8652-7bad7b62de8f",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 36304,
+    "received_at": "2025-08-25T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "3b34fedc-1e76-55b8-8371-105689b4fd0c",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 46376,
+    "received_at": "2025-08-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "6f616a7c-b916-5eb0-aad5-67b23ca4fdac",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 25405,
+    "received_at": "2025-08-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "e4e2fc2d-36ab-54b1-987e-c5bb3362fa5d",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 9750,
+    "received_at": "2025-08-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "c2cb96db-fba3-5117-912f-d139900f2a0b",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 17891,
+    "received_at": "2025-09-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "4f3bda1d-927e-5819-836e-d1bf1dbca1cd",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 15267,
+    "received_at": "2025-09-03T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "6b5ce702-b512-5b36-9eda-9b7cb89fb0b2",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 33599,
+    "received_at": "2025-09-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "808326b8-c25b-57e4-b0d9-419e4f03ee68",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 33577,
+    "received_at": "2025-09-07T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "b4682f3d-552b-5279-becc-634f82e8f6ed",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 44356,
+    "received_at": "2025-09-11T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "8be20c6f-d5ce-51eb-b704-b065da620a9f",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 43567,
+    "received_at": "2025-09-12T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "71526318-4b1c-51b4-a8d0-e75e3e95f648",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 36747,
+    "received_at": "2025-09-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "775f387d-b914-5019-aad3-291b44a2cbad",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 10815,
+    "received_at": "2025-09-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "8a87b3a4-2c60-5bf0-a6d3-eb3259087b54",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 17477,
+    "received_at": "2025-09-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1f6088e9-5837-5325-bdb1-54bfede15099",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 40883,
+    "received_at": "2025-09-24T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "b4c703a3-f5b2-522f-9721-99a10209cd53",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 12195,
+    "received_at": "2025-09-24T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "82923468-b457-54ac-aeca-33eed1123298",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 46841,
+    "received_at": "2025-09-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "2d043ccf-7f1c-5733-b14a-d559fa47cfff",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 41731,
+    "received_at": "2025-10-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "e2597745-1b44-5939-8972-5113b0da3ef5",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 37877,
+    "received_at": "2025-10-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "f28a95f3-3463-571f-aad6-f995c10b5da3",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 27861,
+    "received_at": "2025-10-03T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "2c11072f-0e15-598b-b039-8aa57953d0df",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 48623,
+    "received_at": "2025-10-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1a4f37e9-5b3a-5675-b8bd-4f53e8cfff99",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 34542,
+    "received_at": "2025-10-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "74635777-a53a-551b-9768-a34142e41f27",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 40101,
+    "received_at": "2025-10-08T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "f7c05e51-b999-58fd-a7ef-69c7c6412601",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 4514,
+    "received_at": "2025-10-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "88e207b6-dace-59ca-b004-a560d76205e6",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 26247,
+    "received_at": "2025-10-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "9ee8e61d-40c1-5e69-820c-46fb6d69adcd",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 36179,
+    "received_at": "2025-10-16T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "b51f5664-7efc-5388-bd52-6d828262e994",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 27677,
+    "received_at": "2025-10-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "0df0509f-cfc9-5b4b-bd09-3705dc71184f",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 36746,
+    "received_at": "2025-10-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "a154899c-e23f-5828-8fb8-f65aefd487cc",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 16694,
+    "received_at": "2025-10-20T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "08deff9f-d2cb-5e9b-8801-c311d75fc74f",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 41927,
+    "received_at": "2025-10-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "0bf04d79-d5c9-54bd-b709-2d93da711529",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 34499,
+    "received_at": "2025-10-23T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "bf0bde6a-8910-5afe-b33e-0c8c8c4f719a",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 46867,
+    "received_at": "2025-10-23T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "cde75526-a7b1-53c2-8d79-6dbc9c681cd6",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 5944,
+    "received_at": "2025-11-01T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "ba0bd68b-8c10-5fb7-b23e-0af9874f69bb",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 37609,
+    "received_at": "2025-11-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "84ca36a4-36b6-5fd8-98d1-3d16534afe54",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 5896,
+    "received_at": "2025-11-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "87ca3b5d-39b6-5491-97d1-3b83564b030d",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 11014,
+    "received_at": "2025-11-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "b2682c17-532b-5f53-80cc-667580e8f3c7",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 33330,
+    "received_at": "2025-11-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "bb099987-8d21-5a6b-8345-ab01084c6337",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 40626,
+    "received_at": "2025-11-10T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "54dd9c4f-1eba-5973-885c-1a49235e63ff",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 6571,
+    "received_at": "2025-11-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "ea6accfe-2b2e-5c1a-9583-ad18b8eb94ae",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 29213,
+    "received_at": "2025-11-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "322259c2-7bfe-5d66-aa54-8e307f652372",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 15379,
+    "received_at": "2025-11-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "c0cb93b5-f1a2-5159-9b2f-e0f78e0f26e5",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 28915,
+    "received_at": "2025-11-14T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "efc051b9-b199-5c65-9fef-5d2fbe411969",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 13410,
+    "received_at": "2025-11-16T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1a01aca4-d3da-5ab8-84f3-7d4ee8827454",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 6104,
+    "received_at": "2025-11-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "ba500a46-a591-5dba-8e82-6ac888d0d1f6",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 32689,
+    "received_at": "2025-11-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "a3548cc2-e43f-5b4e-8db8-f334f1d48af2",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 18553,
+    "received_at": "2025-11-18T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "8694794b-c059-5627-b6cc-7f1d551540fb",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 4632,
+    "received_at": "2025-11-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "ac6822a5-5d2b-5f11-86cc-6fe77ae8ea55",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 10061,
+    "received_at": "2025-11-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "d3e75e98-adb1-5d34-9779-7d7aa2682648",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 10980,
+    "received_at": "2025-11-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "87923c47-b157-5ff3-b3ca-3bcdd6123a77",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 4179,
+    "received_at": "2025-11-22T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Debit Card | Sample record"
+  },
+  {
+    "id": "e6e53dea-20ae-50a6-8a77-2a6cb566059a",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 7536,
+    "received_at": "2025-11-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "9c04b7e1-c5dd-5345-86f5-bf0bea84b611",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 46299,
+    "received_at": "2025-11-27T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "9ce8e2f7-3ec1-5b43-840c-4a216b69aaa7",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 37869,
+    "received_at": "2025-11-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "1e608756-5737-5192-bcb1-532cece14f06",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 7385,
+    "received_at": "2025-12-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "d7e2e7b6-31ab-5cd2-937e-bddc2662e5e6",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 35462,
+    "received_at": "2025-12-02T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "52ea651c-9c9f-5950-9e72-033aa16a634c",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 30766,
+    "received_at": "2025-12-04T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Credit Card | Sample record"
+  },
+  {
+    "id": "3a22665a-83fe-59fe-b254-9ac88765300a",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 41887,
+    "received_at": "2025-12-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "bc500d6c-9f91-5448-9482-743a8ad0d51c",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 25726,
+    "received_at": "2025-12-05T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "8b94812a-bd59-516e-afcc-74185a1548da",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 27977,
+    "received_at": "2025-12-10T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "b55b64dd-e632-5281-87b5-e1ab83dc2c8d",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 14476,
+    "received_at": "2025-12-13T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "73c59eb3-35b2-5117-abd6-a1ad42466663",
+    "account_id": "e7f1f1ec-877c-5918-bae6-9a6e1470801c",
+    "method": "salary",
+    "amount": 28495,
+    "received_at": "2025-12-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "cd411da5-986f-5701-8d7d-ec079bc1e555",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 42602,
+    "received_at": "2025-12-15T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "ea688e67-1b3f-5c0b-9164-1ca1b8e95617",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 31503,
+    "received_at": "2025-12-17T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  },
+  {
+    "id": "98e8dcab-42c2-518f-880c-506d6769a45b",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 5894,
+    "received_at": "2025-12-19T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "0ff053c5-d1c9-5e71-bb09-33dfde711b75",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 23525,
+    "received_at": "2025-12-21T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Digital Wallet | Sample record"
+  },
+  {
+    "id": "7ac5a9b8-2cb2-52ec-a2d6-938249467168",
+    "account_id": "8aabc321-35f7-5a5d-807a-ed5fb4a3c9d1",
+    "method": "salary",
+    "amount": 40892,
+    "received_at": "2025-12-26T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Cash | Sample record"
+  },
+  {
+    "id": "bc434179-9771-5405-9476-71c78ac40929",
+    "account_id": "c85ca1d3-0e2f-5a57-9b7b-85c116e645c3",
+    "method": "salary",
+    "amount": 49304,
+    "received_at": "2025-12-28T06:30:00Z",
+    "note": "raw_category: Salary/Monthly | payment_method: Bank Transfer | Sample record"
+  }
+]

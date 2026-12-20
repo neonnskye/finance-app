@@ -9,6 +9,9 @@ import 'data/repositories/pending_sms_repository.dart';
 import 'data/repositories/sms_account_mapping_repository.dart';
 import 'data/repositories/sms_sync_settings_repository.dart';
 import 'data/repositories/transaction_repository.dart';
+import 'features/analytics/data/sources/analytics_data_source_provider.dart';
+import 'features/analytics/data/sources/drift_analytics_data_source.dart';
+import 'features/analytics/ui/providers/analytics_reference_date_provider.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
@@ -53,6 +56,10 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _database = AppDatabase();
+    AnalyticsDataSourceProvider.override(
+      DriftAnalyticsDataSource(database: _database),
+    );
+    analyticsReferenceDateProvider.useMockDatasetReferenceDate = false;
     _accountRepository = DriftAccountRepository(database: _database);
     _categoryRepository = DriftCategoryRepository(database: _database);
     _transactionRepository = DriftTransactionRepository(database: _database);
@@ -112,6 +119,7 @@ class _MyAppState extends State<MyApp> {
     _transactionsViewModel.dispose();
     _dashboardViewModel.dispose();
     _accountsViewModel.dispose();
+    AnalyticsDataSourceProvider.reset();
     unawaited(_database.close());
     super.dispose();
   }

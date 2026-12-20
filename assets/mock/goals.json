@@ -1,0 +1,9 @@
+[
+  {
+    "id": "bd53ca35-c291-55e1-85f1-b06f372efd05",
+    "name": "Savings Goal",
+    "target_amount": 500000,
+    "deadline": "2025-12-31T06:30:00Z",
+    "created_at": "2025-01-01T06:30:00Z"
+  }
+]

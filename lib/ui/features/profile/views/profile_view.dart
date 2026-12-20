@@ -15,18 +15,22 @@ class ProfileView extends StatelessWidget {
     required this.accountsViewModel,
     this.onOpenTransactions,
     this.onOpenSmsSync,
+    this.onOpenAnalytics,
   });
 
   final ProfileViewModel profileViewModel;
   final AccountsViewModel accountsViewModel;
   final VoidCallback? onOpenTransactions;
   final VoidCallback? onOpenSmsSync;
+  final VoidCallback? onOpenAnalytics;
 
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) =>
-            AccountsView(viewModel: accountsViewModel),
+        builder: (BuildContext context) => AccountsView(
+          viewModel: accountsViewModel,
+          onOpenAnalytics: onOpenAnalytics,
+        ),
       ),
     );
   }
@@ -47,6 +51,8 @@ class ProfileView extends StatelessWidget {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
           } else if (tab == AppNavTab.budget) {
             _openAccountsScreen(context);
+          } else if (tab == AppNavTab.analytics) {
+            onOpenAnalytics?.call();
           }
         },
       ),

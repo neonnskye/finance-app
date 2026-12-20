@@ -1,0 +1,26 @@
+[
+  {
+    "id": "6280429f-cfc8-52c3-8f12-38c17f08e52f",
+    "name": "shopping"
+  },
+  {
+    "id": "4f587c49-04c9-5e85-8c35-684372f0a059",
+    "name": "utilities"
+  },
+  {
+    "id": "efc9204f-21d6-5e5b-852f-a735034e65bf",
+    "name": "food"
+  },
+  {
+    "id": "f8392941-b34f-5175-afa0-c0e7b07d9091",
+    "name": "transportation"
+  },
+  {
+    "id": "24043262-13bf-55ee-b2ca-622cf26b0812",
+    "name": "grocery"
+  },
+  {
+    "id": "6d8525d0-bdb5-57c4-958d-444a8e233800",
+    "name": "goal_savings"
+  }
+]
