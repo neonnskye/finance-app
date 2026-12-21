@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../../../domain/analytics_constants.dart';
 import '../theme/analytics_theme.dart';
 
 /// Descriptor for one selectable filter pill in [AnalyticsFilterPillBar].
@@ -55,7 +56,8 @@ class AnalyticsFilterPillBar extends StatelessWidget {
     final List<AnalyticsFilterOption> visibleOptions = options
         .where(
           (AnalyticsFilterOption option) =>
-              option.id?.toLowerCase() != 'custom',
+              option.id?.toLowerCase() !=
+              AnalyticsConstants.hiddenCustomCategoryKey,
         )
         .toList(growable: false);
 

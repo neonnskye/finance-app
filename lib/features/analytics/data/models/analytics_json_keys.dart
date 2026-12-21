@@ -1,4 +1,4 @@
-/// Mirrors mock JSON; rename to match the real Drift tables later.
+/// Canonical JSON field keys shared by Analytics data models and fixtures.
 ///
 /// Central JSON field keys for all Analytics backend models so any future
 /// schema rename happens in one place.

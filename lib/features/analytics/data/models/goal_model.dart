@@ -1,6 +1,6 @@
 import 'analytics_json_keys.dart';
 
-/// Mirrors mock JSON; rename to match the real Drift tables later.
+/// Savings goal projection (integer minor units, UTC timestamps).
 class GoalModel {
   /// Creates an immutable [GoalModel].
   ///

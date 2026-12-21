@@ -139,7 +139,7 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || points.isEmpty)
               _EmptyTrendRegion(message: emptyMessage, accentColor: accentColor)
-            else if (chartStyle == AnalyticsChartStyle.donut)
+            else if (chartStyle == AnalyticsChartStyle.dotPlot)
               AnalyticsDotPlotChart.singleSeries(
                 points: points,
                 dotColor: accentColor,
@@ -167,7 +167,7 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
                     mutedTextColor: AnalyticsTheme.textMuted,
                     labelStyle: textTheme.labelSmall,
                   ),
-                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                  AnalyticsChartStyle.dotPlot => const SizedBox.shrink(),
                 },
               ),
           ],

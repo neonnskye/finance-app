@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../data/repositories/analytics_repository.dart';
+import '../../domain/analytics_constants.dart';
 import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
 import '../../domain/prediction_calculator.dart';
@@ -222,7 +223,8 @@ class _PredictionCategoryPillBar extends StatelessWidget {
     final List<({String? id, String label, Color color})> items = [
       (id: null, label: 'All Outflows', color: AnalyticsTheme.expenseRed),
       for (int i = 0; i < categories.length; i++)
-        if (categories[i].toLowerCase() != 'custom')
+        if (categories[i].toLowerCase() !=
+            AnalyticsConstants.hiddenCustomCategoryKey)
           (
             id: categories[i],
             label: AnalyticsProvider.formatCategoryName(categories[i]),

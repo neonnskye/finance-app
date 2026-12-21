@@ -14,7 +14,7 @@ import 'widgets/analytics_inset_section.dart';
 import 'widgets/analytics_minimal_period_selector.dart';
 
 /// Analytics Customization screen allowing the user to configure chart styles
-/// (Bar Graph, Line Trend, Donut Ring) for the Main Dashboard, Sub-Dashboards,
+/// (Bar Graph, Line Trend, Dot Plot) for the Main Dashboard, Sub-Dashboards,
 /// and exported PDF reports, as well as the default period and dashboard layout.
 ///
 /// Preferences are persisted locally in Drift SQLite with UUID primary keys and
@@ -523,7 +523,7 @@ class _ChartStyleTile extends StatelessWidget {
         icon: Icons.show_chart_rounded,
         color: AnalyticsTheme.goalBlue,
       ),
-      AnalyticsChartStyle.donut => (
+      AnalyticsChartStyle.dotPlot => (
         icon: Icons.scatter_plot_rounded,
         color: const Color(0xFFA855F7),
       ),

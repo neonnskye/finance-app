@@ -30,7 +30,8 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
   /// Whether at least one non-zero bar exists in [series].
   final bool hasData;
 
-  /// Visualization chart style chosen by the user (`bar`, `line`, or `donut`).
+  /// Visualization chart style chosen by the user (`bar`, `line`, or
+  /// `dotPlot`).
   final AnalyticsChartStyle chartStyle;
 
   /// Dynamic date range suffix appended to the chart title (for example,
@@ -87,7 +88,7 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || series.isEmpty)
               _ChartEmptyPlaceholder(message: emptyMessage)
-            else if (chartStyle == AnalyticsChartStyle.donut)
+            else if (chartStyle == AnalyticsChartStyle.dotPlot)
               AnalyticsDotPlotChart.incomeVsExpense(
                 series: series,
                 onBucketSelected: onBucketSelected,
@@ -105,7 +106,7 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
                     series: series,
                     onBucketSelected: onBucketSelected,
                   ),
-                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                  AnalyticsChartStyle.dotPlot => const SizedBox.shrink(),
                 },
               ),
           ],

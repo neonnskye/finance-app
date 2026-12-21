@@ -5,11 +5,12 @@ import '../../data/sources/analytics_data_source_provider.dart';
 import '../../domain/period.dart';
 
 /// Injectable reference-date provider for all Analytics calculations and views
-/// (Weekly, Monthly, Yearly, monthly bar chart, trend, prediction, and anomaly
-/// detection).
+/// (Weekly, Monthly, Yearly, trend charts, predictions, and anomaly detection).
 ///
-/// Demo reference date taken from the mock dataset. Replace with DateTime.now()
-/// when real data is connected.
+/// In production (`useMockDatasetReferenceDate = false`, configured in
+/// `main.dart`), resolves against `DateTime.now().toUtc()`. In fixture/dataset
+/// tests (`useMockDatasetReferenceDate = true`), anchors to the latest dataset
+/// transaction timestamp for deterministic results.
 class AnalyticsReferenceDateProvider extends ChangeNotifier {
   /// Creates an [AnalyticsReferenceDateProvider].
   AnalyticsReferenceDateProvider({
@@ -18,10 +19,9 @@ class AnalyticsReferenceDateProvider extends ChangeNotifier {
     this.fallbackClock,
   }) : _overrideUtc = overrideUtc?.toUtc();
 
-  /// Demo reference date taken from the mock dataset. Replace with
-  /// DateTime.now() when real data is connected.
-  ///
-  /// Flip this single flag to `false` once the real Drift data source is wired.
+  /// When `true`, resolves the anchor date from the data source's latest
+  /// transaction timestamp (used by deterministic dataset tests); set to
+  /// `false` in production so analytics anchor to live UTC `DateTime.now()`.
   bool useMockDatasetReferenceDate;
 
   /// Optional fallback clock used when no override or dataset date is available.
@@ -97,15 +97,10 @@ class AnalyticsReferenceDateProvider extends ChangeNotifier {
     if (clock != null) {
       return clock().toUtc();
     }
-    // Demo reference date taken from the mock dataset. Replace with
-    // DateTime.now() when real data is connected.
     return DateTime.now().toUtc();
   }
 }
 
 /// Shared singleton reference-date provider for the Analytics module.
-///
-/// Demo reference date taken from the mock dataset. Replace with DateTime.now()
-/// when real data is connected.
 final AnalyticsReferenceDateProvider analyticsReferenceDateProvider =
     AnalyticsReferenceDateProvider();

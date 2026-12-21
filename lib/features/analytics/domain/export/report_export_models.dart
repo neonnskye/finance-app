@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../data/models/account_model.dart';
+import '../analytics_constants.dart';
 import '../anomaly_detector.dart';
 import '../goal_savings_calculator.dart';
 import '../grouping_calculator.dart';
@@ -9,10 +10,7 @@ import '../prediction_calculator.dart';
 import '../summary_calculator.dart';
 
 /// Preferred chart style for exported visual reports.
-///
-/// Defaults to [ReportChartPreference.bar] until Analytics Customization lets
-/// the user persist a preferred chart type.
-enum ReportChartPreference { bar, line, donut }
+enum ReportChartPreference { bar, line, dotPlot }
 
 /// Supported downloadable report formats.
 enum ReportExportFormat {
@@ -129,9 +127,9 @@ class ReportExportConfig {
     required this.format,
     required this.periodType,
     required this.referenceDateUtc,
-    this.seriesLength = 6,
+    this.seriesLength = AnalyticsConstants.defaultSeriesLength,
     this.accountId,
-    this.currencyCode = 'LKR',
+    this.currencyCode = AnalyticsConstants.defaultFallbackCurrencyCode,
     this.sections = ReportSection.all,
     this.chartPreference = ReportChartPreference.bar,
     this.subChartPreference,

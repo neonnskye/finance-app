@@ -6,6 +6,7 @@ import '../../data/models/category_model.dart';
 import '../../data/models/expense_entry.dart';
 import '../../data/repositories/analytics_repository.dart';
 import '../../data/sources/analytics_data_source_provider.dart';
+import '../../domain/analytics_constants.dart';
 import '../../domain/anomaly_detector.dart';
 import '../../domain/goal_savings_calculator.dart';
 import '../../domain/grouping_calculator.dart';
@@ -94,8 +95,10 @@ class AnalyticsProvider extends ChangeNotifier {
     DateTime? initialReferenceUtc,
     DateTime Function()? clock,
     String? currencyCode,
-    this.seriesLength = 6,
-  }) : repository =
+    int seriesLength = AnalyticsConstants.defaultSeriesLength,
+  }) : assert(seriesLength >= 1, 'seriesLength must be at least 1'),
+       seriesLength = seriesLength < 1 ? 1 : seriesLength,
+       repository =
            repository ??
            AnalyticsRepository(
              dataSource: AnalyticsDataSourceProvider.instance,
@@ -107,7 +110,9 @@ class AnalyticsProvider extends ChangeNotifier {
        _clock = clock,
        _hasExplicitReferenceDate = initialReferenceUtc != null || clock != null,
        _explicitCurrencyCode = currencyCode?.trim().toUpperCase(),
-       _resolvedCurrencyCode = (currencyCode?.trim().toUpperCase() ?? 'LKR'),
+       _resolvedCurrencyCode =
+           currencyCode?.trim().toUpperCase() ??
+           AnalyticsConstants.defaultFallbackCurrencyCode,
        _windowAnchorUtc =
            (initialReferenceUtc ??
                    (clock ??
@@ -1209,13 +1214,13 @@ class AnalyticsProvider extends ChangeNotifier {
           .getFinalizedPrediction(_windowAnchorUtc);
       final List<PeriodRange> past5Ranges = PeriodHelper.lastNMonths(
         _windowAnchorUtc,
-        5,
+        AnalyticsConstants.predictionHistoryMonths,
         includeReferenceMonth: false,
       );
       final List<PeriodGroupedSummary> nextPast5 = past5Ranges.isEmpty
           ? const <PeriodGroupedSummary>[]
           : await repository.getMonthlySeries(
-              5,
+              AnalyticsConstants.predictionHistoryMonths,
               referenceDate: past5Ranges.last.startUtc,
             );
       final List<CategoryTotal> nextCategories = await repository
@@ -1398,29 +1403,34 @@ class AnalyticsProvider extends ChangeNotifier {
       return;
     }
     _anomalyPeriod = period;
-    _allAnomalies = await repository.getAnomalies(periodType: _anomalyPeriod);
-    _anomalyPeriodSeries = await repository.getPeriodSeries(
-      _anomalyPeriod,
-      seriesLength,
-      referenceDate: _windowAnchorUtc,
-    );
-    _selectedAnomalyCategory = _resolveDefaultAnomalyCategory(
-      _anomalyPeriod,
-      _anomalyPeriodSeries,
-      anomalyCategories,
-    );
-    _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
-      _anomalyPeriod,
-      _anomalyPeriodSeries,
-      category: _selectedAnomalyCategory,
-    );
+    _errorMessage = null;
+    try {
+      _allAnomalies = await repository.getAnomalies(periodType: _anomalyPeriod);
+      _anomalyPeriodSeries = await repository.getPeriodSeries(
+        _anomalyPeriod,
+        seriesLength,
+        referenceDate: _windowAnchorUtc,
+      );
+      _selectedAnomalyCategory = _resolveDefaultAnomalyCategory(
+        _anomalyPeriod,
+        _anomalyPeriodSeries,
+        anomalyCategories,
+      );
+      _selectedAnomalyPeriodKey = _resolveDefaultAnomalyPeriodKey(
+        _anomalyPeriod,
+        _anomalyPeriodSeries,
+        category: _selectedAnomalyCategory,
+      );
+    } catch (_) {
+      _errorMessage = 'Unable to load anomaly data for the selected period.';
+    }
     _notifyIfActive();
   }
 
   /// Selects a specific period key (for example, by tapping a bar on the
   /// Anomaly Analysis chart), preserving the active category filter.
   Future<void> selectAnomalyPeriodKey(String periodKey) async {
-    if (_selectedAnomalyPeriodKey == periodKey) {
+    if (periodKey.trim().isEmpty || _selectedAnomalyPeriodKey == periodKey) {
       return;
     }
     _selectedAnomalyPeriodKey = periodKey;
@@ -1428,23 +1438,34 @@ class AnalyticsProvider extends ChangeNotifier {
       (PeriodGroupedSummary item) => item.periodKey == periodKey,
     );
     if (!inCurrentWindow) {
-      final DateTime refUtc = _referenceUtcForKey(periodKey, _anomalyPeriod);
-      _anomalyPeriodSeries = await repository.getPeriodSeries(
-        _anomalyPeriod,
-        seriesLength,
-        referenceDate: refUtc,
-      );
+      try {
+        final DateTime refUtc = _referenceUtcForKey(periodKey, _anomalyPeriod);
+        _anomalyPeriodSeries = await repository.getPeriodSeries(
+          _anomalyPeriod,
+          seriesLength,
+          referenceDate: refUtc,
+        );
+      } catch (_) {
+        _errorMessage = 'Unable to load anomaly history for that period.';
+      }
     }
     _notifyIfActive();
   }
 
   /// Selects a specific month (`'YYYY-MM'`) on Anomaly Analysis.
   Future<void> selectAnomalyMonth(String monthKey) async {
+    if (monthKey.trim().isEmpty) {
+      return;
+    }
     if (_anomalyPeriod != PeriodType.month) {
       _anomalyPeriod = PeriodType.month;
-      _allAnomalies = await repository.getAnomalies(
-        periodType: PeriodType.month,
-      );
+      try {
+        _allAnomalies = await repository.getAnomalies(
+          periodType: PeriodType.month,
+        );
+      } catch (_) {
+        _errorMessage = 'Unable to load monthly anomaly data.';
+      }
     }
     await selectAnomalyPeriodKey(monthKey);
   }
@@ -1899,18 +1920,28 @@ class AnalyticsProvider extends ChangeNotifier {
   }
 
   static DateTime _referenceUtcForKey(String key, PeriodType type) {
+    final String trimmed = key.trim();
     switch (type) {
       case PeriodType.month:
-        return PeriodHelper.parseMonthKey(key).startUtc;
+        return PeriodHelper.parseMonthKey(trimmed).startUtc;
       case PeriodType.year:
-        return PeriodHelper.yearRange(int.parse(key)).startUtc;
+        final int? year = int.tryParse(trimmed);
+        if (year == null) {
+          throw FormatException('Invalid year period key: "$key"');
+        }
+        return PeriodHelper.yearRange(year).startUtc;
       case PeriodType.week:
-        final List<String> parts = key.split('-');
-        return PeriodHelper.weekRangeFromMonday(
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-          int.parse(parts[2]),
-        ).startUtc;
+        final List<String> parts = trimmed.split('-');
+        if (parts.length < 3) {
+          throw FormatException('Invalid week period key: "$key"');
+        }
+        final int? year = int.tryParse(parts[0]);
+        final int? month = int.tryParse(parts[1]);
+        final int? day = int.tryParse(parts[2]);
+        if (year == null || month == null || day == null) {
+          throw FormatException('Invalid week period key: "$key"');
+        }
+        return PeriodHelper.weekRangeFromMonday(year, month, day).startUtc;
     }
   }
 

@@ -25,6 +25,7 @@ class AnalyticsPreferencesController extends ChangeNotifier {
   bool _isLoaded = false;
   bool _isSaving = false;
   bool _isDisposed = false;
+  String? _errorMessage;
 
   AnalyticsPreferencesRepository get _resolvedRepository {
     if (_repository != null) {
@@ -50,18 +51,28 @@ class AnalyticsPreferencesController extends ChangeNotifier {
   /// Whether a save or reset write is currently in progress.
   bool get isSaving => _isSaving;
 
+  /// Last storage error message, or `null` when healthy.
+  String? get errorMessage => _errorMessage;
+
   /// Loads persisted preferences from Drift SQLite (idempotent unless
-  /// [force] is `true`).
+  /// [force] is `true`). Gracefully retains defaults if storage is unavailable.
   Future<AnalyticsPreferences> load({bool force = false}) async {
     if (_isLoaded && !force) {
       return _preferences;
     }
-    final AnalyticsPreferences loaded = await _resolvedRepository
-        .loadPreferences();
-    _preferences = loaded;
-    _isLoaded = true;
-    _notifySafe();
-    return loaded;
+    try {
+      final AnalyticsPreferences loaded = await _resolvedRepository
+          .loadPreferences();
+      _preferences = loaded;
+      _isLoaded = true;
+      _errorMessage = null;
+      _notifySafe();
+      return loaded;
+    } catch (error) {
+      _errorMessage = 'Could not load saved analytics preferences: $error';
+      _notifySafe();
+      return _preferences;
+    }
   }
 
   /// Persists [updated] preferences to Drift SQLite and notifies all listening

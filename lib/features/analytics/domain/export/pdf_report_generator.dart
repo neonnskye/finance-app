@@ -416,7 +416,7 @@ class PdfReportGenerator {
     if (series.isEmpty) {
       return _emptyBox('No period series data available.');
     }
-    if (preference == ReportChartPreference.donut) {
+    if (preference == ReportChartPreference.dotPlot) {
       return _buildDotPlotChart(
         rows: [
           for (final PeriodGroupedSummary p in series)
@@ -581,7 +581,7 @@ class PdfReportGenerator {
     if (bars.isEmpty) {
       return _emptyBox('No chart data available.');
     }
-    if (preference == ReportChartPreference.donut) {
+    if (preference == ReportChartPreference.dotPlot) {
       return _buildDotPlotChart(
         rows: [
           for (final b in bars)

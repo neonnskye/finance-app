@@ -1,6 +1,6 @@
 import 'analytics_json_keys.dart';
 
-/// Mirrors mock JSON; rename to match the real Drift tables later.
+/// Expense transaction projection (integer minor units, UTC timestamp).
 class ExpenseEntry {
   /// Creates an immutable [ExpenseEntry].
   ///

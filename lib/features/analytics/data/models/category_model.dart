@@ -1,6 +1,6 @@
 import 'analytics_json_keys.dart';
 
-/// Mirrors mock JSON; rename to match the real Drift tables later.
+/// Category projection consumed by Analytics calculators, screens, and reports.
 class CategoryModel {
   /// Creates an immutable [CategoryModel].
   const CategoryModel({required this.id, required this.name, this.colorHex});

@@ -13,7 +13,7 @@ import 'analytics_dot_plot_chart.dart';
 /// alongside the forecasted target month (`Est.`).
 ///
 /// Styled in [AnalyticsTheme] (`#151716` inset surface) and supports Bar Graph,
-/// Line Trend, and Donut Ring chart preferences. Reused on both
+/// Line Trend, and Dot Plot chart preferences. Reused on both
 /// `ExpensePredictionScreen` and `AnalyticsDashboardScreen` (when pinned).
 class PredictionComparisonChartCard extends StatelessWidget {
   /// Creates a [PredictionComparisonChartCard].
@@ -41,7 +41,7 @@ class PredictionComparisonChartCard extends StatelessWidget {
   /// Whether sufficient data exists to plot the chart.
   final bool hasData;
 
-  /// Active chart style preference (`bar`, `line`, or `donut`).
+  /// Active chart style preference (`bar`, `line`, or `dotPlot`).
   final AnalyticsChartStyle chartStyle;
 
   /// Bar/line color for historical actual months.
@@ -140,12 +140,13 @@ class PredictionComparisonChartCard extends StatelessWidget {
                   actualColor: actualColor,
                   forecastColor: forecastColor,
                 ),
-                AnalyticsChartStyle.donut => AnalyticsDotPlotChart.singleSeries(
-                  points: combined,
-                  dotColor: actualColor,
-                  highlightedDotColor: forecastColor,
-                  seriesLabel: 'Amount',
-                ),
+                AnalyticsChartStyle.dotPlot =>
+                  AnalyticsDotPlotChart.singleSeries(
+                    points: combined,
+                    dotColor: actualColor,
+                    highlightedDotColor: forecastColor,
+                    seriesLabel: 'Amount',
+                  ),
               },
           ],
         ),

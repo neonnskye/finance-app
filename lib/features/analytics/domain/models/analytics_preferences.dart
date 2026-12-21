@@ -6,11 +6,12 @@ import '../period.dart';
 enum AnalyticsChartStyle {
   bar(id: 'bar', label: 'Bar Graph'),
   line(id: 'line', label: 'Line Trend'),
-  donut(id: 'donut', label: 'Dot Plot');
+  dotPlot(id: 'dot_plot', label: 'Dot Plot');
 
   const AnalyticsChartStyle({required this.id, required this.label});
 
-  /// Canonical storage key persisted in SQLite (`'bar'`, `'line'`, `'donut'`).
+  /// Canonical storage key persisted in SQLite (`'bar'`, `'line'`,
+  /// `'dot_plot'`).
   final String id;
 
   /// Human-readable display label.
@@ -21,20 +22,24 @@ enum AnalyticsChartStyle {
     return switch (this) {
       AnalyticsChartStyle.bar => ReportChartPreference.bar,
       AnalyticsChartStyle.line => ReportChartPreference.line,
-      AnalyticsChartStyle.donut => ReportChartPreference.donut,
+      AnalyticsChartStyle.dotPlot => ReportChartPreference.dotPlot,
     };
   }
 
   /// Parses [raw] into an [AnalyticsChartStyle], falling back to [fallback].
+  ///
+  /// Accepts legacy `'donut'`, `'pie'`, and `'dot'` keys so previously saved
+  /// SQLite preference rows migrate seamlessly to [AnalyticsChartStyle.dotPlot].
   static AnalyticsChartStyle fromId(
     String? raw, {
     AnalyticsChartStyle fallback = AnalyticsChartStyle.bar,
   }) {
     final String normalized = raw?.trim().toLowerCase() ?? '';
-    if (normalized == 'pie' ||
+    if (normalized == 'donut' ||
+        normalized == 'pie' ||
         normalized == 'dot' ||
         normalized == 'dot_plot') {
-      return AnalyticsChartStyle.donut;
+      return AnalyticsChartStyle.dotPlot;
     }
     for (final AnalyticsChartStyle style in AnalyticsChartStyle.values) {
       if (style.id == normalized) {

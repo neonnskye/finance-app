@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../../data/database/app_database.dart';
 import '../../../../domain/models/transaction_record.dart';
+import '../../domain/analytics_constants.dart';
 import '../models/account_model.dart';
 import '../models/category_model.dart';
 import '../models/expense_entry.dart';
@@ -22,7 +23,8 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
 
   final AppDatabase database;
 
-  static const String _transfersCategoryId = 'transfers';
+  static const String _transfersCategoryId =
+      AnalyticsConstants.transfersCategoryId;
 
   @override
   Future<List<IncomeEntry>> getIncome(DateTime fromUtc, DateTime toUtc) async {

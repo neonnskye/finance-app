@@ -101,10 +101,10 @@ void main() {
 
         nowUtc = DateTime.utc(2026, 12, 21, 11, 30, 0);
         final AnalyticsPreferences modified = initial.copyWith(
-          mainChartStyle: AnalyticsChartStyle.donut,
+          mainChartStyle: AnalyticsChartStyle.dotPlot,
           defaultPeriod: PeriodType.week,
           subOverallChartStyle: AnalyticsChartStyle.bar,
-          subCategoryChartStyle: AnalyticsChartStyle.donut,
+          subCategoryChartStyle: AnalyticsChartStyle.dotPlot,
           visibleWidgets: const <DashboardWidgetId>[
             DashboardWidgetId.cashflowTrend,
             DashboardWidgetId.expensesGraph,
@@ -123,10 +123,10 @@ void main() {
         final AnalyticsPreferences reloaded = await repository
             .loadPreferences();
         expect(reloaded.id, initial.id);
-        expect(reloaded.mainChartStyle, AnalyticsChartStyle.donut);
+        expect(reloaded.mainChartStyle, AnalyticsChartStyle.dotPlot);
         expect(reloaded.defaultPeriod, PeriodType.week);
         expect(reloaded.subOverallChartStyle, AnalyticsChartStyle.bar);
-        expect(reloaded.subCategoryChartStyle, AnalyticsChartStyle.donut);
+        expect(reloaded.subCategoryChartStyle, AnalyticsChartStyle.dotPlot);
         expect(reloaded.visibleWidgets, const <DashboardWidgetId>[
           DashboardWidgetId.cashflowTrend,
           DashboardWidgetId.expensesGraph,
@@ -363,7 +363,7 @@ void main() {
         expect(find.byType(AnalyticsDashboardScreen), findsOneWidget);
         expect(
           prefsController.preferences.mainChartStyle,
-          AnalyticsChartStyle.donut,
+          AnalyticsChartStyle.dotPlot,
         );
         expect(prefsController.preferences.defaultPeriod, PeriodType.week);
         expect(prefsController.preferences.visibleWidgets, const [
@@ -470,7 +470,7 @@ void main() {
         await prefsController.load();
         await prefsController.save(
           prefsController.preferences.copyWith(
-            mainChartStyle: AnalyticsChartStyle.donut,
+            mainChartStyle: AnalyticsChartStyle.dotPlot,
             subOverallChartStyle: AnalyticsChartStyle.line,
           ),
         );
@@ -499,7 +499,7 @@ void main() {
         expect(saver.lastSavedFile, isNotNull);
         expect(
           saver.lastSavedFile!.snapshot.chartPreference,
-          ReportChartPreference.donut,
+          ReportChartPreference.dotPlot,
         );
         expect(
           saver.lastSavedFile!.snapshot.effectiveSubChartPreference,

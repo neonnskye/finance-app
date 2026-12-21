@@ -178,7 +178,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || points.isEmpty)
               _EmptyBarsPlaceholder(message: emptyMessage)
-            else if (chartStyle == AnalyticsChartStyle.donut)
+            else if (chartStyle == AnalyticsChartStyle.dotPlot)
               AnalyticsDotPlotChart.singleSeries(
                 points: points,
                 dotColor: barColor,
@@ -207,7 +207,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                     accentColor: highlightedBarColor,
                     mutedColor: colorScheme.onSurfaceVariant,
                   ),
-                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                  AnalyticsChartStyle.dotPlot => const SizedBox.shrink(),
                 },
               ),
           ],

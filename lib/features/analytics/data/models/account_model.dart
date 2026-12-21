@@ -1,3 +1,4 @@
+import '../../domain/analytics_constants.dart';
 import 'analytics_json_keys.dart';
 
 /// Account projection consumed by Analytics screens and report exports.
@@ -31,7 +32,7 @@ class AccountModel {
   /// primary account (`isPrimary == true`) -> first account -> [fallback].
   static String resolvePrimaryCurrencyCode(
     List<AccountModel> accounts, {
-    String fallback = 'LKR',
+    String fallback = AnalyticsConstants.defaultFallbackCurrencyCode,
   }) {
     for (final AccountModel account in accounts) {
       if (account.isPrimary) {

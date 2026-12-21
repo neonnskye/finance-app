@@ -10,6 +10,7 @@ import '../../data/repositories/analytics_repository.dart';
 import '../../data/sources/analytics_data_source.dart';
 import '../../data/sources/analytics_data_source_provider.dart';
 import '../../data/sources/drift_analytics_data_source.dart';
+import '../../domain/analytics_constants.dart';
 import '../../domain/export/analytics_report_builder.dart';
 import '../../domain/export/report_export_models.dart';
 import '../../domain/models/analytics_period.dart';
@@ -79,7 +80,7 @@ class ExportReportsScreen extends StatefulWidget {
 }
 
 class _ExportReportsScreenState extends State<ExportReportsScreen> {
-  static const int _periodOptionCount = 6;
+  static const int _periodOptionCount = AnalyticsConstants.defaultSeriesLength;
 
   late final AnalyticsRepository _repository;
   late final ReportExportService _exportService;
@@ -123,7 +124,8 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
         );
     _selectedPeriodType =
         p?.selectedPeriod ?? _preferencesController.preferences.defaultPeriod;
-    _currencyCode = p?.currencyCode ?? 'LKR';
+    _currencyCode =
+        p?.currencyCode ?? AnalyticsConstants.defaultFallbackCurrencyCode;
     _anchorUtc = (p?.referenceDateUtc ?? widget.clock?.call() ?? DateTime.now())
         .toUtc();
     _selectedReferenceUtc = _anchorUtc;
