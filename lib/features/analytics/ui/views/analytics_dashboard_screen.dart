@@ -14,6 +14,7 @@ import '../view_models/analytics_dashboard_view_model.dart';
 import 'anomaly_analysis_screen.dart';
 import 'expense_analytics_screen.dart';
 import 'expense_prediction_screen.dart';
+import 'export_reports_screen.dart';
 import 'goal_savings_analytics_screen.dart';
 import 'income_analytics_screen.dart';
 import 'theme/analytics_theme.dart';
@@ -295,12 +296,17 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     );
   }
 
-  void _showNotImplementedNotice(String featureName) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$featureName screen is not built yet.')),
-      );
+  Future<void> _openExportReports() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ExportReportsScreen(
+          provider: _provider,
+          repository: widget.repository,
+          clock: widget.clock,
+          onNavTabSelected: widget.onNavTabSelected,
+        ),
+      ),
+    );
   }
 
   void _selectHeroMetric(_DashboardHeroMetric metric) {
@@ -561,9 +567,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                                 subtitle: 'Documents',
                                 onTap:
                                     widget.onOpenExportReports ??
-                                    () => _showNotImplementedNotice(
-                                      'Export Reports',
-                                    ),
+                                    _openExportReports,
                               ),
                             ],
                           ),

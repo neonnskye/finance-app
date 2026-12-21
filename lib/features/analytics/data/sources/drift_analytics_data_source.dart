@@ -159,6 +159,23 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
         .toList(growable: false);
   }
 
+  /// Reactive stream of accounts from `account_entries` so Analytics screens
+  /// automatically reflect accounts added, edited, or removed in the Accounts
+  /// module without modifying the Accounts module.
+  Stream<List<AccountModel>> watchAccounts() {
+    return (database.select(database.accountEntries)
+          ..orderBy([(AccountEntries tbl) => OrderingTerm.asc(tbl.createdAt)]))
+        .watch()
+        .map(
+          (List<AccountEntry> rows) => rows
+              .map(
+                (AccountEntry row) =>
+                    AccountModel(id: row.id, name: row.name, type: row.type),
+              )
+              .toList(growable: false),
+        );
+  }
+
   @override
   Future<DateTime?> getLatestTransactionDateUtc() async {
     final SimpleSelectStatement<$TransactionEntriesTable, TransactionEntry>
