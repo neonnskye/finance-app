@@ -1600,5 +1600,215 @@ void main() {
         NativeIncomingRejectionReason.unknownSender,
       );
     });
+
+    test('Phase B4.9 Task 1 — NewUI targetAccountType-only mappings support unique Auto-Sync, deduplication, allowAutoSync=false, and Review First fallback on ambiguity', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          updatedAt: baseTime,
+        ),
+      );
+      await accountRepository.addAccount(
+        const Account(
+          id: 'acc_comb_sav',
+          name: 'Commercial Bank',
+          subtitle: 'Savings •••• 1122',
+          color: Color(0xFF0077C8),
+          balanceMinor: 500000,
+          currency: Currency.lkr,
+        ),
+      );
+      await accountRepository.addAccount(
+        const Account(
+          id: 'acc_cash_com',
+          name: 'Cash on Hand',
+          subtitle: 'Physical Wallet (Daily)',
+          color: Color(0xFFB45309),
+          balanceMinor: 20000,
+          currency: Currency.lkr,
+          type: AccountType.cash,
+        ),
+      );
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_newui_comb_sav',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: true,
+          createdAt: baseTime,
+        ),
+      );
+
+      final TrustedBankSenderRegistry testVerifiedRegistry =
+          TrustedBankSenderRegistry.fromEntries(
+            entries: const [
+              TrustedSenderAliasEntry(
+                bankFormat: SmsBankFormat.commercialBankOfCeylon,
+                alias: 'TESTCOMB',
+                verificationStatus: SenderAliasVerificationStatus.verified,
+                verificationNote: 'Test-only synthetic verified sender',
+              ),
+            ],
+          );
+
+      final SmsSyncProcessor verifiedProcessor = SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            senderRegistry: testVerifiedRegistry,
+          ),
+        ),
+        clock: () => baseTime,
+      );
+
+      const String combCreditBody =
+          'Credit for LKR 2,500.00 to 11223344 at 10:15 at COLOMBO.';
+
+      // 1. Unique verified Commercial Savings rule with allowAutoSync=true records & updates balance,
+      // and duplicate redelivery does not create a second transaction.
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_b49_comb_1',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TESTCOMB',
+          body: combCreditBody,
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_b49_comb_1',
+        ),
+      );
+
+      final SmsSyncCycleResult uniqueAutoCycle = await verifiedProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_unique_auto',
+          );
+      expect(uniqueAutoCycle.incomingClaimed, 1);
+      expect(uniqueAutoCycle.failedCount, 0);
+      expect(uniqueAutoCycle.incomingRejected, 0);
+      expect(uniqueAutoCycle.pendingSaved, 0);
+      expect(uniqueAutoCycle.autoRecorded, 1);
+      expect(
+        (await accountRepository.getAccountById('acc_comb_sav'))!.balanceMinor,
+        500000 + 250000,
+      );
+      expect(await transactionRepository.getTransactions(), hasLength(1));
+
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_b49_comb_1_dup',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TESTCOMB',
+          body: combCreditBody,
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_b49_comb_1',
+        ),
+      );
+      final SmsSyncCycleResult duplicateAutoCycle = await verifiedProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_dup_auto',
+          );
+      expect(duplicateAutoCycle.incomingSkipped, 1);
+      expect(duplicateAutoCycle.autoRecorded, 0);
+      expect(await transactionRepository.getTransactions(), hasLength(1));
+      expect(
+        (await accountRepository.getAccountById('acc_comb_sav'))!.balanceMinor,
+        500000 + 250000,
+      );
+
+      // 2. allowAutoSync=false routes matched transaction to Review First instead of ledger.
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_newui_comb_sav',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: false,
+          createdAt: baseTime,
+        ),
+      );
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_b49_comb_2',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TESTCOMB',
+          body: 'Credit for LKR 1,200.00 to 11223344 at 11:00 at KANDY.',
+          receivedAt: baseTime.add(const Duration(minutes: 45)),
+          exactFingerprint: 'fp_b49_comb_2',
+        ),
+      );
+      final SmsSyncCycleResult disallowedCycle = await verifiedProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_disallowed_auto',
+          );
+      expect(disallowedCycle.autoRecorded, 0);
+      expect(disallowedCycle.pendingSaved, 1);
+      final pendingAfterDisallowed = await pendingRepository
+          .getPendingTransactions(status: PendingSmsStatus.pending);
+      expect(pendingAfterDisallowed, hasLength(1));
+      expect(pendingAfterDisallowed.single.matchedAccountId, 'acc_comb_sav');
+
+      // 3. Second Commercial LKR Savings account makes matching ambiguous -> blocks Auto-Sync
+      // even when allowAutoSync=true and saves in Review First with unmatched account & warning.
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_newui_comb_sav',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: true,
+          createdAt: baseTime,
+        ),
+      );
+      await accountRepository.addAccount(
+        const Account(
+          id: 'acc_comb_sav_2',
+          name: 'Commercial Bank Plus',
+          subtitle: 'Savings •••• 3344',
+          color: Color(0xFF0077C8),
+          balanceMinor: 100000,
+          currency: Currency.lkr,
+        ),
+      );
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_b49_comb_3',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TESTCOMB',
+          body: 'Credit for LKR 3,000.00 to 11223344 at 12:00 at GALLE.',
+          receivedAt: baseTime.add(const Duration(minutes: 105)),
+          exactFingerprint: 'fp_b49_comb_3',
+        ),
+      );
+      final SmsSyncCycleResult ambiguousCycle = await verifiedProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_ambiguous',
+          );
+      expect(ambiguousCycle.autoRecorded, 0);
+      expect(ambiguousCycle.pendingSaved, 1);
+      final pendingAll = await pendingRepository.getPendingTransactions(
+        status: PendingSmsStatus.pending,
+      );
+      expect(pendingAll, hasLength(2));
+      final PendingSmsTransaction ambiguousPending = pendingAll.firstWhere(
+        (PendingSmsTransaction item) => item.notificationKey == 'nk_b49_comb_3',
+      );
+      expect(ambiguousPending.matchedAccountId, isNull);
+      expect(
+        ambiguousPending.validationWarnings.any(
+          (String w) => w.contains('Multiple'),
+        ),
+        isTrue,
+      );
+    });
   });
 }

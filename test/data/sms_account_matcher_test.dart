@@ -203,8 +203,8 @@ void main() {
     },
   );
 
-  test('treats unlinked monitored bank rule (null accountId) safely without auto-syncing to unrelated accounts', () {
-    final SmsAccountMapping unlinkedRule = SmsAccountMapping(
+  test('resolves NewUI targetAccountType-only rule cleanly for unique bank/type/currency and ignores unrelated banks', () {
+    final SmsAccountMapping unlinkedSavingsRule = SmsAccountMapping(
       id: 'map_unlinked_savings',
       bankFormat: SmsBankFormat.bankOfCeylon.name,
       targetAccountType: 'savings',
@@ -212,16 +212,173 @@ void main() {
       createdAt: baseTime,
     );
 
-    final SmsAccountMatchResult result = matcher.match(
+    // Unrelated bank (Commercial Bank only) -> must remain unmatched.
+    final SmsAccountMatchResult unrelatedOnly = matcher.match(
       bankFormat: SmsBankFormat.bankOfCeylon,
       accountReference: '****9999',
       transactionCurrency: 'LKR',
-      mappings: [unlinkedRule],
+      mappings: [unlinkedSavingsRule],
+      accounts: const [commercialLkr],
+    );
+    expect(unrelatedOnly.status, SmsAccountMatchStatus.unmatched);
+    expect(unrelatedOnly.isMatched, isFalse);
+    expect(unrelatedOnly.isAutoSyncPermitted, isFalse);
+
+    // Unique matching Bank of Ceylon LKR Savings account -> resolves cleanly.
+    final SmsAccountMatchResult uniqueResolved = matcher.match(
+      bankFormat: SmsBankFormat.bankOfCeylon,
+      accountReference: '****9999',
+      transactionCurrency: 'LKR',
+      mappings: [unlinkedSavingsRule],
       accounts: const [commercialLkr, bocLkr],
     );
+    expect(uniqueResolved.status, SmsAccountMatchStatus.matched);
+    expect(uniqueResolved.matchedAccountId, bocLkr.id);
+    expect(
+      uniqueResolved.confidence,
+      AccountMatchConfidence.bankDefaultTrusted,
+    );
+    expect(uniqueResolved.isAutoSyncPermitted, isTrue);
+    expect(uniqueResolved.canQuickAccept, isTrue);
+  });
 
-    expect(result.status, SmsAccountMatchStatus.unmatched);
-    expect(result.isMatched, isFalse);
-    expect(result.isAutoSyncPermitted, isFalse);
+  test('supports targetAccountType-only savings and current rules with exactMapping and allowAutoSync=false', () {
+    const Account combCurrentLkr = Account(
+      id: 'acc_com_cur_lkr',
+      name: 'Commercial Bank',
+      subtitle: 'Current •••• 7701',
+      color: Color(0xFF0077C8),
+      balanceMinor: 420000,
+      currency: Currency.lkr,
+    );
+
+    final SmsAccountMapping exactCurrentAllowed = SmsAccountMapping(
+      id: 'map_com_exact_cur',
+      bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+      accountReferenceNormalized: '7701',
+      targetAccountType: 'current',
+      allowAutoSync: true,
+      createdAt: baseTime,
+    );
+    final SmsAccountMatchResult exactCurrentRes = matcher.match(
+      bankFormat: SmsBankFormat.commercialBankOfCeylon,
+      accountReference: '7701',
+      transactionCurrency: 'LKR',
+      mappings: [exactCurrentAllowed],
+      accounts: const [commercialLkr, combCurrentLkr],
+    );
+    expect(exactCurrentRes.isMatched, isTrue);
+    expect(exactCurrentRes.matchedAccountId, combCurrentLkr.id);
+    expect(exactCurrentRes.confidence, AccountMatchConfidence.exactMapping);
+    expect(exactCurrentRes.isAutoSyncPermitted, isTrue);
+
+    final SmsAccountMapping bankDefaultCurrentDisallowed = SmsAccountMapping(
+      id: 'map_com_default_cur_no_auto',
+      bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+      targetAccountType: 'current',
+      allowAutoSync: false,
+      createdAt: baseTime,
+    );
+    final SmsAccountMatchResult untrustedDefaultRes = matcher.match(
+      bankFormat: SmsBankFormat.commercialBankOfCeylon,
+      accountReference: null,
+      transactionCurrency: 'LKR',
+      mappings: [bankDefaultCurrentDisallowed],
+      accounts: const [commercialLkr, combCurrentLkr],
+    );
+    expect(untrustedDefaultRes.isMatched, isTrue);
+    expect(untrustedDefaultRes.matchedAccountId, combCurrentLkr.id);
+    expect(
+      untrustedDefaultRes.confidence,
+      AccountMatchConfidence.bankDefaultUntrusted,
+    );
+    expect(untrustedDefaultRes.isAutoSyncPermitted, isFalse);
+  });
+
+  test('enforces currency matching, ambiguity guard, and cash wallet exclusion for targetAccountType-only rules', () {
+    const Account bocSavingsUsd = Account(
+      id: 'acc_boc_sav_usd',
+      name: 'BOC Foreign Currency',
+      subtitle: 'Savings •••• 5500',
+      color: Color(0xFF2563EB),
+      balanceMinor: 50000,
+      currency: Currency.usd,
+    );
+    const Account bocSavingsLkr2 = Account(
+      id: 'acc_boc_lkr_2',
+      name: 'BOC Personal',
+      subtitle: 'Savings •••• 8812',
+      color: Color(0xFFF59E0B),
+      balanceMinor: 250000,
+      currency: Currency.lkr,
+    );
+    const Account cashWalletSpoofed = Account(
+      id: 'acc_cash',
+      name: 'BOC Savings',
+      subtitle: 'Savings •••• 0906',
+      color: Color(0xFFB45309),
+      balanceMinor: 10000,
+      currency: Currency.lkr,
+      type: AccountType.cash,
+    );
+
+    final SmsAccountMapping bocSavingsRule = SmsAccountMapping(
+      id: 'map_boc_sav',
+      bankFormat: SmsBankFormat.bankOfCeylon.name,
+      targetAccountType: 'savings',
+      allowAutoSync: true,
+      createdAt: baseTime,
+    );
+
+    // 1. Both LKR & USD savings exist: USD SMS resolves uniquely to USD account.
+    final SmsAccountMatchResult usdMatch = matcher.match(
+      bankFormat: SmsBankFormat.bankOfCeylon,
+      accountReference: null,
+      transactionCurrency: 'USD',
+      mappings: [bocSavingsRule],
+      accounts: const [bocLkr, bocSavingsUsd],
+    );
+    expect(usdMatch.isMatched, isTrue);
+    expect(usdMatch.matchedAccountId, bocSavingsUsd.id);
+    expect(usdMatch.isAutoSyncPermitted, isTrue);
+
+    // 2. Only USD exists, SMS is LKR -> currencyMismatch, never matches or Auto-Syncs.
+    final SmsAccountMatchResult mismatchRes = matcher.match(
+      bankFormat: SmsBankFormat.bankOfCeylon,
+      accountReference: null,
+      transactionCurrency: 'LKR',
+      mappings: [bocSavingsRule],
+      accounts: const [bocSavingsUsd],
+    );
+    expect(mismatchRes.status, SmsAccountMatchStatus.currencyMismatch);
+    expect(mismatchRes.isMatched, isFalse);
+    expect(mismatchRes.isAutoSyncPermitted, isFalse);
+    expect(mismatchRes.warningMessage, contains('USD'));
+    expect(mismatchRes.warningMessage, contains('LKR'));
+
+    // 3. Multiple matching BOC LKR savings accounts -> must not guess or Auto-Sync.
+    final SmsAccountMatchResult ambiguousRes = matcher.match(
+      bankFormat: SmsBankFormat.bankOfCeylon,
+      accountReference: '****0906',
+      transactionCurrency: 'LKR',
+      mappings: [bocSavingsRule],
+      accounts: const [bocLkr, bocSavingsLkr2],
+    );
+    expect(ambiguousRes.status, SmsAccountMatchStatus.unmatched);
+    expect(ambiguousRes.isMatched, isFalse);
+    expect(ambiguousRes.isAutoSyncPermitted, isFalse);
+    expect(ambiguousRes.warningMessage, contains('Multiple'));
+
+    // 4. Cash wallet excluded even if named BOC Savings.
+    final SmsAccountMatchResult cashOnlyRes = matcher.match(
+      bankFormat: SmsBankFormat.bankOfCeylon,
+      accountReference: '****0906',
+      transactionCurrency: 'LKR',
+      mappings: [bocSavingsRule],
+      accounts: const [cashWalletSpoofed],
+    );
+    expect(cashOnlyRes.status, SmsAccountMatchStatus.unmatched);
+    expect(cashOnlyRes.isMatched, isFalse);
+    expect(cashOnlyRes.isAutoSyncPermitted, isFalse);
   });
 }
