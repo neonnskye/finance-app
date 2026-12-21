@@ -46,9 +46,18 @@ data class QueueDiagnosticsSnapshot(
   val failedIncomingItems: List<Map<String, Any?>>,
   val failedActionItems: List<Map<String, Any?>>,
   val earliestQueuedRetryAtMs: Long? = null,
+  val earliestRetryRequiresConnectivity: Boolean = false,
+  val runnableWithoutNetworkCount: Int = runnableIncomingCount + runnableActionCount,
+  val runnableNetworkCount: Int = 0,
 ) {
   val hasRunnableWork: Boolean
     get() = runnableIncomingCount > 0 || runnableActionCount > 0 || staleReclaimableCount > 0
+
+  val hasImmediateOfflineWork: Boolean
+    get() = runnableWithoutNetworkCount > 0
+
+  val hasOnlyNetworkGatedRunnableWork: Boolean
+    get() = runnableWithoutNetworkCount == 0 && runnableNetworkCount > 0
 
   val hasAnyUnfinishedWork: Boolean
     get() = queuedIncomingCount > 0 ||
@@ -65,6 +74,7 @@ data class QueueDiagnosticsSnapshot(
     "failedActionCount" to failedActionCount,
     "failedIncomingItems" to failedIncomingItems,
     "failedActionItems" to failedActionItems,
+    "earliestRetryRequiresConnectivity" to earliestRetryRequiresConnectivity,
   )
 }
 
@@ -85,7 +95,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
 
   companion object {
     const val DATABASE_NAME = "native_incoming_sms_queue.db"
-    const val DATABASE_VERSION = 1
+    const val DATABASE_VERSION = 2
 
     const val TABLE_INCOMING = "incoming_notification_queue"
     const val TABLE_ACTIONS = "pending_native_actions"
@@ -190,6 +200,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         processing_started_at_ms INTEGER,
         attempt_count INTEGER NOT NULL DEFAULT 0,
         next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+        requires_connectivity INTEGER NOT NULL DEFAULT 0,
         last_error TEXT,
         created_at_ms INTEGER NOT NULL
       )
@@ -213,6 +224,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         processing_started_at_ms INTEGER,
         attempt_count INTEGER NOT NULL DEFAULT 0,
         next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+        requires_connectivity INTEGER NOT NULL DEFAULT 0,
         last_error TEXT,
         created_at_ms INTEGER NOT NULL
       )
@@ -242,7 +254,11 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   }
 
   override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-    // Initial v1 schema.
+    if (oldVersion < 2 && !columnExists(db, TABLE_INCOMING, "requires_connectivity")) {
+      db.execSQL(
+        "ALTER TABLE $TABLE_INCOMING ADD COLUMN requires_connectivity INTEGER NOT NULL DEFAULT 0",
+      )
+    }
   }
 
   private inline fun <T> inWriteTransaction(crossinline block: (SQLiteDatabase) -> T): T {
@@ -542,6 +558,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     ownerToken: String,
     error: String,
     nowMs: Long = System.currentTimeMillis(),
+    requiresConnectivity: Boolean = false,
   ): Boolean {
     val safeError = error.trim().take(500)
     return inWriteTransaction { db ->
@@ -562,9 +579,11 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         if (nextAttempts >= MAX_ATTEMPTS) {
           put("status", STATUS_FAILED)
           put("next_retry_at_ms", 0L)
+          put("requires_connectivity", 0)
         } else {
           put("status", STATUS_QUEUED)
           put("next_retry_at_ms", nowMs + backoffDelayForAttempt(nextAttempts))
+          put("requires_connectivity", if (requiresConnectivity) 1 else 0)
         }
       }
       db.update(
@@ -707,7 +726,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   /** Resets all `'failed'` incoming and action records back to `'queued'`. */
   fun retryFailedQueueItems(nowMs: Long = System.currentTimeMillis()): Int {
     return inWriteTransaction { db ->
-      val resetValues = ContentValues().apply {
+      val baseResetValues = ContentValues().apply {
         put("status", STATUS_QUEUED)
         put("attempt_count", 0)
         put("next_retry_at_ms", nowMs)
@@ -715,15 +734,18 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         putNull("processing_started_at_ms")
         putNull("last_error")
       }
+      val incomingResetValues = ContentValues(baseResetValues).apply {
+        put("requires_connectivity", 0)
+      }
       val incomingCount = db.update(
         TABLE_INCOMING,
-        resetValues,
+        incomingResetValues,
         "status = ?",
         arrayOf(STATUS_FAILED),
       )
       val actionCount = db.update(
         TABLE_ACTIONS,
-        resetValues,
+        baseResetValues,
         "status = ?",
         arrayOf(STATUS_FAILED),
       )
@@ -765,7 +787,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   /** Returns live counts and redacted failure metadata for diagnostics & retry. */
   fun getQueueDiagnostics(nowMs: Long = System.currentTimeMillis()): QueueDiagnosticsSnapshot {
     return writeLock.withLock {
-      val db = readableDatabase
+      val db = writableDatabase
       check(!db.inTransaction()) { "Nested SQLite transactions are prohibited." }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         db.beginTransactionReadOnly()
@@ -793,18 +815,26 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     val actionProcessing = countRows(db, TABLE_ACTIONS, "status = ?", arrayOf(STATUS_PROCESSING))
     val actionFailed = countRows(db, TABLE_ACTIONS, "status = ?", arrayOf(STATUS_FAILED))
 
-    val runnableIncoming = countRows(
+    val runnableIncomingWithoutNetwork = countRows(
       db,
       TABLE_INCOMING,
-      "status = ? AND next_retry_at_ms <= ?",
+      "status = ? AND next_retry_at_ms <= ? AND requires_connectivity = 0",
       arrayOf(STATUS_QUEUED, nowMs.toString()),
     )
+    val runnableNetwork = countRows(
+      db,
+      TABLE_INCOMING,
+      "status = ? AND next_retry_at_ms <= ? AND requires_connectivity = 1",
+      arrayOf(STATUS_QUEUED, nowMs.toString()),
+    )
+    val runnableIncoming = runnableIncomingWithoutNetwork + runnableNetwork
     val runnableActions = countRows(
       db,
       TABLE_ACTIONS,
       "status = ? AND next_retry_at_ms <= ?",
       arrayOf(STATUS_QUEUED, nowMs.toString()),
     )
+    val runnableWithoutNetwork = runnableIncomingWithoutNetwork + runnableActions
 
     val staleCutoff = nowMs - STALE_PROCESSING_TIMEOUT_MS
     val staleIncoming = countRows(
@@ -819,9 +849,14 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       "status = ? AND processing_started_at_ms IS NOT NULL AND processing_started_at_ms < ?",
       arrayOf(STATUS_PROCESSING, staleCutoff.toString()),
     )
-    val earliestIncomingRetryAtMs = minLongOrNull(
+    val earliestLocalIncomingRetryAtMs = minLongOrNull(
       db,
-      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ?",
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ? AND requires_connectivity = 0",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestNetworkIncomingRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ? AND requires_connectivity = 1",
       arrayOf(STATUS_QUEUED),
     )
     val earliestActionRetryAtMs = minLongOrNull(
@@ -829,10 +864,16 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       "SELECT MIN(next_retry_at_ms) FROM $TABLE_ACTIONS WHERE status = ?",
       arrayOf(STATUS_QUEUED),
     )
-    val earliestQueuedRetryAtMs = listOfNotNull(
-      earliestIncomingRetryAtMs,
+    val earliestLocalRetryAtMs = listOfNotNull(
+      earliestLocalIncomingRetryAtMs,
       earliestActionRetryAtMs,
     ).minOrNull()
+    val (earliestQueuedRetryAtMs, earliestRetryRequiresConnectivity) =
+      if (earliestLocalRetryAtMs != null) {
+        earliestLocalRetryAtMs to false
+      } else {
+        earliestNetworkIncomingRetryAtMs to (earliestNetworkIncomingRetryAtMs != null)
+      }
 
     val failedIncomingItems = mutableListOf<Map<String, Any?>>()
     db.rawQuery(
@@ -895,6 +936,9 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       failedIncomingItems = failedIncomingItems,
       failedActionItems = failedActionItems,
       earliestQueuedRetryAtMs = earliestQueuedRetryAtMs,
+      earliestRetryRequiresConnectivity = earliestRetryRequiresConnectivity,
+      runnableWithoutNetworkCount = runnableWithoutNetwork,
+      runnableNetworkCount = runnableNetwork,
     )
   }
 
@@ -1120,6 +1164,22 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     db.rawQuery(sql, args).use { cursor ->
       return if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
     }
+  }
+
+  private fun columnExists(
+    db: SQLiteDatabase,
+    table: String,
+    columnName: String,
+  ): Boolean {
+    db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+      val nameIndex = cursor.getColumnIndex("name")
+      while (cursor.moveToNext()) {
+        if (nameIndex >= 0 && cursor.getString(nameIndex) == columnName) {
+          return true
+        }
+      }
+    }
+    return false
   }
 
   private fun Cursor.getStringOrNull(index: Int): String? {

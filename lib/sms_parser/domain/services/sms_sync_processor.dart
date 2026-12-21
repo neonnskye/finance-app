@@ -231,6 +231,9 @@ class SmsSyncProcessor {
                 queueId: notification.queueId!,
                 ownerToken: trimmedOwner,
                 error: error.toString(),
+                requiresConnectivity:
+                    error is _RetryableIncomingSmsException &&
+                    error.requiresConnectivity,
               );
             }
           }
@@ -499,6 +502,7 @@ class SmsSyncProcessor {
           notification.queueId != null) {
         throw _RetryableIncomingSmsException(
           llmOutcome.reason ?? 'Cloud AI temporarily unavailable.',
+          requiresConnectivity: true,
         );
       }
     }
@@ -782,9 +786,13 @@ enum _IncomingOutcome {
 }
 
 class _RetryableIncomingSmsException implements Exception {
-  const _RetryableIncomingSmsException(this.message);
+  const _RetryableIncomingSmsException(
+    this.message, {
+    this.requiresConnectivity = false,
+  });
 
   final String message;
+  final bool requiresConnectivity;
 
   @override
   String toString() => message;

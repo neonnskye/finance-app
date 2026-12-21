@@ -1,5 +1,6 @@
 package com.example.finance_app
 
+import androidx.annotation.VisibleForTesting
 import android.annotation.TargetApi
 import android.app.Notification
 import android.app.Person
@@ -52,7 +53,8 @@ class BankNotificationListenerService : NotificationListenerService() {
     return !defaultSmsPackage.isNullOrBlank() && senderPackage == defaultSmsPackage
   }
 
-  private fun extractPayloads(
+  @VisibleForTesting
+  internal fun extractPayloads(
     sbn: StatusBarNotification,
     notification: Notification,
   ): List<Map<String, Any?>> {
@@ -104,17 +106,24 @@ class BankNotificationListenerService : NotificationListenerService() {
     } ?: return emptyList()
 
     val results = mutableListOf<Map<String, Any?>>()
-    rawMessages.forEachIndexed { index, item ->
-      val bundle = item as? Bundle ?: return@forEachIndexed
+    // Keep notificationKey independent of array growth when new messages arrive
+    // in the same MessagingStyle conversation, disambiguating only identical
+    // (timestamp, body) entries within the same notification snapshot.
+    val seenByTimestampAndBody = HashMap<Pair<Long, String>, Int>()
+    for (item in rawMessages) {
+      val bundle = item as? Bundle ?: continue
       val body = bundle.getCharSequence("text")?.toString()?.trim().orEmpty()
       if (body.isEmpty()) {
-        return@forEachIndexed
+        continue
       }
       val sender = extractMessageSender(bundle, fallbackTitle)
       val rawMessageTime = bundle.getLong("time", -1L)
       val messageTimestampMs = if (rawMessageTime > 0L) rawMessageTime else null
       val effectiveTimestamp = messageTimestampMs ?: sbn.postTime
-      val key = if (rawMessages.size == 1) sbn.key else "${sbn.key}#$index"
+      val occurrenceKey = effectiveTimestamp to body
+      val seenCount = seenByTimestampAndBody[occurrenceKey] ?: 0
+      seenByTimestampAndBody[occurrenceKey] = seenCount + 1
+      val key = if (seenCount == 0) sbn.key else "${sbn.key}#dup$seenCount"
 
       results.add(
         mapOf(

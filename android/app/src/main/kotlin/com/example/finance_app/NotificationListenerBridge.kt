@@ -17,7 +17,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.annotation.VisibleForTesting
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -125,6 +127,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private var pendingSyncReschedule = false
   private var pendingNativeRetryAtMs: Long? = null
   private var pendingNativeRetryCommit = false
+  private var pendingNativeRetryRequiresConnectivity = false
 
   private var appContext: Context? = null
   private var activityRef: WeakReference<Activity>? = null
@@ -152,6 +155,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   @VisibleForTesting
   @Volatile
   internal var lastDbOperationThread: Thread? = null
+
+  @VisibleForTesting
+  @Volatile
+  internal var forceRunningRetryWorkerForTesting: Boolean? = null
 
   private enum class EngineScope {
     MAIN,
@@ -806,6 +813,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     context: Context,
     earliestRetryAtMs: Long?,
     nowMs: Long = System.currentTimeMillis(),
+    requiresConnectivity: Boolean = false,
   ): Boolean {
     val appCtx = context.applicationContext
     return try {
@@ -815,14 +823,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       } catch (_: Exception) {
         emptyList()
       }
-      val hasRunningRetryWorker = existingInfos.any {
-        it.state == WorkInfo.State.RUNNING
-      }
+      val hasRunningRetryWorker = forceRunningRetryWorkerForTesting
+        ?: existingInfos.any { it.state == WorkInfo.State.RUNNING }
 
       if (earliestRetryAtMs == null) {
         synchronized(lock) {
           pendingNativeRetryAtMs = null
           pendingNativeRetryCommit = false
+          pendingNativeRetryRequiresConnectivity = false
         }
         if (!hasRunningRetryWorker) {
           manager.cancelUniqueWork(UNIQUE_NATIVE_RETRY_WORK_NAME)
@@ -834,6 +842,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         synchronized(lock) {
           pendingNativeRetryAtMs = earliestRetryAtMs
           pendingNativeRetryCommit = true
+          pendingNativeRetryRequiresConnectivity = requiresConnectivity
         }
         return true
       }
@@ -841,15 +850,22 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       synchronized(lock) {
         pendingNativeRetryAtMs = null
         pendingNativeRetryCommit = false
+        pendingNativeRetryRequiresConnectivity = false
       }
       val delayMs = (earliestRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
-      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+      val requestBuilder = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-        .build()
+      if (requiresConnectivity) {
+        requestBuilder.setConstraints(
+          Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build(),
+        )
+      }
       manager.enqueueUniqueWork(
         UNIQUE_NATIVE_RETRY_WORK_NAME,
         ExistingWorkPolicy.REPLACE,
-        request,
+        requestBuilder.build(),
       )
       true
     } catch (_: Exception) {
@@ -861,23 +877,34 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     context: Context,
     nowMs: Long = System.currentTimeMillis(),
   ): Boolean {
-    val targetRetryAtMs = synchronized(lock) {
+    val (targetRetryAtMs, requiresConnectivity) = synchronized(lock) {
       val shouldCommit = pendingNativeRetryCommit
       val target = pendingNativeRetryAtMs
+      val connectivity = pendingNativeRetryRequiresConnectivity
       pendingNativeRetryCommit = false
       pendingNativeRetryAtMs = null
-      if (shouldCommit) target else null
-    } ?: return false
+      pendingNativeRetryRequiresConnectivity = false
+      if (shouldCommit) (target to connectivity) else (null to false)
+    }
+    if (targetRetryAtMs == null) {
+      return false
+    }
 
     val delayMs = (targetRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
     return try {
-      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+      val requestBuilder = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-        .build()
+      if (requiresConnectivity) {
+        requestBuilder.setConstraints(
+          Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build(),
+        )
+      }
       WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
         UNIQUE_NATIVE_RETRY_WORK_NAME,
         ExistingWorkPolicy.APPEND_OR_REPLACE,
-        request,
+        requestBuilder.build(),
       )
       true
     } catch (_: Exception) {
@@ -898,18 +925,31 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       val db = NativeIncomingSmsQueueDb.getInstance(appCtx)
       db.reclaimStaleLeases(nowMs)
       val diagnostics = db.getQueueDiagnostics(nowMs)
-      if (diagnostics.hasRunnableWork) {
+      if (diagnostics.hasImmediateOfflineWork) {
         if (isMainEngineInForeground()) {
           nudgeMainEngineDrain()
           scheduleRecoveryWatchdog(appCtx)
         } else {
           enqueueBackgroundSyncWork(appCtx)
         }
+      } else if (diagnostics.hasOnlyNetworkGatedRunnableWork) {
+        if (isMainEngineInForeground()) {
+          nudgeMainEngineDrain()
+          scheduleRecoveryWatchdog(appCtx)
+        } else {
+          scheduleNativeQueueRetryWork(
+            context = appCtx,
+            earliestRetryAtMs = nowMs + MIN_NATIVE_RETRY_DELAY_MS,
+            nowMs = nowMs,
+            requiresConnectivity = true,
+          )
+        }
       } else if (diagnostics.earliestQueuedRetryAtMs != null) {
         scheduleNativeQueueRetryWork(
           context = appCtx,
           earliestRetryAtMs = diagnostics.earliestQueuedRetryAtMs,
           nowMs = nowMs,
+          requiresConnectivity = diagnostics.earliestRetryRequiresConnectivity,
         )
       }
       true
@@ -1177,16 +1217,24 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         val queueId = (call.argument<Number>("queueId"))?.toLong()
         val ownerToken = call.argument<String>("ownerToken")?.trim().orEmpty()
         val error = call.argument<String>("error") ?: "Processing failed"
+        val requiresConnectivity = call.argument<Boolean>("requiresConnectivity") ?: false
         if (queueId == null || ownerToken.isEmpty()) {
           result.error("INVALID_ARGS", "queueId and ownerToken are required.", null)
           return
         }
         runDbMethodAsync(context, token, result) { db ->
-          val recorded = db.failIncomingNotification(queueId, ownerToken, error)
+          val recorded = db.failIncomingNotification(
+            id = queueId,
+            ownerToken = ownerToken,
+            error = error,
+            requiresConnectivity = requiresConnectivity,
+          )
           if (recorded) {
+            val diag = db.getQueueDiagnostics()
             scheduleNativeQueueRetryWork(
-              context,
-              db.getQueueDiagnostics().earliestQueuedRetryAtMs,
+              context = context,
+              earliestRetryAtMs = diag.earliestQueuedRetryAtMs,
+              requiresConnectivity = diag.earliestRetryRequiresConnectivity,
             )
           }
           recorded
@@ -1252,9 +1300,11 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         runDbMethodAsync(context, token, result) { db ->
           val recorded = db.failNativeAction(pendingTxId, ownerToken, error)
           if (recorded) {
+            val diag = db.getQueueDiagnostics()
             scheduleNativeQueueRetryWork(
-              context,
-              db.getQueueDiagnostics().earliestQueuedRetryAtMs,
+              context = context,
+              earliestRetryAtMs = diag.earliestQueuedRetryAtMs,
+              requiresConnectivity = diag.earliestRetryRequiresConnectivity,
             )
           }
           recorded

@@ -111,5 +111,30 @@ void main() {
       expect(sanitized, contains('<ACCOUNT_REF>'));
       expect(sanitized, contains('<PHONE_REDACTED>'));
     });
+
+    test('sanitizeForCloud redacts card/account ending prepositions without erasing verbs', () {
+      const String cardEndingIn =
+          'Paid LKR 2,500.00 using your Card ending in 4321 at Kandy Mart on 10/12/2026.';
+      const String accountEndingWith =
+          'Credited Rs. 5,000.00 to Account ending with 8901 at Branch on 10/12/2026.';
+      const String verbFollowingAccount =
+          'BOC Notice: Your Account debited LKR 2,500.00 on 10/12/2026. '
+          'Credit account credited LKR 1,000.00 on 10/12/2026.';
+
+      final String redactedCard = preprocessor.sanitizeForCloud(cardEndingIn);
+      final String redactedAcct = preprocessor.sanitizeForCloud(
+        accountEndingWith,
+      );
+      final String preservedVerbs = preprocessor.sanitizeForCloud(
+        verbFollowingAccount,
+      );
+
+      expect(redactedCard, isNot(contains('4321')));
+      expect(redactedCard, contains('Card ending in <ACCOUNT_REF>'));
+      expect(redactedAcct, isNot(contains('8901')));
+      expect(redactedAcct, contains('Account ending with <ACCOUNT_REF>'));
+      expect(preservedVerbs, contains('Account debited'));
+      expect(preservedVerbs, contains('Credit account credited'));
+    });
   });
 }

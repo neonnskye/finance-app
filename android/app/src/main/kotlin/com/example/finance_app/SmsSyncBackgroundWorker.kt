@@ -56,8 +56,9 @@ class SmsSyncBackgroundWorker(
       NotificationListenerBridge.consumeSyncRescheduleFlag()
       if (diagnostics.earliestQueuedRetryAtMs != null) {
         NotificationListenerBridge.scheduleNativeQueueRetryWork(
-          applicationContext,
-          diagnostics.earliestQueuedRetryAtMs,
+          context = applicationContext,
+          earliestRetryAtMs = diagnostics.earliestQueuedRetryAtMs,
+          requiresConnectivity = diagnostics.earliestRetryRequiresConnectivity,
         )
       }
       return Result.success()

@@ -1679,5 +1679,44 @@ void main() {
       expect(result.transaction!.accountReference, 'XXXXXXXXXX906');
       expect(result.transaction!.rawSms, rawBody);
     });
+
+    test('detects Commercial Bank authorized card variant with single-digit date and fails closed on insufficient info', () {
+      const String combVariant =
+          'Dear Cardholder, Purchase at Kandy Roasters COLOMBO 03 LK for '
+          'LKR 1,850.00 on 1/7/2026 8:09 PM has been authorized on your '
+          'debit card ending #**1234.';
+      final SmsParseResult devResult = parser.parse(message: combVariant);
+      expect(devResult.isSuccess, isTrue);
+      expect(devResult.detection.format, SmsBankFormat.commercialBankOfCeylon);
+      expect(devResult.transaction!.resolvedAmountMinor, 185000);
+      expect(devResult.transaction!.accountReference, '#**1234');
+      expect(devResult.transaction!.occurredAt, DateTime(2026, 7, 1, 20, 9));
+
+      const SmsTransactionParser strictProd = SmsTransactionParser(
+        isReleaseBuild: true,
+      );
+      final SmsParseResult strictUnknownSender = strictProd
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'comb_unverified_sender',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'COMBANK',
+              body: combVariant,
+              receivedAt: receivedAt,
+            ),
+          );
+      expect(strictUnknownSender.isFailure, isTrue);
+      expect(
+        strictUnknownSender.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+
+      final SmsParseResult insufficientFunds = parser.parse(
+        message:
+            'Dear Cardholder, your transaction for LKR 2,000.00 was declined '
+            'due to insufficient funds on 10/12/2026.',
+      );
+      expect(insufficientFunds.isFailure, isTrue);
+    });
   });
 }

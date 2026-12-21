@@ -60,6 +60,7 @@ class _NativeIncomingRow {
   String? ownerToken;
   int attemptCount = 0;
   int nextRetryAtMs = 0;
+  bool requiresConnectivity = false;
   String? lastError;
 
   Map<String, Object?> toClaimMap() => <String, Object?>{
@@ -94,6 +95,7 @@ class _NativeActionRow {
   String? ownerToken;
   int attemptCount = 0;
   int nextRetryAtMs = 0;
+  bool requiresConnectivity = false;
   String? lastError;
 
   Map<String, Object?> toClaimMap() => <String, Object?>{
@@ -138,6 +140,7 @@ class _SimulatedAndroidBridgeHarness {
       <Map<String, Object?>>[];
   final List<String> cancelledNotificationTxIds = <String>[];
   final List<String> methodCallLog = <String>[];
+  final List<bool> failedRequiresConnectivityLog = <bool>[];
   final List<({bool success, int processedCount, String? error})>
   backgroundCompletions =
       <({bool success, int processedCount, String? error})>[];
@@ -470,6 +473,9 @@ class _SimulatedAndroidBridgeHarness {
         final int queueId = args['queueId'] as int;
         final String owner = (args['ownerToken'] as String?)?.trim() ?? '';
         final String error = (args['error'] as String?) ?? 'Failed';
+        final bool requiresConnectivity =
+            (args['requiresConnectivity'] as bool?) ?? false;
+        failedRequiresConnectivityLog.add(requiresConnectivity);
         for (final _NativeIncomingRow r in _incomingRows) {
           if (r.queueId == queueId &&
               r.status == 'processing' &&
@@ -480,8 +486,10 @@ class _SimulatedAndroidBridgeHarness {
             if (r.attemptCount >= 3) {
               r.status = 'failed';
               r.nextRetryAtMs = 0;
+              r.requiresConnectivity = false;
             } else {
               r.status = 'queued';
+              r.requiresConnectivity = requiresConnectivity;
               final int backoffMs = r.attemptCount == 1 ? 10000 : 60000;
               r.nextRetryAtMs = nowMs + backoffMs;
             }
@@ -1300,6 +1308,7 @@ void main() {
           diag.failedIncomingItems.single;
       expect(failedItem.sender, SyntheticTestSenders.boc);
       expect(failedItem.lastError, 'SQLite constraint failure');
+      expect(bridge.failedRequiresConnectivityLog.last, isFalse);
     });
 
     test('7. Offline Cloud LLM failure remains safely queued under native backoff and recovers to Review First without Auto-Sync when network returns', () async {
@@ -1346,8 +1355,10 @@ void main() {
       await source.releaseSyncLease('bg_offline_1');
 
       expect(llmClient.requestCount, 1);
+      expect(bridge.failedRequiresConnectivityLog.last, isTrue);
       expect(bridge.remainingIncomingRows, hasLength(1));
       expect(bridge.remainingIncomingRows.single.status, 'queued');
+      expect(bridge.remainingIncomingRows.single.requiresConnectivity, isTrue);
       expect(bridge.remainingIncomingRows.single.attemptCount, 1);
       expect(
         bridge.remainingIncomingRows.single.nextRetryAtMs,

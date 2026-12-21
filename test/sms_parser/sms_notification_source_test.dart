@@ -622,5 +622,43 @@ void main() {
         expect(capturedArgs!['availableBalance'], 5779.13);
       },
     );
+
+    test('serializes requiresConnectivity only when true in failIncomingNotification', () async {
+      final List<Map<Object?, Object?>> calls = <Map<Object?, Object?>>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(methodChannel, (MethodCall call) async {
+            if (call.method == 'failIncomingNotification') {
+              calls.add(
+                Map<Object?, Object?>.from(
+                  call.arguments as Map<Object?, Object?>,
+                ),
+              );
+              return true;
+            }
+            return null;
+          });
+
+      expect(
+        await source.failIncomingNotification(
+          queueId: 11,
+          ownerToken: 'bg_worker_1',
+          error: 'Local DB error',
+        ),
+        isTrue,
+      );
+      expect(
+        await source.failIncomingNotification(
+          queueId: 12,
+          ownerToken: 'bg_worker_1',
+          error: 'Cloud AI offline',
+          requiresConnectivity: true,
+        ),
+        isTrue,
+      );
+
+      expect(calls, hasLength(2));
+      expect(calls[0].containsKey('requiresConnectivity'), isFalse);
+      expect(calls[1]['requiresConnectivity'], isTrue);
+    });
   });
 }

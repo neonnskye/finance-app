@@ -84,7 +84,11 @@ class SmsPreprocessor {
 
   // Cloud-sanitization patterns (strictly separate from local parser input).
   static final RegExp _cloudAccountKeywordPattern = RegExp(
-    r'\b((?:A\/C|Acct|Account|AC|Debit\s+account|Credit\s+account|Card(?:\s+ending)?)(?:\s+(?:No\.?|Number|#))?[:\s]+)([*•X#0-9A-Za-z-]{2,24})',
+    r'\b((?:A\/C|Acct|Account|AC|Debit\s+account|Credit\s+account|Card)(?:\s+ending(?:\s+(?:in|with))?)?(?:\s+(?:No\.?|Number|#))?[:\s]+)([*•X#0-9A-Za-z-]{2,24})',
+    caseSensitive: false,
+  );
+  static final RegExp _accountIdentifierSignalPattern = RegExp(
+    r'[\d*•#]|XX',
     caseSensitive: false,
   );
   static final RegExp _cloudMaskedTokenPattern = RegExp(
@@ -230,6 +234,9 @@ class SmsPreprocessor {
     ) {
       final String prefix = m.group(1)!;
       final String token = m.group(2)!;
+      if (!_accountIdentifierSignalPattern.hasMatch(token)) {
+        return m.group(0)!;
+      }
       if (prefix.toLowerCase().contains('to ') && token.length < 4) {
         return m.group(0)!;
       }

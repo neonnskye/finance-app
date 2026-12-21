@@ -148,10 +148,15 @@ abstract interface class SmsNotificationSource {
   });
 
   /// Reports a transient processing failure for a claimed incoming row.
+  ///
+  /// Set [requiresConnectivity] to `true` when retry depends on network
+  /// availability (for example Cloud AI fallback failures), so WorkManager can
+  /// constrain wakeups with `NetworkType.CONNECTED`.
   Future<bool> failIncomingNotification({
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   });
 
   /// Claims up to [limit] due queued `Accept`/`Dismiss` native notification
@@ -499,6 +504,7 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   }) async {
     final String trimmedOwner = ownerToken.trim();
     if (queueId < 0 || trimmedOwner.isEmpty) {
@@ -508,6 +514,7 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
       'queueId': queueId,
       'ownerToken': trimmedOwner,
       'error': error.trim(),
+      if (requiresConnectivity) 'requiresConnectivity': true,
     });
   }
 
@@ -713,6 +720,7 @@ class _FakeIncomingEntry {
   String? ownerToken;
   int attemptCount = 0;
   DateTime? nextRetryAt;
+  bool requiresConnectivity = false;
   String? lastError;
 }
 
@@ -1116,6 +1124,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   }) async {
     for (final _FakeIncomingEntry entry in _incomingQueue) {
       if (entry.notification.queueId == queueId &&
@@ -1127,8 +1136,10 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         if (entry.attemptCount >= 3) {
           entry.status = 'failed';
           entry.nextRetryAt = null;
+          entry.requiresConnectivity = false;
         } else {
           entry.status = 'queued';
+          entry.requiresConnectivity = requiresConnectivity;
           if (enforceRetryBackoff) {
             final Duration delay = entry.attemptCount == 1
                 ? const Duration(seconds: 10)
@@ -1267,6 +1278,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         entry.attemptCount = 0;
         entry.ownerToken = null;
         entry.nextRetryAt = null;
+        entry.requiresConnectivity = false;
         entry.lastError = null;
         count += 1;
       }

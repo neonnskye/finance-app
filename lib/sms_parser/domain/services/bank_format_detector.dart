@@ -115,7 +115,7 @@ class BankFormatDetector {
           caseSensitive: false,
         ),
         RegExp(
-          r'\bDear\s+Cardholder,\s+Purchase\s+at\s+.+?\s+for\s+(?:LKR|USD|Rs\.?)\s*[0-9,]+(?:\.[0-9]{2})?\s+on\s+\d{2}/\d{2}/\d{2}\s+\d{2}:\d{2}\s+(?:AM|PM)\s+has\s+been\s+authorised\s+on\s+your\s+debit\s+card\s+ending\s+#',
+          r'\bDear\s+Cardholder,\s+Purchase\s+at\s+.+?\s+for\s+(?:LKR|USD|Rs\.?)\s*[0-9,]+(?:\.[0-9]{2})?\s+on\s+\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}\s*(?:AM|PM)\s+has\s+been\s+authori[sz]ed\s+on\s+your\s+debit\s+card\s+ending\s+#?[*•X0-9]{2,}',
           caseSensitive: false,
         ),
       ],
