@@ -137,10 +137,20 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
             ]))
             .get();
     return rows
-        .map(
-          (CategoryEntry row) =>
-              CategoryModel(id: row.id, name: row.name.trim().toLowerCase()),
-        )
+        .map((CategoryEntry row) {
+          final String trimmedHex = row.colorHex.trim();
+          final String? fallbackIconHex = row.iconColorHex?.trim();
+          final String? resolvedHex = trimmedHex.isNotEmpty
+              ? trimmedHex
+              : (fallbackIconHex != null && fallbackIconHex.isNotEmpty
+                    ? fallbackIconHex
+                    : null);
+          return CategoryModel(
+            id: row.id,
+            name: row.name.trim().toLowerCase(),
+            colorHex: resolvedHex,
+          );
+        })
         .toList(growable: false);
   }
 
@@ -151,12 +161,7 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
               (AccountEntries tbl) => OrderingTerm.asc(tbl.createdAt),
             ]))
             .get();
-    return rows
-        .map(
-          (AccountEntry row) =>
-              AccountModel(id: row.id, name: row.name, type: row.type),
-        )
-        .toList(growable: false);
+    return rows.map(_accountFromRow).toList(growable: false);
   }
 
   /// Reactive stream of accounts from `account_entries` so Analytics screens
@@ -167,13 +172,20 @@ class DriftAnalyticsDataSource implements AnalyticsDataSource {
           ..orderBy([(AccountEntries tbl) => OrderingTerm.asc(tbl.createdAt)]))
         .watch()
         .map(
-          (List<AccountEntry> rows) => rows
-              .map(
-                (AccountEntry row) =>
-                    AccountModel(id: row.id, name: row.name, type: row.type),
-              )
-              .toList(growable: false),
+          (List<AccountEntry> rows) =>
+              rows.map(_accountFromRow).toList(growable: false),
         );
+  }
+
+  static AccountModel _accountFromRow(AccountEntry row) {
+    final String normalizedCurrency = row.currency.trim().toUpperCase();
+    return AccountModel(
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      currencyCode: normalizedCurrency.isEmpty ? null : normalizedCurrency,
+      isPrimary: row.isPrimary,
+    );
   }
 
   @override

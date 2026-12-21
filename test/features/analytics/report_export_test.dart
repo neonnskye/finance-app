@@ -392,16 +392,32 @@ void main() {
           sections['transactions']! as Map<String, Object?>;
       expect(txSection['count'], 2);
 
-      // Also ensure PDF and XLSX succeed against the live Drift DB.
+      // Also ensure PDF (both bar & line chart preferences) and XLSX succeed
+      // against the live Drift DB with real category colors loaded.
       final GeneratedReportFile pdfFile = await service.generateReport(
         ReportExportConfig(
           format: ReportExportFormat.pdf,
           periodType: PeriodType.month,
           referenceDateUtc: fixedClock,
           accountId: primaryAccount.id,
+          chartPreference: ReportChartPreference.bar,
         ),
       );
       expect(pdfFile.bytes.length, greaterThan(500));
+      expect(pdfFile.snapshot.colorHexForCategory('groceries'), '#95EE22');
+      expect(pdfFile.snapshot.colorHexForCategory('dining'), '#E11D48');
+      expect(pdfFile.snapshot.colorHexForCategory('bills'), '#2563EB');
+
+      final GeneratedReportFile linePdfFile = await service.generateReport(
+        ReportExportConfig(
+          format: ReportExportFormat.pdf,
+          periodType: PeriodType.month,
+          referenceDateUtc: fixedClock,
+          accountId: primaryAccount.id,
+          chartPreference: ReportChartPreference.line,
+        ),
+      );
+      expect(ascii.decode(linePdfFile.bytes.sublist(0, 5)), '%PDF-');
 
       final GeneratedReportFile xlsxFile = await service.generateReport(
         ReportExportConfig(

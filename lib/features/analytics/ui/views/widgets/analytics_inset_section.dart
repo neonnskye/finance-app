@@ -32,13 +32,14 @@ class AnalyticsInsetSection extends StatelessWidget {
   /// Creates an [AnalyticsInsetSection].
   const AnalyticsInsetSection({
     super.key,
-    required this.title,
+    this.title,
     required this.children,
     this.dividerIndent = 69,
   });
 
-  /// Uppercase muted section header rendered above the inset box.
-  final String title;
+  /// Uppercase muted section header rendered above the inset box (omitted when
+  /// `null` or empty).
+  final String? title;
 
   /// Ordered rows rendered inside the single grouped inset container.
   final List<Widget> children;
@@ -53,7 +54,8 @@ class AnalyticsInsetSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnalyticsSectionLabel(title: title),
+        if (title != null && title!.isNotEmpty)
+          AnalyticsSectionLabel(title: title!),
         DecoratedBox(
           decoration: AnalyticsTheme.insetBoxDecoration,
           child: ClipRRect(

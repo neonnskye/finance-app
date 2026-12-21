@@ -14,6 +14,7 @@ import '../../domain/export/analytics_report_builder.dart';
 import '../../domain/export/report_export_models.dart';
 import '../../domain/models/analytics_period.dart';
 import '../../domain/period.dart';
+import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'select_export_sections_screen.dart';
 import 'theme/analytics_theme.dart';
@@ -37,6 +38,7 @@ class ExportReportsScreen extends StatefulWidget {
     this.exportService,
     this.fileSaver,
     this.accountsStream,
+    this.preferencesController,
     this.clock,
     this.onBackPressed,
     this.onNavTabSelected,
@@ -59,6 +61,10 @@ class ExportReportsScreen extends StatefulWidget {
   /// [DriftAnalyticsDataSource.watchAccounts] when backed by Drift).
   final Stream<List<AccountModel>>? accountsStream;
 
+  /// Optional customization preferences controller supplying the user's chosen
+  /// chart style for exported PDF reports.
+  final AnalyticsPreferencesController? preferencesController;
+
   /// Optional clock for deterministic timestamps.
   final DateTime Function()? clock;
 
@@ -77,6 +83,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
 
   late final AnalyticsRepository _repository;
   late final ReportExportService _exportService;
+  late final AnalyticsPreferencesController _preferencesController;
   StreamSubscription<List<AccountModel>>? _accountsSubscription;
 
   ReportExportFormat _selectedFormat = ReportExportFormat.pdf;
@@ -105,6 +112,8 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
         widget.repository ??
         p?.repository ??
         AnalyticsRepository(dataSource: AnalyticsDataSourceProvider.instance);
+    _preferencesController =
+        widget.preferencesController ?? analyticsPreferencesController;
     _exportService =
         widget.exportService ??
         ReportExportService(
@@ -112,7 +121,8 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
           fileSaver: widget.fileSaver,
           clock: widget.clock,
         );
-    _selectedPeriodType = p?.selectedPeriod ?? PeriodType.month;
+    _selectedPeriodType =
+        p?.selectedPeriod ?? _preferencesController.preferences.defaultPeriod;
     _currencyCode = p?.currencyCode ?? 'LKR';
     _anchorUtc = (p?.referenceDateUtc ?? widget.clock?.call() ?? DateTime.now())
         .toUtc();
@@ -120,6 +130,9 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
 
     _subscribeToLiveAccounts();
     unawaited(_loadMetadata());
+    if (!_preferencesController.isLoaded) {
+      unawaited(_preferencesController.load());
+    }
   }
 
   @override
@@ -160,15 +173,41 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
     final bool stillExists =
         currentId == null ||
         latestAccounts.any((AccountModel a) => a.id == currentId);
+    final String? effectiveAccountId = stillExists ? currentId : null;
+    final String resolvedCurrency = _resolveCurrencyForSelection(
+      latestAccounts,
+      effectiveAccountId,
+    );
     setState(() {
       _accounts = latestAccounts;
       _isLoadingMeta = false;
+      _currencyCode = resolvedCurrency;
       if (!stillExists) {
         _selectedAccountId = null;
         _lastSavedResult = null;
         _lastGeneratedFile = null;
       }
     });
+  }
+
+  String _resolveCurrencyForSelection(
+    List<AccountModel> accounts,
+    String? accountId,
+  ) {
+    if (accountId != null) {
+      for (final AccountModel account in accounts) {
+        if (account.id == accountId) {
+          final String? code = account.currencyCode?.trim();
+          if (code != null && code.isNotEmpty) {
+            return code.toUpperCase();
+          }
+        }
+      }
+    }
+    return AccountModel.resolvePrimaryCurrencyCode(
+      accounts,
+      fallback: _currencyCode,
+    );
   }
 
   Future<void> _loadMetadata() async {
@@ -249,6 +288,12 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
       accountId: _selectedAccountId,
       currencyCode: _currencyCode,
       sections: _selectedSections,
+      chartPreference: _preferencesController.preferences.mainChartStyle
+          .toReportChartPreference(),
+      subChartPreference: _preferencesController
+          .preferences
+          .subOverallChartStyle
+          .toReportChartPreference(),
     );
   }
 
@@ -392,6 +437,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
     }
     setState(() {
       _selectedAccountId = chosen.id;
+      _currencyCode = _resolveCurrencyForSelection(_accounts, chosen.id);
       _lastSavedResult = null;
       _lastGeneratedFile = null;
       _errorMessage = null;
@@ -431,6 +477,9 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
     });
 
     try {
+      if (!_preferencesController.isLoaded) {
+        await _preferencesController.load();
+      }
       final ({GeneratedReportFile file, SavedReportResult saved}) result =
           await _exportService.generateAndSave(_buildConfig());
       if (!mounted) {
@@ -461,6 +510,9 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
       _errorMessage = null;
     });
     try {
+      if (!_preferencesController.isLoaded) {
+        await _preferencesController.load();
+      }
       final GeneratedReportFile? cached = _lastGeneratedFile;
       if (cached != null && cached.format == _selectedFormat) {
         await _exportService.shareExisting(cached);

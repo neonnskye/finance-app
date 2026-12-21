@@ -1,18 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../ui/core/theme/app_theme.dart';
+
 /// Analytics-local visual tokens for the ultra-minimal dark-mode fintech theme.
 ///
-/// Reused across all restyled Analytics screens without touching shared app
-/// theme files.
+/// Reuses shared brand tokens from [AppColors] while keeping Analytics-specific
+/// semantic accents and layout measurements local to the Analytics module.
 abstract final class AnalyticsTheme {
   /// Deep dark canvas background (`#0A0B0A`).
-  static const Color canvas = Color(0xFF0A0B0A);
+  static const Color canvas = AppColors.darkBackground;
 
   /// Raised inset container surface (`#151716`).
-  static const Color surface = Color(0xFF151716);
+  static const Color surface = AppColors.darkCardSurface;
 
   /// Primary FinPulse neon-lime brand accent (`#A3F01A`).
-  static const Color primaryLime = Color(0xFFA3F01A);
+  static const Color primaryLime = AppColors.lime;
 
   /// Solid filled lime badge color for Income rows so white icons stay crisp.
   static const Color incomeBadge = Color(0xFF74C900);
@@ -30,7 +32,7 @@ abstract final class AnalyticsTheme {
   static const Color exportBlue = Color(0xFF2563EB);
 
   /// Dark ink rendered on top of neon-lime fills.
-  static const Color onLime = Color(0xFF0A0B0A);
+  static const Color onLime = AppColors.onLime;
 
   /// Primary crisp white text color.
   static const Color textPrimary = Color(0xFFFFFFFF);

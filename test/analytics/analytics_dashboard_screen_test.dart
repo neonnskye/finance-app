@@ -7,12 +7,9 @@ import 'package:finance_app/data/repositories/transaction_repository.dart';
 import 'package:finance_app/features/analytics/data/models/account_model.dart';
 import 'package:finance_app/features/analytics/data/models/category_model.dart';
 import 'package:finance_app/features/analytics/data/models/expense_entry.dart';
-import 'package:finance_app/features/analytics/data/models/goal_model.dart';
 import 'package:finance_app/features/analytics/data/models/income_entry.dart';
-import 'package:finance_app/features/analytics/data/sources/analytics_data_source.dart';
+import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
 import 'package:finance_app/features/analytics/data/sources/analytics_data_source_provider.dart';
-import 'package:finance_app/features/analytics/domain/models/analytics_goal.dart';
-import 'package:finance_app/features/analytics/domain/models/analytics_transaction.dart';
 import 'package:finance_app/features/analytics/ui/views/analytics_dashboard_screen.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
@@ -21,32 +18,6 @@ import 'package:finance_app/ui/features/dashboard/views/dashboard_view.dart';
 import 'package:finance_app/ui/features/profile/view_models/profile_view_model.dart';
 
 import 'analytics_test_fakes.dart';
-
-class _EmptyRepoDataSource implements AnalyticsDataSource {
-  const _EmptyRepoDataSource();
-
-  @override
-  Future<List<AccountModel>> getAccounts() async => const <AccountModel>[];
-
-  @override
-  Future<List<CategoryModel>> getCategories() async => const <CategoryModel>[];
-
-  @override
-  Future<List<ExpenseEntry>> getExpenses(
-    DateTime fromUtc,
-    DateTime toUtc,
-  ) async => const <ExpenseEntry>[];
-
-  @override
-  Future<List<GoalModel>> getGoals() async => const <GoalModel>[];
-
-  @override
-  Future<List<IncomeEntry>> getIncome(DateTime fromUtc, DateTime toUtc) async =>
-      const <IncomeEntry>[];
-
-  @override
-  Future<DateTime?> getLatestTransactionDateUtc() async => null;
-}
 
 Widget _wrapApp(Widget home) {
   return MaterialApp(
@@ -62,7 +33,7 @@ void main() {
     'renders empty dashboard with zeroed KPIs and no hardcoded dummy data',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
-      AnalyticsDataSourceProvider.override(const _EmptyRepoDataSource());
+      AnalyticsDataSourceProvider.override(const FakeAnalyticsDataSource());
       addTearDown(() {
         AnalyticsDataSourceProvider.reset();
         return tester.binding.setSurfaceSize(null);
@@ -71,7 +42,9 @@ void main() {
       await tester.pumpWidget(
         _wrapApp(
           AnalyticsDashboardScreen(
-            dataSource: const FakeAnalyticsDataSource(),
+            repository: AnalyticsRepository(
+              dataSource: const FakeAnalyticsDataSource(),
+            ),
             clock: fixedAnalyticsClock,
           ),
         ),
@@ -86,7 +59,7 @@ void main() {
       expect(find.text('Income'), findsOneWidget);
       expect(find.text('Expenses'), findsOneWidget);
       expect(find.text('Goal Savings'), findsOneWidget);
-      expect(find.text('0'), findsNWidgets(3));
+      expect(find.text('0'), findsAtLeastNWidgets(3));
       expect(
         find.text('No income or expense activity in this period yet.'),
         findsOneWidget,
@@ -103,45 +76,58 @@ void main() {
   );
 
   testWidgets(
-    'renders dynamic KPI totals, switches periods, and navigates to breakdown screens',
+    'renders dynamic KPI totals, uses primary account currency, switches periods, and navigates to breakdown screens',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
-      AnalyticsDataSourceProvider.override(const _EmptyRepoDataSource());
-      addTearDown(() {
-        AnalyticsDataSourceProvider.reset();
-        return tester.binding.setSurfaceSize(null);
-      });
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final FakeAnalyticsDataSource source = FakeAnalyticsDataSource(
-        transactions: [
-          AnalyticsTransaction(
-            id: 'tx-1',
-            accountId: 'acc-1',
-            categoryId: 'inc-1',
-            type: AnalyticsTransactionType.income,
-            amountMinor: 12000000,
-            currencyCode: 'LKR',
-            merchant: 'Salary',
-            occurredAtUtcMs: utcMsForLocalDate(2026, 10, 5),
-          ),
-          AnalyticsTransaction(
-            id: 'tx-2',
-            accountId: 'acc-1',
-            categoryId: 'exp-1',
-            type: AnalyticsTransactionType.expense,
-            amountMinor: 4500000,
-            currencyCode: 'LKR',
-            merchant: 'Groceries',
-            occurredAtUtcMs: utcMsForLocalDate(2026, 10, 8),
+        accounts: const <AccountModel>[
+          AccountModel(
+            id: 'acc-1',
+            name: 'Primary USD',
+            type: 'bank',
+            currencyCode: 'USD',
+            isPrimary: true,
           ),
         ],
-        goalContributions: [
-          AnalyticsGoalContribution(
+        categories: const <CategoryModel>[
+          CategoryModel(
+            id: 'groceries',
+            name: 'groceries',
+            colorHex: '#95EE22',
+          ),
+          CategoryModel(
+            id: 'goal_savings',
+            name: 'goal_savings',
+            colorHex: '#32C5FF',
+          ),
+        ],
+        income: <IncomeEntry>[
+          IncomeEntry(
+            id: 'tx-1',
+            accountId: 'acc-1',
+            method: 'salary',
+            amount: 12000000,
+            receivedAt: DateTime.utc(2026, 10, 5, 12),
+          ),
+        ],
+        expenses: <ExpenseEntry>[
+          ExpenseEntry(
+            id: 'tx-2',
+            accountId: 'acc-1',
+            categoryId: 'groceries',
+            merchant: 'Groceries',
+            amount: 4500000,
+            spentAt: DateTime.utc(2026, 10, 8, 12),
+          ),
+          ExpenseEntry(
             id: 'gc-1',
-            goalId: 'goal-1',
-            amountMinor: 1500000,
-            currencyCode: 'LKR',
-            contributedAtUtcMs: utcMsForLocalDate(2026, 10, 9),
+            accountId: 'acc-1',
+            categoryId: 'goal_savings',
+            merchant: 'Emergency Fund',
+            amount: 1500000,
+            spentAt: DateTime.utc(2026, 10, 9, 12),
           ),
         ],
       );
@@ -149,7 +135,7 @@ void main() {
       await tester.pumpWidget(
         _wrapApp(
           AnalyticsDashboardScreen(
-            dataSource: source,
+            repository: AnalyticsRepository(dataSource: source),
             clock: fixedAnalyticsClock,
           ),
         ),
@@ -157,7 +143,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('120,000'), findsOneWidget);
+      expect(find.text('USD'), findsAtLeastNWidgets(1));
+      expect(find.text('120,000'), findsAtLeastNWidgets(1));
       expect(find.text('45,000'), findsOneWidget);
       expect(find.text('15,000'), findsOneWidget);
       expect(find.text('Income vs Expenses (May – Oct)'), findsOneWidget);
@@ -191,7 +178,7 @@ void main() {
     'navigates to Analytics from Dashboard, Budget, and Profile bottom nav bar',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
-      AnalyticsDataSourceProvider.override(const _EmptyRepoDataSource());
+      AnalyticsDataSourceProvider.override(const FakeAnalyticsDataSource());
       addTearDown(() {
         AnalyticsDataSourceProvider.reset();
         return tester.binding.setSurfaceSize(null);

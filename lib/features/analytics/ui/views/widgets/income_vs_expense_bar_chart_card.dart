@@ -4,9 +4,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../../../domain/models/analytics_preferences.dart';
 import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
 import '../theme/analytics_theme.dart';
+import 'analytics_dot_plot_chart.dart';
 
 /// Grouped Income vs Expenses vertical bar chart card powered by `fl_chart`,
 /// displayed on the Financial Analytics Dashboard.
@@ -17,6 +19,7 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
     required this.series,
     required this.hasData,
     required this.onBucketSelected,
+    this.chartStyle = AnalyticsChartStyle.bar,
     this.rangeLabel = '',
     this.emptyMessage = 'No income or expense activity in this period yet.',
   });
@@ -26,6 +29,9 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
 
   /// Whether at least one non-zero bar exists in [series].
   final bool hasData;
+
+  /// Visualization chart style chosen by the user (`bar`, `line`, or `donut`).
+  final AnalyticsChartStyle chartStyle;
 
   /// Dynamic date range suffix appended to the chart title (for example,
   /// `'May – Oct'`).
@@ -81,14 +87,26 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || series.isEmpty)
               _ChartEmptyPlaceholder(message: emptyMessage)
+            else if (chartStyle == AnalyticsChartStyle.donut)
+              AnalyticsDotPlotChart.incomeVsExpense(
+                series: series,
+                onBucketSelected: onBucketSelected,
+              )
             else
               SizedBox(
                 height: 162,
                 width: double.infinity,
-                child: _IncomeExpenseFlBarChart(
-                  series: series,
-                  onBucketSelected: onBucketSelected,
-                ),
+                child: switch (chartStyle) {
+                  AnalyticsChartStyle.bar => _IncomeExpenseFlBarChart(
+                    series: series,
+                    onBucketSelected: onBucketSelected,
+                  ),
+                  AnalyticsChartStyle.line => _IncomeExpenseFlLineChart(
+                    series: series,
+                    onBucketSelected: onBucketSelected,
+                  ),
+                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                },
               ),
           ],
         ),
@@ -368,6 +386,121 @@ class _ChartEmptyPlaceholder extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _IncomeExpenseFlLineChart extends StatelessWidget {
+  const _IncomeExpenseFlLineChart({
+    required this.series,
+    required this.onBucketSelected,
+  });
+
+  final List<IncomeExpensePairPoint> series;
+  final ValueChanged<String> onBucketSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    int maxMinor = 0;
+    for (final IncomeExpensePairPoint point in series) {
+      maxMinor = math.max(
+        maxMinor,
+        math.max(point.incomeMinor, point.expenseMinor),
+      );
+    }
+    final double maxY = maxMinor > 0 ? maxMinor * 1.15 : 100.0;
+
+    return LineChart(
+      LineChartData(
+        minY: 0,
+        maxY: maxY,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) => const FlLine(
+            color: AnalyticsTheme.dividerHairline,
+            strokeWidth: 1,
+            dashArray: <int>[3, 3],
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 26,
+              interval: 1,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int index = value.round();
+                if (index < 0 || index >= series.length) {
+                  return const SizedBox.shrink();
+                }
+                final IncomeExpensePairPoint pt = series[index];
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  child: GestureDetector(
+                    onTap: () => onBucketSelected(pt.bucketKey),
+                    child: Text(
+                      pt.label,
+                      maxLines: 1,
+                      style: textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        color: pt.isHighlighted
+                            ? AnalyticsTheme.primaryLime
+                            : AnalyticsTheme.textSecondary,
+                        fontWeight: pt.isHighlighted
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        lineBarsData: <LineChartBarData>[
+          LineChartBarData(
+            spots: [
+              for (int i = 0; i < series.length; i++)
+                FlSpot(i.toDouble(), series[i].incomeMinor.toDouble()),
+            ],
+            isCurved: true,
+            color: AnalyticsTheme.primaryLime,
+            barWidth: 2.6,
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(
+              show: true,
+              color: AnalyticsTheme.primaryLime.withValues(alpha: 0.12),
+            ),
+          ),
+          LineChartBarData(
+            spots: [
+              for (int i = 0; i < series.length; i++)
+                FlSpot(i.toDouble(), series[i].expenseMinor.toDouble()),
+            ],
+            isCurved: true,
+            color: AnalyticsTheme.expenseRed,
+            barWidth: 2.6,
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(
+              show: true,
+              color: AnalyticsTheme.expenseRed.withValues(alpha: 0.10),
+            ),
+          ),
+        ],
       ),
     );
   }

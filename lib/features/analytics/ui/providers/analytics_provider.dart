@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models/account_model.dart';
 import '../../data/models/analytics_category_names.dart';
+import '../../data/models/category_model.dart';
 import '../../data/models/expense_entry.dart';
 import '../../data/repositories/analytics_repository.dart';
 import '../../data/sources/analytics_data_source_provider.dart';
@@ -91,7 +93,7 @@ class AnalyticsProvider extends ChangeNotifier {
     PeriodType initialPeriod = PeriodType.month,
     DateTime? initialReferenceUtc,
     DateTime Function()? clock,
-    this.currencyCode = 'LKR',
+    String? currencyCode,
     this.seriesLength = 6,
   }) : repository =
            repository ??
@@ -104,6 +106,8 @@ class AnalyticsProvider extends ChangeNotifier {
        _anomalyPeriod = initialPeriod,
        _clock = clock,
        _hasExplicitReferenceDate = initialReferenceUtc != null || clock != null,
+       _explicitCurrencyCode = currencyCode?.trim().toUpperCase(),
+       _resolvedCurrencyCode = (currencyCode?.trim().toUpperCase() ?? 'LKR'),
        _windowAnchorUtc =
            (initialReferenceUtc ??
                    (clock ??
@@ -118,9 +122,12 @@ class AnalyticsProvider extends ChangeNotifier {
 
   final DateTime Function()? _clock;
   final bool _hasExplicitReferenceDate;
+  final String? _explicitCurrencyCode;
+  String _resolvedCurrencyCode;
 
-  /// Currency display code (money calculations remain integer cents).
-  final String currencyCode;
+  /// Active display currency code resolved from the user's primary account in
+  /// `account_entries` (or explicit override when supplied).
+  String get currencyCode => _resolvedCurrencyCode;
 
   /// Number of periods displayed on charts.
   final int seriesLength;
@@ -136,7 +143,6 @@ class AnalyticsProvider extends ChangeNotifier {
 
   PeriodSummary _summary = PeriodSummary.empty;
   PeriodTrends? _trends;
-  PredictionReport? _predictionReport;
   PredictionReport? _simulationPredictionReport;
   List<PeriodGroupedSummary> _predictionPast5Months =
       const <PeriodGroupedSummary>[];
@@ -145,13 +151,13 @@ class AnalyticsProvider extends ChangeNotifier {
   List<CategoryTotal> _categoryBreakdown = const <CategoryTotal>[];
   List<IncomeMethodTotal> _incomeByMethod = const <IncomeMethodTotal>[];
   List<GoalProgress> _goalProgress = const <GoalProgress>[];
+  Map<String, Color> _categoryColorByKey = const <String, Color>{};
 
   String? _selectedIncomeMethod;
   String? _selectedExpenseCategory;
   String? _selectedGoalId;
 
   List<SpendingAnomaly> _allAnomalies = const <SpendingAnomaly>[];
-  final Set<String> _dismissedAnomalyIds = <String>{};
   PeriodType _anomalyPeriod;
   String? _selectedAnomalyPeriodKey;
   String? _selectedAnomalyCategory;
@@ -189,9 +195,9 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Period-over-period trends computed at [referenceDateUtc].
   PeriodTrends? get trends => _trends;
 
-  /// Next-month expense prediction (OLS linear regression) computed at
-  /// [referenceDateUtc].
-  PredictionReport? get predictionReport => _predictionReport;
+  /// Active finalized next-month expense prediction (Phase 2 Shrunk Linear
+  /// Regression + Monte Carlo 90% range).
+  PredictionReport? get predictionReport => _simulationPredictionReport;
 
   /// Next-month expense prediction (Monte Carlo simulation with 90% range)
   /// computed at [referenceDateUtc] across all completed prior months.
@@ -741,11 +747,8 @@ class AnalyticsProvider extends ChangeNotifier {
     'December',
   ];
 
-  /// All non-dismissed anomalies across the loaded history.
+  /// All detected anomalies across the loaded history.
   List<SpendingAnomaly> get allAnomalies => List.unmodifiable(_allAnomalies);
-
-  /// Dismissed anomaly IDs in the current session.
-  Set<String> get dismissedAnomalyIds => Set.unmodifiable(_dismissedAnomalyIds);
 
   /// Active granularity (`week`, `month`, or `year`) on Anomaly Analysis.
   PeriodType get anomalyPeriod => _anomalyPeriod;
@@ -1202,9 +1205,6 @@ class AnalyticsProvider extends ChangeNotifier {
         _selectedPeriod,
         activeRefUtc,
       );
-      final PredictionReport nextPrediction = await repository.getPrediction(
-        _windowAnchorUtc,
-      );
       final PredictionReport nextSimulationPrediction = await repository
           .getFinalizedPrediction(_windowAnchorUtc);
       final List<PeriodRange> past5Ranges = PeriodHelper.lastNMonths(
@@ -1220,12 +1220,15 @@ class AnalyticsProvider extends ChangeNotifier {
             );
       final List<CategoryTotal> nextCategories = await repository
           .getCategoryBreakdown(_selectedPeriod, activeRefUtc);
+      final List<CategoryModel> categoryCatalog = await repository.dataSource
+          .getCategories();
+      final List<AccountModel> accounts = await repository.dataSource
+          .getAccounts();
       final List<IncomeMethodTotal> nextMethods = await repository
           .getIncomeByMethod(_selectedPeriod, activeRefUtc);
       final List<GoalProgress> nextGoals = await repository.getGoalProgress();
       final List<SpendingAnomaly> nextAnomalies = await repository.getAnomalies(
         periodType: _anomalyPeriod,
-        dismissedIds: _dismissedAnomalyIds,
       );
       final List<PeriodGroupedSummary> nextAnomalySeries = await repository
           .getPeriodSeries(
@@ -1234,14 +1237,21 @@ class AnalyticsProvider extends ChangeNotifier {
             referenceDate: _windowAnchorUtc,
           );
 
+      if (_explicitCurrencyCode == null || _explicitCurrencyCode.isEmpty) {
+        _resolvedCurrencyCode = AccountModel.resolvePrimaryCurrencyCode(
+          accounts,
+          fallback: _resolvedCurrencyCode,
+        );
+      }
+
       _periodSeries = series;
       _selectedPeriodKey = activeKey;
       _summary = nextSummary;
       _trends = nextTrends;
-      _predictionReport = nextPrediction;
       _simulationPredictionReport = nextSimulationPrediction;
       _predictionPast5Months = nextPast5;
       _categoryBreakdown = nextCategories;
+      _categoryColorByKey = _buildCategoryColorMap(categoryCatalog);
       _incomeByMethod = nextMethods;
       _goalProgress = nextGoals;
       _allAnomalies = nextAnomalies;
@@ -1388,10 +1398,7 @@ class AnalyticsProvider extends ChangeNotifier {
       return;
     }
     _anomalyPeriod = period;
-    _allAnomalies = await repository.getAnomalies(
-      periodType: _anomalyPeriod,
-      dismissedIds: _dismissedAnomalyIds,
-    );
+    _allAnomalies = await repository.getAnomalies(periodType: _anomalyPeriod);
     _anomalyPeriodSeries = await repository.getPeriodSeries(
       _anomalyPeriod,
       seriesLength,
@@ -1437,7 +1444,6 @@ class AnalyticsProvider extends ChangeNotifier {
       _anomalyPeriod = PeriodType.month;
       _allAnomalies = await repository.getAnomalies(
         periodType: PeriodType.month,
-        dismissedIds: _dismissedAnomalyIds,
       );
     }
     await selectAnomalyPeriodKey(monthKey);
@@ -1473,36 +1479,6 @@ class AnalyticsProvider extends ChangeNotifier {
     if (latestAnomalousInWindow != null) {
       _selectedAnomalyPeriodKey = latestAnomalousInWindow;
     }
-    _notifyIfActive();
-  }
-
-  /// Dismisses all currently visible anomalies and recomputes via
-  /// [AnalyticsRepository.getAnomalies].
-  Future<void> dismissActiveAnomalies() async {
-    final List<SpendingAnomaly> active = activeAnomaliesForSelection;
-    if (active.isEmpty) {
-      return;
-    }
-    for (final SpendingAnomaly anomaly in active) {
-      _dismissedAnomalyIds.add(anomaly.id);
-    }
-    _allAnomalies = await repository.getAnomalies(
-      periodType: _anomalyPeriod,
-      dismissedIds: _dismissedAnomalyIds,
-    );
-    _notifyIfActive();
-  }
-
-  /// Restores all dismissed anomalies for the current session.
-  Future<void> restoreDismissedAnomalies() async {
-    if (_dismissedAnomalyIds.isEmpty) {
-      return;
-    }
-    _dismissedAnomalyIds.clear();
-    _allAnomalies = await repository.getAnomalies(
-      periodType: _anomalyPeriod,
-      dismissedIds: _dismissedAnomalyIds,
-    );
     _notifyIfActive();
   }
 
@@ -1551,6 +1527,115 @@ class AnalyticsProvider extends ChangeNotifier {
       'education' => const Color(0xFFFBBF24),
       _ => _fallbackPalette[index % _fallbackPalette.length],
     };
+  }
+
+  /// Distinct user-chosen category colors loaded from `category_entries`
+  /// (padded with vibrant distinct defaults so Total / Overall pie charts can
+  /// distinguish every period slice cleanly).
+  List<Color> get categoryColorPalette {
+    final List<Color> distinct = <Color>[];
+    final Set<int> seen = <int>{};
+    for (final Color color in _categoryColorByKey.values) {
+      if (seen.add(color.toARGB32())) {
+        distinct.add(color);
+      }
+    }
+    const List<Color> fallbacks = <Color>[
+      Color(0xFF95EE22),
+      Color(0xFF2563EB),
+      Color(0xFFE11D48),
+      Color(0xFFFBBF24),
+      Color(0xFF22C55E),
+      Color(0xFFA855F7),
+      Color(0xFF38BDF8),
+      Color(0xFFF97316),
+    ];
+    for (final Color color in fallbacks) {
+      if (distinct.length >= 8) {
+        break;
+      }
+      if (seen.add(color.toARGB32())) {
+        distinct.add(color);
+      }
+    }
+    return List<Color>.unmodifiable(distinct);
+  }
+
+  /// Resolves the user-chosen category color persisted in `category_entries`
+  /// (`CategoryModel.colorHex`), falling back to [colorForKey] when no custom
+  /// color is stored for [key].
+  Color categoryColorFor(String key, {int fallbackIndex = 0, Color? fallback}) {
+    final String normalized = key.trim().toLowerCase();
+    final Color? direct = _categoryColorByKey[normalized];
+    if (direct != null) {
+      return direct;
+    }
+    final String? alias = switch (normalized) {
+      'transportation' => 'transport',
+      'transport' => 'transportation',
+      'utilities' => 'bills',
+      'bills' => 'utilities',
+      'grocery' => 'groceries',
+      'groceries' => 'grocery',
+      'food' => 'dining',
+      'dining' => 'food',
+      'interest' => 'dividends',
+      'dividends' => 'interest',
+      'gift' => 'rewards',
+      'rewards' => 'gift',
+      _ => null,
+    };
+    if (alias != null) {
+      final Color? aliased = _categoryColorByKey[alias];
+      if (aliased != null) {
+        return aliased;
+      }
+    }
+    return fallback ?? colorForKey(key, fallbackIndex);
+  }
+
+  /// Returns a crisp dark or white foreground color with strong contrast
+  /// against [fill].
+  static Color contrastForegroundFor(Color fill) {
+    return fill.computeLuminance() > 0.45
+        ? const Color(0xFF0A0B0A)
+        : Colors.white;
+  }
+
+  static Map<String, Color> _buildCategoryColorMap(
+    List<CategoryModel> categories,
+  ) {
+    final Map<String, Color> colors = <String, Color>{};
+    for (final CategoryModel category in categories) {
+      final Color? parsed = _parseHexColor(category.colorHex);
+      if (parsed == null) {
+        continue;
+      }
+      final String idKey = category.id.trim().toLowerCase();
+      final String nameKey = category.name.trim().toLowerCase();
+      if (idKey.isNotEmpty) {
+        colors[idKey] = parsed;
+      }
+      if (nameKey.isNotEmpty) {
+        colors[nameKey] = parsed;
+      }
+    }
+    return Map<String, Color>.unmodifiable(colors);
+  }
+
+  static Color? _parseHexColor(String? rawHex) {
+    if (rawHex == null) {
+      return null;
+    }
+    String hex = rawHex.trim().replaceFirst('#', '');
+    if (hex.length == 6) {
+      hex = 'FF$hex';
+    }
+    if (hex.length != 8) {
+      return null;
+    }
+    final int? parsed = int.tryParse(hex, radix: 16);
+    return parsed == null ? null : Color(parsed);
   }
 
   static const List<Color> _fallbackPalette = <Color>[

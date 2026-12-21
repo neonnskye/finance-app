@@ -4,32 +4,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
-import '../../data/datasources/analytics_data_source.dart';
 import '../../data/repositories/analytics_repository.dart';
 import '../../domain/grouping_calculator.dart';
 import '../../domain/models/analytics_period.dart';
-import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
 import '../formatters/analytics_money_formatter.dart';
+import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
-import '../view_models/income_analytics_view_model.dart';
+import 'theme/analytics_theme.dart';
 import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_colors.dart';
 import 'widgets/analytics_distribution_list_card.dart';
 import 'widgets/analytics_filter_pill_bar.dart';
 import 'widgets/analytics_header.dart';
+import 'widgets/analytics_header_glow.dart';
 import 'widgets/analytics_single_bar_chart_card.dart';
 
 /// Income Analytics screen displaying total income trends, filterable income
-/// streams, a per-stream bar breakdown, and an all-streams summary list.
+/// streams, a per-stream breakdown chart, and an all-streams summary list.
 class IncomeAnalyticsScreen extends StatefulWidget {
   /// Creates an [IncomeAnalyticsScreen].
   const IncomeAnalyticsScreen({
     super.key,
     this.provider,
     this.repository,
-    this.viewModel,
-    this.dataSource,
     this.initialPeriod = AnalyticsPeriod.monthly,
     this.clock,
     this.onBackPressed,
@@ -42,13 +39,7 @@ class IncomeAnalyticsScreen extends StatefulWidget {
   /// Optional [AnalyticsRepository] used when creating an internal provider.
   final AnalyticsRepository? repository;
 
-  /// Optional externally managed legacy view model.
-  final IncomeAnalyticsViewModel? viewModel;
-
-  /// Optional legacy read-only data source.
-  final AnalyticsDataSource? dataSource;
-
-  /// Initial period granularity when creating an internal view model.
+  /// Initial period granularity when creating an internal provider.
   final AnalyticsPeriod initialPeriod;
 
   /// Optional clock used for deterministic date calculations.
@@ -65,51 +56,29 @@ class IncomeAnalyticsScreen extends StatefulWidget {
 }
 
 class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
-  AnalyticsProvider? _provider;
-  bool _ownsProvider = false;
-  IncomeAnalyticsViewModel? _legacyViewModel;
-  bool _ownsLegacyViewModel = false;
-
-  bool get _useLegacyViewModel =>
-      widget.viewModel != null || widget.dataSource != null;
+  late final AnalyticsProvider _provider;
+  late final bool _ownsProvider;
 
   @override
   void initState() {
     super.initState();
-    if (_useLegacyViewModel) {
-      _ownsLegacyViewModel = widget.viewModel == null;
-      _legacyViewModel =
-          widget.viewModel ??
-          IncomeAnalyticsViewModel(
-            dataSource: widget.dataSource,
-            initialPeriod: widget.initialPeriod,
-            clock: widget.clock,
-          );
-      if (_ownsLegacyViewModel) {
-        unawaited(_legacyViewModel!.load());
-      }
-    } else {
-      _ownsProvider = widget.provider == null;
-      _provider =
-          widget.provider ??
-          AnalyticsProvider(
-            repository: widget.repository,
-            initialPeriod: _toPeriodType(widget.initialPeriod),
-            clock: widget.clock,
-          );
-      if (_ownsProvider) {
-        unawaited(_provider!.load());
-      }
+    _ownsProvider = widget.provider == null;
+    _provider =
+        widget.provider ??
+        AnalyticsProvider(
+          repository: widget.repository,
+          initialPeriod: _toPeriodType(widget.initialPeriod),
+          clock: widget.clock,
+        );
+    if (_ownsProvider) {
+      unawaited(_provider.load());
     }
   }
 
   @override
   void dispose() {
     if (_ownsProvider) {
-      _provider?.dispose();
-    }
-    if (_ownsLegacyViewModel) {
-      _legacyViewModel?.dispose();
+      _provider.dispose();
     }
     super.dispose();
   }
@@ -124,222 +93,174 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Listenable listenable = _useLegacyViewModel
-        ? _legacyViewModel!
-        : _provider!;
-
     return Scaffold(
+      backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.analytics,
         onTabSelected: widget.onNavTabSelected,
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: listenable,
-          builder: (BuildContext context, Widget? child) {
-            final bool isLoading;
-            final String currency;
-            final String periodBadgeLabel;
-            final VoidCallback onCyclePeriod;
-            final int totalIncomeMinor;
-            final List<AnalyticsTimePoint> totalTrendPoints;
-            final bool hasIncomeData;
-            final List<AnalyticsFilterOption> filterOptions;
-            final String? selectedId;
-            final ValueChanged<String?> onSelectStream;
-            final String selectedTitle;
-            final int selectedTotalMinor;
-            final List<AnalyticsTimePoint> selectedBarPoints;
-            final bool hasSelectedBars;
-            final List<AnalyticsDistributionRow> distributionRows;
+      body: Stack(
+        children: [
+          const AnalyticsTopGlowBackdrop(),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _provider,
+                analyticsPreferencesController,
+              ]),
+              builder: (BuildContext context, Widget? child) {
+                final AnalyticsProvider p = _provider;
+                final List<IncomeMethodTotal> methods = p.incomeWindowByMethod;
+                final String currency = p.currencyCode;
+                final String? selectedId = p.selectedIncomeMethod;
 
-            if (_useLegacyViewModel) {
-              final IncomeAnalyticsViewModel vm = _legacyViewModel!;
-              final List<AnalyticsBreakdownItem> streams = vm.streams;
-              isLoading = vm.isLoading;
-              currency = vm.currencyCode;
-              periodBadgeLabel = vm.periodBadgeLabel;
-              onCyclePeriod = () => unawaited(vm.cyclePeriod());
-              totalIncomeMinor = vm.totalIncomeMinor;
-              totalTrendPoints = vm.totalTrendPoints;
-              hasIncomeData = vm.hasIncomeData;
-              selectedId = vm.selectedStreamId;
-              onSelectStream = vm.selectStream;
-              selectedTitle = vm.selectedStreamName;
-              selectedTotalMinor = vm.selectedStreamTotalMinor;
-              selectedBarPoints = vm.selectedStreamBarPoints;
-              hasSelectedBars = vm.hasSelectedStreamData;
-              filterOptions = [
-                AnalyticsFilterOption(
-                  id: null,
-                  label: 'All (${streams.length})',
-                ),
-                for (final AnalyticsBreakdownItem stream in streams)
-                  AnalyticsFilterOption(id: stream.id, label: stream.name),
-              ];
-              distributionRows = [
-                for (final AnalyticsBreakdownItem stream in streams)
-                  AnalyticsDistributionRow(
-                    id: stream.id,
-                    label: stream.name,
-                    valueText: AnalyticsMoneyFormatter.formatWithCode(
-                      stream.totalMinor,
-                      currency,
-                    ),
-                    accentColor: Color(stream.colorValue),
-                    isSelected: vm.selectedStreamId == stream.id,
-                  ),
-              ];
-            } else {
-              final AnalyticsProvider p = _provider!;
-              final List<IncomeMethodTotal> methods = p.incomeWindowByMethod;
-              isLoading = p.isLoading;
-              currency = p.currencyCode;
-              periodBadgeLabel = p.periodBadgeLabel;
-              onCyclePeriod = () => unawaited(p.cyclePeriod());
-              totalIncomeMinor = p.incomeWindowTotal;
-              totalTrendPoints = p.incomeTrendPoints;
-              hasIncomeData = p.hasIncomeTrendData;
-              selectedId = p.selectedIncomeMethod;
-              onSelectStream = p.selectIncomeMethod;
-              selectedTitle = p.selectedIncomeMethodLabel;
-              selectedTotalMinor = p.selectedIncomeMethodTotal;
-              selectedBarPoints = p.selectedIncomeMethodBars;
-              hasSelectedBars = p.hasSelectedIncomeBars;
-              filterOptions = [
-                AnalyticsFilterOption(
-                  id: null,
-                  label: 'All (${methods.length})',
-                ),
-                for (final IncomeMethodTotal method in methods)
+                Color selectedAccentColor = AnalyticsTheme.primaryLime;
+                if (selectedId != null) {
+                  final int idx = methods.indexWhere(
+                    (IncomeMethodTotal m) => m.method == selectedId,
+                  );
+                  selectedAccentColor = p.categoryColorFor(
+                    selectedId,
+                    fallbackIndex: idx < 0 ? 0 : idx,
+                  );
+                }
+
+                final List<AnalyticsFilterOption> filterOptions = [
                   AnalyticsFilterOption(
-                    id: method.method,
-                    label: AnalyticsProvider.formatLabel(method.method),
+                    id: null,
+                    label: 'All (${methods.length})',
                   ),
-              ];
-              distributionRows = [
-                for (int i = 0; i < methods.length; i++)
-                  AnalyticsDistributionRow(
-                    id: methods[i].method,
-                    label: AnalyticsProvider.formatLabel(methods[i].method),
-                    valueText: AnalyticsMoneyFormatter.formatWithCode(
-                      methods[i].totalAmount,
-                      currency,
+                  for (int i = 0; i < methods.length; i++)
+                    AnalyticsFilterOption(
+                      id: methods[i].method,
+                      label: AnalyticsProvider.formatLabel(methods[i].method),
+                      color: p.categoryColorFor(
+                        methods[i].method,
+                        fallbackIndex: i,
+                      ),
                     ),
-                    accentColor: AnalyticsProvider.colorForKey(
-                      methods[i].method,
-                      i,
-                    ),
-                    isSelected: p.selectedIncomeMethod == methods[i].method,
-                  ),
-              ];
-            }
+                ];
 
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: AnalyticsHeader(
-                      title: 'Income Analytics',
-                      onBackPressed: widget.onBackPressed,
-                      periodBadgeLabel: periodBadgeLabel,
-                      onPeriodBadgePressed: onCyclePeriod,
+                final List<AnalyticsDistributionRow> distributionRows = [
+                  for (int i = 0; i < methods.length; i++)
+                    AnalyticsDistributionRow(
+                      id: methods[i].method,
+                      label: AnalyticsProvider.formatLabel(methods[i].method),
+                      valueText: AnalyticsMoneyFormatter.formatWithCode(
+                        methods[i].totalAmount,
+                        currency,
+                      ),
+                      accentColor: p.categoryColorFor(
+                        methods[i].method,
+                        fallbackIndex: i,
+                      ),
+                      isSelected: p.selectedIncomeMethod == methods[i].method,
                     ),
-                  ),
-                ),
-                if (isLoading)
-                  const SliverPadding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else ...[
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsAreaLineChartCard(
-                        totalAmountMinor: totalIncomeMinor,
-                        currencyCode: currency,
-                        points: totalTrendPoints,
-                        hasData: hasIncomeData,
-                        accentColor: AnalyticsColors.incomeAccent,
-                        surfaceColor: AnalyticsColors.incomeHeroSurface,
-                        emptyMessage: 'No income recorded for this period yet.',
+                ];
+
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: AnalyticsHeader(
+                          title: 'Income Analytics',
+                          onBackPressed: widget.onBackPressed,
+                          periodBadgeLabel: p.periodBadgeLabel,
+                          onPeriodBadgePressed: () =>
+                              unawaited(p.cyclePeriod()),
+                        ),
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsFilterPillBar(
-                        options: filterOptions,
-                        selectedId: selectedId,
-                        selectedFillColor: AnalyticsColors.incomeAccent,
-                        selectedForegroundColor: AnalyticsColors.onVibrantDark,
-                        onSelected: onSelectStream,
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsSingleBarChartCard(
-                        title: selectedTitle,
-                        primaryAmountText:
-                            AnalyticsMoneyFormatter.formatWithCode(
-                              selectedTotalMinor,
-                              currency,
+                    if (p.isLoading)
+                      const SliverPadding(
+                        padding: EdgeInsets.all(AppSpacing.xl),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AnalyticsTheme.primaryLime,
                             ),
-                        primaryAmountColor: AnalyticsColors.incomeAccent,
-                        points: selectedBarPoints,
-                        hasData: hasSelectedBars,
-                        barColor: AnalyticsColors.incomeAccent,
-                        highlightedBarColor: AnalyticsColors.incomeAccent,
-                        valueLabelColor: Colors.white,
-                        highlightedValueLabelColor: Colors.white,
-                        highlightedAxisLabelColor: AnalyticsColors.incomeAccent,
-                        emptyMessage:
-                            'No income breakdown available for this selection.',
+                          ),
+                        ),
+                      )
+                    else ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsAreaLineChartCard(
+                            totalAmountMinor: p.incomeWindowTotal,
+                            currencyCode: currency,
+                            points: p.incomeTrendPoints,
+                            hasData: p.hasIncomeTrendData,
+                            accentColor: AnalyticsTheme.primaryLime,
+                            surfaceColor: AnalyticsTheme.surface,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subOverallChartStyle,
+                            emptyMessage:
+                                'No income recorded for this period yet.',
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsDistributionListCard(
-                        title: 'All Income Streams',
-                        rows: distributionRows,
-                        emptyMessage: 'No income streams found in this period.',
-                        onRowTap: onSelectStream,
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsFilterPillBar(
+                            options: filterOptions,
+                            selectedId: selectedId,
+                            selectedFillColor: selectedAccentColor,
+                            selectedForegroundColor:
+                                AnalyticsProvider.contrastForegroundFor(
+                                  selectedAccentColor,
+                                ),
+                            onSelected: p.selectIncomeMethod,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsSingleBarChartCard(
+                            title: p.selectedIncomeMethodLabel,
+                            primaryAmountText:
+                                AnalyticsMoneyFormatter.formatWithCode(
+                                  p.selectedIncomeMethodTotal,
+                                  currency,
+                                ),
+                            primaryAmountColor: selectedAccentColor,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subCategoryChartStyle,
+                            points: p.selectedIncomeMethodBars,
+                            hasData: p.hasSelectedIncomeBars,
+                            barColor: selectedAccentColor,
+                            highlightedBarColor: selectedAccentColor,
+                            valueLabelColor: Colors.white,
+                            highlightedValueLabelColor: Colors.white,
+                            highlightedAxisLabelColor: selectedAccentColor,
+                            emptyMessage: 'No income breakdown available for this selection.',
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsDistributionListCard(
+                            title: 'All Income Streams',
+                            rows: distributionRows,
+                            emptyMessage:
+                                'No income streams found in this period.',
+                            onRowTap: p.selectIncomeMethod,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

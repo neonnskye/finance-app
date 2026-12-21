@@ -4,34 +4,30 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
-import '../../data/datasources/analytics_data_source.dart';
 import '../../data/repositories/analytics_repository.dart';
 import '../../domain/goal_savings_calculator.dart';
-import '../../domain/models/analytics_goal.dart';
 import '../../domain/models/analytics_period.dart';
-import '../../domain/models/analytics_series.dart';
 import '../../domain/period.dart';
 import '../formatters/analytics_money_formatter.dart';
+import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
-import '../view_models/goal_savings_analytics_view_model.dart';
+import 'theme/analytics_theme.dart';
 import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_colors.dart';
 import 'widgets/analytics_distribution_list_card.dart';
 import 'widgets/analytics_filter_pill_bar.dart';
 import 'widgets/analytics_header.dart';
+import 'widgets/analytics_header_glow.dart';
 import 'widgets/analytics_single_bar_chart_card.dart';
 
 /// Goal Savings Analytics screen displaying total goal savings trend, goal
-/// filter pills, selected goal progress and contribution bars, and other active
-/// savings targets.
+/// filter pills, selected goal progress and contribution breakdown, and other
+/// active savings targets.
 class GoalSavingsAnalyticsScreen extends StatefulWidget {
   /// Creates a [GoalSavingsAnalyticsScreen].
   const GoalSavingsAnalyticsScreen({
     super.key,
     this.provider,
     this.repository,
-    this.viewModel,
-    this.dataSource,
     this.initialPeriod = AnalyticsPeriod.monthly,
     this.clock,
     this.onBackPressed,
@@ -44,13 +40,7 @@ class GoalSavingsAnalyticsScreen extends StatefulWidget {
   /// Optional [AnalyticsRepository] used when creating an internal provider.
   final AnalyticsRepository? repository;
 
-  /// Optional externally managed legacy view model.
-  final GoalSavingsAnalyticsViewModel? viewModel;
-
-  /// Optional legacy read-only data source.
-  final AnalyticsDataSource? dataSource;
-
-  /// Initial period granularity when creating an internal view model.
+  /// Initial period granularity when creating an internal provider.
   final AnalyticsPeriod initialPeriod;
 
   /// Optional clock used for deterministic date calculations.
@@ -69,51 +59,29 @@ class GoalSavingsAnalyticsScreen extends StatefulWidget {
 
 class _GoalSavingsAnalyticsScreenState
     extends State<GoalSavingsAnalyticsScreen> {
-  AnalyticsProvider? _provider;
-  bool _ownsProvider = false;
-  GoalSavingsAnalyticsViewModel? _legacyViewModel;
-  bool _ownsLegacyViewModel = false;
-
-  bool get _useLegacyViewModel =>
-      widget.viewModel != null || widget.dataSource != null;
+  late final AnalyticsProvider _provider;
+  late final bool _ownsProvider;
 
   @override
   void initState() {
     super.initState();
-    if (_useLegacyViewModel) {
-      _ownsLegacyViewModel = widget.viewModel == null;
-      _legacyViewModel =
-          widget.viewModel ??
-          GoalSavingsAnalyticsViewModel(
-            dataSource: widget.dataSource,
-            initialPeriod: widget.initialPeriod,
-            clock: widget.clock,
-          );
-      if (_ownsLegacyViewModel) {
-        unawaited(_legacyViewModel!.load());
-      }
-    } else {
-      _ownsProvider = widget.provider == null;
-      _provider =
-          widget.provider ??
-          AnalyticsProvider(
-            repository: widget.repository,
-            initialPeriod: _toPeriodType(widget.initialPeriod),
-            clock: widget.clock,
-          );
-      if (_ownsProvider) {
-        unawaited(_provider!.load());
-      }
+    _ownsProvider = widget.provider == null;
+    _provider =
+        widget.provider ??
+        AnalyticsProvider(
+          repository: widget.repository,
+          initialPeriod: _toPeriodType(widget.initialPeriod),
+          clock: widget.clock,
+        );
+    if (_ownsProvider) {
+      unawaited(_provider.load());
     }
   }
 
   @override
   void dispose() {
     if (_ownsProvider) {
-      _provider?.dispose();
-    }
-    if (_ownsLegacyViewModel) {
-      _legacyViewModel?.dispose();
+      _provider.dispose();
     }
     super.dispose();
   }
@@ -128,234 +96,185 @@ class _GoalSavingsAnalyticsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final Listenable listenable = _useLegacyViewModel
-        ? _legacyViewModel!
-        : _provider!;
-
     return Scaffold(
+      backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.analytics,
         onTabSelected: widget.onNavTabSelected,
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: listenable,
-          builder: (BuildContext context, Widget? child) {
-            final bool isLoading;
-            final String currency;
-            final String periodBadgeLabel;
-            final VoidCallback onCyclePeriod;
-            final int totalSavedMinor;
-            final List<AnalyticsTimePoint> totalTrendPoints;
-            final bool hasTrendData;
-            final List<AnalyticsFilterOption> filterOptions;
-            final String? selectedGoalId;
-            final ValueChanged<String?> onSelectGoal;
-            final String selectedGoalTitle;
-            final int selectedGoalCurrentMinor;
-            final int targetMinor;
-            final double selectedGoalProgressRatio;
-            final List<AnalyticsTimePoint> selectedGoalBarPoints;
-            final bool hasSelectedGoalBarData;
-            final String targetsSectionTitle;
-            final List<AnalyticsDistributionRow> targetRows;
+      body: Stack(
+        children: [
+          const AnalyticsTopGlowBackdrop(),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _provider,
+                analyticsPreferencesController,
+              ]),
+              builder: (BuildContext context, Widget? child) {
+                final AnalyticsProvider p = _provider;
+                final List<GoalProgress> goals = p.goalProgress;
+                final String currency = p.currencyCode;
+                final String? selectedGoalId = p.selectedGoalId;
+                final int targetMinor = p.selectedGoalTargetAmount;
 
-            if (_useLegacyViewModel) {
-              final GoalSavingsAnalyticsViewModel vm = _legacyViewModel!;
-              final List<AnalyticsGoal> goals = vm.goals;
-              isLoading = vm.isLoading;
-              currency = vm.currencyCode;
-              periodBadgeLabel = vm.periodBadgeLabel;
-              onCyclePeriod = () => unawaited(vm.cyclePeriod());
-              totalSavedMinor = vm.totalSavedMinor;
-              totalTrendPoints = vm.totalTrendPoints;
-              hasTrendData = vm.hasTrendData;
-              selectedGoalId = vm.selectedGoalId;
-              onSelectGoal = vm.selectGoal;
-              selectedGoalTitle = vm.selectedGoalTitle;
-              selectedGoalCurrentMinor = vm.selectedGoalCurrentMinor;
-              targetMinor = vm.selectedGoalTargetMinor;
-              selectedGoalProgressRatio = vm.selectedGoalProgressRatio;
-              selectedGoalBarPoints = vm.selectedGoalBarPoints;
-              hasSelectedGoalBarData = vm.hasSelectedGoalBarData;
-              targetsSectionTitle = vm.targetsSectionTitle;
-              filterOptions = [
-                AnalyticsFilterOption(id: null, label: 'All (${goals.length})'),
-                for (final AnalyticsGoal goal in goals)
-                  AnalyticsFilterOption(id: goal.id, label: goal.name),
-              ];
-              targetRows = [
-                for (final AnalyticsGoal goal in vm.otherActiveGoals)
-                  AnalyticsDistributionRow(
-                    id: goal.id,
-                    label: goal.name,
-                    valueText:
-                        '${AnalyticsMoneyFormatter.formatCompactWithCode(goal.currentMinor, currency)} / ${AnalyticsMoneyFormatter.formatCompact(goal.targetMinor)}',
-                    accentColor: Color(goal.colorValue),
-                    isSelected: vm.selectedGoalId == goal.id,
-                  ),
-              ];
-            } else {
-              final AnalyticsProvider p = _provider!;
-              final List<GoalProgress> goals = p.goalProgress;
-              isLoading = p.isLoading;
-              currency = p.currencyCode;
-              periodBadgeLabel = p.periodBadgeLabel;
-              onCyclePeriod = () => unawaited(p.cyclePeriod());
-              totalSavedMinor = p.totalGoalsContributed;
-              totalTrendPoints = p.goalSavingsTrendPoints;
-              hasTrendData = p.hasGoalTrendData;
-              selectedGoalId = p.selectedGoalId;
-              onSelectGoal = p.selectGoal;
-              selectedGoalTitle = p.selectedGoalTitle;
-              selectedGoalCurrentMinor = p.selectedGoalCurrentAmount;
-              targetMinor = p.selectedGoalTargetAmount;
-              selectedGoalProgressRatio = p.selectedGoalProgressRatio;
-              selectedGoalBarPoints = p.selectedGoalBars;
-              hasSelectedGoalBarData = p.hasSelectedGoalBars;
-              targetsSectionTitle = p.goalTargetsSectionTitle;
-              filterOptions = [
-                AnalyticsFilterOption(id: null, label: 'All (${goals.length})'),
-                for (final GoalProgress item in goals)
+                Color selectedGoalColor = AnalyticsTheme.goalBlue;
+                if (selectedGoalId != null) {
+                  final int idx = goals.indexWhere(
+                    (GoalProgress g) => g.goal.id == selectedGoalId,
+                  );
+                  if (idx >= 0) {
+                    selectedGoalColor = p.categoryColorFor(
+                      goals[idx].goal.name,
+                      fallbackIndex: idx,
+                    );
+                  }
+                }
+
+                final List<AnalyticsFilterOption> filterOptions = [
                   AnalyticsFilterOption(
-                    id: item.goal.id,
-                    label: item.goal.name,
+                    id: null,
+                    label: 'All (${goals.length})',
                   ),
-              ];
-              final List<GoalProgress> otherTargets = p.otherGoalTargets;
-              targetRows = [
-                for (int i = 0; i < otherTargets.length; i++)
-                  AnalyticsDistributionRow(
-                    id: otherTargets[i].goal.id,
-                    label: otherTargets[i].goal.name,
-                    valueText:
-                        '${AnalyticsMoneyFormatter.formatCompactWithCode(otherTargets[i].totalContributed, currency)} / ${AnalyticsMoneyFormatter.formatCompact(otherTargets[i].goal.targetAmount)}',
-                    accentColor: AnalyticsProvider.colorForKey(
-                      otherTargets[i].goal.name,
-                      i,
-                    ),
-                    isSelected: p.selectedGoalId == otherTargets[i].goal.id,
-                  ),
-              ];
-            }
-
-            final String? targetSuffix = targetMinor > 0
-                ? '/ ${AnalyticsMoneyFormatter.formatAmount(targetMinor)}'
-                : null;
-
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: AnalyticsHeader(
-                      title: 'Goal Savings Analytics',
-                      onBackPressed: widget.onBackPressed,
-                      periodBadgeLabel: periodBadgeLabel,
-                      onPeriodBadgePressed: onCyclePeriod,
-                    ),
-                  ),
-                ),
-                if (isLoading)
-                  const SliverPadding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else ...[
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsAreaLineChartCard(
-                        totalAmountMinor: totalSavedMinor,
-                        currencyCode: currency,
-                        points: totalTrendPoints,
-                        hasData: hasTrendData,
-                        accentColor: AnalyticsColors.goalAccent,
-                        surfaceColor: AnalyticsColors.goalHeroSurface,
-                        emptyMessage:
-                            'No goal savings contributions recorded yet.',
+                  for (int i = 0; i < goals.length; i++)
+                    AnalyticsFilterOption(
+                      id: goals[i].goal.id,
+                      label: goals[i].goal.name,
+                      color: p.categoryColorFor(
+                        goals[i].goal.name,
+                        fallbackIndex: i,
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
+                ];
+
+                final List<GoalProgress> otherTargets = p.otherGoalTargets;
+                final List<AnalyticsDistributionRow> targetRows = [
+                  for (int i = 0; i < otherTargets.length; i++)
+                    AnalyticsDistributionRow(
+                      id: otherTargets[i].goal.id,
+                      label: otherTargets[i].goal.name,
+                      valueText:
+                          '${AnalyticsMoneyFormatter.formatCompactWithCode(otherTargets[i].totalContributed, currency)} / ${AnalyticsMoneyFormatter.formatCompact(otherTargets[i].goal.targetAmount)}',
+                      accentColor: p.categoryColorFor(
+                        otherTargets[i].goal.name,
+                        fallbackIndex: i,
+                      ),
+                      isSelected: p.selectedGoalId == otherTargets[i].goal.id,
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsFilterPillBar(
-                        options: filterOptions,
-                        selectedId: selectedGoalId,
-                        selectedFillColor: AnalyticsColors.goalAccent,
-                        selectedForegroundColor: AnalyticsColors.onVibrantDark,
-                        onSelected: onSelectGoal,
+                ];
+
+                final String? targetSuffix = targetMinor > 0
+                    ? '/ ${AnalyticsMoneyFormatter.formatAmount(targetMinor, currencyCode: currency)}'
+                    : null;
+
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: AnalyticsHeader(
+                          title: 'Goal Savings Analytics',
+                          onBackPressed: widget.onBackPressed,
+                          periodBadgeLabel: p.periodBadgeLabel,
+                          onPeriodBadgePressed: () =>
+                              unawaited(p.cyclePeriod()),
+                        ),
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsSingleBarChartCard(
-                        title: selectedGoalTitle,
-                        primaryAmountText:
-                            AnalyticsMoneyFormatter.formatWithCode(
-                              selectedGoalCurrentMinor,
-                              currency,
+                    if (p.isLoading)
+                      const SliverPadding(
+                        padding: EdgeInsets.all(AppSpacing.xl),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AnalyticsTheme.primaryLime,
                             ),
-                        primaryAmountColor: AnalyticsColors.goalAccent,
-                        secondaryAmountText: targetSuffix,
-                        secondaryAmountColor: Colors.white,
-                        progressRatio: targetMinor > 0
-                            ? selectedGoalProgressRatio
-                            : null,
-                        progressColor: AnalyticsColors.goalAccent,
-                        points: selectedGoalBarPoints,
-                        hasData: hasSelectedGoalBarData,
-                        barColor: AnalyticsColors.goalAccent,
-                        highlightedBarColor: AnalyticsColors.goalAccent,
-                        valueLabelColor: Colors.white,
-                        highlightedValueLabelColor: Colors.white,
-                        highlightedAxisLabelColor: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant,
-                        emptyMessage: 'No contributions recorded for this savings target.',
+                          ),
+                        ),
+                      )
+                    else ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsAreaLineChartCard(
+                            totalAmountMinor: p.totalGoalsContributed,
+                            currencyCode: currency,
+                            points: p.goalSavingsTrendPoints,
+                            hasData: p.hasGoalTrendData,
+                            accentColor: AnalyticsTheme.goalBlue,
+                            surfaceColor: AnalyticsTheme.surface,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subOverallChartStyle,
+                            emptyMessage:
+                                'No goal savings contributions recorded yet.',
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsDistributionListCard(
-                        title: targetsSectionTitle,
-                        rows: targetRows,
-                        emptyMessage: 'No active savings targets yet.',
-                        onRowTap: onSelectGoal,
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsFilterPillBar(
+                            options: filterOptions,
+                            selectedId: selectedGoalId,
+                            selectedFillColor: selectedGoalColor,
+                            selectedForegroundColor:
+                                AnalyticsProvider.contrastForegroundFor(
+                                  selectedGoalColor,
+                                ),
+                            onSelected: p.selectGoal,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsSingleBarChartCard(
+                            title: p.selectedGoalTitle,
+                            primaryAmountText:
+                                AnalyticsMoneyFormatter.formatWithCode(
+                                  p.selectedGoalCurrentAmount,
+                                  currency,
+                                ),
+                            primaryAmountColor: selectedGoalColor,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subCategoryChartStyle,
+                            secondaryAmountText: targetSuffix,
+                            secondaryAmountColor: AnalyticsTheme.textSecondary,
+                            progressRatio: targetMinor > 0
+                                ? p.selectedGoalProgressRatio
+                                : null,
+                            progressColor: selectedGoalColor,
+                            points: p.selectedGoalBars,
+                            hasData: p.hasSelectedGoalBars,
+                            barColor: selectedGoalColor,
+                            highlightedBarColor: selectedGoalColor,
+                            valueLabelColor: Colors.white,
+                            highlightedValueLabelColor: Colors.white,
+                            highlightedAxisLabelColor: selectedGoalColor,
+                            emptyMessage: 'No contributions recorded for this savings target.',
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsDistributionListCard(
+                            title: p.goalTargetsSectionTitle,
+                            rows: targetRows,
+                            emptyMessage: 'No active savings targets yet.',
+                            onRowTap: p.selectGoal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

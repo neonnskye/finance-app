@@ -8,6 +8,12 @@ import '../period.dart';
 import '../prediction_calculator.dart';
 import '../summary_calculator.dart';
 
+/// Preferred chart style for exported visual reports.
+///
+/// Defaults to [ReportChartPreference.bar] until Analytics Customization lets
+/// the user persist a preferred chart type.
+enum ReportChartPreference { bar, line, donut }
+
 /// Supported downloadable report formats.
 enum ReportExportFormat {
   pdf(
@@ -127,6 +133,8 @@ class ReportExportConfig {
     this.accountId,
     this.currencyCode = 'LKR',
     this.sections = ReportSection.all,
+    this.chartPreference = ReportChartPreference.bar,
+    this.subChartPreference,
   });
 
   /// Target file format (`pdf`, `xlsx`, or `json`).
@@ -150,6 +158,14 @@ class ReportExportConfig {
   /// Selected report modules to include (must be non-empty when exporting).
   final Set<ReportSection> sections;
 
+  /// Preferred chart style used when rendering PDF report visuals (Overview).
+  final ReportChartPreference chartPreference;
+
+  /// Optional preferred chart style for sub-dashboard report pages (Income,
+  /// Expenses, Goal Savings, Prediction, Anomalies). Falls back to
+  /// [chartPreference] when `null`.
+  final ReportChartPreference? subChartPreference;
+
   /// Returns a modified copy of this configuration.
   ReportExportConfig copyWith({
     ReportExportFormat? format,
@@ -160,6 +176,7 @@ class ReportExportConfig {
     bool clearAccountId = false,
     String? currencyCode,
     Set<ReportSection>? sections,
+    ReportChartPreference? chartPreference,
   }) {
     return ReportExportConfig(
       format: format ?? this.format,
@@ -169,6 +186,7 @@ class ReportExportConfig {
       accountId: clearAccountId ? null : (accountId ?? this.accountId),
       currencyCode: currencyCode ?? this.currencyCode,
       sections: sections ?? this.sections,
+      chartPreference: chartPreference ?? this.chartPreference,
     );
   }
 }
@@ -253,6 +271,9 @@ class AnalyticsReportSnapshot {
     required this.predictionPast5Months,
     required this.anomalies,
     required this.transactions,
+    this.categoryColors = const <String, String>{},
+    this.chartPreference = ReportChartPreference.bar,
+    this.subChartPreference,
   });
 
   /// UTC timestamp when this report snapshot was generated.
@@ -325,6 +346,28 @@ class AnalyticsReportSnapshot {
   /// Chronological transaction ledger (newest first) within the reporting
   /// window and account scope.
   final List<ReportTransactionItem> transactions;
+
+  /// Map of lowercase category ID / name to hex color string (for example,
+  /// `'groceries': '#95EE22'`) loaded from `category_entries`.
+  final Map<String, String> categoryColors;
+
+  /// Preferred chart style for rendered visual reports (Overview).
+  final ReportChartPreference chartPreference;
+
+  /// Optional preferred chart style for sub-dashboard trend visuals.
+  final ReportChartPreference? subChartPreference;
+
+  /// Effective chart style for sub-dashboard report pages (defaults to
+  /// [chartPreference] when [subChartPreference] is omitted).
+  ReportChartPreference get effectiveSubChartPreference =>
+      subChartPreference ?? chartPreference;
+
+  /// Looks up the user/database hex color for [categoryKey], or `null` if not
+  /// explicitly configured.
+  String? colorHexForCategory(String categoryKey) {
+    final String normalized = categoryKey.trim().toLowerCase();
+    return categoryColors[normalized];
+  }
 
   /// Total anomalous spend across [anomalies] (integer cents).
   int get totalAnomalyAmountMinor => anomalies.fold<int>(

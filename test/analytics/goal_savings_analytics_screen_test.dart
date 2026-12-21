@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:finance_app/features/analytics/domain/models/analytics_goal.dart';
+import 'package:finance_app/features/analytics/data/models/account_model.dart';
+import 'package:finance_app/features/analytics/data/models/category_model.dart';
+import 'package:finance_app/features/analytics/data/models/expense_entry.dart';
+import 'package:finance_app/features/analytics/data/models/goal_model.dart';
+import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
 import 'package:finance_app/features/analytics/ui/views/goal_savings_analytics_screen.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 
@@ -26,7 +30,9 @@ void main() {
     await tester.pumpWidget(
       _wrapApp(
         GoalSavingsAnalyticsScreen(
-          dataSource: const FakeAnalyticsDataSource(),
+          repository: AnalyticsRepository(
+            dataSource: const FakeAnalyticsDataSource(),
+          ),
           clock: fixedAnalyticsClock,
         ),
       ),
@@ -35,7 +41,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Goal Savings Analytics'), findsOneWidget);
-    expect(find.text('Monthly : 2026'), findsOneWidget);
+    expect(find.text('Monthly : Oct 2026'), findsOneWidget);
     expect(find.text('LKR 0'), findsNWidgets(2));
     expect(find.text('All (0)'), findsOneWidget);
     expect(
@@ -52,38 +58,56 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final FakeAnalyticsDataSource source = FakeAnalyticsDataSource(
-      goals: const [
-        AnalyticsGoal(
-          id: 'goal-emergency',
-          name: 'Emergency Fund',
-          targetMinor: 150000000,
-          currentMinor: 100000000,
+      accounts: const <AccountModel>[
+        AccountModel(
+          id: 'a1',
+          name: 'Primary',
+          type: 'bank',
           currencyCode: 'LKR',
-          colorValue: 0xFF38BDF8,
-        ),
-        AnalyticsGoal(
-          id: 'goal-trip',
-          name: 'Vacation',
-          targetMinor: 25000000,
-          currentMinor: 20000000,
-          currencyCode: 'LKR',
-          colorValue: 0xFFF59E0B,
+          isPrimary: true,
         ),
       ],
-      goalContributions: [
-        AnalyticsGoalContribution(
-          id: 'c1',
-          goalId: 'goal-emergency',
-          amountMinor: 25000000,
-          currencyCode: 'LKR',
-          contributedAtUtcMs: utcMsForLocalDate(2026, 9, 10),
+      categories: const <CategoryModel>[
+        CategoryModel(
+          id: 'goal_savings',
+          name: 'goal_savings',
+          colorHex: '#32C5FF',
         ),
-        AnalyticsGoalContribution(
+      ],
+      goals: <GoalModel>[
+        GoalModel(
+          id: 'goal-emergency',
+          name: 'Emergency Fund',
+          targetAmount: 150000000,
+          deadline: DateTime.utc(2027, 12, 31),
+          createdAt: DateTime.utc(2026, 1, 1),
+        ),
+        GoalModel(
+          id: 'goal-trip',
+          name: 'Vacation',
+          targetAmount: 25000000,
+          deadline: DateTime.utc(2027, 6, 30),
+          createdAt: DateTime.utc(2026, 1, 2),
+        ),
+      ],
+      expenses: <ExpenseEntry>[
+        ExpenseEntry(
+          id: 'c1',
+          accountId: 'a1',
+          categoryId: 'goal_savings',
+          merchant: 'Emergency Fund',
+          amount: 100000000,
+          spentAt: DateTime.utc(2026, 9, 10, 12),
+          goalId: 'goal-emergency',
+        ),
+        ExpenseEntry(
           id: 'c2',
+          accountId: 'a1',
+          categoryId: 'goal_savings',
+          merchant: 'Vacation',
+          amount: 20000000,
+          spentAt: DateTime.utc(2026, 10, 10, 12),
           goalId: 'goal-trip',
-          amountMinor: 10000000,
-          currencyCode: 'LKR',
-          contributedAtUtcMs: utcMsForLocalDate(2026, 10, 10),
         ),
       ],
     );
@@ -91,7 +115,7 @@ void main() {
     await tester.pumpWidget(
       _wrapApp(
         GoalSavingsAnalyticsScreen(
-          dataSource: source,
+          repository: AnalyticsRepository(dataSource: source),
           clock: fixedAnalyticsClock,
         ),
       ),
@@ -99,7 +123,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('LKR 1,200,000'), findsNWidgets(2));
+    expect(find.text('LKR 1,200,000'), findsOneWidget);
     expect(find.text('All (2)'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 

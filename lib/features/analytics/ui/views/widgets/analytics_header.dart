@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../theme/analytics_theme.dart';
 
 /// Shared top navigation header for all Analytics screens.
 class AnalyticsHeader extends StatelessWidget {
@@ -32,25 +33,29 @@ class AnalyticsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final String? badgeText = periodBadgeLabel;
 
     return Row(
       children: [
         Material(
-          color: colorScheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            side: BorderSide(color: colorScheme.outlineVariant),
+          color: AnalyticsTheme.controlFill,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(AnalyticsTheme.backButtonRadius),
+            ),
+            side: BorderSide(color: AnalyticsTheme.borderControl, width: 1),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onBackPressed ?? () => Navigator.of(context).maybePop(),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(Icons.chevron_left, color: colorScheme.onSurface),
+            child: const SizedBox(
+              width: AnalyticsTheme.backButtonSize,
+              height: AnalyticsTheme.backButtonSize,
+              child: Icon(
+                Icons.chevron_left,
+                color: AnalyticsTheme.textPrimary,
+                size: 22,
+              ),
             ),
           ),
         ),
@@ -60,10 +65,7 @@ class AnalyticsHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: textTheme.titleLarge?.copyWith(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AnalyticsTheme.headerTitleStyle,
           ),
         ),
         if (trailing != null) ...[
@@ -72,22 +74,23 @@ class AnalyticsHeader extends StatelessWidget {
         ] else if (badgeText != null && badgeText.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.sm),
           Material(
-            color: colorScheme.primary,
-            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            color: AnalyticsTheme.primaryLime,
+            borderRadius: const BorderRadius.all(Radius.circular(999)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPeriodBadgePressed,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 13,
                   vertical: 7,
                 ),
                 child: Text(
                   badgeText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colorScheme.onPrimary,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AnalyticsTheme.onLime,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

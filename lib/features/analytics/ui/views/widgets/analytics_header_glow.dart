@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../ui/core/widgets/atmospheric_lime_glow.dart';
 import '../theme/analytics_theme.dart';
 
 /// Atmospheric neon-lime radial glow layer positioned behind the Analytics top
-/// bar and hero region, fading seamlessly into [AnalyticsTheme.canvas].
+/// bar and hero region, reusing the app's shared [AtmosphericLimeGlow].
 class AnalyticsTopGlowBackdrop extends StatelessWidget {
   /// Creates an [AnalyticsTopGlowBackdrop].
   const AnalyticsTopGlowBackdrop({super.key, this.height = 290});
@@ -13,15 +14,7 @@ class AnalyticsTopGlowBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: SizedBox(
-        width: double.infinity,
-        height: height,
-        child: const DecoratedBox(
-          decoration: AnalyticsTheme.headerGlowDecoration,
-        ),
-      ),
-    );
+    return AtmosphericLimeGlow(height: height);
   }
 }
 

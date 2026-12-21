@@ -4672,6 +4672,566 @@ class CategoryEntriesCompanion extends UpdateCompanion<CategoryEntry> {
   }
 }
 
+class $AnalyticsPreferenceEntriesTable extends AnalyticsPreferenceEntries
+    with TableInfo<$AnalyticsPreferenceEntriesTable, AnalyticsPreferenceEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AnalyticsPreferenceEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mainChartStyleMeta = const VerificationMeta(
+    'mainChartStyle',
+  );
+  @override
+  late final GeneratedColumn<String> mainChartStyle = GeneratedColumn<String>(
+    'main_chart_style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('bar'),
+  );
+  static const VerificationMeta _defaultPeriodMeta = const VerificationMeta(
+    'defaultPeriod',
+  );
+  @override
+  late final GeneratedColumn<String> defaultPeriod = GeneratedColumn<String>(
+    'default_period',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('month'),
+  );
+  static const VerificationMeta _subOverallChartStyleMeta =
+      const VerificationMeta('subOverallChartStyle');
+  @override
+  late final GeneratedColumn<String> subOverallChartStyle =
+      GeneratedColumn<String>(
+        'sub_overall_chart_style',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('line'),
+      );
+  static const VerificationMeta _subCategoryChartStyleMeta =
+      const VerificationMeta('subCategoryChartStyle');
+  @override
+  late final GeneratedColumn<String> subCategoryChartStyle =
+      GeneratedColumn<String>(
+        'sub_category_chart_style',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('bar'),
+      );
+  static const VerificationMeta _visibleWidgetsJsonMeta =
+      const VerificationMeta('visibleWidgetsJson');
+  @override
+  late final GeneratedColumn<String> visibleWidgetsJson =
+      GeneratedColumn<String>(
+        'visible_widgets_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<int> createdAtUtc = GeneratedColumn<int>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtUtcMeta = const VerificationMeta(
+    'updatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAtUtc = GeneratedColumn<int>(
+    'updated_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    mainChartStyle,
+    defaultPeriod,
+    subOverallChartStyle,
+    subCategoryChartStyle,
+    visibleWidgetsJson,
+    createdAtUtc,
+    updatedAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'analytics_preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AnalyticsPreferenceEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('main_chart_style')) {
+      context.handle(
+        _mainChartStyleMeta,
+        mainChartStyle.isAcceptableOrUnknown(
+          data['main_chart_style']!,
+          _mainChartStyleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('default_period')) {
+      context.handle(
+        _defaultPeriodMeta,
+        defaultPeriod.isAcceptableOrUnknown(
+          data['default_period']!,
+          _defaultPeriodMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sub_overall_chart_style')) {
+      context.handle(
+        _subOverallChartStyleMeta,
+        subOverallChartStyle.isAcceptableOrUnknown(
+          data['sub_overall_chart_style']!,
+          _subOverallChartStyleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sub_category_chart_style')) {
+      context.handle(
+        _subCategoryChartStyleMeta,
+        subCategoryChartStyle.isAcceptableOrUnknown(
+          data['sub_category_chart_style']!,
+          _subCategoryChartStyleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('visible_widgets_json')) {
+      context.handle(
+        _visibleWidgetsJsonMeta,
+        visibleWidgetsJson.isAcceptableOrUnknown(
+          data['visible_widgets_json']!,
+          _visibleWidgetsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_visibleWidgetsJsonMeta);
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('updated_at_utc')) {
+      context.handle(
+        _updatedAtUtcMeta,
+        updatedAtUtc.isAcceptableOrUnknown(
+          data['updated_at_utc']!,
+          _updatedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtUtcMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AnalyticsPreferenceEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AnalyticsPreferenceEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      mainChartStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}main_chart_style'],
+      )!,
+      defaultPeriod: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}default_period'],
+      )!,
+      subOverallChartStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sub_overall_chart_style'],
+      )!,
+      subCategoryChartStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sub_category_chart_style'],
+      )!,
+      visibleWidgetsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visible_widgets_json'],
+      )!,
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      updatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at_utc'],
+      )!,
+    );
+  }
+
+  @override
+  $AnalyticsPreferenceEntriesTable createAlias(String alias) {
+    return $AnalyticsPreferenceEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class AnalyticsPreferenceEntry extends DataClass
+    implements Insertable<AnalyticsPreferenceEntry> {
+  final String id;
+  final String mainChartStyle;
+  final String defaultPeriod;
+  final String subOverallChartStyle;
+  final String subCategoryChartStyle;
+  final String visibleWidgetsJson;
+  final int createdAtUtc;
+  final int updatedAtUtc;
+  const AnalyticsPreferenceEntry({
+    required this.id,
+    required this.mainChartStyle,
+    required this.defaultPeriod,
+    required this.subOverallChartStyle,
+    required this.subCategoryChartStyle,
+    required this.visibleWidgetsJson,
+    required this.createdAtUtc,
+    required this.updatedAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['main_chart_style'] = Variable<String>(mainChartStyle);
+    map['default_period'] = Variable<String>(defaultPeriod);
+    map['sub_overall_chart_style'] = Variable<String>(subOverallChartStyle);
+    map['sub_category_chart_style'] = Variable<String>(subCategoryChartStyle);
+    map['visible_widgets_json'] = Variable<String>(visibleWidgetsJson);
+    map['created_at_utc'] = Variable<int>(createdAtUtc);
+    map['updated_at_utc'] = Variable<int>(updatedAtUtc);
+    return map;
+  }
+
+  AnalyticsPreferenceEntriesCompanion toCompanion(bool nullToAbsent) {
+    return AnalyticsPreferenceEntriesCompanion(
+      id: Value(id),
+      mainChartStyle: Value(mainChartStyle),
+      defaultPeriod: Value(defaultPeriod),
+      subOverallChartStyle: Value(subOverallChartStyle),
+      subCategoryChartStyle: Value(subCategoryChartStyle),
+      visibleWidgetsJson: Value(visibleWidgetsJson),
+      createdAtUtc: Value(createdAtUtc),
+      updatedAtUtc: Value(updatedAtUtc),
+    );
+  }
+
+  factory AnalyticsPreferenceEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AnalyticsPreferenceEntry(
+      id: serializer.fromJson<String>(json['id']),
+      mainChartStyle: serializer.fromJson<String>(json['mainChartStyle']),
+      defaultPeriod: serializer.fromJson<String>(json['defaultPeriod']),
+      subOverallChartStyle: serializer.fromJson<String>(
+        json['subOverallChartStyle'],
+      ),
+      subCategoryChartStyle: serializer.fromJson<String>(
+        json['subCategoryChartStyle'],
+      ),
+      visibleWidgetsJson: serializer.fromJson<String>(
+        json['visibleWidgetsJson'],
+      ),
+      createdAtUtc: serializer.fromJson<int>(json['createdAtUtc']),
+      updatedAtUtc: serializer.fromJson<int>(json['updatedAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'mainChartStyle': serializer.toJson<String>(mainChartStyle),
+      'defaultPeriod': serializer.toJson<String>(defaultPeriod),
+      'subOverallChartStyle': serializer.toJson<String>(subOverallChartStyle),
+      'subCategoryChartStyle': serializer.toJson<String>(subCategoryChartStyle),
+      'visibleWidgetsJson': serializer.toJson<String>(visibleWidgetsJson),
+      'createdAtUtc': serializer.toJson<int>(createdAtUtc),
+      'updatedAtUtc': serializer.toJson<int>(updatedAtUtc),
+    };
+  }
+
+  AnalyticsPreferenceEntry copyWith({
+    String? id,
+    String? mainChartStyle,
+    String? defaultPeriod,
+    String? subOverallChartStyle,
+    String? subCategoryChartStyle,
+    String? visibleWidgetsJson,
+    int? createdAtUtc,
+    int? updatedAtUtc,
+  }) => AnalyticsPreferenceEntry(
+    id: id ?? this.id,
+    mainChartStyle: mainChartStyle ?? this.mainChartStyle,
+    defaultPeriod: defaultPeriod ?? this.defaultPeriod,
+    subOverallChartStyle: subOverallChartStyle ?? this.subOverallChartStyle,
+    subCategoryChartStyle: subCategoryChartStyle ?? this.subCategoryChartStyle,
+    visibleWidgetsJson: visibleWidgetsJson ?? this.visibleWidgetsJson,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+  );
+  AnalyticsPreferenceEntry copyWithCompanion(
+    AnalyticsPreferenceEntriesCompanion data,
+  ) {
+    return AnalyticsPreferenceEntry(
+      id: data.id.present ? data.id.value : this.id,
+      mainChartStyle: data.mainChartStyle.present
+          ? data.mainChartStyle.value
+          : this.mainChartStyle,
+      defaultPeriod: data.defaultPeriod.present
+          ? data.defaultPeriod.value
+          : this.defaultPeriod,
+      subOverallChartStyle: data.subOverallChartStyle.present
+          ? data.subOverallChartStyle.value
+          : this.subOverallChartStyle,
+      subCategoryChartStyle: data.subCategoryChartStyle.present
+          ? data.subCategoryChartStyle.value
+          : this.subCategoryChartStyle,
+      visibleWidgetsJson: data.visibleWidgetsJson.present
+          ? data.visibleWidgetsJson.value
+          : this.visibleWidgetsJson,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      updatedAtUtc: data.updatedAtUtc.present
+          ? data.updatedAtUtc.value
+          : this.updatedAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AnalyticsPreferenceEntry(')
+          ..write('id: $id, ')
+          ..write('mainChartStyle: $mainChartStyle, ')
+          ..write('defaultPeriod: $defaultPeriod, ')
+          ..write('subOverallChartStyle: $subOverallChartStyle, ')
+          ..write('subCategoryChartStyle: $subCategoryChartStyle, ')
+          ..write('visibleWidgetsJson: $visibleWidgetsJson, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    mainChartStyle,
+    defaultPeriod,
+    subOverallChartStyle,
+    subCategoryChartStyle,
+    visibleWidgetsJson,
+    createdAtUtc,
+    updatedAtUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AnalyticsPreferenceEntry &&
+          other.id == this.id &&
+          other.mainChartStyle == this.mainChartStyle &&
+          other.defaultPeriod == this.defaultPeriod &&
+          other.subOverallChartStyle == this.subOverallChartStyle &&
+          other.subCategoryChartStyle == this.subCategoryChartStyle &&
+          other.visibleWidgetsJson == this.visibleWidgetsJson &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.updatedAtUtc == this.updatedAtUtc);
+}
+
+class AnalyticsPreferenceEntriesCompanion
+    extends UpdateCompanion<AnalyticsPreferenceEntry> {
+  final Value<String> id;
+  final Value<String> mainChartStyle;
+  final Value<String> defaultPeriod;
+  final Value<String> subOverallChartStyle;
+  final Value<String> subCategoryChartStyle;
+  final Value<String> visibleWidgetsJson;
+  final Value<int> createdAtUtc;
+  final Value<int> updatedAtUtc;
+  final Value<int> rowid;
+  const AnalyticsPreferenceEntriesCompanion({
+    this.id = const Value.absent(),
+    this.mainChartStyle = const Value.absent(),
+    this.defaultPeriod = const Value.absent(),
+    this.subOverallChartStyle = const Value.absent(),
+    this.subCategoryChartStyle = const Value.absent(),
+    this.visibleWidgetsJson = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.updatedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AnalyticsPreferenceEntriesCompanion.insert({
+    required String id,
+    this.mainChartStyle = const Value.absent(),
+    this.defaultPeriod = const Value.absent(),
+    this.subOverallChartStyle = const Value.absent(),
+    this.subCategoryChartStyle = const Value.absent(),
+    required String visibleWidgetsJson,
+    required int createdAtUtc,
+    required int updatedAtUtc,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       visibleWidgetsJson = Value(visibleWidgetsJson),
+       createdAtUtc = Value(createdAtUtc),
+       updatedAtUtc = Value(updatedAtUtc);
+  static Insertable<AnalyticsPreferenceEntry> custom({
+    Expression<String>? id,
+    Expression<String>? mainChartStyle,
+    Expression<String>? defaultPeriod,
+    Expression<String>? subOverallChartStyle,
+    Expression<String>? subCategoryChartStyle,
+    Expression<String>? visibleWidgetsJson,
+    Expression<int>? createdAtUtc,
+    Expression<int>? updatedAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (mainChartStyle != null) 'main_chart_style': mainChartStyle,
+      if (defaultPeriod != null) 'default_period': defaultPeriod,
+      if (subOverallChartStyle != null)
+        'sub_overall_chart_style': subOverallChartStyle,
+      if (subCategoryChartStyle != null)
+        'sub_category_chart_style': subCategoryChartStyle,
+      if (visibleWidgetsJson != null)
+        'visible_widgets_json': visibleWidgetsJson,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AnalyticsPreferenceEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? mainChartStyle,
+    Value<String>? defaultPeriod,
+    Value<String>? subOverallChartStyle,
+    Value<String>? subCategoryChartStyle,
+    Value<String>? visibleWidgetsJson,
+    Value<int>? createdAtUtc,
+    Value<int>? updatedAtUtc,
+    Value<int>? rowid,
+  }) {
+    return AnalyticsPreferenceEntriesCompanion(
+      id: id ?? this.id,
+      mainChartStyle: mainChartStyle ?? this.mainChartStyle,
+      defaultPeriod: defaultPeriod ?? this.defaultPeriod,
+      subOverallChartStyle: subOverallChartStyle ?? this.subOverallChartStyle,
+      subCategoryChartStyle:
+          subCategoryChartStyle ?? this.subCategoryChartStyle,
+      visibleWidgetsJson: visibleWidgetsJson ?? this.visibleWidgetsJson,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (mainChartStyle.present) {
+      map['main_chart_style'] = Variable<String>(mainChartStyle.value);
+    }
+    if (defaultPeriod.present) {
+      map['default_period'] = Variable<String>(defaultPeriod.value);
+    }
+    if (subOverallChartStyle.present) {
+      map['sub_overall_chart_style'] = Variable<String>(
+        subOverallChartStyle.value,
+      );
+    }
+    if (subCategoryChartStyle.present) {
+      map['sub_category_chart_style'] = Variable<String>(
+        subCategoryChartStyle.value,
+      );
+    }
+    if (visibleWidgetsJson.present) {
+      map['visible_widgets_json'] = Variable<String>(visibleWidgetsJson.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<int>(createdAtUtc.value);
+    }
+    if (updatedAtUtc.present) {
+      map['updated_at_utc'] = Variable<int>(updatedAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AnalyticsPreferenceEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('mainChartStyle: $mainChartStyle, ')
+          ..write('defaultPeriod: $defaultPeriod, ')
+          ..write('subOverallChartStyle: $subOverallChartStyle, ')
+          ..write('subCategoryChartStyle: $subCategoryChartStyle, ')
+          ..write('visibleWidgetsJson: $visibleWidgetsJson, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4687,6 +5247,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CategoryEntriesTable categoryEntries = $CategoryEntriesTable(
     this,
   );
+  late final $AnalyticsPreferenceEntriesTable analyticsPreferenceEntries =
+      $AnalyticsPreferenceEntriesTable(this);
   late final Index idxTxnAccountOccurred = Index(
     'idx_txn_account_occurred',
     'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
@@ -4702,6 +5264,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pendingSmsTransactions,
     transactionEntries,
     categoryEntries,
+    analyticsPreferenceEntries,
     idxTxnAccountOccurred,
   ];
   @override
@@ -7841,6 +8404,308 @@ typedef $$CategoryEntriesTableProcessedTableManager =
       CategoryEntry,
       PrefetchHooks Function()
     >;
+typedef $$AnalyticsPreferenceEntriesTableCreateCompanionBuilder =
+    AnalyticsPreferenceEntriesCompanion Function({
+      required String id,
+      Value<String> mainChartStyle,
+      Value<String> defaultPeriod,
+      Value<String> subOverallChartStyle,
+      Value<String> subCategoryChartStyle,
+      required String visibleWidgetsJson,
+      required int createdAtUtc,
+      required int updatedAtUtc,
+      Value<int> rowid,
+    });
+typedef $$AnalyticsPreferenceEntriesTableUpdateCompanionBuilder =
+    AnalyticsPreferenceEntriesCompanion Function({
+      Value<String> id,
+      Value<String> mainChartStyle,
+      Value<String> defaultPeriod,
+      Value<String> subOverallChartStyle,
+      Value<String> subCategoryChartStyle,
+      Value<String> visibleWidgetsJson,
+      Value<int> createdAtUtc,
+      Value<int> updatedAtUtc,
+      Value<int> rowid,
+    });
+
+class $$AnalyticsPreferenceEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $AnalyticsPreferenceEntriesTable> {
+  $$AnalyticsPreferenceEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mainChartStyle => $composableBuilder(
+    column: $table.mainChartStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get defaultPeriod => $composableBuilder(
+    column: $table.defaultPeriod,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subOverallChartStyle => $composableBuilder(
+    column: $table.subOverallChartStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subCategoryChartStyle => $composableBuilder(
+    column: $table.subCategoryChartStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibleWidgetsJson => $composableBuilder(
+    column: $table.visibleWidgetsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AnalyticsPreferenceEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AnalyticsPreferenceEntriesTable> {
+  $$AnalyticsPreferenceEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mainChartStyle => $composableBuilder(
+    column: $table.mainChartStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get defaultPeriod => $composableBuilder(
+    column: $table.defaultPeriod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subOverallChartStyle => $composableBuilder(
+    column: $table.subOverallChartStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subCategoryChartStyle => $composableBuilder(
+    column: $table.subCategoryChartStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibleWidgetsJson => $composableBuilder(
+    column: $table.visibleWidgetsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AnalyticsPreferenceEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AnalyticsPreferenceEntriesTable> {
+  $$AnalyticsPreferenceEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get mainChartStyle => $composableBuilder(
+    column: $table.mainChartStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get defaultPeriod => $composableBuilder(
+    column: $table.defaultPeriod,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get subOverallChartStyle => $composableBuilder(
+    column: $table.subOverallChartStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get subCategoryChartStyle => $composableBuilder(
+    column: $table.subCategoryChartStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibleWidgetsJson => $composableBuilder(
+    column: $table.visibleWidgetsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$AnalyticsPreferenceEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AnalyticsPreferenceEntriesTable,
+          AnalyticsPreferenceEntry,
+          $$AnalyticsPreferenceEntriesTableFilterComposer,
+          $$AnalyticsPreferenceEntriesTableOrderingComposer,
+          $$AnalyticsPreferenceEntriesTableAnnotationComposer,
+          $$AnalyticsPreferenceEntriesTableCreateCompanionBuilder,
+          $$AnalyticsPreferenceEntriesTableUpdateCompanionBuilder,
+          (
+            AnalyticsPreferenceEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $AnalyticsPreferenceEntriesTable,
+              AnalyticsPreferenceEntry
+            >,
+          ),
+          AnalyticsPreferenceEntry,
+          PrefetchHooks Function()
+        > {
+  $$AnalyticsPreferenceEntriesTableTableManager(
+    _$AppDatabase db,
+    $AnalyticsPreferenceEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AnalyticsPreferenceEntriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AnalyticsPreferenceEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AnalyticsPreferenceEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> mainChartStyle = const Value.absent(),
+                Value<String> defaultPeriod = const Value.absent(),
+                Value<String> subOverallChartStyle = const Value.absent(),
+                Value<String> subCategoryChartStyle = const Value.absent(),
+                Value<String> visibleWidgetsJson = const Value.absent(),
+                Value<int> createdAtUtc = const Value.absent(),
+                Value<int> updatedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AnalyticsPreferenceEntriesCompanion(
+                id: id,
+                mainChartStyle: mainChartStyle,
+                defaultPeriod: defaultPeriod,
+                subOverallChartStyle: subOverallChartStyle,
+                subCategoryChartStyle: subCategoryChartStyle,
+                visibleWidgetsJson: visibleWidgetsJson,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String> mainChartStyle = const Value.absent(),
+                Value<String> defaultPeriod = const Value.absent(),
+                Value<String> subOverallChartStyle = const Value.absent(),
+                Value<String> subCategoryChartStyle = const Value.absent(),
+                required String visibleWidgetsJson,
+                required int createdAtUtc,
+                required int updatedAtUtc,
+                Value<int> rowid = const Value.absent(),
+              }) => AnalyticsPreferenceEntriesCompanion.insert(
+                id: id,
+                mainChartStyle: mainChartStyle,
+                defaultPeriod: defaultPeriod,
+                subOverallChartStyle: subOverallChartStyle,
+                subCategoryChartStyle: subCategoryChartStyle,
+                visibleWidgetsJson: visibleWidgetsJson,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AnalyticsPreferenceEntriesTable,
+                    AnalyticsPreferenceEntry
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AnalyticsPreferenceEntriesTable,
+                    AnalyticsPreferenceEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AnalyticsPreferenceEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AnalyticsPreferenceEntriesTable,
+      AnalyticsPreferenceEntry,
+      $$AnalyticsPreferenceEntriesTableFilterComposer,
+      $$AnalyticsPreferenceEntriesTableOrderingComposer,
+      $$AnalyticsPreferenceEntriesTableAnnotationComposer,
+      $$AnalyticsPreferenceEntriesTableCreateCompanionBuilder,
+      $$AnalyticsPreferenceEntriesTableUpdateCompanionBuilder,
+      (
+        AnalyticsPreferenceEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $AnalyticsPreferenceEntriesTable,
+          AnalyticsPreferenceEntry
+        >,
+      ),
+      AnalyticsPreferenceEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7860,4 +8725,10 @@ class $AppDatabaseManager {
       $$TransactionEntriesTableTableManager(_db, _db.transactionEntries);
   $$CategoryEntriesTableTableManager get categoryEntries =>
       $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
+  $$AnalyticsPreferenceEntriesTableTableManager
+  get analyticsPreferenceEntries =>
+      $$AnalyticsPreferenceEntriesTableTableManager(
+        _db,
+        _db.analyticsPreferenceEntries,
+      );
 }

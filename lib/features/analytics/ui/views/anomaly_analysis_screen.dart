@@ -7,11 +7,13 @@ import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../data/repositories/analytics_repository.dart';
 import '../../domain/period.dart';
 import '../formatters/analytics_money_formatter.dart';
+import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
+import 'theme/analytics_theme.dart';
 import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_colors.dart';
 import 'widgets/analytics_filter_pill_bar.dart';
 import 'widgets/analytics_header.dart';
+import 'widgets/analytics_header_glow.dart';
 import 'widgets/analytics_single_bar_chart_card.dart';
 
 /// Spending Anomaly Analysis screen.
@@ -87,151 +89,172 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.analytics,
         onTabSelected: widget.onNavTabSelected,
       ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _provider,
-          builder: (BuildContext context, Widget? child) {
-            final String currency = _provider.currencyCode;
-            final List<String> categories = _provider.anomalyCategories;
-            final List<GroupedAnomalyMerchant> groupedMerchants =
-                _provider.groupedFlaggedMerchantsForSelection;
+      body: Stack(
+        children: [
+          const AnalyticsTopGlowBackdrop(),
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _provider,
+                analyticsPreferencesController,
+              ]),
+              builder: (BuildContext context, Widget? child) {
+                final String currency = _provider.currencyCode;
+                final List<String> categories = _provider.anomalyCategories;
+                final List<GroupedAnomalyMerchant> groupedMerchants =
+                    _provider.groupedFlaggedMerchantsForSelection;
+                final String? selectedCategory =
+                    _provider.selectedAnomalyCategory;
 
-            final List<AnalyticsFilterOption> filterOptions = [
-              AnalyticsFilterOption(
-                id: null,
-                label: 'All (${categories.length})',
-              ),
-              for (final String category in categories)
-                AnalyticsFilterOption(
-                  id: category,
-                  label: AnalyticsProvider.formatCategoryName(category),
-                ),
-            ];
+                final Color selectedCategoryColor = selectedCategory == null
+                    ? AnalyticsTheme.expenseRed
+                    : _provider.categoryColorFor(
+                        selectedCategory,
+                        fallbackIndex: !categories.contains(selectedCategory)
+                            ? 0
+                            : categories.indexOf(selectedCategory),
+                      );
 
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
+                final List<AnalyticsFilterOption> filterOptions = [
+                  AnalyticsFilterOption(
+                    id: null,
+                    label: 'All (${categories.length})',
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: AnalyticsHeader(
-                      title: 'Anomaly Analysis',
-                      onBackPressed: widget.onBackPressed,
-                      trailing: _AnomalyGranularityDropdown(
-                        label: _provider.anomalyPeriodBadgeLabel,
-                        selectedPeriod: _provider.anomalyPeriod,
-                        onSelected: (PeriodType period) {
-                          unawaited(_provider.selectAnomalyPeriod(period));
-                        },
+                  for (int i = 0; i < categories.length; i++)
+                    AnalyticsFilterOption(
+                      id: categories[i],
+                      label: AnalyticsProvider.formatCategoryName(
+                        categories[i],
+                      ),
+                      color: _provider.categoryColorFor(
+                        categories[i],
+                        fallbackIndex: i,
                       ),
                     ),
-                  ),
-                ),
-                if (_provider.isLoading)
-                  const SliverPadding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else ...[
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsAreaLineChartCard(
-                        caption: 'TOTAL',
-                        totalAmountMinor: _provider.anomalyHeroTotalAmount,
-                        currencyCode: currency,
-                        points: _provider.anomalyHeroTrendPoints,
-                        hasData: _provider.hasAnomalyHeroTrendData,
-                        accentColor: AnalyticsColors.expenseAccent,
-                        surfaceColor: AnalyticsColors.expenseHeroSurface,
-                        emptyMessage: 'No spending history available for anomaly analysis.',
+                ];
+
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: AnalyticsHeader(
+                          title: 'Anomaly Analysis',
+                          onBackPressed: widget.onBackPressed,
+                          trailing: _AnomalyGranularityDropdown(
+                            label: _provider.anomalyPeriodBadgeLabel,
+                            selectedPeriod: _provider.anomalyPeriod,
+                            onSelected: (PeriodType period) {
+                              unawaited(_provider.selectAnomalyPeriod(period));
+                            },
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsFilterPillBar(
-                        options: filterOptions,
-                        selectedId: _provider.selectedAnomalyCategory,
-                        selectedFillColor: AnalyticsColors.expenseAccent,
-                        selectedForegroundColor: Colors.white,
-                        onSelected: _provider.selectAnomalyCategory,
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: AnalyticsSingleBarChartCard(
-                        title: _provider.anomalyCategoryCardTitle,
-                        primaryAmountText:
-                            AnalyticsMoneyFormatter.formatWithCode(
-                              _provider.anomalyCategoryAnomalyTotal,
-                              currency,
+                    if (_provider.isLoading)
+                      const SliverPadding(
+                        padding: EdgeInsets.all(AppSpacing.xl),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AnalyticsTheme.primaryLime,
                             ),
-                        primaryAmountColor: AnalyticsColors.expenseAccent,
-                        points: _provider.anomalyCategoryBars,
-                        hasData: _provider.hasAnomalyCategoryBars,
-                        barColor: const Color(0xFF3A4048),
-                        highlightedBarColor: AnalyticsColors.expenseAccent,
-                        valueLabelColor: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant,
-                        highlightedValueLabelColor:
-                            AnalyticsColors.expenseAccent,
-                        highlightedAxisLabelColor:
-                            AnalyticsColors.expenseAccent,
-                        legend: const _AnomalyBarLegend(),
-                        onBarTapped: (String key) {
-                          unawaited(_provider.selectAnomalyPeriodKey(key));
-                        },
-                        emptyMessage: _provider.selectedAnomalyCategory == null
-                            ? 'No anomalies detected in this window.'
-                            : 'No category history available for this window.',
+                          ),
+                        ),
+                      )
+                    else ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsAreaLineChartCard(
+                            caption: 'TOTAL',
+                            totalAmountMinor: _provider.anomalyHeroTotalAmount,
+                            currencyCode: currency,
+                            points: _provider.anomalyHeroTrendPoints,
+                            hasData: _provider.hasAnomalyHeroTrendData,
+                            accentColor: AnalyticsTheme.expenseRed,
+                            surfaceColor: AnalyticsTheme.surface,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subOverallChartStyle,
+                            emptyMessage: 'No spending history available for anomaly analysis.',
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _AnomaliesCard(
-                        selectedPeriodLabel:
-                            _provider.selectedAnomalyMonthShortLabel,
-                        groupedMerchants: groupedMerchants,
-                        currencyCode: currency,
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsFilterPillBar(
+                            options: filterOptions,
+                            selectedId: selectedCategory,
+                            selectedFillColor: selectedCategoryColor,
+                            selectedForegroundColor:
+                                AnalyticsProvider.contrastForegroundFor(
+                                  selectedCategoryColor,
+                                ),
+                            onSelected: _provider.selectAnomalyCategory,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverToBoxAdapter(
+                          child: AnalyticsSingleBarChartCard(
+                            title: _provider.anomalyCategoryCardTitle,
+                            primaryAmountText:
+                                AnalyticsMoneyFormatter.formatWithCode(
+                                  _provider.anomalyCategoryAnomalyTotal,
+                                  currency,
+                                ),
+                            primaryAmountColor: AnalyticsTheme.expenseRed,
+                            chartStyle: analyticsPreferencesController
+                                .preferences
+                                .subCategoryChartStyle,
+                            points: _provider.anomalyCategoryBars,
+                            hasData: _provider.hasAnomalyCategoryBars,
+                            barColor: const Color(0xFF3A4048),
+                            highlightedBarColor: AnalyticsTheme.expenseRed,
+                            valueLabelColor: AnalyticsTheme.textSecondary,
+                            highlightedValueLabelColor:
+                                AnalyticsTheme.expenseRed,
+                            highlightedAxisLabelColor:
+                                AnalyticsTheme.expenseRed,
+                            legend: const _AnomalyBarLegend(),
+                            onBarTapped: (String key) {
+                              unawaited(_provider.selectAnomalyPeriodKey(key));
+                            },
+                            emptyMessage:
+                                _provider.selectedAnomalyCategory == null
+                                ? 'No anomalies detected in this window.'
+                                : 'No category history available for this window.',
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                        sliver: SliverToBoxAdapter(
+                          child: _AnomaliesCard(
+                            selectedPeriodLabel:
+                                _provider.selectedAnomalyMonthShortLabel,
+                            groupedMerchants: groupedMerchants,
+                            currencyCode: currency,
+                            colorForCategory: (String category) =>
+                                _provider.categoryColorFor(category),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -256,18 +279,15 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return PopupMenuButton<PeriodType>(
       tooltip: 'Select granularity',
       onSelected: onSelected,
       offset: const Offset(0, 40),
-      color: colorScheme.surfaceContainerHigh,
+      color: AnalyticsTheme.surface,
       elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(color: colorScheme.outlineVariant),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AnalyticsTheme.borderSubtle),
       ),
       itemBuilder: (BuildContext menuContext) {
         return <PopupMenuEntry<PeriodType>>[
@@ -280,10 +300,11 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.title,
-                      style: textTheme.bodyMedium?.copyWith(
+                      style: TextStyle(
+                        fontSize: 13.5,
                         color: item.period == selectedPeriod
-                            ? colorScheme.primary
-                            : colorScheme.onSurface,
+                            ? AnalyticsTheme.primaryLime
+                            : AnalyticsTheme.textPrimary,
                         fontWeight: item.period == selectedPeriod
                             ? FontWeight.w700
                             : FontWeight.w500,
@@ -291,10 +312,10 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                     ),
                   ),
                   if (item.period == selectedPeriod)
-                    Icon(
+                    const Icon(
                       Icons.check_rounded,
                       size: 18,
-                      color: colorScheme.primary,
+                      color: AnalyticsTheme.primaryLime,
                     ),
                 ],
               ),
@@ -302,12 +323,12 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
         ];
       },
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colorScheme.primary,
-          borderRadius: const BorderRadius.all(Radius.circular(10)),
+        decoration: const BoxDecoration(
+          color: AnalyticsTheme.primaryLime,
+          borderRadius: BorderRadius.all(Radius.circular(999)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -315,16 +336,17 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onPrimary,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AnalyticsTheme.onLime,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
+              const Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 16,
-                color: colorScheme.onPrimary,
+                color: AnalyticsTheme.onLime,
               ),
             ],
           ),
@@ -339,23 +361,19 @@ class _AnomalyBarLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Row(
+    return const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const _LegendChip(
+        _LegendChip(
           color: Color(0xFF3A4048),
           label: 'Normal',
-          labelColor: null,
+          labelColor: AnalyticsTheme.textSecondary,
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         _LegendChip(
-          color: AnalyticsColors.expenseAccent,
+          color: AnalyticsTheme.expenseRed,
           label: 'Anomaly',
-          labelColor: colorScheme.onSurface,
-          textStyle: textTheme.labelSmall,
+          labelColor: AnalyticsTheme.textPrimary,
         ),
       ],
     );
@@ -367,19 +385,14 @@ class _LegendChip extends StatelessWidget {
     required this.color,
     required this.label,
     required this.labelColor,
-    this.textStyle,
   });
 
   final Color color;
   final String label;
-  final Color? labelColor;
-  final TextStyle? textStyle;
+  final Color labelColor;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -391,9 +404,9 @@ class _LegendChip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: (textStyle ?? textTheme.labelSmall)?.copyWith(
+          style: TextStyle(
             fontSize: 10.5,
-            color: labelColor ?? colorScheme.onSurfaceVariant,
+            color: labelColor,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -407,16 +420,16 @@ class _AnomaliesCard extends StatelessWidget {
     required this.selectedPeriodLabel,
     required this.groupedMerchants,
     required this.currencyCode,
+    required this.colorForCategory,
   });
 
   final String selectedPeriodLabel;
   final List<GroupedAnomalyMerchant> groupedMerchants;
   final String currencyCode;
+  final Color Function(String category) colorForCategory;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final int merchantCount = groupedMerchants.length;
     final String heading = merchantCount == 0
         ? 'No Anomalies'
@@ -431,13 +444,9 @@ class _AnomaliesCard extends StatelessWidget {
     );
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -446,23 +455,22 @@ class _AnomaliesCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 heading,
-                style: textTheme.headlineSmall?.copyWith(
-                  color: colorScheme.onSurface,
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: AnalyticsTheme.textPrimary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
             const SizedBox(height: 14),
             if (groupedMerchants.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Center(
                   child: Text(
                     'No unusual transactions detected for this selection.',
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: AnalyticsTheme.rowSubtitleStyle,
                   ),
                 ),
               )
@@ -470,19 +478,27 @@ class _AnomaliesCard extends StatelessWidget {
               Column(
                 children: [
                   for (int i = 0; i < groupedMerchants.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 52,
+                        color: AnalyticsTheme.dividerHairline,
+                      ),
                     _GroupedMerchantTile(
                       item: groupedMerchants[i],
                       currencyCode: currencyCode,
+                      badgeColor: colorForCategory(
+                        groupedMerchants[i].categoryName,
+                      ),
                     ),
-                    if (i < groupedMerchants.length - 1)
-                      const SizedBox(height: AppSpacing.sm),
                   ],
-                  const SizedBox(height: 12),
-                  Divider(
+                  const SizedBox(height: 8),
+                  const Divider(
                     height: 1,
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    color: AnalyticsTheme.dividerHairline,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -490,8 +506,9 @@ class _AnomaliesCard extends StatelessWidget {
                           'Total · $totalTxCount ${totalTxCount == 1 ? 'transaction' : 'transactions'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AnalyticsTheme.textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -502,9 +519,13 @@ class _AnomaliesCard extends StatelessWidget {
                           combinedTotal,
                           currencyCode,
                         ),
-                        style: textTheme.titleSmall?.copyWith(
-                          color: AnalyticsColors.expenseAccent,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AnalyticsTheme.expenseRed,
                           fontWeight: FontWeight.w800,
+                          fontFeatures: <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
                       ),
                     ],
@@ -519,10 +540,15 @@ class _AnomaliesCard extends StatelessWidget {
 }
 
 class _GroupedMerchantTile extends StatelessWidget {
-  const _GroupedMerchantTile({required this.item, required this.currencyCode});
+  const _GroupedMerchantTile({
+    required this.item,
+    required this.currencyCode,
+    required this.badgeColor,
+  });
 
   final GroupedAnomalyMerchant item;
   final String currencyCode;
+  final Color badgeColor;
 
   IconData _iconForCategory(String categoryName) {
     return switch (categoryName.toLowerCase()) {
@@ -538,8 +564,6 @@ class _GroupedMerchantTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final String txUnit = item.transactionCount == 1
         ? 'transaction'
         : 'transactions';
@@ -547,71 +571,63 @@ class _GroupedMerchantTile extends StatelessWidget {
     final String subtitle =
         '${AnalyticsProvider.formatCategoryName(item.categoryName)} · ${item.transactionCount} $txUnit$spikeSuffix';
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: colorScheme.outlineVariant),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: badgeColor,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AnalyticsTheme.badgeRadius),
               ),
-              child: SizedBox(
-                width: 34,
-                height: 34,
-                child: Icon(
-                  _iconForCategory(item.categoryName),
-                  size: 18,
-                  color: AnalyticsColors.expenseAccent,
+            ),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(
+                _iconForCategory(item.categoryName),
+                size: 19,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.merchant,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AnalyticsTheme.rowTitleStyle,
                 ),
-              ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AnalyticsTheme.rowSubtitleStyle,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item.merchant,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            AnalyticsMoneyFormatter.formatWithCode(
+              item.totalAmount,
+              currencyCode,
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              AnalyticsMoneyFormatter.formatWithCode(
-                item.totalAmount,
-                currencyCode,
-              ),
-              style: textTheme.titleSmall?.copyWith(
-                color: AnalyticsColors.expenseAccent,
-                fontWeight: FontWeight.w800,
-              ),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AnalyticsTheme.expenseRed,
+              fontWeight: FontWeight.w800,
+              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

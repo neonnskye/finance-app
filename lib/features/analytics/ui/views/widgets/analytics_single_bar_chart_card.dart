@@ -4,8 +4,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../../../domain/models/analytics_preferences.dart';
 import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
+import '../theme/analytics_theme.dart';
+import 'analytics_dot_plot_chart.dart';
 
 /// Breakdown card displaying a dynamic title, primary formatted total, optional
 /// inline secondary text (such as budget limit or goal target), optional
@@ -22,6 +25,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
     required this.barColor,
     required this.highlightedBarColor,
     required this.emptyMessage,
+    this.chartStyle = AnalyticsChartStyle.bar,
     this.secondaryAmountText,
     this.secondaryAmountColor,
     this.progressRatio,
@@ -63,6 +67,9 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   /// Whether at least one point has a non-zero value.
   final bool hasData;
 
+  /// Visualization chart style chosen in Analytics Customization.
+  final AnalyticsChartStyle chartStyle;
+
   /// Standard bar fill color.
   final Color barColor;
 
@@ -92,18 +99,13 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final String? secondary = secondaryAmountText;
     final double? progress = progressRatio;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -114,8 +116,9 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onSurface,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AnalyticsTheme.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -133,19 +136,27 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
               children: [
                 Text(
                   primaryAmountText,
-                  style: textTheme.titleLarge?.copyWith(
+                  style: TextStyle(
+                    fontSize: 22,
                     color: primaryAmountColor,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
                 if (secondary != null && secondary.isNotEmpty)
                   Text(
                     secondary,
-                    style: textTheme.labelMedium?.copyWith(
+                    style: TextStyle(
+                      fontSize: 12.5,
                       color:
-                          secondaryAmountColor ?? colorScheme.onSurfaceVariant,
+                          secondaryAmountColor ?? AnalyticsTheme.textSecondary,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
               ],
@@ -167,21 +178,37 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             if (!hasData || points.isEmpty)
               _EmptyBarsPlaceholder(message: emptyMessage)
+            else if (chartStyle == AnalyticsChartStyle.donut)
+              AnalyticsDotPlotChart.singleSeries(
+                points: points,
+                dotColor: barColor,
+                highlightedDotColor: highlightedBarColor,
+                seriesLabel: title,
+                onPointTapped: onBarTapped,
+              )
             else
               SizedBox(
                 height: 162,
                 width: double.infinity,
-                child: _AnalyticsFlSingleBarChart(
-                  points: points,
-                  barColor: barColor,
-                  highlightedBarColor: highlightedBarColor,
-                  valueLabelColor: valueLabelColor ?? barColor,
-                  highlightedValueLabelColor:
-                      highlightedValueLabelColor ?? highlightedBarColor,
-                  highlightedAxisLabelColor:
-                      highlightedAxisLabelColor ?? highlightedBarColor,
-                  onBarTapped: onBarTapped,
-                ),
+                child: switch (chartStyle) {
+                  AnalyticsChartStyle.bar => _AnalyticsFlSingleBarChart(
+                    points: points,
+                    barColor: barColor,
+                    highlightedBarColor: highlightedBarColor,
+                    valueLabelColor: valueLabelColor ?? barColor,
+                    highlightedValueLabelColor:
+                        highlightedValueLabelColor ?? highlightedBarColor,
+                    highlightedAxisLabelColor:
+                        highlightedAxisLabelColor ?? highlightedBarColor,
+                    onBarTapped: onBarTapped,
+                  ),
+                  AnalyticsChartStyle.line => _AnalyticsFlSingleLineChart(
+                    points: points,
+                    accentColor: highlightedBarColor,
+                    mutedColor: colorScheme.onSurfaceVariant,
+                  ),
+                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                },
               ),
           ],
         ),
@@ -428,6 +455,100 @@ class _EmptyBarsPlaceholder extends StatelessWidget {
             color: colorScheme.onSurfaceVariant,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AnalyticsFlSingleLineChart extends StatelessWidget {
+  const _AnalyticsFlSingleLineChart({
+    required this.points,
+    required this.accentColor,
+    required this.mutedColor,
+  });
+
+  final List<AnalyticsTimePoint> points;
+  final Color accentColor;
+  final Color mutedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    int maxMinor = 0;
+    for (final AnalyticsTimePoint p in points) {
+      if (p.amountMinor > maxMinor) {
+        maxMinor = p.amountMinor;
+      }
+    }
+    final double maxY = maxMinor > 0 ? maxMinor * 1.18 : 100.0;
+
+    return LineChart(
+      LineChartData(
+        minY: 0,
+        maxY: maxY,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: mutedColor.withValues(alpha: 0.16), strokeWidth: 1),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              interval: 1,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int idx = value.round();
+                if (idx < 0 || idx >= points.length) {
+                  return const SizedBox.shrink();
+                }
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 5,
+                  child: Text(
+                    points[idx].label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: points[idx].isHighlighted
+                          ? accentColor
+                          : mutedColor,
+                      fontWeight: points[idx].isHighlighted
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        lineBarsData: <LineChartBarData>[
+          LineChartBarData(
+            spots: [
+              for (int i = 0; i < points.length; i++)
+                FlSpot(i.toDouble(), points[i].amountMinor.toDouble()),
+            ],
+            isCurved: true,
+            color: accentColor,
+            barWidth: 2.5,
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(
+              show: true,
+              color: accentColor.withValues(alpha: 0.14),
+            ),
+          ),
+        ],
       ),
     );
   }

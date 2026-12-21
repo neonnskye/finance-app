@@ -178,6 +178,34 @@ class CategoryEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Analytics dashboard & report customization preferences.
+///
+/// Uses a UUID v4 string primary key (`id`) and UTC epoch millisecond
+/// timestamps (`created_at_utc`, `updated_at_utc`).
+@DataClassName('AnalyticsPreferenceEntry')
+class AnalyticsPreferenceEntries extends Table {
+  @override
+  String get tableName => 'analytics_preferences';
+
+  TextColumn get id => text()();
+  TextColumn get mainChartStyle =>
+      text().named('main_chart_style').withDefault(const Constant('bar'))();
+  TextColumn get defaultPeriod =>
+      text().named('default_period').withDefault(const Constant('month'))();
+  TextColumn get subOverallChartStyle => text()
+      .named('sub_overall_chart_style')
+      .withDefault(const Constant('line'))();
+  TextColumn get subCategoryChartStyle => text()
+      .named('sub_category_chart_style')
+      .withDefault(const Constant('bar'))();
+  TextColumn get visibleWidgetsJson => text().named('visible_widgets_json')();
+  IntColumn get createdAtUtc => integer().named('created_at_utc')();
+  IntColumn get updatedAtUtc => integer().named('updated_at_utc')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     AccountEntries,
@@ -186,6 +214,7 @@ class CategoryEntries extends Table {
     PendingSmsTransactions,
     TransactionEntries,
     CategoryEntries,
+    AnalyticsPreferenceEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -195,7 +224,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -224,6 +253,9 @@ class AppDatabase extends _$AppDatabase {
         if (seedDefaults) {
           await _seedInitialCategories();
         }
+      }
+      if (from < 4) {
+        await m.createTable(analyticsPreferenceEntries);
       }
     },
   );

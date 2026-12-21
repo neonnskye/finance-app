@@ -4,8 +4,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../../../domain/models/analytics_preferences.dart';
 import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
+import '../theme/analytics_theme.dart';
+import 'analytics_dot_plot_chart.dart';
 
 /// Bordered hero summary card containing a `TOTAL` headline and a gradient
 /// area/line chart powered by `fl_chart`, used across Income, Expense, Goal
@@ -21,7 +24,9 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
     required this.accentColor,
     required this.surfaceColor,
     required this.emptyMessage,
+    this.chartStyle = AnalyticsChartStyle.line,
     this.caption = 'TOTAL',
+    this.onHeaderTap,
   });
 
   /// Total amount displayed in the card header (integer minor units).
@@ -42,70 +47,128 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
   /// Dark tinted surface color behind the card content.
   final Color surfaceColor;
 
+  /// Visualization chart style chosen in Analytics Customization.
+  final AnalyticsChartStyle chartStyle;
+
   /// Small uppercase caption above the hero total.
   final String caption;
 
   /// Message shown inside the chart region when [hasData] is `false`.
   final String emptyMessage;
 
+  /// Optional tap callback on the card header (used when pinned on the Main
+  /// Analytics Dashboard to jump into the sub-analytics screen).
+  final VoidCallback? onHeaderTap;
+
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: accentColor, width: 1.25),
+        color: AnalyticsTheme.surface,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AnalyticsTheme.insetRadius),
+        ),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (caption.isNotEmpty) ...[
-              Text(
-                caption,
-                style: textTheme.labelSmall?.copyWith(
-                  color: accentColor,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-            ],
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                AnalyticsMoneyFormatter.formatWithCode(
-                  totalAmountMinor,
-                  currencyCode,
-                ),
-                style: textTheme.headlineMedium?.copyWith(
-                  color: accentColor,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onHeaderTap,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (caption.isNotEmpty) ...[
+                          Text(
+                            caption,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: accentColor,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            AnalyticsMoneyFormatter.formatWithCode(
+                              totalAmountMinor,
+                              currencyCode,
+                            ),
+                            style: TextStyle(
+                              fontSize: 26,
+                              color: accentColor,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onHeaderTap != null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: AnalyticsTheme.textMuted,
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             if (!hasData || points.isEmpty)
               _EmptyTrendRegion(message: emptyMessage, accentColor: accentColor)
+            else if (chartStyle == AnalyticsChartStyle.donut)
+              AnalyticsDotPlotChart.singleSeries(
+                points: points,
+                dotColor: accentColor,
+                highlightedDotColor: accentColor,
+                seriesLabel: caption.isEmpty ? 'Total' : caption,
+              )
             else
               SizedBox(
                 height: 152,
                 width: double.infinity,
-                child: _AnalyticsFlLineChart(
-                  points: points,
-                  currencyCode: currencyCode,
-                  accentColor: accentColor,
-                  surfaceColor: surfaceColor,
-                  gridColor: colorScheme.outlineVariant.withValues(alpha: 0.30),
-                  mutedTextColor: colorScheme.onSurfaceVariant,
-                  labelStyle: textTheme.labelSmall,
-                ),
+                child: switch (chartStyle) {
+                  AnalyticsChartStyle.line => _AnalyticsFlLineChart(
+                    points: points,
+                    currencyCode: currencyCode,
+                    accentColor: accentColor,
+                    surfaceColor: AnalyticsTheme.surface,
+                    gridColor: AnalyticsTheme.dividerHairline,
+                    mutedTextColor: AnalyticsTheme.textMuted,
+                    labelStyle: textTheme.labelSmall,
+                  ),
+                  AnalyticsChartStyle.bar => _AnalyticsAreaFlBarChart(
+                    points: points,
+                    accentColor: accentColor,
+                    gridColor: AnalyticsTheme.dividerHairline,
+                    mutedTextColor: AnalyticsTheme.textMuted,
+                    labelStyle: textTheme.labelSmall,
+                  ),
+                  AnalyticsChartStyle.donut => const SizedBox.shrink(),
+                },
               ),
           ],
         ),
@@ -400,6 +463,105 @@ class _EmptyTrendRegion extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AnalyticsAreaFlBarChart extends StatelessWidget {
+  const _AnalyticsAreaFlBarChart({
+    required this.points,
+    required this.accentColor,
+    required this.gridColor,
+    required this.mutedTextColor,
+    required this.labelStyle,
+  });
+
+  final List<AnalyticsTimePoint> points;
+  final Color accentColor;
+  final Color gridColor;
+  final Color mutedTextColor;
+  final TextStyle? labelStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    int maxMinor = 0;
+    for (final AnalyticsTimePoint p in points) {
+      if (p.amountMinor > maxMinor) {
+        maxMinor = p.amountMinor;
+      }
+    }
+    final double maxY = maxMinor > 0 ? maxMinor * 1.15 : 100.0;
+
+    return BarChart(
+      BarChartData(
+        maxY: maxY,
+        alignment: BarChartAlignment.spaceAround,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: gridColor, strokeWidth: 1),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              getTitlesWidget: (double value, TitleMeta meta) {
+                final int idx = value.round();
+                if (idx < 0 || idx >= points.length) {
+                  return const SizedBox.shrink();
+                }
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 5,
+                  child: Text(
+                    points[idx].label,
+                    maxLines: 1,
+                    style: labelStyle?.copyWith(
+                      fontSize: 10,
+                      color: points[idx].isHighlighted
+                          ? accentColor
+                          : mutedTextColor,
+                      fontWeight: points[idx].isHighlighted
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barGroups: [
+          for (int i = 0; i < points.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: points[i].amountMinor.toDouble(),
+                  width: 16,
+                  color: points[i].isHighlighted
+                      ? accentColor
+                      : accentColor.withValues(alpha: 0.45),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(5),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }

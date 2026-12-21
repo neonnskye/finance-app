@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../theme/analytics_theme.dart';
 
 /// Immutable row item rendered inside [AnalyticsDistributionListCard].
 class AnalyticsDistributionRow {
@@ -55,24 +56,18 @@ class AnalyticsDistributionListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               title,
-              style: textTheme.titleSmall?.copyWith(
-                color: colorScheme.onSurface,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AnalyticsTheme.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -84,9 +79,7 @@ class AnalyticsDistributionListCard extends StatelessWidget {
                   child: Text(
                     emptyMessage,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: AnalyticsTheme.rowSubtitleStyle,
                   ),
                 ),
               )
@@ -94,13 +87,18 @@ class AnalyticsDistributionListCard extends StatelessWidget {
               Column(
                 children: [
                   for (int i = 0; i < rows.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AnalyticsTheme.dividerHairline,
+                      ),
                     _DistributionTile(
                       row: rows[i],
                       onTap: onRowTap == null
                           ? null
                           : () => onRowTap!(rows[i].id),
                     ),
-                    if (i < rows.length - 1) const SizedBox(height: 4),
                   ],
                 ],
               ),
@@ -119,42 +117,40 @@ class _DistributionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return Material(
       color: row.isSelected
-          ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.7)
+          ? row.accentColor.withValues(alpha: 0.12)
           : Colors.transparent,
       borderRadius: const BorderRadius.all(Radius.circular(10)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
           child: Row(
             children: [
               Container(
-                width: 8,
-                height: 8,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: row.accentColor,
                   shape: BoxShape.circle,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   row.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(
+                  style: TextStyle(
+                    fontSize: 14,
                     color: row.isSelected
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
+                        ? AnalyticsTheme.textPrimary
+                        : AnalyticsTheme.textSecondary,
                     fontWeight: row.isSelected
                         ? FontWeight.w700
-                        : FontWeight.w500,
+                        : FontWeight.w600,
                   ),
                 ),
               ),
@@ -162,9 +158,13 @@ class _DistributionTile extends StatelessWidget {
               Text(
                 row.valueText,
                 maxLines: 1,
-                style: textTheme.titleSmall?.copyWith(
+                style: TextStyle(
+                  fontSize: 14,
                   color: row.accentColor,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                 ),
               ),
             ],

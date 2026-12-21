@@ -1,17 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
+import '../theme/analytics_theme.dart';
 
 /// Descriptor for one selectable filter pill in [AnalyticsFilterPillBar].
 class AnalyticsFilterOption {
   /// Creates an immutable [AnalyticsFilterOption].
-  const AnalyticsFilterOption({required this.id, required this.label});
+  const AnalyticsFilterOption({
+    required this.id,
+    required this.label,
+    this.color,
+  });
 
   /// Identifier passed to the selection callback (`null` represents "All").
   final String? id;
 
   /// Display text rendered inside the pill.
   final String label;
+
+  /// Optional category-specific accent color chosen by the user.
+  final Color? color;
 }
 
 /// Horizontal scrollable filter pill bar used on Income, Expense, and Goal
@@ -95,30 +103,46 @@ class _FilterPillItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color activeFill = option.color ?? selectedFillColor;
+    final Color activeForeground = option.color != null
+        ? (activeFill.computeLuminance() > 0.45
+              ? AnalyticsTheme.onLime
+              : Colors.white)
+        : selectedForegroundColor;
 
     final Widget content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (!selected && option.color != null) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: option.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
           Text(
             option.label,
-            style: textTheme.labelLarge?.copyWith(
+            style: TextStyle(
+              fontSize: 13,
               color: selected
-                  ? selectedForegroundColor
+                  ? activeForeground
                   : isIndicatorOnly
-                  ? colorScheme.onSurface
-                  : colorScheme.onSurfaceVariant,
+                  ? AnalyticsTheme.textPrimary
+                  : AnalyticsTheme.textSecondary,
               fontWeight: selected || isIndicatorOnly
                   ? FontWeight.w700
-                  : FontWeight.w500,
+                  : FontWeight.w600,
             ),
           ),
           if (selected && option.id != null) ...[
             const SizedBox(width: 6),
-            Icon(Icons.check_rounded, size: 16, color: selectedForegroundColor),
+            Icon(Icons.check_rounded, size: 15, color: activeForeground),
           ],
         ],
       ),
@@ -127,14 +151,14 @@ class _FilterPillItem extends StatelessWidget {
     final ShapeBorder shape = RoundedRectangleBorder(
       borderRadius: const BorderRadius.all(Radius.circular(999)),
       side: BorderSide(
-        color: selected ? selectedFillColor : colorScheme.outlineVariant,
+        color: selected ? activeFill : AnalyticsTheme.borderSubtle,
       ),
     );
 
     if (isIndicatorOnly || onTap == null) {
       return DecoratedBox(
         decoration: ShapeDecoration(
-          color: colorScheme.surfaceContainerHigh,
+          color: AnalyticsTheme.surface,
           shape: shape,
         ),
         child: content,
@@ -142,7 +166,7 @@ class _FilterPillItem extends StatelessWidget {
     }
 
     return Material(
-      color: selected ? selectedFillColor : colorScheme.surfaceContainerHigh,
+      color: selected ? activeFill : AnalyticsTheme.surface,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: content),

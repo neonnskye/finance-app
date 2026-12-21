@@ -89,6 +89,14 @@ class AnalyticsReportBuilder {
     final Map<String, String> categoryNameById = <String, String>{
       for (final CategoryModel c in categories) c.id: c.name,
     };
+    final Map<String, String> categoryColors = <String, String>{};
+    for (final CategoryModel c in categories) {
+      final String? hex = c.colorHex?.trim();
+      if (hex != null && hex.isNotEmpty) {
+        categoryColors[c.id.trim().toLowerCase()] = hex;
+        categoryColors[c.name.trim().toLowerCase()] = hex;
+      }
+    }
 
     final String? accountFilter = config.accountId;
     final String accountLabel = accountFilter == null
@@ -266,6 +274,9 @@ class AnalyticsReportBuilder {
       ),
       anomalies: List<SpendingAnomaly>.unmodifiable(anomalies),
       transactions: List<ReportTransactionItem>.unmodifiable(transactions),
+      categoryColors: Map<String, String>.unmodifiable(categoryColors),
+      chartPreference: config.chartPreference,
+      subChartPreference: config.subChartPreference,
     );
   }
 
