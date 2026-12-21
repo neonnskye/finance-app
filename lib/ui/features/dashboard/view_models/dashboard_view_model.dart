@@ -53,12 +53,12 @@ class DashboardViewModel extends ChangeNotifier {
     Iterable<DashboardTransaction> result = _allTransactions;
     if (_selectedAccountId != null) {
       result = result.where(
-        (DashboardTransaction tx) => tx.accountId == _selectedAccountId,
+            (DashboardTransaction tx) => tx.accountId == _selectedAccountId,
       );
     }
     if (_filterByCategory && _selectedCategory != null) {
       result = result.where(
-        (DashboardTransaction tx) => tx.category.id == _selectedCategory!.id,
+            (DashboardTransaction tx) => tx.category.id == _selectedCategory!.id,
       );
     }
     return result.toList(growable: false);
@@ -83,7 +83,7 @@ class DashboardViewModel extends ChangeNotifier {
       _selectedCategory = _categories.first;
     } else {
       final int matchIndex = _categories.indexWhere(
-        (TransactionCategory c) => c.id == _selectedCategory!.id,
+            (TransactionCategory c) => c.id == _selectedCategory!.id,
       );
       if (matchIndex >= 0) {
         _selectedCategory = _categories[matchIndex];
@@ -104,7 +104,7 @@ class DashboardViewModel extends ChangeNotifier {
     if (_accountRepository != null) {
       final List<Account> accounts = await _accountRepository.getAccounts();
       final Account? account = accounts.cast<Account?>().firstWhere(
-        (Account? a) => a?.id == data.accountId,
+            (Account? a) => a?.id == data.accountId,
         orElse: () => null,
       );
       if (account == null) {
@@ -128,11 +128,10 @@ class DashboardViewModel extends ChangeNotifier {
 
   void selectCategory(TransactionCategory category) {
     if (_selectedCategory?.id == category.id && _filterByCategory) {
-      _filterByCategory = false;
-    } else {
-      _selectedCategory = category;
-      _filterByCategory = true;
+      return;
     }
+    _selectedCategory = category;
+    _filterByCategory = true;
     notifyListeners();
   }
 
