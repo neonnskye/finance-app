@@ -199,6 +199,13 @@ class AnalyticsPreferenceEntries extends Table {
       .named('sub_category_chart_style')
       .withDefault(const Constant('bar'))();
   TextColumn get visibleWidgetsJson => text().named('visible_widgets_json')();
+  BoolColumn get dailyReminderEnabled => boolean()
+      .named('daily_reminder_enabled')
+      .withDefault(const Constant(false))();
+  IntColumn get dailyReminderHour =>
+      integer().named('daily_reminder_hour').withDefault(const Constant(20))();
+  IntColumn get dailyReminderMinute =>
+      integer().named('daily_reminder_minute').withDefault(const Constant(0))();
   IntColumn get createdAtUtc => integer().named('created_at_utc')();
   IntColumn get updatedAtUtc => integer().named('updated_at_utc')();
 
@@ -224,7 +231,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -256,6 +263,19 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(analyticsPreferenceEntries);
+      } else if (from < 5) {
+        await m.addColumn(
+          analyticsPreferenceEntries,
+          analyticsPreferenceEntries.dailyReminderEnabled,
+        );
+        await m.addColumn(
+          analyticsPreferenceEntries,
+          analyticsPreferenceEntries.dailyReminderHour,
+        );
+        await m.addColumn(
+          analyticsPreferenceEntries,
+          analyticsPreferenceEntries.dailyReminderMinute,
+        );
       }
     },
   );

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/sources/analytics_data_source.dart';
-import '../../data/sources/analytics_data_source_provider.dart';
 import '../../domain/period.dart';
 
 /// Injectable reference-date provider for all Analytics calculations and views

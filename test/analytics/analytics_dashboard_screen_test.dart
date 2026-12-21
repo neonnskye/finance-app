@@ -9,7 +9,7 @@ import 'package:finance_app/features/analytics/data/models/category_model.dart';
 import 'package:finance_app/features/analytics/data/models/expense_entry.dart';
 import 'package:finance_app/features/analytics/data/models/income_entry.dart';
 import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
-import 'package:finance_app/features/analytics/data/sources/analytics_data_source_provider.dart';
+import 'package:finance_app/features/analytics/data/sources/analytics_data_source.dart';
 import 'package:finance_app/features/analytics/ui/views/analytics_dashboard_screen.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';

@@ -86,6 +86,8 @@ class DriftAnalyticsPreferencesRepository
     final AnalyticsPreferences toStore = preferences.copyWith(
       id: resolvedId,
       visibleWidgets: safeWidgets,
+      dailyReminderHour: preferences.dailyReminderHour.clamp(0, 23),
+      dailyReminderMinute: preferences.dailyReminderMinute.clamp(0, 59),
       createdAtUtc: createdUtc,
       updatedAtUtc: nowUtc,
     );
@@ -156,6 +158,9 @@ class DriftAnalyticsPreferencesRepository
             subOverallChartStyle: Value(prefs.subOverallChartStyle.id),
             subCategoryChartStyle: Value(prefs.subCategoryChartStyle.id),
             visibleWidgetsJson: widgetsJson,
+            dailyReminderEnabled: Value(prefs.dailyReminderEnabled),
+            dailyReminderHour: Value(prefs.dailyReminderHour.clamp(0, 23)),
+            dailyReminderMinute: Value(prefs.dailyReminderMinute.clamp(0, 59)),
             createdAtUtc: prefs.createdAtUtc.toUtc().millisecondsSinceEpoch,
             updatedAtUtc: prefs.updatedAtUtc.toUtc().millisecondsSinceEpoch,
           ),
@@ -191,6 +196,9 @@ class DriftAnalyticsPreferencesRepository
       visibleWidgets: parsedWidgets.isEmpty
           ? DashboardWidgetId.defaultOrder
           : List<DashboardWidgetId>.unmodifiable(parsedWidgets),
+      dailyReminderEnabled: row.dailyReminderEnabled,
+      dailyReminderHour: row.dailyReminderHour.clamp(0, 23),
+      dailyReminderMinute: row.dailyReminderMinute.clamp(0, 59),
       createdAtUtc: DateTime.fromMillisecondsSinceEpoch(
         row.createdAtUtc,
         isUtc: true,

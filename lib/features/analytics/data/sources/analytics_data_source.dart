@@ -3,6 +3,7 @@ import '../models/category_model.dart';
 import '../models/expense_entry.dart';
 import '../models/goal_model.dart';
 import '../models/income_entry.dart';
+import 'mock_analytics_data_source.dart';
 
 /// Read-only data-source contract for the FinPulse Analytics backend.
 ///
@@ -29,4 +30,23 @@ abstract class AnalyticsDataSource {
   /// Returns the latest transaction timestamp (UTC) across income and expenses,
   /// or `null` when no transactions exist.
   Future<DateTime?> getLatestTransactionDateUtc();
+}
+
+/// Single entry point providing the active [AnalyticsDataSource].
+abstract final class AnalyticsDataSourceProvider {
+  static AnalyticsDataSource? _instance;
+
+  /// Shared [AnalyticsDataSource] instance used by Analytics providers.
+  static AnalyticsDataSource get instance =>
+      _instance ??= MockAnalyticsDataSource();
+
+  /// Replaces the shared data source (useful for testing or swapping to Drift).
+  static void override(AnalyticsDataSource source) {
+    _instance = source;
+  }
+
+  /// Resets the shared instance back to the default data source.
+  static void reset() {
+    _instance = null;
+  }
 }

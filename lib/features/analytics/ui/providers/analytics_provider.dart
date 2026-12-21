@@ -5,7 +5,7 @@ import '../../data/models/analytics_category_names.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/expense_entry.dart';
 import '../../data/repositories/analytics_repository.dart';
-import '../../data/sources/analytics_data_source_provider.dart';
+import '../../data/sources/analytics_data_source.dart';
 import '../../domain/analytics_constants.dart';
 import '../../domain/anomaly_detector.dart';
 import '../../domain/goal_savings_calculator.dart';

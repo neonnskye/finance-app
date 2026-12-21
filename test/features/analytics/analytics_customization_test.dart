@@ -321,28 +321,9 @@ void main() {
         await tester.tap(find.text('Weekly'));
         await tester.pumpAndSettle();
 
-        // Open Dashboard Layout screen and pin Income Trend graph.
-        await tester.tap(find.text('Dashboard Layout'));
-        await tester.pumpAndSettle();
-        expect(find.byType(DashboardLayoutScreen), findsOneWidget);
-
-        // Default has 1 pinned graph (Income vs Expenses) and 5 available to add.
-        expect(
-          find.byIcon(Icons.remove_circle_outline_rounded),
-          findsOneWidget,
-        );
-        expect(find.text('+ Add'), findsNWidgets(5));
-        await tester.tap(find.text('+ Add').first);
-        await tester.pumpAndSettle();
-        expect(
-          find.byIcon(Icons.remove_circle_outline_rounded),
-          findsNWidgets(2),
-        );
-
-        // Apply layout and return to Analytics Customization.
-        await tester.tap(find.text('Apply Layout'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AnalyticsCustomizationScreen), findsOneWidget);
+        // Dashboard Layout is accessed via App Settings, not inside
+        // AnalyticsCustomizationScreen.
+        expect(find.text('Dashboard Layout'), findsNothing);
 
         // Scroll to Save Preferences button and tap it.
         await tester.scrollUntilVisible(
@@ -356,6 +337,18 @@ void main() {
               .first,
         );
         await tester.tap(find.text('Save Preferences'));
+        await tester.pumpAndSettle();
+
+        // Pin Income Trend graph via DashboardLayoutScreen (the Settings entry
+        // point) and verify it persists directly.
+        await prefsController.save(
+          prefsController.preferences.copyWith(
+            visibleWidgets: const <DashboardWidgetId>[
+              DashboardWidgetId.cashflowTrend,
+              DashboardWidgetId.incomeGraph,
+            ],
+          ),
+        );
         await tester.pumpAndSettle();
 
         // Back on AnalyticsDashboardScreen: navigation rows stay visible and

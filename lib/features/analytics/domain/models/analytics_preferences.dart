@@ -139,6 +139,9 @@ class AnalyticsPreferences {
     required this.visibleWidgets,
     required this.createdAtUtc,
     required this.updatedAtUtc,
+    this.dailyReminderEnabled = false,
+    this.dailyReminderHour = 20,
+    this.dailyReminderMinute = 0,
   });
 
   /// Default preferences before the user customizes anything.
@@ -154,6 +157,9 @@ class AnalyticsPreferences {
       subOverallChartStyle: AnalyticsChartStyle.line,
       subCategoryChartStyle: AnalyticsChartStyle.bar,
       visibleWidgets: DashboardWidgetId.defaultOrder,
+      dailyReminderEnabled: false,
+      dailyReminderHour: 20,
+      dailyReminderMinute: 0,
       createdAtUtc: timestamp,
       updatedAtUtc: timestamp,
     );
@@ -177,11 +183,36 @@ class AnalyticsPreferences {
   /// Ordered list of active/pinned widgets on the Main Analytics Dashboard.
   final List<DashboardWidgetId> visibleWidgets;
 
+  /// Whether the daily transaction log reminder notification is active.
+  final bool dailyReminderEnabled;
+
+  /// Hour of day (`0`–`23`) in local time when the daily reminder fires.
+  final int dailyReminderHour;
+
+  /// Minute of hour (`0`–`59`) when the daily reminder fires.
+  final int dailyReminderMinute;
+
   /// UTC timestamp when this preference record was created.
   final DateTime createdAtUtc;
 
   /// UTC timestamp when this preference record was last updated.
   final DateTime updatedAtUtc;
+
+  /// Formatted 12-hour display string for the configured reminder time
+  /// (e.g. `8:00 PM`, `12:05 AM`).
+  String get formattedDailyReminderTime =>
+      formatReminderTime(dailyReminderHour, dailyReminderMinute);
+
+  /// Formats [hour] (`0`–`23`) and [minute] (`0`–`59`) in 12-hour `h:mm AM/PM`
+  /// format.
+  static String formatReminderTime(int hour, int minute) {
+    final int safeHour = hour.clamp(0, 23);
+    final int safeMinute = minute.clamp(0, 59);
+    final String meridiem = safeHour >= 12 ? 'PM' : 'AM';
+    final int hour12 = safeHour % 12 == 0 ? 12 : safeHour % 12;
+    final String minutePadded = safeMinute.toString().padLeft(2, '0');
+    return '$hour12:$minutePadded $meridiem';
+  }
 
   /// Whether [widgetId] is currently visible on the Main Analytics Dashboard.
   bool isWidgetVisible(DashboardWidgetId widgetId) =>
@@ -200,6 +231,9 @@ class AnalyticsPreferences {
     AnalyticsChartStyle? subOverallChartStyle,
     AnalyticsChartStyle? subCategoryChartStyle,
     List<DashboardWidgetId>? visibleWidgets,
+    bool? dailyReminderEnabled,
+    int? dailyReminderHour,
+    int? dailyReminderMinute,
     DateTime? createdAtUtc,
     DateTime? updatedAtUtc,
   }) {
@@ -211,6 +245,9 @@ class AnalyticsPreferences {
       subCategoryChartStyle:
           subCategoryChartStyle ?? this.subCategoryChartStyle,
       visibleWidgets: visibleWidgets ?? this.visibleWidgets,
+      dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+      dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
+      dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
     );

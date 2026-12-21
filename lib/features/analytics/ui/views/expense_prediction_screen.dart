@@ -13,7 +13,6 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header.dart';
 import 'widgets/analytics_header_glow.dart';
 import 'widgets/prediction_comparison_chart_card.dart';
 

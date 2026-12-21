@@ -9,8 +9,10 @@ import 'data/repositories/pending_sms_repository.dart';
 import 'data/repositories/sms_account_mapping_repository.dart';
 import 'data/repositories/sms_sync_settings_repository.dart';
 import 'data/repositories/transaction_repository.dart';
-import 'features/analytics/data/sources/analytics_data_source_provider.dart';
+import 'features/analytics/data/notifications/daily_log_reminder_service.dart';
+import 'features/analytics/data/sources/analytics_data_source.dart';
 import 'features/analytics/data/sources/drift_analytics_data_source.dart';
+import 'features/analytics/ui/providers/analytics_preferences_controller.dart';
 import 'features/analytics/ui/providers/analytics_reference_date_provider.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
@@ -48,6 +50,8 @@ class _MyAppState extends State<MyApp> {
   late final SmsSyncCoordinator _smsSyncCoordinator;
   late final ProfileViewModel _profileViewModel;
   late final AppLifecycleListener _lifecycleListener;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<String?>? _reminderTapSubscription;
 
   /// Dark mode for now; a light-mode toggle can switch this later.
   static const ThemeMode _themeMode = ThemeMode.dark;
@@ -60,6 +64,14 @@ class _MyAppState extends State<MyApp> {
       DriftAnalyticsDataSource(database: _database),
     );
     analyticsReferenceDateProvider.useMockDatasetReferenceDate = false;
+    unawaited(analyticsPreferencesController.load());
+    unawaited(DailyLogReminderServiceProvider.instance.initializeTapHandling());
+    _reminderTapSubscription = DailyLogReminderServiceProvider
+        .instance
+        .onNotificationTapped
+        .listen((_) {
+          _navigatorKey.currentState?.popUntil((Route<dynamic> r) => r.isFirst);
+        });
     _accountRepository = DriftAccountRepository(database: _database);
     _categoryRepository = DriftCategoryRepository(database: _database);
     _transactionRepository = DriftTransactionRepository(database: _database);
@@ -113,6 +125,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    unawaited(_reminderTapSubscription?.cancel());
     _lifecycleListener.dispose();
     _profileViewModel.dispose();
     _smsSyncCoordinator.dispose();
@@ -127,6 +140,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Finance App',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(

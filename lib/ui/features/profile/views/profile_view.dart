@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/account.dart';
+import '../../../../features/analytics/ui/views/app_settings_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -16,6 +17,7 @@ class ProfileView extends StatelessWidget {
     this.onOpenTransactions,
     this.onOpenSmsSync,
     this.onOpenAnalytics,
+    this.onOpenAppSettings,
   });
 
   final ProfileViewModel profileViewModel;
@@ -23,6 +25,30 @@ class ProfileView extends StatelessWidget {
   final VoidCallback? onOpenTransactions;
   final VoidCallback? onOpenSmsSync;
   final VoidCallback? onOpenAnalytics;
+  final VoidCallback? onOpenAppSettings;
+
+  Future<void> _openAppSettingsScreen(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext settingsContext) => AppSettingsScreen(
+          onNavTabSelected: (AppNavTab tab) {
+            if (tab == AppNavTab.overview) {
+              Navigator.of(settingsContext)
+                  .popUntil((Route<dynamic> r) => r.isFirst);
+            } else if (tab == AppNavTab.budget) {
+              Navigator.of(settingsContext).pop();
+              _openAccountsScreen(context);
+            } else if (tab == AppNavTab.analytics) {
+              Navigator.of(settingsContext).pop();
+              onOpenAnalytics?.call();
+            } else if (tab == AppNavTab.profile) {
+              Navigator.of(settingsContext).pop();
+            }
+          },
+        ),
+      ),
+    );
+  }
 
   Future<void> _openAccountsScreen(BuildContext context) async {
     await Navigator.of(context).push(
@@ -205,7 +231,9 @@ class ProfileView extends StatelessWidget {
                               title: 'App Settings',
                               subtitle:
                                   'Preferences, dark theme & notifications',
-                              onTap: () {},
+                              onTap:
+                                  onOpenAppSettings ??
+                                  () => _openAppSettingsScreen(context),
                             ),
                             _SettingsRow(
                               icon: Icons.description_outlined,

@@ -34,6 +34,7 @@ class DashboardLayoutScreen extends StatefulWidget {
 
 class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
   late List<DashboardWidgetId> _activeWidgets;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -91,9 +92,46 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
     });
   }
 
-  void _confirmLayout() {
-    Navigator.of(context)
-        .pop(List<DashboardWidgetId>.unmodifiable(_activeWidgets));
+  Future<void> _confirmLayout() async {
+    if (_isSaving) {
+      return;
+    }
+    final List<DashboardWidgetId> result = List<DashboardWidgetId>.unmodifiable(
+      _activeWidgets,
+    );
+    final AnalyticsPreferencesController? controller =
+        widget.preferencesController;
+    if (controller != null) {
+      setState(() {
+        _isSaving = true;
+      });
+      try {
+        await controller.save(
+          controller.preferences.copyWith(visibleWidgets: result),
+        );
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isSaving = false;
+          });
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AnalyticsTheme.surface,
+            content: Text(
+              'Dashboard layout saved',
+              style: TextStyle(color: AnalyticsTheme.textPrimary),
+            ),
+          ),
+        );
+    }
+    Navigator.of(context).pop(result);
   }
 
   static ({Color color, IconData icon}) _badgeFor(DashboardWidgetId id) {
@@ -307,7 +345,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                     width: double.infinity,
                     height: 52,
                     child: FilledButton(
-                      onPressed: _confirmLayout,
+                      onPressed: _isSaving ? null : _confirmLayout,
                       style: FilledButton.styleFrom(
                         backgroundColor: AnalyticsTheme.primaryLime,
                         foregroundColor: AnalyticsTheme.onLime,

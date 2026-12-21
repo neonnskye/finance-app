@@ -22,7 +22,6 @@ import 'theme/analytics_theme.dart';
 import 'widgets/analytics_area_line_chart_card.dart';
 import 'widgets/analytics_floating_hero.dart';
 import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_row.dart';
 import 'widgets/analytics_inset_section.dart';
 import 'widgets/analytics_minimal_period_selector.dart';
 import 'widgets/income_vs_expense_bar_chart_card.dart';

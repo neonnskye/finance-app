@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/notifications/daily_log_reminder_service.dart';
 import '../../data/preferences/analytics_preferences_repository.dart';
 import '../../data/sources/analytics_data_source.dart';
-import '../../data/sources/analytics_data_source_provider.dart';
 import '../../data/sources/drift_analytics_data_source.dart';
 import '../../domain/models/analytics_preferences.dart';
 
@@ -15,17 +15,22 @@ class AnalyticsPreferencesController extends ChangeNotifier {
   /// Creates an [AnalyticsPreferencesController].
   AnalyticsPreferencesController({
     this._repository,
+    this._reminderScheduler,
     AnalyticsPreferences? initialPreferences,
   }) : _preferences =
            initialPreferences ??
            AnalyticsPreferences.defaults(id: const Uuid().v4());
 
   AnalyticsPreferencesRepository? _repository;
+  final DailyLogReminderScheduler? _reminderScheduler;
   AnalyticsPreferences _preferences;
   bool _isLoaded = false;
   bool _isSaving = false;
   bool _isDisposed = false;
   String? _errorMessage;
+
+  DailyLogReminderScheduler get _resolvedScheduler =>
+      _reminderScheduler ?? DailyLogReminderServiceProvider.instance;
 
   AnalyticsPreferencesRepository get _resolvedRepository {
     if (_repository != null) {
@@ -67,6 +72,14 @@ class AnalyticsPreferencesController extends ChangeNotifier {
       _isLoaded = true;
       _errorMessage = null;
       _notifySafe();
+      if (loaded.dailyReminderEnabled) {
+        unawaited(
+          _resolvedScheduler.scheduleDailyReminder(
+            hour: loaded.dailyReminderHour,
+            minute: loaded.dailyReminderMinute,
+          ),
+        );
+      }
       return loaded;
     } catch (error) {
       _errorMessage = 'Could not load saved analytics preferences: $error';
@@ -90,6 +103,40 @@ class AnalyticsPreferencesController extends ChangeNotifier {
       _isSaving = false;
       _notifySafe();
     }
+  }
+
+  /// Persists and schedules the Daily Log Reminder at [hour]:[minute] in local
+  /// time. Reverts `dailyReminderEnabled` to `false` if the user denies OS or
+  /// browser notification permission.
+  Future<DailyLogReminderScheduleResult> setDailyLogReminder({
+    required int hour,
+    required int minute,
+  }) async {
+    final int safeHour = hour.clamp(0, 23);
+    final int safeMinute = minute.clamp(0, 59);
+    final AnalyticsPreferences updated = _preferences.copyWith(
+      dailyReminderEnabled: true,
+      dailyReminderHour: safeHour,
+      dailyReminderMinute: safeMinute,
+    );
+    await save(updated);
+
+    final DailyLogReminderScheduleResult result = await _resolvedScheduler
+        .scheduleDailyReminder(hour: safeHour, minute: safeMinute);
+    if (result.permissionDenied) {
+      await save(updated.copyWith(dailyReminderEnabled: false));
+    }
+    return result;
+  }
+
+  /// Disables and cancels the Daily Log Reminder in both SQLite and the OS
+  /// notification scheduler.
+  Future<void> disableDailyLogReminder() async {
+    final AnalyticsPreferences updated = _preferences.copyWith(
+      dailyReminderEnabled: false,
+    );
+    await save(updated);
+    await _resolvedScheduler.cancelDailyReminder();
   }
 
   /// Resets preferences back to FinPulse defaults in Drift SQLite.

@@ -7,7 +7,6 @@ import '../../domain/models/analytics_period.dart';
 import '../../domain/models/analytics_preferences.dart';
 import '../../domain/period.dart';
 import '../providers/analytics_preferences_controller.dart';
-import 'dashboard_layout_screen.dart';
 import 'theme/analytics_theme.dart';
 import 'widgets/analytics_header_glow.dart';
 import 'widgets/analytics_inset_section.dart';
@@ -50,7 +49,6 @@ class _AnalyticsCustomizationScreenState
   late PeriodType _defaultPeriod;
   late AnalyticsChartStyle _subOverallChartStyle;
   late AnalyticsChartStyle _subCategoryChartStyle;
-  late List<DashboardWidgetId> _visibleWidgets;
   bool _isSaving = false;
 
   @override
@@ -83,7 +81,6 @@ class _AnalyticsCustomizationScreenState
     _defaultPeriod = prefs.defaultPeriod;
     _subOverallChartStyle = prefs.subOverallChartStyle;
     _subCategoryChartStyle = prefs.subCategoryChartStyle;
-    _visibleWidgets = List<DashboardWidgetId>.from(prefs.visibleWidgets);
   }
 
   AnalyticsPeriod get _uiDefaultPeriod => switch (_defaultPeriod) {
@@ -91,25 +88,6 @@ class _AnalyticsCustomizationScreenState
     PeriodType.month => AnalyticsPeriod.monthly,
     PeriodType.year => AnalyticsPeriod.yearly,
   };
-
-  Future<void> _openDashboardLayout() async {
-    final List<DashboardWidgetId>? updated = await Navigator.of(context)
-        .push<List<DashboardWidgetId>>(
-          MaterialPageRoute<List<DashboardWidgetId>>(
-            builder: (BuildContext context) => DashboardLayoutScreen(
-              initialVisibleWidgets: _visibleWidgets,
-              preferencesController: _controller,
-              onNavTabSelected: widget.onNavTabSelected,
-            ),
-          ),
-        );
-    if (!mounted || updated == null || updated.isEmpty) {
-      return;
-    }
-    setState(() {
-      _visibleWidgets = List<DashboardWidgetId>.from(updated);
-    });
-  }
 
   Future<void> _savePreferences() async {
     if (_isSaving) {
@@ -124,7 +102,6 @@ class _AnalyticsCustomizationScreenState
         defaultPeriod: _defaultPeriod,
         subOverallChartStyle: _subOverallChartStyle,
         subCategoryChartStyle: _subCategoryChartStyle,
-        visibleWidgets: List<DashboardWidgetId>.unmodifiable(_visibleWidgets),
       );
       await _controller.save(updated);
       if (!mounted) {
@@ -239,74 +216,6 @@ class _AnalyticsCustomizationScreenState
                                   },
                                 ),
                               ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        DecoratedBox(
-                          decoration: AnalyticsTheme.insetBoxDecoration,
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(AnalyticsTheme.insetRadius),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: _isSaving ? null : _openDashboardLayout,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 14,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: AnalyticsTheme.primaryLime
-                                              .withValues(alpha: 0.14),
-                                          borderRadius: const BorderRadius.all(
-                                            Radius.circular(11),
-                                          ),
-                                        ),
-                                        child: const SizedBox(
-                                          width: 38,
-                                          height: 38,
-                                          child: Icon(
-                                            Icons.dashboard_customize_rounded,
-                                            color: AnalyticsTheme.primaryLime,
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'Dashboard Layout',
-                                              style:
-                                                  AnalyticsTheme.rowTitleStyle,
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${_visibleWidgets.length} of ${DashboardWidgetId.values.length} graphs pinned',
-                                              style: AnalyticsTheme
-                                                  .rowSubtitleStyle,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: AnalyticsTheme.textMuted,
-                                        size: 20,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             ),
                           ),
                         ),

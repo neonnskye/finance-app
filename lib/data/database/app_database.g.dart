@@ -4746,6 +4746,43 @@ class $AnalyticsPreferenceEntriesTable extends AnalyticsPreferenceEntries
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _dailyReminderEnabledMeta =
+      const VerificationMeta('dailyReminderEnabled');
+  @override
+  late final GeneratedColumn<bool> dailyReminderEnabled = GeneratedColumn<bool>(
+    'daily_reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("daily_reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dailyReminderHourMeta = const VerificationMeta(
+    'dailyReminderHour',
+  );
+  @override
+  late final GeneratedColumn<int> dailyReminderHour = GeneratedColumn<int>(
+    'daily_reminder_hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(20),
+  );
+  static const VerificationMeta _dailyReminderMinuteMeta =
+      const VerificationMeta('dailyReminderMinute');
+  @override
+  late final GeneratedColumn<int> dailyReminderMinute = GeneratedColumn<int>(
+    'daily_reminder_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
     'createdAtUtc',
   );
@@ -4776,6 +4813,9 @@ class $AnalyticsPreferenceEntriesTable extends AnalyticsPreferenceEntries
     subOverallChartStyle,
     subCategoryChartStyle,
     visibleWidgetsJson,
+    dailyReminderEnabled,
+    dailyReminderHour,
+    dailyReminderMinute,
     createdAtUtc,
     updatedAtUtc,
   ];
@@ -4843,6 +4883,33 @@ class $AnalyticsPreferenceEntriesTable extends AnalyticsPreferenceEntries
     } else if (isInserting) {
       context.missing(_visibleWidgetsJsonMeta);
     }
+    if (data.containsKey('daily_reminder_enabled')) {
+      context.handle(
+        _dailyReminderEnabledMeta,
+        dailyReminderEnabled.isAcceptableOrUnknown(
+          data['daily_reminder_enabled']!,
+          _dailyReminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_reminder_hour')) {
+      context.handle(
+        _dailyReminderHourMeta,
+        dailyReminderHour.isAcceptableOrUnknown(
+          data['daily_reminder_hour']!,
+          _dailyReminderHourMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_reminder_minute')) {
+      context.handle(
+        _dailyReminderMinuteMeta,
+        dailyReminderMinute.isAcceptableOrUnknown(
+          data['daily_reminder_minute']!,
+          _dailyReminderMinuteMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at_utc')) {
       context.handle(
         _createdAtUtcMeta,
@@ -4901,6 +4968,18 @@ class $AnalyticsPreferenceEntriesTable extends AnalyticsPreferenceEntries
         DriftSqlType.string,
         data['${effectivePrefix}visible_widgets_json'],
       )!,
+      dailyReminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}daily_reminder_enabled'],
+      )!,
+      dailyReminderHour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_reminder_hour'],
+      )!,
+      dailyReminderMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_reminder_minute'],
+      )!,
       createdAtUtc: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at_utc'],
@@ -4926,6 +5005,9 @@ class AnalyticsPreferenceEntry extends DataClass
   final String subOverallChartStyle;
   final String subCategoryChartStyle;
   final String visibleWidgetsJson;
+  final bool dailyReminderEnabled;
+  final int dailyReminderHour;
+  final int dailyReminderMinute;
   final int createdAtUtc;
   final int updatedAtUtc;
   const AnalyticsPreferenceEntry({
@@ -4935,6 +5017,9 @@ class AnalyticsPreferenceEntry extends DataClass
     required this.subOverallChartStyle,
     required this.subCategoryChartStyle,
     required this.visibleWidgetsJson,
+    required this.dailyReminderEnabled,
+    required this.dailyReminderHour,
+    required this.dailyReminderMinute,
     required this.createdAtUtc,
     required this.updatedAtUtc,
   });
@@ -4947,6 +5032,9 @@ class AnalyticsPreferenceEntry extends DataClass
     map['sub_overall_chart_style'] = Variable<String>(subOverallChartStyle);
     map['sub_category_chart_style'] = Variable<String>(subCategoryChartStyle);
     map['visible_widgets_json'] = Variable<String>(visibleWidgetsJson);
+    map['daily_reminder_enabled'] = Variable<bool>(dailyReminderEnabled);
+    map['daily_reminder_hour'] = Variable<int>(dailyReminderHour);
+    map['daily_reminder_minute'] = Variable<int>(dailyReminderMinute);
     map['created_at_utc'] = Variable<int>(createdAtUtc);
     map['updated_at_utc'] = Variable<int>(updatedAtUtc);
     return map;
@@ -4960,6 +5048,9 @@ class AnalyticsPreferenceEntry extends DataClass
       subOverallChartStyle: Value(subOverallChartStyle),
       subCategoryChartStyle: Value(subCategoryChartStyle),
       visibleWidgetsJson: Value(visibleWidgetsJson),
+      dailyReminderEnabled: Value(dailyReminderEnabled),
+      dailyReminderHour: Value(dailyReminderHour),
+      dailyReminderMinute: Value(dailyReminderMinute),
       createdAtUtc: Value(createdAtUtc),
       updatedAtUtc: Value(updatedAtUtc),
     );
@@ -4983,6 +5074,13 @@ class AnalyticsPreferenceEntry extends DataClass
       visibleWidgetsJson: serializer.fromJson<String>(
         json['visibleWidgetsJson'],
       ),
+      dailyReminderEnabled: serializer.fromJson<bool>(
+        json['dailyReminderEnabled'],
+      ),
+      dailyReminderHour: serializer.fromJson<int>(json['dailyReminderHour']),
+      dailyReminderMinute: serializer.fromJson<int>(
+        json['dailyReminderMinute'],
+      ),
       createdAtUtc: serializer.fromJson<int>(json['createdAtUtc']),
       updatedAtUtc: serializer.fromJson<int>(json['updatedAtUtc']),
     );
@@ -4997,6 +5095,9 @@ class AnalyticsPreferenceEntry extends DataClass
       'subOverallChartStyle': serializer.toJson<String>(subOverallChartStyle),
       'subCategoryChartStyle': serializer.toJson<String>(subCategoryChartStyle),
       'visibleWidgetsJson': serializer.toJson<String>(visibleWidgetsJson),
+      'dailyReminderEnabled': serializer.toJson<bool>(dailyReminderEnabled),
+      'dailyReminderHour': serializer.toJson<int>(dailyReminderHour),
+      'dailyReminderMinute': serializer.toJson<int>(dailyReminderMinute),
       'createdAtUtc': serializer.toJson<int>(createdAtUtc),
       'updatedAtUtc': serializer.toJson<int>(updatedAtUtc),
     };
@@ -5009,6 +5110,9 @@ class AnalyticsPreferenceEntry extends DataClass
     String? subOverallChartStyle,
     String? subCategoryChartStyle,
     String? visibleWidgetsJson,
+    bool? dailyReminderEnabled,
+    int? dailyReminderHour,
+    int? dailyReminderMinute,
     int? createdAtUtc,
     int? updatedAtUtc,
   }) => AnalyticsPreferenceEntry(
@@ -5018,6 +5122,9 @@ class AnalyticsPreferenceEntry extends DataClass
     subOverallChartStyle: subOverallChartStyle ?? this.subOverallChartStyle,
     subCategoryChartStyle: subCategoryChartStyle ?? this.subCategoryChartStyle,
     visibleWidgetsJson: visibleWidgetsJson ?? this.visibleWidgetsJson,
+    dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+    dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
+    dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
     createdAtUtc: createdAtUtc ?? this.createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
   );
@@ -5041,6 +5148,15 @@ class AnalyticsPreferenceEntry extends DataClass
       visibleWidgetsJson: data.visibleWidgetsJson.present
           ? data.visibleWidgetsJson.value
           : this.visibleWidgetsJson,
+      dailyReminderEnabled: data.dailyReminderEnabled.present
+          ? data.dailyReminderEnabled.value
+          : this.dailyReminderEnabled,
+      dailyReminderHour: data.dailyReminderHour.present
+          ? data.dailyReminderHour.value
+          : this.dailyReminderHour,
+      dailyReminderMinute: data.dailyReminderMinute.present
+          ? data.dailyReminderMinute.value
+          : this.dailyReminderMinute,
       createdAtUtc: data.createdAtUtc.present
           ? data.createdAtUtc.value
           : this.createdAtUtc,
@@ -5059,6 +5175,9 @@ class AnalyticsPreferenceEntry extends DataClass
           ..write('subOverallChartStyle: $subOverallChartStyle, ')
           ..write('subCategoryChartStyle: $subCategoryChartStyle, ')
           ..write('visibleWidgetsJson: $visibleWidgetsJson, ')
+          ..write('dailyReminderEnabled: $dailyReminderEnabled, ')
+          ..write('dailyReminderHour: $dailyReminderHour, ')
+          ..write('dailyReminderMinute: $dailyReminderMinute, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc')
           ..write(')'))
@@ -5073,6 +5192,9 @@ class AnalyticsPreferenceEntry extends DataClass
     subOverallChartStyle,
     subCategoryChartStyle,
     visibleWidgetsJson,
+    dailyReminderEnabled,
+    dailyReminderHour,
+    dailyReminderMinute,
     createdAtUtc,
     updatedAtUtc,
   );
@@ -5086,6 +5208,9 @@ class AnalyticsPreferenceEntry extends DataClass
           other.subOverallChartStyle == this.subOverallChartStyle &&
           other.subCategoryChartStyle == this.subCategoryChartStyle &&
           other.visibleWidgetsJson == this.visibleWidgetsJson &&
+          other.dailyReminderEnabled == this.dailyReminderEnabled &&
+          other.dailyReminderHour == this.dailyReminderHour &&
+          other.dailyReminderMinute == this.dailyReminderMinute &&
           other.createdAtUtc == this.createdAtUtc &&
           other.updatedAtUtc == this.updatedAtUtc);
 }
@@ -5098,6 +5223,9 @@ class AnalyticsPreferenceEntriesCompanion
   final Value<String> subOverallChartStyle;
   final Value<String> subCategoryChartStyle;
   final Value<String> visibleWidgetsJson;
+  final Value<bool> dailyReminderEnabled;
+  final Value<int> dailyReminderHour;
+  final Value<int> dailyReminderMinute;
   final Value<int> createdAtUtc;
   final Value<int> updatedAtUtc;
   final Value<int> rowid;
@@ -5108,6 +5236,9 @@ class AnalyticsPreferenceEntriesCompanion
     this.subOverallChartStyle = const Value.absent(),
     this.subCategoryChartStyle = const Value.absent(),
     this.visibleWidgetsJson = const Value.absent(),
+    this.dailyReminderEnabled = const Value.absent(),
+    this.dailyReminderHour = const Value.absent(),
+    this.dailyReminderMinute = const Value.absent(),
     this.createdAtUtc = const Value.absent(),
     this.updatedAtUtc = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -5119,6 +5250,9 @@ class AnalyticsPreferenceEntriesCompanion
     this.subOverallChartStyle = const Value.absent(),
     this.subCategoryChartStyle = const Value.absent(),
     required String visibleWidgetsJson,
+    this.dailyReminderEnabled = const Value.absent(),
+    this.dailyReminderHour = const Value.absent(),
+    this.dailyReminderMinute = const Value.absent(),
     required int createdAtUtc,
     required int updatedAtUtc,
     this.rowid = const Value.absent(),
@@ -5133,6 +5267,9 @@ class AnalyticsPreferenceEntriesCompanion
     Expression<String>? subOverallChartStyle,
     Expression<String>? subCategoryChartStyle,
     Expression<String>? visibleWidgetsJson,
+    Expression<bool>? dailyReminderEnabled,
+    Expression<int>? dailyReminderHour,
+    Expression<int>? dailyReminderMinute,
     Expression<int>? createdAtUtc,
     Expression<int>? updatedAtUtc,
     Expression<int>? rowid,
@@ -5147,6 +5284,11 @@ class AnalyticsPreferenceEntriesCompanion
         'sub_category_chart_style': subCategoryChartStyle,
       if (visibleWidgetsJson != null)
         'visible_widgets_json': visibleWidgetsJson,
+      if (dailyReminderEnabled != null)
+        'daily_reminder_enabled': dailyReminderEnabled,
+      if (dailyReminderHour != null) 'daily_reminder_hour': dailyReminderHour,
+      if (dailyReminderMinute != null)
+        'daily_reminder_minute': dailyReminderMinute,
       if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
       if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
       if (rowid != null) 'rowid': rowid,
@@ -5160,6 +5302,9 @@ class AnalyticsPreferenceEntriesCompanion
     Value<String>? subOverallChartStyle,
     Value<String>? subCategoryChartStyle,
     Value<String>? visibleWidgetsJson,
+    Value<bool>? dailyReminderEnabled,
+    Value<int>? dailyReminderHour,
+    Value<int>? dailyReminderMinute,
     Value<int>? createdAtUtc,
     Value<int>? updatedAtUtc,
     Value<int>? rowid,
@@ -5172,6 +5317,9 @@ class AnalyticsPreferenceEntriesCompanion
       subCategoryChartStyle:
           subCategoryChartStyle ?? this.subCategoryChartStyle,
       visibleWidgetsJson: visibleWidgetsJson ?? this.visibleWidgetsJson,
+      dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+      dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
+      dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
       rowid: rowid ?? this.rowid,
@@ -5203,6 +5351,17 @@ class AnalyticsPreferenceEntriesCompanion
     if (visibleWidgetsJson.present) {
       map['visible_widgets_json'] = Variable<String>(visibleWidgetsJson.value);
     }
+    if (dailyReminderEnabled.present) {
+      map['daily_reminder_enabled'] = Variable<bool>(
+        dailyReminderEnabled.value,
+      );
+    }
+    if (dailyReminderHour.present) {
+      map['daily_reminder_hour'] = Variable<int>(dailyReminderHour.value);
+    }
+    if (dailyReminderMinute.present) {
+      map['daily_reminder_minute'] = Variable<int>(dailyReminderMinute.value);
+    }
     if (createdAtUtc.present) {
       map['created_at_utc'] = Variable<int>(createdAtUtc.value);
     }
@@ -5224,6 +5383,9 @@ class AnalyticsPreferenceEntriesCompanion
           ..write('subOverallChartStyle: $subOverallChartStyle, ')
           ..write('subCategoryChartStyle: $subCategoryChartStyle, ')
           ..write('visibleWidgetsJson: $visibleWidgetsJson, ')
+          ..write('dailyReminderEnabled: $dailyReminderEnabled, ')
+          ..write('dailyReminderHour: $dailyReminderHour, ')
+          ..write('dailyReminderMinute: $dailyReminderMinute, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc, ')
           ..write('rowid: $rowid')
@@ -8412,6 +8574,9 @@ typedef $$AnalyticsPreferenceEntriesTableCreateCompanionBuilder =
       Value<String> subOverallChartStyle,
       Value<String> subCategoryChartStyle,
       required String visibleWidgetsJson,
+      Value<bool> dailyReminderEnabled,
+      Value<int> dailyReminderHour,
+      Value<int> dailyReminderMinute,
       required int createdAtUtc,
       required int updatedAtUtc,
       Value<int> rowid,
@@ -8424,6 +8589,9 @@ typedef $$AnalyticsPreferenceEntriesTableUpdateCompanionBuilder =
       Value<String> subOverallChartStyle,
       Value<String> subCategoryChartStyle,
       Value<String> visibleWidgetsJson,
+      Value<bool> dailyReminderEnabled,
+      Value<int> dailyReminderHour,
+      Value<int> dailyReminderMinute,
       Value<int> createdAtUtc,
       Value<int> updatedAtUtc,
       Value<int> rowid,
@@ -8465,6 +8633,21 @@ class $$AnalyticsPreferenceEntriesTableFilterComposer
 
   ColumnFilters<String> get visibleWidgetsJson => $composableBuilder(
     column: $table.visibleWidgetsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyReminderHour => $composableBuilder(
+    column: $table.dailyReminderHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8518,6 +8701,21 @@ class $$AnalyticsPreferenceEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyReminderHour => $composableBuilder(
+    column: $table.dailyReminderHour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAtUtc => $composableBuilder(
     column: $table.createdAtUtc,
     builder: (column) => ColumnOrderings(column),
@@ -8563,6 +8761,21 @@ class $$AnalyticsPreferenceEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get visibleWidgetsJson => $composableBuilder(
     column: $table.visibleWidgetsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyReminderHour => $composableBuilder(
+    column: $table.dailyReminderHour,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
     builder: (column) => column,
   );
 
@@ -8629,6 +8842,9 @@ class $$AnalyticsPreferenceEntriesTableTableManager
                 Value<String> subOverallChartStyle = const Value.absent(),
                 Value<String> subCategoryChartStyle = const Value.absent(),
                 Value<String> visibleWidgetsJson = const Value.absent(),
+                Value<bool> dailyReminderEnabled = const Value.absent(),
+                Value<int> dailyReminderHour = const Value.absent(),
+                Value<int> dailyReminderMinute = const Value.absent(),
                 Value<int> createdAtUtc = const Value.absent(),
                 Value<int> updatedAtUtc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8639,6 +8855,9 @@ class $$AnalyticsPreferenceEntriesTableTableManager
                 subOverallChartStyle: subOverallChartStyle,
                 subCategoryChartStyle: subCategoryChartStyle,
                 visibleWidgetsJson: visibleWidgetsJson,
+                dailyReminderEnabled: dailyReminderEnabled,
+                dailyReminderHour: dailyReminderHour,
+                dailyReminderMinute: dailyReminderMinute,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,
                 rowid: rowid,
@@ -8651,6 +8870,9 @@ class $$AnalyticsPreferenceEntriesTableTableManager
                 Value<String> subOverallChartStyle = const Value.absent(),
                 Value<String> subCategoryChartStyle = const Value.absent(),
                 required String visibleWidgetsJson,
+                Value<bool> dailyReminderEnabled = const Value.absent(),
+                Value<int> dailyReminderHour = const Value.absent(),
+                Value<int> dailyReminderMinute = const Value.absent(),
                 required int createdAtUtc,
                 required int updatedAtUtc,
                 Value<int> rowid = const Value.absent(),
@@ -8661,6 +8883,9 @@ class $$AnalyticsPreferenceEntriesTableTableManager
                 subOverallChartStyle: subOverallChartStyle,
                 subCategoryChartStyle: subCategoryChartStyle,
                 visibleWidgetsJson: visibleWidgetsJson,
+                dailyReminderEnabled: dailyReminderEnabled,
+                dailyReminderHour: dailyReminderHour,
+                dailyReminderMinute: dailyReminderMinute,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,
                 rowid: rowid,
