@@ -1438,4 +1438,131 @@ void main() {
       expect(enabledButton.onPressed, isNotNull);
     },
   );
+
+  testWidgets(
+    'PendingSmsReviewView and SmsSyncSettingsView show restrained held-notification indicator with Retry/Dismiss without exposing SMS body or financial PII',
+    (WidgetTester tester) async {
+      final DateTime now = DateTime(2026, 12, 6, 16, 0);
+      final InMemoryAccountRepository accountRepo = InMemoryAccountRepository(
+        initialAccounts: const [
+          Account(
+            id: 'acc_boc',
+            name: 'Bank of Ceylon',
+            subtitle: 'Savings •••• 0906',
+            color: Color(0xFFF59E0B),
+            balanceMinor: 1000000,
+            currency: Currency.lkr,
+            isPrimary: true,
+          ),
+        ],
+      );
+      final InMemoryPendingSmsRepository pendingRepo =
+          InMemoryPendingSmsRepository();
+      final InMemoryTransactionRepository txRepo =
+          InMemoryTransactionRepository(
+            accountRepository: accountRepo,
+            pendingSmsRepository: pendingRepo,
+          );
+      final InMemorySmsSyncSettingsRepository settingsRepo =
+          InMemorySmsSyncSettingsRepository(
+            initialSettings: SmsSyncSettings(
+              isEnabled: true,
+              syncMode: SmsSyncMode.review,
+              bocEnabled: true,
+              updatedAt: now,
+            ),
+          );
+      final InMemorySmsAccountMappingRepository mappingRepo =
+          InMemorySmsAccountMappingRepository();
+      final FakeSmsNotificationSource notificationSource =
+          FakeSmsNotificationSource(clock: () => now)
+            ..setAccessEnabled(true)
+            ..setAppNotificationsEnabled(true);
+      final AccountsViewModel accountsVm = AccountsViewModel(
+        accountRepository: accountRepo,
+      );
+      await accountsVm.loadAccounts();
+
+      // Strict production processor rejects legacyUnverified BOC into 'rejected'.
+      final SmsSyncCoordinator coordinator = SmsSyncCoordinator(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepo,
+        mappingRepository: mappingRepo,
+        pendingSmsRepository: pendingRepo,
+        transactionRepository: txRepo,
+        accountRepository: accountRepo,
+        clock: () => now,
+      );
+      addTearDown(() async {
+        coordinator.dispose();
+        accountsVm.dispose();
+        await notificationSource.dispose();
+      });
+
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_ui_boc_held',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'SECRET_SMS_BODY Online Transfer Credit Rs 88,888.00 '
+              'To A/C No 9988776655. Balance available Rs 123,456.78',
+          receivedAt: now,
+          exactFingerprint: 'fp_ui_boc_held',
+        ),
+        emitLiveEvent: false,
+      );
+
+      await coordinator.initialize();
+      expect(coordinator.queueDiagnostics.rejectedIncomingCount, 1);
+
+      // 1. Settings view surfaces count calmly without raw body or financial PII.
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SmsSyncSettingsView(
+            coordinator: coordinator,
+            accountsViewModel: accountsVm,
+          ),
+        ),
+      );
+      expect(
+        find.text('1 held notification awaiting verification or review'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SECRET_SMS_BODY'), findsNothing);
+      expect(find.textContaining('88,888'), findsNothing);
+      expect(find.textContaining('9988776655'), findsNothing);
+
+      // 2. Review view shows held notification card with Retry & Dismiss and no PII.
+      await tester.pumpWidget(
+        _wrapWithApp(
+          PendingSmsReviewView(
+            coordinator: coordinator,
+            accountsViewModel: accountsVm,
+          ),
+        ),
+      );
+      expect(find.text('1 Held Notification'), findsOneWidget);
+      expect(find.text('BOC'), findsOneWidget);
+      expect(
+        find.textContaining('Sender requires verification'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SECRET_SMS_BODY'), findsNothing);
+      expect(find.textContaining('88,888'), findsNothing);
+      expect(find.textContaining('9988776655'), findsNothing);
+
+      // Explicit Retry rechecks and keeps it held while still unverified.
+      await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+      await tester.pumpAndSettle();
+      expect(coordinator.queueDiagnostics.rejectedIncomingCount, 1);
+      expect(find.text('1 Held Notification'), findsOneWidget);
+
+      // Explicit Dismiss removes it cleanly.
+      await tester.tap(find.widgetWithText(TextButton, 'Dismiss'));
+      await tester.pumpAndSettle();
+      expect(coordinator.queueDiagnostics.rejectedIncomingCount, 0);
+      expect(find.text('1 Held Notification'), findsNothing);
+    },
+  );
 }

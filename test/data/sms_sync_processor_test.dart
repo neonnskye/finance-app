@@ -14,11 +14,16 @@ import 'package:finance_app/domain/models/sms_account_mapping.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
+import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_account_matcher.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_auto_sync_eligibility_evaluator.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
+import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 
 class _FailingPendingRepository implements PendingSmsRepository {
   _FailingPendingRepository(this._delegate);
@@ -1189,7 +1194,8 @@ void main() {
       ownerToken: 'main_strict_reject',
     );
     expect(result.incomingClaimed, 2);
-    expect(result.incomingSkipped, 2);
+    expect(result.incomingSkipped, 0);
+    expect(result.incomingRejected, 2);
     expect(result.pendingSaved, 0);
     expect(result.autoRecorded, 0);
     expect(await pendingRepository.getPendingTransactions(), isEmpty);
@@ -1226,7 +1232,8 @@ void main() {
           engineKind: SmsEngineKind.main,
           ownerToken: 'main_open_guard',
         );
-    expect(guarded.incomingSkipped, 1);
+    expect(guarded.incomingSkipped, 0);
+    expect(guarded.incomingRejected, 1);
     expect(guarded.pendingSaved, 0);
     expect(guarded.autoRecorded, 0);
   });
@@ -1293,7 +1300,8 @@ void main() {
       ownerToken: 'main_unconf_6',
     );
     expect(result.incomingClaimed, 6);
-    expect(result.incomingSkipped, 6);
+    expect(result.incomingSkipped, 0);
+    expect(result.incomingRejected, 6);
     expect(result.pendingSaved, 0);
     expect(result.autoRecorded, 0);
     expect(await pendingRepository.getPendingTransactions(), isEmpty);
@@ -1308,5 +1316,289 @@ void main() {
     );
     expect(notificationSource.shownConfirmationNotifications, isEmpty);
     expect(notificationSource.shownAddedNotifications, isEmpty);
+  });
+
+  group('Phase B4.8 — Rejected notification retention & retry safety', () {
+    test('retains unverified BOC sender in rejected status without retry loop, preserves Auto-Sync block, and rechecks cleanly on explicit retry', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          bocEnabled: true,
+          updatedAt: baseTime,
+        ),
+      );
+      final FakeSmsNotificationSource dedupSource = FakeSmsNotificationSource(
+        clock: () => baseTime,
+        deduplicateProcessedFingerprints: true,
+      );
+      addTearDown(dedupSource.dispose);
+
+      // Strict production processor (allowLegacyUnverifiedSenders = false).
+      final SmsSyncProcessor strictProcessor = SmsSyncProcessor(
+        notificationSource: dedupSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        clock: () => baseTime,
+      );
+
+      final IncomingSmsNotification genuineBocCredit = IncomingSmsNotification(
+        notificationKey: 'nk_b48_boc_1',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'BOC',
+        body:
+            'Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906. '
+            'Balance available Rs 15000.00 - Thank you for banking with BOC',
+        receivedAt: baseTime,
+        exactFingerprint: 'fp_b48_boc_1',
+      );
+      dedupSource.enqueueIncomingForSync(genuineBocCredit);
+
+      final SmsSyncCycleResult first = await strictProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b48_strict_1',
+          );
+      expect(first.incomingClaimed, 1);
+      expect(first.incomingRejected, 1);
+      expect(first.incomingSkipped, 0);
+      expect(first.pendingSaved, 0);
+      expect(first.autoRecorded, 0);
+      expect(first.failedCount, 0);
+      expect(await pendingRepository.getPendingTransactions(), isEmpty);
+      expect(await transactionRepository.getTransactions(), isEmpty);
+
+      final NativeQueueDiagnostics diag1 = await dedupSource
+          .getQueueDiagnostics();
+      expect(diag1.queuedIncomingCount, 0);
+      expect(diag1.failedIncomingCount, 0);
+      expect(diag1.rejectedIncomingCount, 1);
+      expect(diag1.rejectedIncomingItems.single.sender, 'BOC');
+      expect(
+        diag1.rejectedIncomingItems.single.rejectionReason,
+        NativeIncomingRejectionReason.unverifiedSender,
+      );
+      expect(
+        diag1.rejectedIncomingItems.single.detectedBankFormat,
+        'bankOfCeylon',
+      );
+
+      // Re-draining does NOT enter an automatic retry loop.
+      final SmsSyncCycleResult idle = await strictProcessor.processPendingQueue(
+        engineKind: SmsEngineKind.main,
+        ownerToken: 'b48_strict_idle',
+      );
+      expect(idle.incomingClaimed, 0);
+
+      // Duplicate OS callback is ignored cleanly while row is rejected.
+      dedupSource.enqueueIncomingForSync(genuineBocCredit);
+      expect(
+        (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
+        1,
+      );
+
+      // Explicit retry while still unverified rechecks and returns to rejected.
+      expect(await dedupSource.retryRejectedQueueItems(), 1);
+      final SmsSyncCycleResult retriedStillUnverified = await strictProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b48_strict_retry_1',
+          );
+      expect(retriedStillUnverified.incomingRejected, 1);
+      expect(
+        (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
+        1,
+      );
+      expect(await transactionRepository.getTransactions(), isEmpty);
+
+      // Explicit production Auto-Sync evaluator never permits unknown senders or
+      // unverified legacy senders in release/production builds.
+      const SmsAutoSyncEligibilityEvaluator strictEvaluator =
+          SmsAutoSyncEligibilityEvaluator();
+      final SmsAccountMatchResult bocMatchForCheck = SmsAccountMatchResult(
+        status: SmsAccountMatchStatus.matched,
+        confidence: AccountMatchConfidence.exactMapping,
+        matchedAccount: await accountRepository.getAccountById('acc_boc'),
+        mapping: (await mappingRepository.getMappings()).first,
+        allowAutoSync: true,
+      );
+      final SmsSyncSettings currentSettings = await settingsRepository
+          .getSettings();
+      expect(
+        strictEvaluator
+            .evaluate(
+              settings: currentSettings,
+              parseSuccess: true,
+              bankFormat: SmsBankFormat.bankOfCeylon,
+              amountMinor: 250000,
+              transactionType: SmsTransactionType.credit,
+              confidence: 0.99,
+              validation: SmsValidationResult(),
+              isPossibleDuplicate: false,
+              accountMatch: bocMatchForCheck,
+              senderVerificationStatus:
+                  SenderAliasVerificationStatus.legacyUnverified,
+              allowLegacyUnverifiedSenders: false,
+              isReleaseBuild: true,
+            )
+            .isEligible,
+        isFalse,
+      );
+      expect(
+        strictEvaluator
+            .evaluate(
+              settings: currentSettings,
+              parseSuccess: true,
+              bankFormat: SmsBankFormat.bankOfCeylon,
+              amountMinor: 250000,
+              transactionType: SmsTransactionType.credit,
+              confidence: 0.99,
+              validation: SmsValidationResult(),
+              isPossibleDuplicate: false,
+              accountMatch: bocMatchForCheck,
+              senderVerificationStatus:
+                  SenderAliasVerificationStatus.unconfigured,
+              allowLegacyUnverifiedSenders: true,
+              isReleaseBuild: false,
+            )
+            .isEligible,
+        isFalse,
+      );
+
+      // Even if BOC is explicitly permitted in non-release testing under Review
+      // First mode, explicit retry clears the rejected item without Auto-Sync.
+      await settingsRepository.saveSettings(
+        currentSettings.copyWith(syncMode: SmsSyncMode.review),
+      );
+      final SmsSyncProcessor legacyOptInProcessor = SmsSyncProcessor(
+        notificationSource: dedupSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: const SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        ),
+        clock: () => baseTime,
+      );
+      expect(await dedupSource.retryRejectedQueueItems(), 1);
+      final SmsSyncCycleResult retriedOptIn = await legacyOptInProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b48_opt_in_retry',
+          );
+      expect(retriedOptIn.pendingSaved, 1);
+      expect(retriedOptIn.autoRecorded, 0);
+      expect(
+        (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
+        0,
+      );
+    });
+
+    test('retains unsupported BOC formats and financial unknown-sender SMS as rejected while discarding OTPs and non-financial unknown SMS', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          bocEnabled: true,
+          updatedAt: baseTime,
+        ),
+      );
+
+      final SmsSyncProcessor legacyOptInProcessor = SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: const SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            allowLegacyUnverifiedSenders: true,
+          ),
+        ),
+        clock: () => baseTime,
+      );
+
+      // 1. Unsupported BOC format (real-world style wording not in regex).
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_boc_unsupported',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body:
+              'BOC Alert: Your A/C XXXXXXXXXX906 credited with LKR 12,500.00 '
+              'via CEFT Ref 998811 on 2026-12-21.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_boc_unsupported',
+        ),
+      );
+      // 2. Financial-looking SMS from unknown phone sender -> retained as unknown_sender, sanitized in diagnostics.
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_unknown_fin',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94771234567',
+          body: 'Your A/C ****9911 was debited LKR 3,400.00 at Coffee Shop.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_unknown_fin',
+        ),
+      );
+      // 3. Non-financial personal SMS from unknown phone sender -> discarded cleanly.
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_unknown_chat',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94779998888',
+          body: 'Hey, are we meeting for lunch at 1pm?',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_unknown_chat',
+        ),
+      );
+      // 4. OTP from BOC -> discarded cleanly, never retained.
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_boc_otp',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: 'Your BOC OTP is 445566 for LKR 1,000.00. Do not share.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_boc_otp',
+        ),
+      );
+
+      final SmsSyncCycleResult cycle = await legacyOptInProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b48_mixed',
+          );
+      expect(cycle.incomingClaimed, 4);
+      expect(cycle.incomingRejected, 2);
+      expect(cycle.incomingSkipped, 2);
+      expect(cycle.pendingSaved, 0);
+      expect(cycle.autoRecorded, 0);
+      expect(await pendingRepository.getPendingTransactions(), isEmpty);
+      expect(await transactionRepository.getTransactions(), isEmpty);
+
+      final NativeQueueDiagnostics diag = await notificationSource
+          .getQueueDiagnostics();
+      expect(diag.rejectedIncomingCount, 2);
+      expect(diag.rejectedIncomingItems[0].sender, 'BOC');
+      expect(
+        diag.rejectedIncomingItems[0].rejectionReason,
+        NativeIncomingRejectionReason.unsupportedBankFormat,
+      );
+      expect(diag.rejectedIncomingItems[1].sender, '<PHONE:****4567>');
+      expect(
+        diag.rejectedIncomingItems[1].rejectionReason,
+        NativeIncomingRejectionReason.unknownSender,
+      );
+    });
   });
 }

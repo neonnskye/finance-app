@@ -62,6 +62,9 @@ class _NativeIncomingRow {
   int nextRetryAtMs = 0;
   bool requiresConnectivity = false;
   String? lastError;
+  String? rejectionReason;
+  String? detectedBankFormat;
+  int? rejectedAtMs;
 
   Map<String, Object?> toClaimMap() => <String, Object?>{
     'queueId': queueId,
@@ -97,6 +100,9 @@ class _NativeActionRow {
   int nextRetryAtMs = 0;
   bool requiresConnectivity = false;
   String? lastError;
+  String? rejectionReason;
+  String? detectedBankFormat;
+  int? rejectedAtMs;
 
   Map<String, Object?> toClaimMap() => <String, Object?>{
     'pendingTxId': pendingTxId,
@@ -469,6 +475,34 @@ class _SimulatedAndroidBridgeHarness {
         }
         _incomingRows.removeAt(idx);
         return true;
+      case 'rejectIncomingNotification':
+        final int queueId = args['queueId'] as int;
+        final String owner = (args['ownerToken'] as String?)?.trim() ?? '';
+        final String reason =
+            (args['rejectionReason'] as String?)?.trim() ?? '';
+        final String? bankFormat = (args['detectedBankFormat'] as String?)
+            ?.trim();
+        if (reason.isEmpty) {
+          return false;
+        }
+        for (final _NativeIncomingRow r in _incomingRows) {
+          if (r.queueId == queueId &&
+              r.status == 'processing' &&
+              r.ownerToken == owner) {
+            r.status = 'rejected';
+            r.ownerToken = null;
+            r.nextRetryAtMs = 0;
+            r.requiresConnectivity = false;
+            r.rejectionReason = reason;
+            r.detectedBankFormat = bankFormat != null && bankFormat.isNotEmpty
+                ? bankFormat
+                : null;
+            r.rejectedAtMs = nowMs;
+            r.lastError = reason;
+            return true;
+          }
+        }
+        return false;
       case 'failIncomingNotification':
         final int queueId = args['queueId'] as int;
         final String owner = (args['ownerToken'] as String?)?.trim() ?? '';
@@ -557,6 +591,9 @@ class _SimulatedAndroidBridgeHarness {
           'failedIncomingCount': _incomingRows
               .where((_NativeIncomingRow r) => r.status == 'failed')
               .length,
+          'rejectedIncomingCount': _incomingRows
+              .where((_NativeIncomingRow r) => r.status == 'rejected')
+              .length,
           'queuedActionCount': _actionRows.values
               .where((_NativeActionRow r) => r.status == 'queued')
               .length,
@@ -578,8 +615,49 @@ class _SimulatedAndroidBridgeHarness {
                 },
               )
               .toList(growable: false),
+          'rejectedIncomingItems': _incomingRows
+              .where((_NativeIncomingRow r) => r.status == 'rejected')
+              .map(
+                (_NativeIncomingRow r) => <String, Object?>{
+                  'queueId': r.queueId,
+                  'sender': r.sender,
+                  'rejectionReason': r.rejectionReason,
+                  'detectedBankFormat': r.detectedBankFormat,
+                  'createdAtMs': r.createdAtMs,
+                  'rejectedAtMs': r.rejectedAtMs,
+                },
+              )
+              .toList(growable: false),
           'failedActionItems': <Object?>[],
         };
+      case 'retryRejectedQueueItems':
+        final int? targetQueueId = args['queueId'] as int?;
+        int reset = 0;
+        for (final _NativeIncomingRow r in _incomingRows) {
+          if (r.status == 'rejected' &&
+              (targetQueueId == null || r.queueId == targetQueueId)) {
+            r.status = 'queued';
+            r.attemptCount = 0;
+            r.nextRetryAtMs = nowMs;
+            r.lastError = null;
+            r.rejectionReason = null;
+            r.detectedBankFormat = null;
+            r.rejectedAtMs = null;
+            reset += 1;
+          }
+        }
+        return reset;
+      case 'dismissRejectedQueueItem':
+        final int targetQueueId = args['queueId'] as int;
+        final int idx = _incomingRows.indexWhere(
+          (_NativeIncomingRow r) =>
+              r.queueId == targetQueueId && r.status == 'rejected',
+        );
+        if (idx < 0) {
+          return false;
+        }
+        _incomingRows.removeAt(idx);
+        return true;
       case 'retryFailedQueueItems':
         int reset = 0;
         for (final _NativeIncomingRow r in _incomingRows) {
@@ -1269,10 +1347,25 @@ void main() {
       );
 
       expect(cycle.incomingClaimed, 3);
-      expect(cycle.incomingSkipped, 3);
+      expect(cycle.incomingSkipped, 2);
+      expect(cycle.incomingRejected, 1);
       expect(llmClient.requestCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
+      expect(bridge.remainingIncomingRows, hasLength(1));
+      final NativeQueueDiagnostics rejDiag = await source.getQueueDiagnostics();
+      expect(rejDiag.rejectedIncomingCount, 1);
+      expect(rejDiag.rejectedIncomingItems.single.sender, 'UNKNOWN-PROMO');
+      expect(
+        rejDiag.rejectedIncomingItems.single.rejectionReason.dbValue,
+        'unknown_sender',
+      );
+      expect(
+        await source.dismissRejectedQueueItem(
+          queueId: rejDiag.rejectedIncomingItems.single.queueId,
+        ),
+        isTrue,
+      );
       expect(bridge.remainingIncomingRows, isEmpty);
 
       // Verify failure diagnostic records never expose raw SMS body.

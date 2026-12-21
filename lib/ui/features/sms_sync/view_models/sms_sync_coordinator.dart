@@ -662,6 +662,8 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _reloadSnapshotState();
       if (resetCount > 0) {
         await syncPendingQueue();
+      } else {
+        _notifyIfActive();
       }
       return resetCount;
     } catch (_) {
@@ -670,6 +672,61 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _notifyIfActive();
       }
       return 0;
+    }
+  }
+
+  /// Explicitly re-queues retained `'rejected'` incoming notifications (all or
+  /// a single [queueId]) and triggers a queue drain cycle, rechecking sender
+  /// verification, bank settings, and parser eligibility.
+  Future<int> retryRejectedQueueItems({int? queueId}) async {
+    if (_isDisposed) {
+      return 0;
+    }
+    try {
+      final int resetCount = await _notificationSource.retryRejectedQueueItems(
+        queueId: queueId,
+      );
+      if (_isDisposed) {
+        return 0;
+      }
+      await _reloadSnapshotState();
+      if (resetCount > 0) {
+        await syncPendingQueue();
+      } else {
+        _notifyIfActive();
+      }
+      return resetCount;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to retry rejected notifications.';
+        _notifyIfActive();
+      }
+      return 0;
+    }
+  }
+
+  /// Explicitly dismisses a retained `'rejected'` incoming notification row
+  /// without exposing or importing its contents.
+  Future<bool> dismissRejectedQueueItem(int queueId) async {
+    if (_isDisposed) {
+      return false;
+    }
+    try {
+      final bool dismissed = await _notificationSource.dismissRejectedQueueItem(
+        queueId: queueId,
+      );
+      if (_isDisposed) {
+        return false;
+      }
+      await _reloadSnapshotState();
+      _notifyIfActive();
+      return dismissed;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to dismiss rejected notification.';
+        _notifyIfActive();
+      }
+      return false;
     }
   }
 

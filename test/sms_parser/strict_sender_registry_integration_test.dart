@@ -506,7 +506,8 @@ void main() {
       );
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
-      expect(cycle.incomingSkipped, 1);
+      expect(cycle.incomingSkipped, 0);
+      expect(cycle.incomingRejected, 1);
       expect(llmClient.callCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
@@ -688,7 +689,8 @@ void main() {
         ownerToken: 'owner_ambig_e2e',
       );
 
-      expect(cycle.incomingSkipped, 1);
+      expect(cycle.incomingSkipped, 0);
+      expect(cycle.incomingRejected, 1);
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(llmClient.callCount, 0);
@@ -928,7 +930,8 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_prod',
           );
-      expect(cycle.incomingSkipped, legacyBocAliases.length);
+      expect(cycle.incomingSkipped, 0);
+      expect(cycle.incomingRejected, legacyBocAliases.length);
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
@@ -1253,7 +1256,8 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_rel',
           );
-      expect(cycle.incomingSkipped, legacyBocAliases.length);
+      expect(cycle.incomingSkipped, 0);
+      expect(cycle.incomingRejected, legacyBocAliases.length);
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
@@ -1360,7 +1364,8 @@ void main() {
             ownerToken: 'owner_rel_mix',
           );
       expect(relCycle.autoRecorded, 1);
-      expect(relCycle.incomingSkipped, 1);
+      expect(relCycle.incomingSkipped, 0);
+      expect(relCycle.incomingRejected, 1);
       expect(await txRepo.getTransactions(), hasLength(1));
       expect(
         (await accountRepo.getAccountById('acc_boc'))!.balanceMinor,

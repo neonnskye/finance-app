@@ -254,6 +254,133 @@ class FailedNativeActionItem {
   }
 }
 
+/// Machine-readable, non-PII reason why an incoming notification was parked in
+/// `'rejected'` retention rather than queued for transaction review/auto-sync.
+enum NativeIncomingRejectionReason {
+  unverifiedSender(dbValue: 'unverified_sender'),
+  unknownSender(dbValue: 'unknown_sender'),
+  senderBodyConflict(dbValue: 'sender_body_conflict'),
+  unsupportedBankFormat(dbValue: 'unsupported_bank_format'),
+  missingAmount(dbValue: 'missing_amount'),
+  unknownTransactionType(dbValue: 'unknown_transaction_type'),
+  missingDescription(dbValue: 'missing_description');
+
+  const NativeIncomingRejectionReason({required this.dbValue});
+
+  /// Canonical SQLite / MethodChannel string value.
+  final String dbValue;
+
+  /// Resolves a [NativeIncomingRejectionReason] from [raw], defaulting safely
+  /// to [unsupportedBankFormat].
+  static NativeIncomingRejectionReason fromDbValue(Object? raw) {
+    if (raw is String) {
+      final String normalized = raw.trim();
+      for (final NativeIncomingRejectionReason value in values) {
+        if (value.dbValue == normalized) {
+          return value;
+        }
+      }
+    }
+    return NativeIncomingRejectionReason.unsupportedBankFormat;
+  }
+
+  /// Safe, non-PII explanation suitable for NewUI operational banners.
+  String get userLabel => switch (this) {
+    NativeIncomingRejectionReason.unverifiedSender =>
+      'Sender requires verification',
+    NativeIncomingRejectionReason.unknownSender =>
+      'Unrecognized financial sender',
+    NativeIncomingRejectionReason.senderBodyConflict =>
+      'Sender and bank message mismatch',
+    NativeIncomingRejectionReason.unsupportedBankFormat =>
+      'Unsupported bank message format',
+    NativeIncomingRejectionReason.missingAmount =>
+      'Could not read transaction amount',
+    NativeIncomingRejectionReason.unknownTransactionType =>
+      'Could not determine debit or credit',
+    NativeIncomingRejectionReason.missingDescription =>
+      'Missing transaction description',
+  };
+}
+
+/// Summary of an incoming SMS entry parked in `'rejected'` status in
+/// `incoming_notification_queue` (strictly non-PII; raw SMS body is never
+/// included in diagnostics).
+class RejectedIncomingQueueItem {
+  /// Creates an immutable [RejectedIncomingQueueItem].
+  const RejectedIncomingQueueItem({
+    required this.queueId,
+    required this.sender,
+    required this.rejectionReason,
+    required this.rawRejectionReason,
+    this.detectedBankFormat,
+    required this.createdAt,
+    this.rejectedAt,
+  });
+
+  /// Row ID in `incoming_notification_queue`.
+  final int queueId;
+
+  /// Sanitized notification sender label (phone numbers pre-masked).
+  final String sender;
+
+  /// Typed machine-readable rejection reason.
+  final NativeIncomingRejectionReason rejectionReason;
+
+  /// Canonical rejection reason code returned by native storage.
+  final String rawRejectionReason;
+
+  /// Optional recognized bank format identifier (non-PII), if known.
+  final String? detectedBankFormat;
+
+  /// Timestamp when the notification was originally captured.
+  final DateTime createdAt;
+
+  /// Timestamp when the notification was marked `'rejected'`, if recorded.
+  final DateTime? rejectedAt;
+
+  /// Parses an untyped platform map, returning `null` if invalid.
+  static RejectedIncomingQueueItem? tryFromMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) {
+      return null;
+    }
+    final Object? rawQueueId = raw['queueId'];
+    final Object? rawSender = raw['sender'];
+    final Object? rawCreatedAt = raw['createdAtMs'];
+    if (rawQueueId is! int ||
+        rawQueueId < 0 ||
+        rawSender is! String ||
+        rawCreatedAt is! int ||
+        rawCreatedAt < 0) {
+      return null;
+    }
+    final Object? rawReasonObj = raw['rejectionReason'];
+    final String rawReason =
+        rawReasonObj is String && rawReasonObj.trim().isNotEmpty
+        ? rawReasonObj.trim()
+        : NativeIncomingRejectionReason.unsupportedBankFormat.dbValue;
+    final Object? rawBankFormat = raw['detectedBankFormat'];
+    final String? bankFormat =
+        rawBankFormat is String && rawBankFormat.trim().isNotEmpty
+        ? rawBankFormat.trim()
+        : null;
+    final Object? rawRejectedAt = raw['rejectedAtMs'];
+    final DateTime? rejectedAt = rawRejectedAt is int && rawRejectedAt >= 0
+        ? DateTime.fromMillisecondsSinceEpoch(rawRejectedAt)
+        : null;
+
+    return RejectedIncomingQueueItem(
+      queueId: rawQueueId,
+      sender: rawSender.trim(),
+      rejectionReason: NativeIncomingRejectionReason.fromDbValue(rawReason),
+      rawRejectionReason: rawReason,
+      detectedBankFormat: bankFormat,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(rawCreatedAt),
+      rejectedAt: rejectedAt,
+    );
+  }
+}
+
 /// Live counts and failed-item summaries from `NativeIncomingSmsQueueDb`.
 class NativeQueueDiagnostics {
   /// Creates an immutable [NativeQueueDiagnostics] snapshot.
@@ -261,10 +388,12 @@ class NativeQueueDiagnostics {
     this.queuedIncomingCount = 0,
     this.processingIncomingCount = 0,
     this.failedIncomingCount = 0,
+    this.rejectedIncomingCount = 0,
     this.queuedActionCount = 0,
     this.processingActionCount = 0,
     this.failedActionCount = 0,
     this.failedIncomingItems = const [],
+    this.rejectedIncomingItems = const [],
     this.failedActionItems = const [],
   });
 
@@ -280,6 +409,9 @@ class NativeQueueDiagnostics {
   /// Incoming notifications that exhausted retries and need manual retry.
   final int failedIncomingCount;
 
+  /// Incoming notifications parked in non-retryable `'rejected'` retention.
+  final int rejectedIncomingCount;
+
   /// Notification actions awaiting execution or backoff retry.
   final int queuedActionCount;
 
@@ -291,6 +423,9 @@ class NativeQueueDiagnostics {
 
   /// Details of failed incoming notifications.
   final List<FailedIncomingQueueItem> failedIncomingItems;
+
+  /// Sanitized metadata for retained `'rejected'` incoming notifications.
+  final List<RejectedIncomingQueueItem> rejectedIncomingItems;
 
   /// Details of failed notification actions.
   final List<FailedNativeActionItem> failedActionItems;
@@ -307,6 +442,9 @@ class NativeQueueDiagnostics {
 
   /// Whether any queue records failed permanently.
   bool get hasFailures => totalFailedCount > 0;
+
+  /// Whether any incoming notifications are parked in `'rejected'` retention.
+  bool get hasRejectedItems => rejectedIncomingCount > 0;
 
   /// Parses an untyped platform diagnostics map, returning [empty] if
   /// malformed.
@@ -332,6 +470,18 @@ class NativeQueueDiagnostics {
       }
     }
 
+    final List<RejectedIncomingQueueItem> incomingRejected = [];
+    final Object? rawRejected = raw['rejectedIncomingItems'];
+    if (rawRejected is List<Object?>) {
+      for (final Object? entry in rawRejected) {
+        final RejectedIncomingQueueItem? parsed =
+            RejectedIncomingQueueItem.tryFromMap(entry);
+        if (parsed != null) {
+          incomingRejected.add(parsed);
+        }
+      }
+    }
+
     final List<FailedNativeActionItem> actionsFailed = [];
     final Object? rawActions = raw['failedActionItems'];
     if (rawActions is List<Object?>) {
@@ -348,10 +498,12 @@ class NativeQueueDiagnostics {
       queuedIncomingCount: readNonNegInt('queuedIncomingCount'),
       processingIncomingCount: readNonNegInt('processingIncomingCount'),
       failedIncomingCount: readNonNegInt('failedIncomingCount'),
+      rejectedIncomingCount: readNonNegInt('rejectedIncomingCount'),
       queuedActionCount: readNonNegInt('queuedActionCount'),
       processingActionCount: readNonNegInt('processingActionCount'),
       failedActionCount: readNonNegInt('failedActionCount'),
       failedIncomingItems: List.unmodifiable(incomingFailed),
+      rejectedIncomingItems: List.unmodifiable(incomingRejected),
       failedActionItems: List.unmodifiable(actionsFailed),
     );
   }
@@ -423,6 +575,9 @@ class ObservedNotificationSenderHeader {
     required this.packageName,
     required this.senderSource,
     required this.capturedAt,
+    this.batchIndex = 1,
+    this.batchCount = 1,
+    this.isDuplicateKey = false,
   });
 
   /// Captured notification sender label (phone numbers pre-redacted nativeside).
@@ -440,6 +595,16 @@ class ObservedNotificationSenderHeader {
 
   /// Notification timestamp when captured.
   final DateTime capturedAt;
+
+  /// 1-based payload position within a single `onNotificationPosted` snapshot.
+  final int batchIndex;
+
+  /// Total message payloads extracted in a single `onNotificationPosted` snapshot.
+  final int batchCount;
+
+  /// Whether `#dupN` disambiguation was applied for identical `(time, body)`
+  /// entries within the same notification snapshot.
+  final bool isDuplicateKey;
 
   /// Reconstructs from a platform channel map, returning `null` if malformed.
   static ObservedNotificationSenderHeader? tryFromMap(Object? raw) {
@@ -459,12 +624,28 @@ class ObservedNotificationSenderHeader {
         capturedAtMs < 0) {
       return null;
     }
+    final Object? rawBatchCount = raw['batchCount'];
+    final int batchCount = rawBatchCount is int && rawBatchCount >= 1
+        ? rawBatchCount
+        : 1;
+    final Object? rawBatchIndex = raw['batchIndex'];
+    final int batchIndex =
+        rawBatchIndex is int &&
+            rawBatchIndex >= 1 &&
+            rawBatchIndex <= batchCount
+        ? rawBatchIndex
+        : 1;
+    final Object? rawIsDup = raw['isDuplicateKey'];
+    final bool isDuplicateKey = rawIsDup is bool ? rawIsDup : false;
     return ObservedNotificationSenderHeader(
       rawSender: rawSender.trim(),
       normalizedSender: normalizedSender.trim(),
       packageName: packageName.trim(),
       senderSource: senderSource.trim(),
       capturedAt: DateTime.fromMillisecondsSinceEpoch(capturedAtMs),
+      batchIndex: batchIndex,
+      batchCount: batchCount,
+      isDuplicateKey: isDuplicateKey,
     );
   }
 }

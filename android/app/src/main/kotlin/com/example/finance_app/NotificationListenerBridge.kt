@@ -104,12 +104,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private const val METHOD_RECLAIM_STALE_LEASES = "reclaimStaleLeases"
   private const val METHOD_CLAIM_NEXT_INCOMING_BATCH = "claimNextIncomingBatch"
   private const val METHOD_ACK_INCOMING_NOTIFICATION = "ackIncomingNotification"
+  private const val METHOD_REJECT_INCOMING_NOTIFICATION = "rejectIncomingNotification"
   private const val METHOD_FAIL_INCOMING_NOTIFICATION = "failIncomingNotification"
   private const val METHOD_CLAIM_NEXT_NATIVE_ACTIONS = "claimNextNativeActions"
   private const val METHOD_ACK_NATIVE_ACTION = "ackNativeAction"
   private const val METHOD_FAIL_NATIVE_ACTION = "failNativeAction"
   private const val METHOD_GET_QUEUE_DIAGNOSTICS = "getQueueDiagnostics"
   private const val METHOD_RETRY_FAILED_QUEUE_ITEMS = "retryFailedQueueItems"
+  private const val METHOD_RETRY_REJECTED_QUEUE_ITEMS = "retryRejectedQueueItems"
+  private const val METHOD_DISMISS_REJECTED_QUEUE_ITEM = "dismissRejectedQueueItem"
   private const val METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS =
     "cleanupExpiredFailedQueueItems"
   private const val METHOD_CONSUME_PENDING_NAVIGATION_INTENT =
@@ -189,18 +192,26 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     rawSender: String,
     senderSource: String,
     capturedAtMs: Long,
+    batchIndex: Int = 1,
+    batchCount: Int = 1,
+    isDuplicateKey: Boolean = false,
   ) {
     if (!isSenderDiagnosticsEnabled(context)) {
       return
     }
     val (safeRaw, safeNormalized) = sanitizeSenderForDiagnostics(rawSender)
     val safeSource = senderSource.trim().ifEmpty { "unknown" }
+    val safeBatchCount = batchCount.coerceAtLeast(1)
+    val safeBatchIndex = batchIndex.coerceIn(1, safeBatchCount)
     val entry = mapOf(
       "rawSender" to safeRaw,
       "normalizedSender" to safeNormalized,
       "packageName" to packageName.trim(),
       "senderSource" to safeSource,
       "capturedAtMs" to capturedAtMs,
+      "batchIndex" to safeBatchIndex,
+      "batchCount" to safeBatchCount,
+      "isDuplicateKey" to isDuplicateKey,
     )
     synchronized(lock) {
       observedSenderHeaders.addLast(entry)
@@ -211,14 +222,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     try {
       Log.i(
         SENDER_DIAG_TAG,
-        "pkg=${packageName.trim()} source=$safeSource raw=$safeRaw normalized=$safeNormalized",
+        "pkg=${packageName.trim()} source=$safeSource raw=$safeRaw normalized=$safeNormalized batch=$safeBatchIndex/$safeBatchCount dupKey=$isDuplicateKey",
       )
     } catch (_: Exception) {
       // Non-fatal in JVM/unit test environments without Android Log stub.
     }
   }
 
-  private fun sanitizeSenderForDiagnostics(rawSender: String): Pair<String, String> {
+  internal fun sanitizeSenderForDiagnostics(rawSender: String): Pair<String, String> {
     val trimmed = rawSender.trim()
     if (trimmed.isEmpty()) {
       return "" to ""
@@ -620,12 +631,18 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     val senderSource = payload["senderSource"]?.toString()?.trim().orEmpty()
+    val batchIndex = (payload["batchIndex"] as? Number)?.toInt() ?: 1
+    val batchCount = (payload["batchCount"] as? Number)?.toInt() ?: 1
+    val isDuplicateKey = (payload["isDuplicateKey"] as? Boolean) ?: false
     recordObservedSenderHeaderIfDebug(
       context = appCtx,
       packageName = packageName,
       rawSender = sender,
       senderSource = senderSource,
       capturedAtMs = messageTimestampMs ?: postTimeMs,
+      batchIndex = batchIndex,
+      batchCount = batchCount,
+      isDuplicateKey = isDuplicateKey,
     )
 
     val enrichedPayload = payload.toMutableMap().apply {
@@ -1297,6 +1314,30 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           acked
         }
       }
+      METHOD_REJECT_INCOMING_NOTIFICATION -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        val ownerToken = call.argument<String>("ownerToken")?.trim().orEmpty()
+        val rejectionReason = call.argument<String>("rejectionReason")?.trim().orEmpty()
+        val detectedBankFormat = call.argument<String>("detectedBankFormat")?.trim()
+        if (queueId == null || ownerToken.isEmpty() || rejectionReason.isEmpty()) {
+          result.error(
+            "INVALID_ARGS",
+            "queueId, ownerToken, and rejectionReason are required.",
+            null,
+          )
+          return
+        }
+        runDbMethodAsync(context, token, result) { db ->
+          val rejected = db.rejectIncomingNotification(
+            id = queueId,
+            ownerToken = ownerToken,
+            rejectionReason = rejectionReason,
+            detectedBankFormat = detectedBankFormat,
+          )
+          cancelRecoveryWatchdogIfIdle(context)
+          rejected
+        }
+      }
       METHOD_FAIL_INCOMING_NOTIFICATION -> {
         val queueId = (call.argument<Number>("queueId"))?.toLong()
         val ownerToken = call.argument<String>("ownerToken")?.trim().orEmpty()
@@ -1410,6 +1451,30 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
             }
           }
           resetCount
+        }
+      }
+      METHOD_RETRY_REJECTED_QUEUE_ITEMS -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        runDbMethodAsync(context, token, result) { db ->
+          val resetCount = db.retryRejectedQueueItems(queueId = queueId)
+          if (resetCount > 0) {
+            if (isMainEngineAttached()) {
+              scheduleRecoveryWatchdog(context)
+            } else {
+              enqueueBackgroundSyncWork(context)
+            }
+          }
+          resetCount
+        }
+      }
+      METHOD_DISMISS_REJECTED_QUEUE_ITEM -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        if (queueId == null) {
+          result.error("INVALID_ARGS", "queueId is required.", null)
+          return
+        }
+        runDbMethodAsync(context, token, result) { db ->
+          db.dismissRejectedQueueItem(queueId)
         }
       }
       METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS -> {

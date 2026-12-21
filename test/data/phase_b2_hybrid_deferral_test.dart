@@ -477,7 +477,8 @@ void main() {
       );
 
       expect(result.incomingClaimed, 5);
-      expect(result.incomingSkipped, 5);
+      expect(result.incomingSkipped, 4);
+      expect(result.incomingRejected, 1);
       expect(result.pendingSaved, 0);
       expect(result.autoRecorded, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
@@ -486,9 +487,13 @@ void main() {
         (await accountRepo.getAccountById('acc_boc'))!.balanceMinor,
         1000000,
       );
+      final NativeQueueDiagnostics diag = await notificationSource
+          .getQueueDiagnostics();
+      expect(diag.queuedIncomingCount, 0);
+      expect(diag.rejectedIncomingCount, 1);
       expect(
-        (await notificationSource.getQueueDiagnostics()).queuedIncomingCount,
-        0,
+        diag.rejectedIncomingItems.single.rejectionReason,
+        NativeIncomingRejectionReason.unknownSender,
       );
     });
   });

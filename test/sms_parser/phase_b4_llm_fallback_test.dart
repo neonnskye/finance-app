@@ -1180,7 +1180,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_401',
           );
-      expect(r401.incomingSkipped, 1);
+      expect(r401.incomingRejected, 1);
       expect(r401.failedCount, 0);
 
       // 2. HTTP 403 Forbidden -> safely skipped.
@@ -1204,7 +1204,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_403',
           );
-      expect(r403.incomingSkipped, 1);
+      expect(r403.incomingRejected, 1);
       expect(r403.failedCount, 0);
 
       // 3. HTTP 409 idempotency_key_conflict -> safely skipped.
@@ -1228,7 +1228,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_409c',
           );
-      expect(r409c.incomingSkipped, 1);
+      expect(r409c.incomingRejected, 1);
       expect(r409c.failedCount, 0);
 
       // 4. Validation rejection -> safely skipped.
@@ -1261,7 +1261,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_val',
           );
-      expect(rVal.incomingSkipped, 1);
+      expect(rVal.incomingRejected, 1);
       expect(rVal.failedCount, 0);
 
       final int llmCallsBeforeUntrusted = harness.mockClient.requests.length;
@@ -1291,7 +1291,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_untrusted',
           );
-      expect(rUntrusted.incomingSkipped, 2);
+      expect(rUntrusted.incomingRejected, 2);
       expect(rUntrusted.failedCount, 0);
       expect(harness.mockClient.requests, hasLength(llmCallsBeforeUntrusted));
       expect(await harness.pendingRepo.getPendingTransactions(), isEmpty);
@@ -1349,7 +1349,7 @@ void main() {
             ownerToken: 'w_uncertain_1',
           );
       expect(serverHits, 1);
-      expect(firstDrain.incomingSkipped, 1);
+      expect(firstDrain.incomingRejected, 1);
       expect(firstDrain.failedCount, 0);
       expect(firstDrain.pendingSaved, 0);
       expect(firstDrain.autoRecorded, 0);

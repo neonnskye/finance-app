@@ -970,7 +970,8 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'fg_4',
           );
-      expect(untrustedCycle.incomingSkipped, 1);
+      expect(untrustedCycle.incomingSkipped, 0);
+      expect(untrustedCycle.incomingRejected, 1);
       expect(untrustedCycle.autoRecorded, 0);
       expect(untrustedCycle.pendingSaved, 0);
       expect(await txRepo.getTransactions(), hasLength(detTxns.length + 1));

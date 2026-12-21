@@ -38,6 +38,7 @@ class SmsSyncCycleResult {
     required this.leaseAcquired,
     this.incomingClaimed = 0,
     this.incomingSkipped = 0,
+    this.incomingRejected = 0,
     this.pendingSaved = 0,
     this.autoRecorded = 0,
     this.duplicatesFlagged = 0,
@@ -54,6 +55,9 @@ class SmsSyncCycleResult {
 
   /// Number of incoming rows intentionally skipped and acknowledged.
   final int incomingSkipped;
+
+  /// Number of incoming rows parked in non-retryable `'rejected'` retention.
+  final int incomingRejected;
 
   /// Number of incoming rows saved to `pending_sms_transactions` as pending.
   final int pendingSaved;
@@ -75,7 +79,11 @@ class SmsSyncCycleResult {
 
   /// Total items handled cleanly in this cycle (reported to WorkManager).
   int get processedCount =>
-      incomingSkipped + pendingSaved + autoRecorded + nativeActionsProcessed;
+      incomingSkipped +
+      incomingRejected +
+      pendingSaved +
+      autoRecorded +
+      nativeActionsProcessed;
 
   /// Whether permanent ledger rows (`transaction_entries`) or account balances
   /// may have changed during this cycle.
@@ -162,6 +170,7 @@ class SmsSyncProcessor {
 
     int incomingClaimed = 0;
     int incomingSkipped = 0;
+    int incomingRejected = 0;
     int pendingSaved = 0;
     int autoRecorded = 0;
     int duplicatesFlagged = 0;
@@ -206,22 +215,33 @@ class SmsSyncProcessor {
               mappings: mappings,
               accounts: accounts,
             );
-            switch (outcome) {
-              case _IncomingOutcome.skipped:
+            switch (outcome.type) {
+              case _IncomingOutcomeType.skipped:
                 incomingSkipped += 1;
-              case _IncomingOutcome.savedPending:
+              case _IncomingOutcomeType.rejected:
+                incomingRejected += 1;
+              case _IncomingOutcomeType.savedPending:
                 pendingSaved += 1;
-              case _IncomingOutcome.savedPendingPossibleDuplicate:
+              case _IncomingOutcomeType.savedPendingPossibleDuplicate:
                 pendingSaved += 1;
                 duplicatesFlagged += 1;
-              case _IncomingOutcome.autoRecorded:
+              case _IncomingOutcomeType.autoRecorded:
                 autoRecorded += 1;
             }
             if (notification.queueId != null) {
-              await _notificationSource.ackIncomingNotification(
-                queueId: notification.queueId!,
-                ownerToken: trimmedOwner,
-              );
+              if (outcome.type == _IncomingOutcomeType.rejected) {
+                await _notificationSource.rejectIncomingNotification(
+                  queueId: notification.queueId!,
+                  ownerToken: trimmedOwner,
+                  rejectionReason: outcome.rejectionReason!,
+                  detectedBankFormat: outcome.detectedBankFormat,
+                );
+              } else {
+                await _notificationSource.ackIncomingNotification(
+                  queueId: notification.queueId!,
+                  ownerToken: trimmedOwner,
+                );
+              }
             }
           } catch (error) {
             hadFailure = true;
@@ -264,6 +284,7 @@ class SmsSyncProcessor {
         leaseAcquired: true,
         incomingClaimed: incomingClaimed,
         incomingSkipped: incomingSkipped,
+        incomingRejected: incomingRejected,
         pendingSaved: pendingSaved,
         autoRecorded: autoRecorded,
         duplicatesFlagged: duplicatesFlagged,
@@ -425,7 +446,7 @@ class SmsSyncProcessor {
     required List<Account> accounts,
   }) async {
     if (!settings.isEnabled) {
-      return _IncomingOutcome.skipped;
+      return const _IncomingOutcome.skipped();
     }
 
     final DateTime now = (clock ?? DateTime.now)();
@@ -443,17 +464,21 @@ class SmsSyncProcessor {
         senderMatch.isMatched &&
         (!senderMatch.isLegacyUnverified || allowLegacy);
 
-    if (senderAllowed &&
+    if (senderMatch.isMatched &&
         senderMatch.format == SmsBankFormat.bankOfCeylon &&
         !settings.bocEnabled) {
-      return _IncomingOutcome.skipped;
+      return const _IncomingOutcome.skipped();
+    }
+
+    if (preprocessed.isEmpty) {
+      return const _IncomingOutcome.skipped();
     }
 
     SmsParseResult parseResult = parser.parseIncomingNotification(notification);
     if (parseResult.isSuccess &&
         parseResult.detection.format == SmsBankFormat.bankOfCeylon &&
         !settings.bocEnabled) {
-      return _IncomingOutcome.skipped;
+      return const _IncomingOutcome.skipped();
     }
 
     if ((parseResult.isFailure ||
@@ -511,16 +536,75 @@ class SmsSyncProcessor {
     if (parseResult.isFailure ||
         parseResult.transaction == null ||
         !parseResult.detection.isRecognized) {
-      return _IncomingOutcome.skipped;
+      final String sanitizedBodyForNonTxCheck = preprocessed.normalizedBody
+          .replaceFirst(
+            RegExp(
+              r'\s*To\s+Inq\s+Call\s+0112303050\s+Get\s+protected\s*-\s*Do\s+not\s+Share\s+OTP\s*$',
+              caseSensitive: false,
+            ),
+            '',
+          )
+          .trim();
+      if (parser.isNonTransactionMessage(sanitizedBodyForNonTxCheck) ||
+          (sanitizedBodyForNonTxCheck == preprocessed.normalizedBody &&
+              parseResult.failureReason ==
+                  SmsParseFailureReason.nonTransactionMessage)) {
+        return const _IncomingOutcome.skipped();
+      }
+      if (senderMatch.hasConflict || parseResult.detection.hasConflict) {
+        return _IncomingOutcome.rejected(
+          reason: NativeIncomingRejectionReason.senderBodyConflict.dbValue,
+          bankFormat: senderMatch.isMatched ? senderMatch.format.name : null,
+        );
+      }
+
+      final bool looksFinancial = SmsPreprocessor.looksLikeTransactionCandidate(
+        preprocessed.normalizedBody,
+      );
+      if (senderMatch.isMatched &&
+          senderMatch.isLegacyUnverified &&
+          !allowLegacy) {
+        if (looksFinancial ||
+            parseResult.failureReason == SmsParseFailureReason.missingAmount) {
+          return _IncomingOutcome.rejected(
+            reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
+            bankFormat: senderMatch.format.name,
+          );
+        }
+        return const _IncomingOutcome.skipped();
+      }
+
+      if (senderMatch.isMatched) {
+        if (!looksFinancial &&
+            parseResult.failureReason != SmsParseFailureReason.missingAmount) {
+          return const _IncomingOutcome.skipped();
+        }
+        return _IncomingOutcome.rejected(
+          reason: _rejectionReasonForFailure(parseResult.failureReason),
+          bankFormat: senderMatch.format.name,
+        );
+      }
+
+      if (looksFinancial) {
+        return _IncomingOutcome.rejected(
+          reason: NativeIncomingRejectionReason.unknownSender.dbValue,
+          bankFormat: bankFormat.isKnown ? bankFormat.name : null,
+        );
+      }
+
+      return const _IncomingOutcome.skipped();
     }
     if (bankFormat == SmsBankFormat.bankOfCeylon && !settings.bocEnabled) {
-      return _IncomingOutcome.skipped;
+      return const _IncomingOutcome.skipped();
     }
 
     final ParsedSmsTransaction parsedTx = parseResult.transaction!;
     final int? amountMinor = parsedTx.resolvedAmountMinor;
     if (amountMinor == null || amountMinor <= 0) {
-      return _IncomingOutcome.skipped;
+      return _IncomingOutcome.rejected(
+        reason: NativeIncomingRejectionReason.missingAmount.dbValue,
+        bankFormat: bankFormat.name,
+      );
     }
 
     final String exactFingerprint = _resolveFingerprint(notification);
@@ -596,7 +680,7 @@ class SmsSyncProcessor {
     if (!inserted) {
       // Exact duplicate (whether still pending or already resolved) must not
       // repost confirmation notifications or increment pendingSaved.
-      return _IncomingOutcome.skipped;
+      return const _IncomingOutcome.skipped();
     }
     final PendingSmsTransaction effectivePending = candidate;
 
@@ -676,8 +760,8 @@ class SmsSyncProcessor {
         );
       }
       return committed
-          ? _IncomingOutcome.autoRecorded
-          : _IncomingOutcome.skipped;
+          ? const _IncomingOutcome.autoRecorded()
+          : const _IncomingOutcome.skipped();
     }
 
     final bool canQuickAccept =
@@ -701,8 +785,20 @@ class SmsSyncProcessor {
     );
 
     return similar != null
-        ? _IncomingOutcome.savedPendingPossibleDuplicate
-        : _IncomingOutcome.savedPending;
+        ? const _IncomingOutcome.savedPendingPossibleDuplicate()
+        : const _IncomingOutcome.savedPending();
+  }
+
+  static String _rejectionReasonForFailure(SmsParseFailureReason? reason) {
+    return switch (reason) {
+      SmsParseFailureReason.missingAmount =>
+        NativeIncomingRejectionReason.missingAmount.dbValue,
+      SmsParseFailureReason.unknownTransactionType =>
+        NativeIncomingRejectionReason.unknownTransactionType.dbValue,
+      SmsParseFailureReason.missingDescription =>
+        NativeIncomingRejectionReason.missingDescription.dbValue,
+      _ => NativeIncomingRejectionReason.unsupportedBankFormat.dbValue,
+    };
   }
 
   TransactionRecord _buildTransactionRecord({
@@ -778,11 +874,42 @@ class SmsSyncProcessor {
   }
 }
 
-enum _IncomingOutcome {
+enum _IncomingOutcomeType {
   skipped,
+  rejected,
   savedPending,
   savedPendingPossibleDuplicate,
   autoRecorded,
+}
+
+class _IncomingOutcome {
+  const _IncomingOutcome._({
+    required this.type,
+    this.rejectionReason,
+    this.detectedBankFormat,
+  });
+
+  const _IncomingOutcome.skipped() : this._(type: _IncomingOutcomeType.skipped);
+
+  const _IncomingOutcome.rejected({required String reason, String? bankFormat})
+    : this._(
+        type: _IncomingOutcomeType.rejected,
+        rejectionReason: reason,
+        detectedBankFormat: bankFormat,
+      );
+
+  const _IncomingOutcome.savedPending()
+    : this._(type: _IncomingOutcomeType.savedPending);
+
+  const _IncomingOutcome.savedPendingPossibleDuplicate()
+    : this._(type: _IncomingOutcomeType.savedPendingPossibleDuplicate);
+
+  const _IncomingOutcome.autoRecorded()
+    : this._(type: _IncomingOutcomeType.autoRecorded);
+
+  final _IncomingOutcomeType type;
+  final String? rejectionReason;
+  final String? detectedBankFormat;
 }
 
 class _RetryableIncomingSmsException implements Exception {

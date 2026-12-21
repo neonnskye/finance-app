@@ -710,7 +710,8 @@ void main() {
       }
       final SmsSyncCycleResult blockedCycle = (await harness.coordinator
           .syncPendingQueue())!;
-      expect(blockedCycle.incomingSkipped, blockedInputs.length);
+      expect(blockedCycle.incomingSkipped, 3);
+      expect(blockedCycle.incomingRejected, 3);
       expect(backend.interpretHitCount, 0);
       expect(await harness.pendingRepo.getPendingTransactions(), isEmpty);
       expect(
@@ -875,7 +876,7 @@ void main() {
         );
         final SmsSyncCycleResult cycle = (await harness.coordinator
             .syncPendingQueue())!;
-        expect(cycle.incomingSkipped, 1, reason: testCase.id);
+        expect(cycle.incomingRejected, 1, reason: testCase.id);
         expect(cycle.pendingSaved, 0, reason: testCase.id);
       }
 
@@ -966,7 +967,7 @@ void main() {
         );
         final SmsSyncCycleResult authCycle = (await authHarness.coordinator
             .syncPendingQueue())!;
-        expect(authCycle.incomingSkipped, 1);
+        expect(authCycle.incomingRejected, 1);
         expect(authCycle.pendingSaved, 0);
         expect(
           (await authHarness.notificationSource.getQueueDiagnostics())
@@ -1213,7 +1214,7 @@ void main() {
       );
       final SmsSyncCycleResult cycle = (await harness.coordinator
           .syncPendingQueue())!;
-      expect(cycle.incomingSkipped, 1);
+      expect(cycle.incomingRejected, 1);
       expect(cycle.pendingSaved, 0);
       expect(backend.capturedRequests, isEmpty);
 

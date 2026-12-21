@@ -350,4 +350,220 @@ class NativeQueueRetentionTest {
       assertEquals(0, db.getQueueDiagnostics().failedIncomingCount)
     }
   }
+
+  @Test
+  fun rejectedItems_retainedWithoutAutoRetryPreservedOnRebootAndPurgedAfterSevenDays() {
+    runBlocking {
+      val db = NativeIncomingSmsQueueDb.getInstance(context)
+      val t0 = System.currentTimeMillis()
+
+      val inserted = db.enqueueIncomingNotification(
+        notificationKey = "nk_boc_rejected",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906.",
+        messageTimestampMs = t0,
+        postTimeMs = t0,
+        nowMs = t0,
+      )
+      assertTrue(inserted.inserted)
+      assertTrue(db.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_MAIN, "main_rej", nowMs = t0))
+      val claimed = db.claimNextIncomingBatch("main_rej", nowMs = t0)
+      assertEquals(1, claimed.size)
+      assertTrue(
+        db.rejectIncomingNotification(
+          id = inserted.queueId,
+          ownerToken = "main_rej",
+          rejectionReason = NativeIncomingSmsQueueDb.REJECTION_UNVERIFIED_SENDER,
+          detectedBankFormat = "bankOfCeylon",
+          nowMs = t0 + 100L,
+        ),
+      )
+      db.releaseSyncLease("main_rej")
+
+      val diag = db.getQueueDiagnostics(nowMs = t0 + 200L)
+      assertEquals(0, diag.queuedIncomingCount)
+      assertEquals(0, diag.failedIncomingCount)
+      assertEquals(1, diag.rejectedIncomingCount)
+      assertFalse(diag.hasRunnableWork)
+      assertFalse(diag.hasAnyUnfinishedWork)
+      assertFalse(diag.rejectedIncomingItems.single().containsKey("body"))
+
+      // Repeated callback for same rejected notification is deduplicated by exact_fingerprint.
+      val repeat = db.enqueueIncomingNotification(
+        notificationKey = "nk_boc_rejected",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906.",
+        messageTimestampMs = t0,
+        postTimeMs = t0 + 500L,
+        nowMs = t0 + 500L,
+      )
+      assertFalse(repeat.inserted)
+
+      // Reboot recovery preserves rejected rows without triggering background retries.
+      assertTrue(NotificationListenerBridge.reconcileRecoveryOnAppWake(context, nowMs = t0 + 1_000L))
+      val worker = TestListenableWorkerBuilder<SmsSyncBackgroundWorker>(context).build()
+      assertEquals(ListenableWorker.Result.success(), worker.doWork())
+      assertEquals(1, db.getQueueDiagnostics(nowMs = t0 + 1_000L).rejectedIncomingCount)
+
+      // Retained before 7-day expiry, purged at 7-day expiry.
+      val beforeExpiry = t0 + NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS - 1_000L
+      assertEquals(0, db.cleanupExpiredFailedItems(nowMs = beforeExpiry))
+      assertEquals(1, db.getQueueDiagnostics(nowMs = beforeExpiry).rejectedIncomingCount)
+
+      val atExpiry = t0 + NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS
+      assertEquals(1, db.cleanupExpiredFailedItems(nowMs = atExpiry))
+      assertEquals(0, db.getQueueDiagnostics(nowMs = atExpiry).rejectedIncomingCount)
+    }
+  }
+
+  @Test
+  fun dismissedRejectedItem_blocksRedeliveryCallbackAndPreservesExplicitRetry() {
+    val db = NativeIncomingSmsQueueDb.getInstance(context)
+    val t0 = 1_766_200_000_000L
+
+    val first = db.enqueueIncomingNotification(
+      notificationKey = "nk_dismiss_test",
+      packageName = "com.google.android.apps.messaging",
+      sender = "+94771234567",
+      body = "Debited LKR 1,200.00 from account 123456",
+      messageTimestampMs = t0,
+      postTimeMs = t0,
+      nowMs = t0,
+    )
+    assertTrue(first.inserted)
+    assertTrue(db.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_MAIN, "tok_1", nowMs = t0))
+    db.claimNextIncomingBatch("tok_1", nowMs = t0)
+    assertTrue(
+      db.rejectIncomingNotification(
+        id = first.queueId,
+        ownerToken = "tok_1",
+        rejectionReason = NativeIncomingSmsQueueDb.REJECTION_UNKNOWN_SENDER,
+        nowMs = t0 + 10,
+      ),
+    )
+    db.releaseSyncLease("tok_1")
+
+    // Diagnostics mask phone sender cleanly.
+    val diag = db.getQueueDiagnostics(nowMs = t0 + 20)
+    assertEquals("<PHONE:****4567>", diag.rejectedIncomingItems.single()["sender"])
+
+    // Explicit dismiss deletes row and blocks repeated callback re-delivery.
+    assertTrue(db.dismissRejectedQueueItem(first.queueId, nowMs = t0 + 30))
+    assertEquals(0, db.getQueueDiagnostics(nowMs = t0 + 30).rejectedIncomingCount)
+    val redelivered = db.enqueueIncomingNotification(
+      notificationKey = "nk_dismiss_test",
+      packageName = "com.google.android.apps.messaging",
+      sender = "+94771234567",
+      body = "Debited LKR 1,200.00 from account 123456",
+      messageTimestampMs = t0,
+      postTimeMs = t0 + 100,
+      nowMs = t0 + 100,
+    )
+    assertFalse(redelivered.inserted)
+  }
+
+  @Test
+  fun repeatedCallbackAfterAckIsDeduplicatedWhileMultiMessageAndDistinctTimestampsArePreserved() {
+    val service = org.robolectric.Robolectric.buildService(BankNotificationListenerService::class.java).get()
+    val db = NativeIncomingSmsQueueDb.getInstance(context)
+    NotificationListenerBridge.allowSenderDiagnosticsForTesting = true
+    NotificationListenerBridge.clearObservedSenderHeadersForTesting()
+
+    val messenger = object : io.flutter.plugin.common.BinaryMessenger {
+      override fun send(channel: String, message: java.nio.ByteBuffer?) = Unit
+      override fun send(
+        channel: String,
+        message: java.nio.ByteBuffer?,
+        callback: io.flutter.plugin.common.BinaryMessenger.BinaryReply?,
+      ) = Unit
+      override fun setMessageHandler(
+        channel: String,
+        handler: io.flutter.plugin.common.BinaryMessenger.BinaryMessageHandler?,
+      ) = Unit
+    }
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val t0 = System.currentTimeMillis()
+
+      fun makeBocSbn(postTime: Long, messages: List<Pair<Long, String>>): android.service.notification.StatusBarNotification {
+        val bundles = messages.map { (ts, body) ->
+          android.os.Bundle().apply {
+            putCharSequence("sender", "BOC")
+            putCharSequence("text", body)
+            putLong("time", ts)
+          }
+        }.toTypedArray()
+        val extras = android.os.Bundle().apply {
+          putCharSequence(android.app.Notification.EXTRA_TITLE, "BOC")
+          putParcelableArray(android.app.Notification.EXTRA_MESSAGES, bundles)
+        }
+        val notification = android.app.Notification().apply { this.extras = extras }
+        return android.service.notification.StatusBarNotification(
+          "com.google.android.apps.messaging",
+          "com.google.android.apps.messaging",
+          91,
+          null,
+          1000,
+          0,
+          0,
+          notification,
+          android.os.Process.myUserHandle(),
+          postTime,
+        )
+      }
+
+      // 1. Single notification arrives, gets claimed and ACK-deleted (simulating fast drain).
+      val sbnFirst = makeBocSbn(t0, listOf(t0 to "Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906."))
+      for (payload in service.extractPayloads(sbnFirst, sbnFirst.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertTrue(db.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_MAIN, "main_dup_check", nowMs = t0 + 5))
+      val claimed1 = db.claimNextIncomingBatch("main_dup_check", nowMs = t0 + 6)
+      assertEquals(1, claimed1.size)
+      assertTrue(db.ackIncomingNotification(claimed1.single()["queueId"] as Long, "main_dup_check", nowMs = t0 + 7))
+
+      // 2. Repeated callback for the SAME message -> must NOT re-insert!
+      val sbnRepeat = makeBocSbn(t0 + 50, listOf(t0 to "Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906."))
+      for (payload in service.extractPayloads(sbnRepeat, sbnRepeat.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertEquals(0, db.getQueueDiagnostics(t0 + 60).queuedIncomingCount)
+
+      // 3. Separate transaction with IDENTICAL body/amount at a DIFFERENT timestamp -> preserved!
+      val t2 = t0 + 60_000L
+      val sbnSecondTx = makeBocSbn(t2, listOf(t2 to "Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906."))
+      for (payload in service.extractPayloads(sbnSecondTx, sbnSecondTx.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertEquals(1, db.getQueueDiagnostics(t2 + 10).queuedIncomingCount)
+
+      // 4. Multi-message notification snapshot with two distinct messages -> batch=1/2 and batch=2/2!
+      val t3 = t0 + 120_000L
+      val sbnMulti = makeBocSbn(
+        t3,
+        listOf(
+          t3 to "Online Transfer Credit Rs 1000.00 To A/C No XXXXXXXXXX906.",
+          (t3 + 1000L) to "Online Transfer Credit Rs 2000.00 To A/C No XXXXXXXXXX906.",
+        ),
+      )
+      val multiPayloads = service.extractPayloads(sbnMulti, sbnMulti.notification)
+      assertEquals(2, multiPayloads.size)
+      assertEquals(1, multiPayloads[0]["batchIndex"])
+      assertEquals(2, multiPayloads[0]["batchCount"])
+      assertEquals(2, multiPayloads[1]["batchIndex"])
+      assertEquals(2, multiPayloads[1]["batchCount"])
+      for (payload in multiPayloads) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertEquals(3, db.getQueueDiagnostics(t3 + 10).queuedIncomingCount)
+    } finally {
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = null
+      NotificationListenerBridge.clearObservedSenderHeadersForTesting()
+      androidx.work.WorkManager.getInstance(context).cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
 }

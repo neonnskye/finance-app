@@ -253,6 +253,8 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                 final int failedCount =
                     widget.coordinator.queueDiagnostics.failedIncomingCount +
                     widget.coordinator.queueDiagnostics.failedActionCount;
+                final int rejectedCount =
+                    widget.coordinator.queueDiagnostics.rejectedIncomingCount;
                 final List<SmsAccountMapping> mappings =
                     widget.coordinator.mappings;
 
@@ -277,6 +279,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                     _PendingQueueBanner(
                       pendingCount: widget.coordinator.pendingCount,
                       failedCount: failedCount,
+                      rejectedCount: rejectedCount,
                       onOpenReview: _openPendingReview,
                       onRetryFailed: failedCount > 0 ? _retryFailedQueue : null,
                     ),
@@ -544,12 +547,14 @@ class _PendingQueueBanner extends StatelessWidget {
   const _PendingQueueBanner({
     required this.pendingCount,
     required this.failedCount,
+    this.rejectedCount = 0,
     required this.onOpenReview,
     this.onRetryFailed,
   });
 
   final int pendingCount;
   final int failedCount;
+  final int rejectedCount;
   final VoidCallback onOpenReview;
   final VoidCallback? onRetryFailed;
 
@@ -559,7 +564,7 @@ class _PendingQueueBanner extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool hasPending = pendingCount > 0;
 
-    if (!hasPending && failedCount == 0) {
+    if (!hasPending && failedCount == 0 && rejectedCount == 0) {
       return Material(
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
@@ -686,6 +691,27 @@ class _PendingQueueBanner extends StatelessWidget {
                   TextButton(
                     onPressed: onRetryFailed,
                     child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ],
+            if (rejectedCount > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.skyBlue,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      '$rejectedCount held notification${rejectedCount == 1 ? '' : 's'} awaiting verification or review',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.skyBlue,
+                      ),
+                    ),
                   ),
                 ],
               ),

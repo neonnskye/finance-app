@@ -11,6 +11,7 @@ import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/domain/models/pending_sms_transaction.dart';
 import 'package:finance_app/domain/models/sms_account_mapping.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
+import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
@@ -122,6 +123,77 @@ void main() {
       expect(source.cleanupExpiredFailedQueueCalls, 1);
       expect(source.lastCleanupFailedTtl, const Duration(days: 7));
       expect((await pendingRepo.getById('psms_8d'))?.rawSms, isNull);
+    });
+
+    test('7-day retention purges expired rejected notifications while diagnostics keep SMS bodies and raw phone numbers redacted', () async {
+      DateTime now = baseTime;
+      final InMemorySmsSyncSettingsRepository settingsRepo =
+          InMemorySmsSyncSettingsRepository(
+            initialSettings: SmsSyncSettings(
+              isEnabled: true,
+              bocEnabled: true,
+              updatedAt: now,
+            ),
+          );
+      final InMemoryPendingSmsRepository pendingRepo =
+          InMemoryPendingSmsRepository();
+      final InMemoryAccountRepository accountRepo = InMemoryAccountRepository();
+      final InMemorySmsAccountMappingRepository mappingRepo =
+          InMemorySmsAccountMappingRepository();
+      final InMemoryTransactionRepository txRepo =
+          InMemoryTransactionRepository(
+            accountRepository: accountRepo,
+            pendingSmsRepository: pendingRepo,
+          );
+      final FakeSmsNotificationSource source = FakeSmsNotificationSource(
+        clock: () => now,
+        deduplicateProcessedFingerprints: true,
+      );
+      addTearDown(source.dispose);
+
+      final SmsSyncProcessor processor = SmsSyncProcessor(
+        notificationSource: source,
+        pendingSmsRepository: pendingRepo,
+        mappingRepository: mappingRepo,
+        accountRepository: accountRepo,
+        transactionRepository: txRepo,
+        settingsRepository: settingsRepo,
+        clock: () => now,
+      );
+
+      source.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_priv_rej',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94771234567',
+          body: 'Debited LKR 5,500.00 from A/C 9911 SECRET_TEXT',
+          receivedAt: now,
+          createdAt: now,
+          exactFingerprint: 'fp_priv_rej',
+        ),
+      );
+      await processor.processPendingQueue(
+        engineKind: SmsEngineKind.main,
+        ownerToken: 'tok_priv_1',
+      );
+      final NativeQueueDiagnostics freshDiag = await source
+          .getQueueDiagnostics();
+      expect(freshDiag.rejectedIncomingCount, 1);
+      expect(freshDiag.rejectedIncomingItems.single.sender, '<PHONE:****4567>');
+
+      // At 6 days: still retained.
+      now = baseTime.add(const Duration(days: 6));
+      await source.cleanupExpiredFailedQueueItems(
+        failedTtl: SmsSyncSettings.fixedRawSmsRetention,
+      );
+      expect((await source.getQueueDiagnostics()).rejectedIncomingCount, 1);
+
+      // At 7 days: purged automatically.
+      now = baseTime.add(const Duration(days: 7));
+      await source.cleanupExpiredFailedQueueItems(
+        failedTtl: SmsSyncSettings.fixedRawSmsRetention,
+      );
+      expect((await source.getQueueDiagnostics()).rejectedIncomingCount, 0);
     });
 
     test('MethodChannelSmsNotificationSource.cleanupExpiredFailedQueueItems forwards failedTtlMs wire contract', () async {

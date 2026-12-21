@@ -6,6 +6,7 @@ import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/transaction_record.dart';
+import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -161,6 +162,44 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     }
   }
 
+  Future<void> _retryRejectedQueue({int? queueId}) async {
+    final int retried = await widget.coordinator.retryRejectedQueueItems(
+      queueId: queueId,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (retried > 0) {
+      final int stillRejected =
+          widget.coordinator.queueDiagnostics.rejectedIncomingCount;
+      _showSnack(
+        stillRejected > 0
+            ? 'Rechecked $retried notification(s). $stillRejected still held.'
+            : 'Rechecked $retried held notification(s).',
+      );
+    } else if (widget.coordinator.errorMessage != null) {
+      _showSnack(widget.coordinator.errorMessage!, isError: true);
+    } else {
+      _showSnack('No held notifications to recheck.');
+    }
+  }
+
+  Future<void> _dismissRejectedItem(RejectedIncomingQueueItem item) async {
+    final bool dismissed = await widget.coordinator.dismissRejectedQueueItem(
+      item.queueId,
+    );
+    if (!mounted) {
+      return;
+    }
+    _showOutcomeMessage(
+      success: dismissed,
+      successMessage: 'Held notification dismissed.',
+      failureFallback:
+          widget.coordinator.errorMessage ??
+          'Could not dismiss held notification.',
+    );
+  }
+
   void _showOutcomeMessage({
     required bool success,
     required String successMessage,
@@ -209,6 +248,10 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                 final int failedCount =
                     widget.coordinator.queueDiagnostics.failedIncomingCount +
                     widget.coordinator.queueDiagnostics.failedActionCount;
+                final int rejectedCount =
+                    widget.coordinator.queueDiagnostics.rejectedIncomingCount;
+                final List<RejectedIncomingQueueItem> rejectedItems =
+                    widget.coordinator.queueDiagnostics.rejectedIncomingItems;
 
                 final Widget topBar = FrostedSubpageTopBar(
                   title: 'Pending SMS Review',
@@ -302,6 +345,28 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                           child: _RetryQueueBanner(
                             failedCount: failedCount,
                             onRetry: _retryFailedQueue,
+                          ),
+                        ),
+                      ),
+                    if (rejectedCount > 0)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _RejectedNotificationsBanner(
+                            rejectedCount: rejectedCount,
+                            items: rejectedItems,
+                            isBusy:
+                                widget.coordinator.isSyncing ||
+                                widget.coordinator.isSaving,
+                            onRetryAll: () => _retryRejectedQueue(),
+                            onRetryItem: (RejectedIncomingQueueItem item) =>
+                                _retryRejectedQueue(queueId: item.queueId),
+                            onDismissItem: _dismissRejectedItem,
                           ),
                         ),
                       ),
@@ -865,6 +930,140 @@ class _RetryQueueBanner extends StatelessWidget {
               ),
               child: const Text('Retry'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RejectedNotificationsBanner extends StatelessWidget {
+  const _RejectedNotificationsBanner({
+    required this.rejectedCount,
+    required this.items,
+    required this.isBusy,
+    required this.onRetryAll,
+    required this.onRetryItem,
+    required this.onDismissItem,
+  });
+
+  static final DateFormat _shortDate = DateFormat('dd MMM · hh:mm a');
+
+  final int rejectedCount;
+  final List<RejectedIncomingQueueItem> items;
+  final bool isBusy;
+  final VoidCallback onRetryAll;
+  final ValueChanged<RejectedIncomingQueueItem> onRetryItem;
+  final ValueChanged<RejectedIncomingQueueItem> onDismissItem;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    const Color accent = AppColors.skyBlue;
+
+    return SquircleInsetCard(
+      radius: 16,
+      color: accent.withValues(alpha: 0.08),
+      borderColor: accent.withValues(alpha: 0.38),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.shield_outlined, color: accent, size: 20),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$rejectedCount Held Notification${rejectedCount == 1 ? '' : 's'}',
+                        style: textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Retained safely on device without importing. Message details are hidden for privacy.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (items.length > 1) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  FilledButton.tonal(
+                    onPressed: isBusy ? null : onRetryAll,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent.withValues(alpha: 0.16),
+                      foregroundColor: accent,
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(12),
+                    ),
+                    child: const Text('Retry All'),
+                  ),
+                ],
+              ],
+            ),
+            for (final RejectedIncomingQueueItem item in items) ...[
+              const SizedBox(height: 10),
+              Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.sender.isEmpty ? 'Unknown sender' : item.sender,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.rejectionReason.userLabel} · ${_shortDate.format(item.createdAt)}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: isBusy ? null : () => onDismissItem(item),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(12),
+                    ),
+                    child: const Text('Dismiss'),
+                  ),
+                  const SizedBox(width: 4),
+                  FilledButton.tonal(
+                    onPressed: isBusy ? null : () => onRetryItem(item),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent.withValues(alpha: 0.16),
+                      foregroundColor: accent,
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(12),
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

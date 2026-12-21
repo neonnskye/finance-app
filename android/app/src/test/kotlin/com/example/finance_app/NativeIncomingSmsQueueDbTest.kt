@@ -2939,15 +2939,160 @@ class NativeIncomingSmsQueueDbTest {
       assertEquals("TESTHNB", headers[0]["normalizedSender"])
       assertEquals("com.samsung.android.messaging", headers[0]["packageName"])
       assertEquals("notification_title", headers[0]["senderSource"])
+      assertEquals(1, headers[0]["batchIndex"])
+      assertEquals(1, headers[0]["batchCount"])
+      assertEquals(false, headers[0]["isDuplicateKey"])
       assertFalse(headers[0].containsKey("body"))
 
       assertEquals("<PHONE:****4567>", headers[1]["rawSender"])
       assertEquals("<PHONE:****4567>", headers[1]["normalizedSender"])
       assertEquals("messaging_person", headers[1]["senderSource"])
+      assertEquals(1, headers[1]["batchIndex"])
+      assertEquals(1, headers[1]["batchCount"])
     } finally {
       WorkManager.getInstance(context).cancelAllWork()
       Shadows.shadowOf(Looper.getMainLooper()).idle()
       NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun upgradeV2ToV3_preservesPopulatedRowsActionsAndLeaseWhileEnablingRejectionAndDedupe() {
+    val migrationDbName = "test_migration_v2_to_v3.db"
+    context.deleteDatabase(migrationDbName)
+    val dbFile = context.getDatabasePath(migrationDbName)
+    dbFile.parentFile?.mkdirs()
+
+    val now = 1_766_300_000_000L
+    val rawV2 = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+    try {
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          notification_key TEXT NOT NULL,
+          package_name TEXT NOT NULL,
+          sender TEXT NOT NULL,
+          body TEXT NOT NULL,
+          message_timestamp_ms INTEGER,
+          post_time_ms INTEGER NOT NULL,
+          exact_fingerprint TEXT NOT NULL UNIQUE,
+          status TEXT NOT NULL DEFAULT 'queued',
+          worker_token TEXT,
+          processing_started_at_ms INTEGER,
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+          requires_connectivity INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT,
+          created_at_ms INTEGER NOT NULL
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_ACTIONS} (
+          pending_tx_id TEXT PRIMARY KEY,
+          action_type TEXT NOT NULL,
+          notification_id INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'queued',
+          worker_token TEXT,
+          processing_started_at_ms INTEGER,
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+          requires_connectivity INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT,
+          created_at_ms INTEGER NOT NULL
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_LEASE} (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          owner_token TEXT,
+          engine_kind TEXT,
+          acquired_at_ms INTEGER,
+          expires_at_ms INTEGER
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_INCOMING}
+        (notification_key, package_name, sender, body, message_timestamp_ms, post_time_ms, exact_fingerprint, status, worker_token, processing_started_at_ms, attempt_count, next_retry_at_ms, requires_connectivity, last_error, created_at_ms)
+        VALUES
+        ('nk_q', 'com.google.android.apps.messaging', 'BOC', 'Queued body', ?, ?, 'fp_v2_q', 'queued', NULL, NULL, 0, 0, 0, NULL, ?),
+        ('nk_p', 'com.google.android.apps.messaging', 'BOC', 'Processing body', ?, ?, 'fp_v2_p', 'processing', 'v2_main', ?, 1, 0, 0, NULL, ?),
+        ('nk_f', 'com.google.android.apps.messaging', '+94771234567', 'Failed body', ?, ?, 'fp_v2_f', 'failed', NULL, NULL, 3, 0, 0, 'SQLite lock', ?)
+        """.trimIndent(),
+        arrayOf(now, now, now, now + 1, now + 1, now + 1, now + 1, now + 2, now + 2, now + 2),
+      )
+      rawV2.execSQL(
+        """
+        INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_ACTIONS}
+        (pending_tx_id, action_type, notification_id, status, created_at_ms)
+        VALUES ('psms_v2_1', 'accept', 707, 'queued', ?)
+        """.trimIndent(),
+        arrayOf(now),
+      )
+      rawV2.execSQL(
+        "INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_LEASE} (id, owner_token, engine_kind, acquired_at_ms, expires_at_ms) VALUES (1, 'v2_main', 'main', ?, ?)",
+        arrayOf(now, now + 60_000L),
+      )
+      rawV2.version = 2
+    } finally {
+      rawV2.close()
+    }
+
+    val upgraded = NativeIncomingSmsQueueDb(context, migrationDbName)
+    try {
+      val lease = upgraded.getActiveLeaseSnapshot(nowMs = now + 10_000L)
+      assertTrue(lease.isActive)
+      assertEquals("v2_main", lease.ownerToken)
+      assertEquals(NativeIncomingSmsQueueDb.ENGINE_MAIN, lease.engineKind)
+
+      val diag = upgraded.getQueueDiagnostics(nowMs = now + 10_000L)
+      assertEquals(1, diag.queuedIncomingCount)
+      assertEquals(1, diag.processingIncomingCount)
+      assertEquals(1, diag.failedIncomingCount)
+      assertEquals(0, diag.rejectedIncomingCount)
+      assertEquals(1, diag.queuedActionCount)
+      // Phone sender in failed diagnostics is masked cleanly.
+      assertEquals("<PHONE:****4567>", diag.failedIncomingItems.single()["sender"])
+
+      // Processing row from v2 can now transition to rejected under v3.
+      val processingRowId = upgraded.readableDatabase.rawQuery(
+        "SELECT id FROM ${NativeIncomingSmsQueueDb.TABLE_INCOMING} WHERE exact_fingerprint = 'fp_v2_p'",
+        null,
+      ).use { cursor ->
+        assertTrue(cursor.moveToFirst())
+        cursor.getLong(0)
+      }
+      assertTrue(
+        upgraded.rejectIncomingNotification(
+          id = processingRowId,
+          ownerToken = "v2_main",
+          rejectionReason = NativeIncomingSmsQueueDb.REJECTION_UNVERIFIED_SENDER,
+          detectedBankFormat = "bankOfCeylon",
+          nowMs = now + 11_000L,
+        ),
+      )
+
+      val postRejectDiag = upgraded.getQueueDiagnostics(nowMs = now + 11_000L)
+      assertEquals(1, postRejectDiag.rejectedIncomingCount)
+      assertEquals(0, postRejectDiag.processingIncomingCount)
+      assertEquals(1, postRejectDiag.queuedIncomingCount)
+      assertEquals(
+        NativeIncomingSmsQueueDb.REJECTION_UNVERIFIED_SENDER,
+        postRejectDiag.rejectedIncomingItems.single()["rejectionReason"],
+      )
+      assertEquals(
+        "bankOfCeylon",
+        postRejectDiag.rejectedIncomingItems.single()["detectedBankFormat"],
+      )
+    } finally {
+      upgraded.close()
+      context.deleteDatabase(migrationDbName)
     }
   }
 }

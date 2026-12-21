@@ -90,6 +90,9 @@ class BankNotificationListenerService : NotificationListenerService() {
         "messageTimestampMs" to null,
         "postTimeMs" to sbn.postTime,
         "receivedAt" to sbn.postTime,
+        "batchIndex" to 1,
+        "batchCount" to 1,
+        "isDuplicateKey" to false,
       ),
     )
   }
@@ -106,7 +109,7 @@ class BankNotificationListenerService : NotificationListenerService() {
       extras.getParcelableArray(Notification.EXTRA_MESSAGES)
     } ?: return emptyList()
 
-    val results = mutableListOf<Map<String, Any?>>()
+    val drafts = mutableListOf<MutableMap<String, Any?>>()
     // Keep notificationKey independent of array growth when new messages arrive
     // in the same MessagingStyle conversation, disambiguating only identical
     // (timestamp, body) entries within the same notification snapshot.
@@ -124,10 +127,11 @@ class BankNotificationListenerService : NotificationListenerService() {
       val occurrenceKey = effectiveTimestamp to body
       val seenCount = seenByTimestampAndBody[occurrenceKey] ?: 0
       seenByTimestampAndBody[occurrenceKey] = seenCount + 1
-      val key = if (seenCount == 0) sbn.key else "${sbn.key}#dup$seenCount"
+      val isDupKey = seenCount > 0
+      val key = if (!isDupKey) sbn.key else "${sbn.key}#dup$seenCount"
 
-      results.add(
-        mapOf(
+      drafts.add(
+        mutableMapOf(
           "notificationKey" to key,
           "packageName" to sbn.packageName,
           "sender" to sender,
@@ -136,10 +140,16 @@ class BankNotificationListenerService : NotificationListenerService() {
           "messageTimestampMs" to messageTimestampMs,
           "postTimeMs" to sbn.postTime,
           "receivedAt" to effectiveTimestamp,
+          "isDuplicateKey" to isDupKey,
         ),
       )
     }
-    return results
+    val totalCount = drafts.size
+    return drafts.mapIndexed { index, payload ->
+      payload["batchIndex"] = index + 1
+      payload["batchCount"] = totalCount
+      payload.toMap()
+    }
   }
 
   private fun extractMessageSenderAndSource(
