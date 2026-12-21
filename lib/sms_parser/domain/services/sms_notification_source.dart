@@ -194,6 +194,10 @@ abstract interface class SmsNotificationSource {
   /// Removes terminal `'failed'` entries from Android's native incoming/action
   /// staging queue once their retention TTL ([failedTtl]) has elapsed.
   Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl});
+
+  /// Returns non-body sender headers observed in debug builds to help verify
+  /// carrier sender IDs on device (always returns empty in release builds).
+  Future<List<ObservedNotificationSenderHeader>> getObservedSenderHeaders();
 }
 
 /// Platform channel implementation of [SmsNotificationSource] backed by
@@ -629,6 +633,31 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
     return _invokeInt('cleanupExpiredFailedQueueItems', <String, Object?>{
       if (failedTtl != null) 'failedTtlMs': failedTtl.inMilliseconds,
     });
+  }
+
+  @override
+  Future<List<ObservedNotificationSenderHeader>>
+  getObservedSenderHeaders() async {
+    try {
+      final List<Object?>? rawList = await methodChannel
+          .invokeListMethod<Object?>('getObservedSenderHeaders');
+      if (rawList == null) {
+        return const <ObservedNotificationSenderHeader>[];
+      }
+      final List<ObservedNotificationSenderHeader> parsed = [];
+      for (final Object? entry in rawList) {
+        final ObservedNotificationSenderHeader? item =
+            ObservedNotificationSenderHeader.tryFromMap(entry);
+        if (item != null) {
+          parsed.add(item);
+        }
+      }
+      return List.unmodifiable(parsed);
+    } on PlatformException {
+      return const <ObservedNotificationSenderHeader>[];
+    } on MissingPluginException {
+      return const <ObservedNotificationSenderHeader>[];
+    }
   }
 
   Future<bool> _invokeBool(String method, [Object? arguments]) async {
@@ -1339,6 +1368,12 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     );
     return (beforeIncoming - _incomingQueue.length) +
         (beforeActions - _actionQueue.length);
+  }
+
+  @override
+  Future<List<ObservedNotificationSenderHeader>>
+  getObservedSenderHeaders() async {
+    return const <ObservedNotificationSenderHeader>[];
   }
 
   /// Releases stream resources held by this fake source.

@@ -411,3 +411,60 @@ class NativeNotificationNavigationIntent {
     );
   }
 }
+
+/// Non-sensitive notification sender header record exposed only in debuggable
+/// builds for carrier sender verification (never contains SMS body or raw
+/// phone numbers).
+class ObservedNotificationSenderHeader {
+  /// Creates an immutable [ObservedNotificationSenderHeader].
+  const ObservedNotificationSenderHeader({
+    required this.rawSender,
+    required this.normalizedSender,
+    required this.packageName,
+    required this.senderSource,
+    required this.capturedAt,
+  });
+
+  /// Captured notification sender label (phone numbers pre-redacted nativeside).
+  final String rawSender;
+
+  /// Canonical uppercase sender identifier matching `TrustedBankSenderRegistry`.
+  final String normalizedSender;
+
+  /// Source SMS app package name (e.g., Samsung Messages or Google Messages).
+  final String packageName;
+
+  /// Notification field that supplied [rawSender] (for example
+  /// `'messaging_person'`, `'messaging_legacy'`, or `'notification_title'`).
+  final String senderSource;
+
+  /// Notification timestamp when captured.
+  final DateTime capturedAt;
+
+  /// Reconstructs from a platform channel map, returning `null` if malformed.
+  static ObservedNotificationSenderHeader? tryFromMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) {
+      return null;
+    }
+    final Object? rawSender = raw['rawSender'];
+    final Object? normalizedSender = raw['normalizedSender'];
+    final Object? packageName = raw['packageName'];
+    final Object? senderSource = raw['senderSource'];
+    final Object? capturedAtMs = raw['capturedAtMs'];
+    if (rawSender is! String ||
+        normalizedSender is! String ||
+        packageName is! String ||
+        senderSource is! String ||
+        capturedAtMs is! int ||
+        capturedAtMs < 0) {
+      return null;
+    }
+    return ObservedNotificationSenderHeader(
+      rawSender: rawSender.trim(),
+      normalizedSender: normalizedSender.trim(),
+      packageName: packageName.trim(),
+      senderSource: senderSource.trim(),
+      capturedAt: DateTime.fromMillisecondsSinceEpoch(capturedAtMs),
+    );
+  }
+}

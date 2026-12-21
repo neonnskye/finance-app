@@ -1209,6 +1209,40 @@ void main() {
         expect(live.isSuccess, isTrue);
         expect(live.transaction!.occurredAt, DateTime(2024, 1, 31, 13, 37, 45));
         expect(live.transaction!.accountReference, '036012815850120');
+
+        const String seylanCreditSms =
+            'Your Account 036012815850120 was credited by LKR 12,500.00 '
+            'CREDIT - SLIPS TRANSFER on 02/02/2024 09:15:30 AM. Thank you. '
+            'SEYLAN SMS ALERT';
+        final SmsParseResult creditResult = parser.parse(
+          message: seylanCreditSms,
+        );
+        expect(creditResult.isSuccess, isTrue);
+        expect(creditResult.detection.format, SmsBankFormat.seylanBank);
+        expect(
+          creditResult.transaction!.transactionType,
+          SmsTransactionType.credit,
+        );
+        expect(creditResult.transaction!.amountMinor, 1250000);
+        expect(creditResult.transaction!.description, 'SLIPS TRANSFER');
+        expect(
+          creditResult.transaction!.occurredAt,
+          DateTime(2024, 2, 2, 9, 15, 30),
+        );
+        expect(validator.validate(creditResult.transaction!).isValid, isTrue);
+
+        const String contradictingCredit =
+            'Your Account 036012815850120 was credited by LKR 9,500.00 '
+            'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
+            'SEYLAN SMS ALERT';
+        final SmsParseResult contradicted = parser.parse(
+          message: contradictingCredit,
+        );
+        expect(contradicted.isFailure, isTrue);
+        expect(
+          contradicted.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
       },
     );
 

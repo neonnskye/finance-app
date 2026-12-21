@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -16,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -112,6 +114,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     "cleanupExpiredFailedQueueItems"
   private const val METHOD_CONSUME_PENDING_NAVIGATION_INTENT =
     "consumePendingNavigationIntent"
+  private const val METHOD_GET_OBSERVED_SENDER_HEADERS =
+    "getObservedSenderHeaders"
+
+  private const val SENDER_DIAG_TAG = "DhareSmsSender"
 
   private const val METHOD_GET_WORKER_CONTEXT = "getWorkerContext"
   private const val METHOD_REPORT_BACKGROUND_COMPLETE = "reportBackgroundSyncComplete"
@@ -123,6 +129,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private val mainHandler = Handler(Looper.getMainLooper())
   private val pendingQueue = ArrayDeque<Map<String, Any?>>()
   private val pendingActionQueue = ArrayDeque<Map<String, Any?>>()
+  private val observedSenderHeaders = ArrayDeque<Map<String, Any?>>()
   private var pendingNavigationIntent: Map<String, Any?>? = null
   private var pendingSyncReschedule = false
   private var pendingNativeRetryAtMs: Long? = null
@@ -159,6 +166,74 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   @VisibleForTesting
   @Volatile
   internal var forceRunningRetryWorkerForTesting: Boolean? = null
+
+  @VisibleForTesting
+  @Volatile
+  internal var allowSenderDiagnosticsForTesting: Boolean? = null
+
+  @VisibleForTesting
+  internal fun clearObservedSenderHeadersForTesting() {
+    synchronized(lock) {
+      observedSenderHeaders.clear()
+    }
+  }
+
+  private fun isSenderDiagnosticsEnabled(context: Context): Boolean {
+    return allowSenderDiagnosticsForTesting
+      ?: ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+  }
+
+  private fun recordObservedSenderHeaderIfDebug(
+    context: Context,
+    packageName: String,
+    rawSender: String,
+    senderSource: String,
+    capturedAtMs: Long,
+  ) {
+    if (!isSenderDiagnosticsEnabled(context)) {
+      return
+    }
+    val (safeRaw, safeNormalized) = sanitizeSenderForDiagnostics(rawSender)
+    val safeSource = senderSource.trim().ifEmpty { "unknown" }
+    val entry = mapOf(
+      "rawSender" to safeRaw,
+      "normalizedSender" to safeNormalized,
+      "packageName" to packageName.trim(),
+      "senderSource" to safeSource,
+      "capturedAtMs" to capturedAtMs,
+    )
+    synchronized(lock) {
+      observedSenderHeaders.addLast(entry)
+      while (observedSenderHeaders.size > MAX_MEMORY_QUEUE_SIZE) {
+        observedSenderHeaders.removeFirst()
+      }
+    }
+    try {
+      Log.i(
+        SENDER_DIAG_TAG,
+        "pkg=${packageName.trim()} source=$safeSource raw=$safeRaw normalized=$safeNormalized",
+      )
+    } catch (_: Exception) {
+      // Non-fatal in JVM/unit test environments without Android Log stub.
+    }
+  }
+
+  private fun sanitizeSenderForDiagnostics(rawSender: String): Pair<String, String> {
+    val trimmed = rawSender.trim()
+    if (trimmed.isEmpty()) {
+      return "" to ""
+    }
+    val phoneCandidate = trimmed.matches(Regex("^[+()0-9\\s.-]+$"))
+    val digitsOnly = trimmed.filter { it.isDigit() }
+    if (phoneCandidate && digitsOnly.length >= 7) {
+      val masked = "<PHONE:****${digitsOnly.takeLast(4)}>"
+      return masked to masked
+    }
+    val normalized = trimmed
+      .replace(Regex("[\\u200B-\\u200F\\uFEFF\\s\\-_]+"), "")
+      .uppercase()
+    return trimmed.take(64) to normalized.take(64)
+  }
 
   private enum class EngineScope {
     MAIN,
@@ -543,6 +618,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     if (!result.inserted) {
       return
     }
+
+    val senderSource = payload["senderSource"]?.toString()?.trim().orEmpty()
+    recordObservedSenderHeaderIfDebug(
+      context = appCtx,
+      packageName = packageName,
+      rawSender = sender,
+      senderSource = senderSource,
+      capturedAtMs = messageTimestampMs ?: postTimeMs,
+    )
 
     val enrichedPayload = payload.toMutableMap().apply {
       put("queueId", result.queueId)
@@ -1348,6 +1432,16 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           value
         }
         result.success(nextIntent)
+      }
+      METHOD_GET_OBSERVED_SENDER_HEADERS -> {
+        if (!isSenderDiagnosticsEnabled(context)) {
+          result.success(emptyList<Map<String, Any?>>())
+        } else {
+          val snapshot = synchronized(lock) {
+            observedSenderHeaders.toList()
+          }
+          result.success(snapshot)
+        }
       }
       else -> result.notImplemented()
     }

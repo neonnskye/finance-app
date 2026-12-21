@@ -49,6 +49,9 @@ class NativeIncomingSmsQueueDbTest {
   fun setUp() {
     context = ApplicationProvider.getApplicationContext()
     SmsSyncBackgroundWorker.engineRunnerOverride = null
+    NotificationListenerBridge.forceRunningRetryWorkerForTesting = null
+    NotificationListenerBridge.allowSenderDiagnosticsForTesting = null
+    NotificationListenerBridge.clearObservedSenderHeadersForTesting()
     NotificationListenerBridge.detach()
     NotificationListenerBridge.awaitDbExecutorForTesting()
     NotificationListenerBridge.lastDbOperationThread = null
@@ -67,6 +70,8 @@ class NativeIncomingSmsQueueDbTest {
     try {
       SmsSyncBackgroundWorker.engineRunnerOverride = null
       NotificationListenerBridge.forceRunningRetryWorkerForTesting = null
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = null
+      NotificationListenerBridge.clearObservedSenderHeadersForTesting()
       NotificationListenerBridge.detach()
       NotificationListenerBridge.awaitDbExecutorForTesting()
       NotificationListenerBridge.lastDbOperationThread = null
@@ -2858,6 +2863,87 @@ class NativeIncomingSmsQueueDbTest {
         NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
       }
       assertEquals(4, dbInstance.getQueueDiagnostics().queuedIncomingCount)
+    } finally {
+      WorkManager.getInstance(context).cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun senderHeaders_debugOnlyAndRedactsPhones() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val messenger = RecordingBinaryMessenger()
+    val service = org.robolectric.Robolectric.buildService(BankNotificationListenerService::class.java).get()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+
+      // 1. Release mode (false) captures nothing and fails closed on RPC.
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = false
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "nk_rel_sender",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "TEST-BANK",
+          "senderSource" to "notification_title",
+          "body" to "Online Transfer Debit Rs 1000.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 1000L,
+        ),
+      )
+      val releaseResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
+      assertEquals(emptyList<Any>(), releaseResp.successValue)
+
+      // 2. Debug mode captures sender header + senderSource without SMS body and redacts phones.
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = true
+      val extras = android.os.Bundle().apply {
+        putCharSequence(Notification.EXTRA_TITLE, "TEST-HNB")
+        putCharSequence(Notification.EXTRA_TEXT, "SECRET BODY TEXT MUST NEVER APPEAR")
+      }
+      val notif = Notification().apply { this.extras = extras }
+      val sbn = android.service.notification.StatusBarNotification(
+        "com.samsung.android.messaging",
+        "com.samsung.android.messaging",
+        88,
+        null,
+        1000,
+        0,
+        0,
+        notif,
+        android.os.Process.myUserHandle(),
+        2000L,
+      )
+      for (payload in service.extractPayloads(sbn, notif)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "nk_dbg_phone",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "+94771234567",
+          "senderSource" to "messaging_person",
+          "body" to "Private personal chat message",
+          "postTimeMs" to 3000L,
+        ),
+      )
+
+      val debugResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
+      @Suppress("UNCHECKED_CAST")
+      val headers = debugResp.successValue as List<Map<String, Any?>>
+      assertEquals(2, headers.size)
+
+      assertEquals("TEST-HNB", headers[0]["rawSender"])
+      assertEquals("TESTHNB", headers[0]["normalizedSender"])
+      assertEquals("com.samsung.android.messaging", headers[0]["packageName"])
+      assertEquals("notification_title", headers[0]["senderSource"])
+      assertFalse(headers[0].containsKey("body"))
+
+      assertEquals("<PHONE:****4567>", headers[1]["rawSender"])
+      assertEquals("<PHONE:****4567>", headers[1]["normalizedSender"])
+      assertEquals("messaging_person", headers[1]["senderSource"])
     } finally {
       WorkManager.getInstance(context).cancelAllWork()
       Shadows.shadowOf(Looper.getMainLooper()).idle()

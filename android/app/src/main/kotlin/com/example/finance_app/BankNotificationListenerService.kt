@@ -85,6 +85,7 @@ class BankNotificationListenerService : NotificationListenerService() {
         "notificationKey" to sbn.key,
         "packageName" to sbn.packageName,
         "sender" to fallbackTitle,
+        "senderSource" to if (bigText.isNotEmpty()) "notification_big_text" else "notification_title",
         "body" to body,
         "messageTimestampMs" to null,
         "postTimeMs" to sbn.postTime,
@@ -116,7 +117,7 @@ class BankNotificationListenerService : NotificationListenerService() {
       if (body.isEmpty()) {
         continue
       }
-      val sender = extractMessageSender(bundle, fallbackTitle)
+      val (sender, senderSource) = extractMessageSenderAndSource(bundle, fallbackTitle)
       val rawMessageTime = bundle.getLong("time", -1L)
       val messageTimestampMs = if (rawMessageTime > 0L) rawMessageTime else null
       val effectiveTimestamp = messageTimestampMs ?: sbn.postTime
@@ -130,6 +131,7 @@ class BankNotificationListenerService : NotificationListenerService() {
           "notificationKey" to key,
           "packageName" to sbn.packageName,
           "sender" to sender,
+          "senderSource" to senderSource,
           "body" to body,
           "messageTimestampMs" to messageTimestampMs,
           "postTimeMs" to sbn.postTime,
@@ -140,16 +142,23 @@ class BankNotificationListenerService : NotificationListenerService() {
     return results
   }
 
-  private fun extractMessageSender(bundle: Bundle, fallbackTitle: String): String {
+  private fun extractMessageSenderAndSource(
+    bundle: Bundle,
+    fallbackTitle: String,
+  ): Pair<String, String> {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       val personName = extractPersonName(bundle)
       if (personName.isNotEmpty()) {
-        return personName
+        return personName to "messaging_person"
       }
     }
 
     val legacySender = bundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
-    return if (legacySender.isNotEmpty()) legacySender else fallbackTitle
+    return if (legacySender.isNotEmpty()) {
+      legacySender to "messaging_legacy"
+    } else {
+      fallbackTitle to "messaging_title"
+    }
   }
 
   @TargetApi(Build.VERSION_CODES.P)

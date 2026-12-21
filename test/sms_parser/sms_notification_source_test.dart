@@ -660,5 +660,39 @@ void main() {
       expect(calls[0].containsKey('requiresConnectivity'), isFalse);
       expect(calls[1]['requiresConnectivity'], isTrue);
     });
+
+    test(
+      'parses observed debug sender headers safely from MethodChannel',
+      () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(methodChannel, (MethodCall call) async {
+              if (call.method == 'getObservedSenderHeaders') {
+                return <Object?>[
+                  <String, Object?>{
+                    'rawSender': 'TEST-COMB',
+                    'normalizedSender': 'TESTCOMB',
+                    'packageName': 'com.samsung.android.messaging',
+                    'senderSource': 'notification_title',
+                    'capturedAtMs': 1700000000000,
+                  },
+                  <String, Object?>{'malformed': true},
+                ];
+              }
+              return null;
+            });
+
+        final List<ObservedNotificationSenderHeader> headers = await source
+            .getObservedSenderHeaders();
+        expect(headers, hasLength(1));
+        expect(headers.single.rawSender, 'TEST-COMB');
+        expect(headers.single.normalizedSender, 'TESTCOMB');
+        expect(headers.single.packageName, 'com.samsung.android.messaging');
+        expect(headers.single.senderSource, 'notification_title');
+        expect(
+          headers.single.capturedAt,
+          DateTime.fromMillisecondsSinceEpoch(1700000000000),
+        );
+      },
+    );
   });
 }
