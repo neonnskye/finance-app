@@ -2,6 +2,7 @@ import '../../domain/anomaly_detector.dart';
 import '../../domain/goal_savings_calculator.dart';
 import '../../domain/grouping_calculator.dart';
 import '../../domain/period.dart';
+import '../../domain/prediction_calculator.dart';
 import '../../domain/summary_calculator.dart';
 import '../../domain/trend_calculator.dart';
 import '../models/category_model.dart';
@@ -37,6 +38,10 @@ class AnalyticsRepository {
     this.groupingCalculator = const GroupingCalculator(),
     this.trendCalculator = const TrendCalculator(),
     this.goalSavingsCalculator = const GoalSavingsCalculator(),
+    this.predictionCalculator = const PredictionCalculator(),
+    this.shrunkRegressionCalculator = const ShrunkLinearRegressionCalculator(),
+    this.simulationPredictionCalculator =
+        const SimulationPredictionCalculator(),
     this.anomalyDetector = const AnomalyDetector(),
   });
 
@@ -45,6 +50,9 @@ class AnalyticsRepository {
   final GroupingCalculator groupingCalculator;
   final TrendCalculator trendCalculator;
   final GoalSavingsCalculator goalSavingsCalculator;
+  final PredictionCalculator predictionCalculator;
+  final ShrunkLinearRegressionCalculator shrunkRegressionCalculator;
+  final SimulationPredictionCalculator simulationPredictionCalculator;
   final AnomalyDetector anomalyDetector;
 
   /// Exposes the underlying [AnalyticsDataSource].
@@ -221,6 +229,116 @@ class AnalyticsRepository {
       goals: goals,
       expenses: expenses,
       categories: categories,
+    );
+  }
+
+  /// Predicts expenses for the Colombo month of [referenceDate] using the
+  /// previous [lookbackMonths] full months.
+  Future<PredictionReport> getPrediction(
+    DateTime referenceDate, {
+    int lookbackMonths = 6,
+  }) async {
+    final List<PeriodRange> lookback = PeriodHelper.lastNMonths(
+      referenceDate,
+      lookbackMonths,
+      includeReferenceMonth: false,
+    );
+    final DateTime fromUtc = lookback.first.startUtc;
+    final DateTime toUtc = PeriodHelper.rangeFor(
+      PeriodType.month,
+      referenceDate,
+    ).startUtc;
+
+    final List<ExpenseEntry> expenses = await _dataSource.getExpenses(
+      fromUtc,
+      toUtc,
+    );
+    final List<CategoryModel> categories = await _dataSource.getCategories();
+
+    return predictionCalculator.predict(
+      expenses: expenses,
+      categories: categories,
+      referenceUtc: referenceDate,
+      lookbackMonths: lookbackMonths,
+    );
+  }
+
+  /// Predicts expenses for the Colombo month of [referenceDate] using Monte
+  /// Carlo simulation across ALL completed months prior to [referenceDate]
+  /// (or up to [maxLookbackMonths] when specified).
+  Future<PredictionReport> getSimulationPrediction(
+    DateTime referenceDate, {
+    int? maxLookbackMonths,
+  }) async {
+    final DateTime toUtc = PeriodHelper.rangeFor(
+      PeriodType.month,
+      referenceDate,
+    ).startUtc;
+    final DateTime fromUtc = maxLookbackMonths != null && maxLookbackMonths > 0
+        ? PeriodHelper.lastNMonths(
+            referenceDate,
+            maxLookbackMonths,
+            includeReferenceMonth: false,
+          ).first.startUtc
+        : DateTime.utc(2000, 1, 1);
+
+    final List<ExpenseEntry> expenses = await _dataSource.getExpenses(
+      fromUtc,
+      toUtc,
+    );
+    final List<CategoryModel> categories = await _dataSource.getCategories();
+
+    return simulationPredictionCalculator.predict(
+      expenses: expenses,
+      categories: categories,
+      referenceUtc: referenceDate,
+      maxLookbackMonths: maxLookbackMonths,
+    );
+  }
+
+  /// Phase 2 finalized expense forecast combining:
+  /// - Phase 1 [SimulationPredictionCalculator] (1,000-run Monte Carlo 90%
+  ///   predicted range `[rangeMin, rangeMax]`), and
+  /// - Phase 2 [ShrunkLinearRegressionCalculator] (`R²`-Shrunk Linear
+  ///   Regression finalized single amount, clamped within the 90% range).
+  Future<PredictionReport> getFinalizedPrediction(
+    DateTime referenceDate, {
+    int? maxLookbackMonths,
+  }) async {
+    final DateTime toUtc = PeriodHelper.rangeFor(
+      PeriodType.month,
+      referenceDate,
+    ).startUtc;
+    final DateTime fromUtc = maxLookbackMonths != null && maxLookbackMonths > 0
+        ? PeriodHelper.lastNMonths(
+            referenceDate,
+            maxLookbackMonths,
+            includeReferenceMonth: false,
+          ).first.startUtc
+        : DateTime.utc(2000, 1, 1);
+
+    final List<ExpenseEntry> expenses = await _dataSource.getExpenses(
+      fromUtc,
+      toUtc,
+    );
+    final List<CategoryModel> categories = await _dataSource.getCategories();
+
+    final PredictionReport simReport = simulationPredictionCalculator.predict(
+      expenses: expenses,
+      categories: categories,
+      referenceUtc: referenceDate,
+      maxLookbackMonths: maxLookbackMonths,
+    );
+    final PredictionReport regReport = shrunkRegressionCalculator.predict(
+      expenses: expenses,
+      categories: categories,
+      referenceUtc: referenceDate,
+      maxLookbackMonths: maxLookbackMonths,
+    );
+
+    return ShrunkLinearRegressionCalculator.combineWithSimulationRange(
+      regressionReport: regReport,
+      simulationReport: simReport,
     );
   }
 

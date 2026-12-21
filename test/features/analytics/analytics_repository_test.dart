@@ -16,6 +16,7 @@ import 'package:finance_app/features/analytics/domain/anomaly_detector.dart';
 import 'package:finance_app/features/analytics/domain/goal_savings_calculator.dart';
 import 'package:finance_app/features/analytics/domain/grouping_calculator.dart';
 import 'package:finance_app/features/analytics/domain/period.dart';
+import 'package:finance_app/features/analytics/domain/prediction_calculator.dart';
 import 'package:finance_app/features/analytics/domain/summary_calculator.dart';
 
 import 'helpers/mock_disk_loader.dart';
@@ -157,6 +158,24 @@ void main() {
       expect(juneAnomalies.single.categoryName, 'shopping');
       expect(juneAnomalies.single.actual, 1000000);
       expect(juneAnomalies.single.modifiedZScore, greaterThan(3.5));
+
+      final PredictionReport juneForecast = await driftAnalyticsRepo
+          .getFinalizedPrediction(juneRef);
+      expect(juneForecast.targetMonthKey, '2026-06');
+      expect(
+        juneForecast.overall.method,
+        PredictionMethod.shrunkLinearRegression,
+      );
+      expect(juneForecast.overall.monthsUsed, 4);
+      expect(juneForecast.overall.hasRange, isTrue);
+      expect(
+        juneForecast.overall.predictedAmount,
+        inInclusiveRange(
+          juneForecast.overall.rangeMin!,
+          juneForecast.overall.rangeMax!,
+        ),
+      );
+      expect(juneForecast.byCategory.keys, contains('shopping'));
     });
   });
 
@@ -201,7 +220,7 @@ void main() {
       }, novExpected['income_by_method']);
     });
 
-    test('getMonthlySeries, getGoalProgress, and getAnomalies return expected data', () async {
+    test('getMonthlySeries, getGoalProgress, getPrediction, and getAnomalies return expected data', () async {
       final DateTime dec2025 = DateTime.utc(2025, 12, 28, 6, 30);
 
       final List<PeriodGroupedSummary> series = await repository
@@ -213,6 +232,26 @@ void main() {
       final List<GoalProgress> goals = await repository.getGoalProgress();
       expect(goals.length, 1);
       expect(goals.single.goal.name, 'Savings Goal');
+
+      final PredictionReport prediction = await repository.getPrediction(
+        dec2025,
+      );
+      expect(prediction.targetMonthKey, '2025-12');
+      expect(prediction.overall.method, PredictionMethod.linearRegression);
+
+      final PredictionReport finalized = await repository
+          .getFinalizedPrediction(dec2025);
+      expect(finalized.targetMonthKey, '2025-12');
+      expect(finalized.overall.method, PredictionMethod.shrunkLinearRegression);
+      expect(finalized.overall.monthsUsed, 11);
+      expect(finalized.overall.hasRange, isTrue);
+      expect(
+        finalized.overall.predictedAmount,
+        inInclusiveRange(
+          finalized.overall.rangeMin!,
+          finalized.overall.rangeMax!,
+        ),
+      );
 
       final List<SpendingAnomaly> octAnomalies = await repository.getAnomalies(
         targetMonthKey: '2025-10',
