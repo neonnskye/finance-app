@@ -1,12 +1,14 @@
 /// Maps a bank SMS format (and optional masked account reference) to a
-/// persistent Dhare [accountId].
+/// target account type (`'savings'` / `'current'`) and/or a persistent Dhare
+/// [accountId].
 class SmsAccountMapping {
   /// Creates an immutable [SmsAccountMapping].
   const SmsAccountMapping({
     required this.id,
     required this.bankFormat,
     this.accountReferenceNormalized = '',
-    required this.accountId,
+    this.accountId,
+    this.targetAccountType,
     this.allowAutoSync = false,
     this.isActive = true,
     required this.createdAt,
@@ -21,8 +23,11 @@ class SmsAccountMapping {
   /// Normalized masked account reference, or `''` for a bank-wide default.
   final String accountReferenceNormalized;
 
-  /// Target Dhare account ID in `account_entries`.
-  final String accountId;
+  /// Optional linked Dhare account ID in `account_entries`.
+  final String? accountId;
+
+  /// Preferred bank account type (`'savings'` or `'current'`), if configured.
+  final String? targetAccountType;
 
   /// Whether this mapping is trusted for Auto-Sync recording.
   ///
@@ -47,12 +52,24 @@ class SmsAccountMapping {
     return raw.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9*]'), '');
   }
 
+  /// Normalizes [raw] into `'savings'`, `'current'`, or `null`.
+  static String? normalizeTargetAccountType(String? raw) {
+    final String normalized = raw?.trim().toLowerCase() ?? '';
+    if (normalized == 'savings' || normalized == 'current') {
+      return normalized;
+    }
+    return null;
+  }
+
   /// Returns a copy with updated fields.
   SmsAccountMapping copyWith({
     String? id,
     String? bankFormat,
     String? accountReferenceNormalized,
     String? accountId,
+    bool clearAccountId = false,
+    String? targetAccountType,
+    bool clearTargetAccountType = false,
     bool? allowAutoSync,
     bool? isActive,
     DateTime? createdAt,
@@ -62,7 +79,10 @@ class SmsAccountMapping {
       bankFormat: bankFormat ?? this.bankFormat,
       accountReferenceNormalized:
           accountReferenceNormalized ?? this.accountReferenceNormalized,
-      accountId: accountId ?? this.accountId,
+      accountId: clearAccountId ? null : (accountId ?? this.accountId),
+      targetAccountType: clearTargetAccountType
+          ? null
+          : (targetAccountType ?? this.targetAccountType),
       allowAutoSync: allowAutoSync ?? this.allowAutoSync,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,

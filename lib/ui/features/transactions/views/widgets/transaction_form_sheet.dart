@@ -6,6 +6,7 @@ import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../sms_sync/views/widgets/sms_parsing_provenance_badge.dart';
 
 /// Validated submission payload returned by [TransactionFormSheet].
 class TransactionFormResult {
@@ -277,6 +278,24 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (widget.initialTransaction != null &&
+                        (widget.initialTransaction!.source !=
+                                TransactionSource.manual ||
+                            widget.initialTransaction!.parsingSource !=
+                                null)) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SmsParsingProvenanceBadge(
+                          parsingSource:
+                              widget.initialTransaction!.parsingSource,
+                          templateId: widget.initialTransaction!.templateId,
+                          templateVersion:
+                              widget.initialTransaction!.templateVersion,
+                          isPendingReview: false,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [

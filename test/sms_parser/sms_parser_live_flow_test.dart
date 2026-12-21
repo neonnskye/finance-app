@@ -28,7 +28,7 @@ void main() {
   final DateTime fixedNow = DateTime(2026, 12, 5, 10, 30);
 
   group('SmsTransactionParser open-sender live notifications', () {
-    const SmsTransactionParser parser = SmsTransactionParser();
+    const SmsTransactionParser parser = SmsTransactionParser.development();
 
     test('parses debit and credit alerts from banks, shops, and numbers', () {
       final SmsParseResult merchantDebit = parser.parseIncomingNotification(

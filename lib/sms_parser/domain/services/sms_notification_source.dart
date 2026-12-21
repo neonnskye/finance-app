@@ -185,6 +185,10 @@ abstract interface class SmsNotificationSource {
   /// Consumes any pending notification launch/tap navigation target (`review`
   /// or `viewDetails`).
   Future<NativeNotificationNavigationIntent?> consumePendingNavigationIntent();
+
+  /// Removes terminal `'failed'` entries from Android's native incoming/action
+  /// staging queue once their retention TTL ([failedTtl]) has elapsed.
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl});
 }
 
 /// Platform channel implementation of [SmsNotificationSource] backed by
@@ -613,6 +617,13 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
     }
   }
 
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) {
+    return _invokeInt('cleanupExpiredFailedQueueItems', <String, Object?>{
+      if (failedTtl != null) 'failedTtlMs': failedTtl.inMilliseconds,
+    });
+  }
+
   Future<bool> _invokeBool(String method, [Object? arguments]) async {
     try {
       final bool? result = await methodChannel.invokeMethod<bool>(
@@ -701,6 +712,7 @@ class _FakeIncomingEntry {
   String status = 'queued';
   String? ownerToken;
   int attemptCount = 0;
+  DateTime? nextRetryAt;
   String? lastError;
 }
 
@@ -742,6 +754,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     bool initialAccessEnabled = false,
     bool initialAppNotificationsEnabled = true,
     DateTime Function()? clock,
+    this.enforceRetryBackoff = false,
   }) : _accessEnabled = initialAccessEnabled,
        _appNotificationsEnabled = initialAppNotificationsEnabled,
        _clock = clock ?? DateTime.now;
@@ -749,6 +762,10 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   static const Duration _leaseDuration = Duration(seconds: 120);
 
   final DateTime Function() _clock;
+
+  /// Whether failed incoming notifications wait for native retry backoff
+  /// delays (`10s` then `60s`) before being claimable again.
+  final bool enforceRetryBackoff;
   final StreamController<IncomingSmsNotification> _controller =
       StreamController<IncomingSmsNotification>.broadcast();
   final StreamController<SmsConfirmationNotificationAction> _actionController =
@@ -1060,12 +1077,14 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     if (trimmed.isEmpty || _activeLeaseOwner != trimmed) {
       return const [];
     }
+    final DateTime now = _clock();
     final List<IncomingSmsNotification> claimed = [];
     for (final _FakeIncomingEntry entry in _incomingQueue) {
       if (claimed.length >= limit) {
         break;
       }
-      if (entry.status == 'queued') {
+      if (entry.status == 'queued' &&
+          (entry.nextRetryAt == null || !entry.nextRetryAt!.isAfter(now))) {
         entry.status = 'processing';
         entry.ownerToken = trimmed;
         claimed.add(entry.notification);
@@ -1105,7 +1124,20 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         entry.attemptCount += 1;
         entry.ownerToken = null;
         entry.lastError = error.trim();
-        entry.status = entry.attemptCount >= 3 ? 'failed' : 'queued';
+        if (entry.attemptCount >= 3) {
+          entry.status = 'failed';
+          entry.nextRetryAt = null;
+        } else {
+          entry.status = 'queued';
+          if (enforceRetryBackoff) {
+            final Duration delay = entry.attemptCount == 1
+                ? const Duration(seconds: 10)
+                : const Duration(seconds: 60);
+            entry.nextRetryAt = _clock().add(delay);
+          } else {
+            entry.nextRetryAt = null;
+          }
+        }
         return true;
       }
     }
@@ -1234,6 +1266,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         entry.status = 'queued';
         entry.attemptCount = 0;
         entry.ownerToken = null;
+        entry.nextRetryAt = null;
         entry.lastError = null;
         count += 1;
       }
@@ -1256,6 +1289,44 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     final NativeNotificationNavigationIntent? next = _pendingNavigationIntent;
     _pendingNavigationIntent = null;
     return next;
+  }
+
+  /// Default bounded TTL for terminal `'failed'` native queue records.
+  static const Duration defaultFailedNativeQueueTtl = Duration(days: 7);
+
+  int _cleanupExpiredFailedQueueCalls = 0;
+  Duration? _lastCleanupFailedTtl;
+
+  /// Number of times [cleanupExpiredFailedQueueItems] was invoked in tests.
+  int get cleanupExpiredFailedQueueCalls => _cleanupExpiredFailedQueueCalls;
+
+  /// Most recent [failedTtl] passed to [cleanupExpiredFailedQueueItems].
+  Duration? get lastCleanupFailedTtl => _lastCleanupFailedTtl;
+
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) async {
+    _cleanupExpiredFailedQueueCalls += 1;
+    _lastCleanupFailedTtl = failedTtl;
+    final Duration ttl = failedTtl ?? defaultFailedNativeQueueTtl;
+    final DateTime cutoff = _clock().subtract(
+      ttl.isNegative ? Duration.zero : ttl,
+    );
+    final int beforeIncoming = _incomingQueue.length;
+    _incomingQueue.removeWhere(
+      (_FakeIncomingEntry e) =>
+          e.status == 'failed' &&
+          e.ownerToken == null &&
+          !e.notification.effectiveTimestamp.isAfter(cutoff),
+    );
+    final int beforeActions = _actionQueue.length;
+    _actionQueue.removeWhere(
+      (String _, _FakeNativeActionEntry e) =>
+          e.status == 'failed' &&
+          e.ownerToken == null &&
+          !e.action.createdAt.isAfter(cutoff),
+    );
+    return (beforeIncoming - _incomingQueue.length) +
+        (beforeActions - _actionQueue.length);
   }
 
   /// Releases stream resources held by this fake source.

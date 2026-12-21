@@ -68,7 +68,7 @@ class SmsParserDemoViewModel extends ChangeNotifier {
   /// Creates an [SmsParserDemoViewModel].
   SmsParserDemoViewModel({
     List<MockSmsSample> samples = MockSmsSamples.all,
-    this.parser = const SmsTransactionParser(),
+    this.parser = const SmsTransactionParser.development(),
     this.validator = const SmsTransactionValidator(),
     this._notificationSource = const MethodChannelSmsNotificationSource(),
   }) : assert(samples.isNotEmpty, 'samples must not be empty'),

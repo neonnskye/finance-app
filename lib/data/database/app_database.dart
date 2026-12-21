@@ -47,7 +47,7 @@ class SmsSyncSettingEntries extends Table {
       .withDefault(const Constant(true))();
   IntColumn get rawSmsRetentionDays => integer()
       .named('raw_sms_retention_days')
-      .withDefault(const Constant(30))();
+      .withDefault(const Constant(7))();
   IntColumn get lastProcessedAt =>
       integer().named('last_processed_at').nullable()();
   IntColumn get updatedAt => integer().named('updated_at')();
@@ -66,7 +66,10 @@ class SmsAccountMappings extends Table {
       .withDefault(const Constant(''))();
   TextColumn get accountId => text()
       .named('account_id')
+      .nullable()
       .references(AccountEntries, #id, onDelete: KeyAction.cascade)();
+  TextColumn get targetAccountType =>
+      text().named('target_account_type').nullable()();
   BoolColumn get allowAutoSync =>
       boolean().named('allow_auto_sync').withDefault(const Constant(false))();
   BoolColumn get isActive =>
@@ -118,6 +121,12 @@ class PendingSmsTransactions extends Table {
   TextColumn get possibleDuplicateOfId =>
       text().named('possible_duplicate_of_id').nullable()();
   TextColumn get status => text().withDefault(const Constant('pending'))();
+  TextColumn get parsingSource => text().named('parsing_source').nullable()();
+  TextColumn get templateId => text().named('template_id').nullable()();
+  IntColumn get templateVersion =>
+      integer().named('template_version').nullable()();
+  IntColumn get notificationReceivedAt =>
+      integer().named('notification_received_at').nullable()();
   IntColumn get createdAt => integer().named('created_at')();
   IntColumn get resolvedAt => integer().named('resolved_at').nullable()();
 
@@ -155,6 +164,12 @@ class TransactionEntries extends Table {
       .references(PendingSmsTransactions, #id, onDelete: KeyAction.setNull)();
   TextColumn get smsDedupKey =>
       text().named('sms_dedup_key').nullable().unique()();
+  TextColumn get parsingSource => text().named('parsing_source').nullable()();
+  TextColumn get templateId => text().named('template_id').nullable()();
+  IntColumn get templateVersion =>
+      integer().named('template_version').nullable()();
+  IntColumn get notificationReceivedAt =>
+      integer().named('notification_received_at').nullable()();
   IntColumn get createdAt => integer().named('created_at')();
   IntColumn get updatedAt => integer().named('updated_at')();
 
@@ -178,6 +193,55 @@ class CategoryEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Registry of redacted locally learned structural SMS templates.
+@DataClassName('LearnedSmsTemplateEntry')
+@TableIndex(
+  name: 'idx_learned_templates_bank_status',
+  columns: {#bankFormat, #lifecycleStatus},
+)
+@TableIndex(
+  name: 'idx_learned_templates_group_version',
+  columns: {#templateGroupId, #templateVersion},
+)
+class LearnedSmsTemplates extends Table {
+  TextColumn get id => text()();
+  TextColumn get templateFingerprint =>
+      text().named('template_fingerprint').unique()();
+  TextColumn get bankFormat => text().named('bank_format')();
+  TextColumn get extractionSpecJson => text().named('extraction_spec_json')();
+  TextColumn get structuralPreview => text().named('structural_preview')();
+  IntColumn get templateVersion =>
+      integer().named('template_version').withDefault(const Constant(1))();
+  TextColumn get templateGroupId => text().named('template_group_id')();
+  TextColumn get supersededTemplateId =>
+      text().named('superseded_template_id').nullable()();
+  TextColumn get lifecycleStatus => text()
+      .named('lifecycle_status')
+      .withDefault(const Constant('candidate'))();
+  TextColumn get source =>
+      text().withDefault(const Constant('learned_template'))();
+  IntColumn get successCount =>
+      integer().named('success_count').withDefault(const Constant(0))();
+  IntColumn get failureCount =>
+      integer().named('failure_count').withDefault(const Constant(0))();
+  IntColumn get consecutiveFailureCount => integer()
+      .named('consecutive_failure_count')
+      .withDefault(const Constant(0))();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+  IntColumn get approvedAt => integer().named('approved_at').nullable()();
+  IntColumn get suspendedAt => integer().named('suspended_at').nullable()();
+  IntColumn get retiredAt => integer().named('retired_at').nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {templateGroupId, templateVersion},
+  ];
+}
+
 @DriftDatabase(
   tables: [
     AccountEntries,
@@ -186,6 +250,7 @@ class CategoryEntries extends Table {
     PendingSmsTransactions,
     TransactionEntries,
     CategoryEntries,
+    LearnedSmsTemplates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -195,12 +260,20 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     beforeOpen: (OpeningDetails details) async {
+      await customStatement('PRAGMA busy_timeout = 5000');
+      await customStatement('PRAGMA journal_mode = WAL');
       await customStatement('PRAGMA foreign_keys = ON');
+      if (await _tableExists(smsSyncSettingEntries.actualTableName)) {
+        await customStatement(
+          'UPDATE sms_sync_settings SET raw_sms_retention_days = 7 '
+          'WHERE raw_sms_retention_days != 7',
+        );
+      }
     },
     onCreate: (Migrator m) async {
       await m.createAll();
@@ -217,16 +290,162 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(smsAccountMappings);
         await m.createTable(pendingSmsTransactions);
         await m.createTable(transactionEntries);
-        await m.createIndex(idxTxnAccountOccurred);
+        await _ensureIndex(m, idxTxnAccountOccurred);
       }
-      if (from < 3) {
-        await m.createTable(categoryEntries);
-        if (seedDefaults) {
-          await _seedInitialCategories();
+      if (from >= 2 && from < 4) {
+        final Set<String> pendingColumns = await _columnNames(
+          pendingSmsTransactions.actualTableName,
+        );
+        if (!pendingColumns.contains('parsing_source')) {
+          await m.addColumn(
+            pendingSmsTransactions,
+            pendingSmsTransactions.parsingSource,
+          );
         }
+        if (!pendingColumns.contains('template_id')) {
+          await m.addColumn(
+            pendingSmsTransactions,
+            pendingSmsTransactions.templateId,
+          );
+        }
+        if (!pendingColumns.contains('template_version')) {
+          await m.addColumn(
+            pendingSmsTransactions,
+            pendingSmsTransactions.templateVersion,
+          );
+        }
+        if (!pendingColumns.contains('notification_received_at')) {
+          await m.addColumn(
+            pendingSmsTransactions,
+            pendingSmsTransactions.notificationReceivedAt,
+          );
+        }
+
+        final Set<String> txColumns = await _columnNames(
+          transactionEntries.actualTableName,
+        );
+        if (!txColumns.contains('parsing_source')) {
+          await m.addColumn(
+            transactionEntries,
+            transactionEntries.parsingSource,
+          );
+        }
+        if (!txColumns.contains('template_id')) {
+          await m.addColumn(transactionEntries, transactionEntries.templateId);
+        }
+        if (!txColumns.contains('template_version')) {
+          await m.addColumn(
+            transactionEntries,
+            transactionEntries.templateVersion,
+          );
+        }
+        if (!txColumns.contains('notification_received_at')) {
+          await m.addColumn(
+            transactionEntries,
+            transactionEntries.notificationReceivedAt,
+          );
+        }
+      }
+      if (from < 4) {
+        await _ensureIndex(m, idxTxnAccountOccurred);
+        if (!await _tableExists(categoryEntries.actualTableName)) {
+          await m.createTable(categoryEntries);
+          if (seedDefaults) {
+            await _seedInitialCategories();
+          }
+        }
+        if (!await _tableExists(learnedSmsTemplates.actualTableName)) {
+          await m.createTable(learnedSmsTemplates);
+        }
+        await _ensureIndex(m, idxLearnedTemplatesBankStatus);
+        await _ensureIndex(m, idxLearnedTemplatesGroupVersion);
+      }
+      if (from >= 2 && from < 5) {
+        final Set<String> mappingColumns = await _columnNames(
+          smsAccountMappings.actualTableName,
+        );
+        if (!mappingColumns.contains('target_account_type')) {
+          await customStatement('''
+            CREATE TABLE sms_account_mappings_v5 (
+              id TEXT NOT NULL PRIMARY KEY,
+              bank_format TEXT NOT NULL,
+              account_reference_normalized TEXT NOT NULL DEFAULT '',
+              account_id TEXT NULL REFERENCES account_entries (id) ON DELETE CASCADE,
+              target_account_type TEXT NULL,
+              allow_auto_sync INTEGER NOT NULL DEFAULT 0 CHECK (allow_auto_sync IN (0, 1)),
+              is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+              created_at INTEGER NOT NULL,
+              UNIQUE (bank_format, account_reference_normalized)
+            )
+          ''');
+          await customStatement('''
+            INSERT INTO sms_account_mappings_v5 (
+              id,
+              bank_format,
+              account_reference_normalized,
+              account_id,
+              target_account_type,
+              allow_auto_sync,
+              is_active,
+              created_at
+            )
+            SELECT
+              id,
+              bank_format,
+              account_reference_normalized,
+              account_id,
+              NULL,
+              allow_auto_sync,
+              is_active,
+              created_at
+            FROM sms_account_mappings
+          ''');
+          await customStatement('DROP TABLE sms_account_mappings');
+          await customStatement(
+            'ALTER TABLE sms_account_mappings_v5 RENAME TO sms_account_mappings',
+          );
+        }
+      }
+      if (from < 6) {
+        await customStatement(
+          'DROP INDEX IF EXISTS idx_deferred_sms_status_retry',
+        );
+        await customStatement('DROP INDEX IF EXISTS idx_deferred_sms_expiry');
+        await customStatement(
+          'DROP TABLE IF EXISTS deferred_sms_interpretations',
+        );
       }
     },
   );
+
+  Future<bool> _tableExists(String tableName) async {
+    final List<QueryRow> rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(tableName)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<bool> _indexExists(String indexName) async {
+    final List<QueryRow> rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+      variables: [Variable.withString(indexName)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<void> _ensureIndex(Migrator m, Index index) async {
+    if (!await _indexExists(index.entityName)) {
+      await m.createIndex(index);
+    }
+  }
+
+  Future<Set<String>> _columnNames(String tableName) async {
+    final List<QueryRow> rows = await customSelect(
+      'PRAGMA table_info($tableName)',
+    ).get();
+    return rows.map((QueryRow row) => row.read<String>('name')).toSet();
+  }
 
   Future<void> _backfillAccountBalanceMinor() async {
     final List<QueryRow> rows = await customSelect(

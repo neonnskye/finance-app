@@ -45,6 +45,7 @@ data class QueueDiagnosticsSnapshot(
   val staleReclaimableCount: Int,
   val failedIncomingItems: List<Map<String, Any?>>,
   val failedActionItems: List<Map<String, Any?>>,
+  val earliestQueuedRetryAtMs: Long? = null,
 ) {
   val hasRunnableWork: Boolean
     get() = runnableIncomingCount > 0 || runnableActionCount > 0 || staleReclaimableCount > 0
@@ -103,6 +104,13 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     const val STALE_PROCESSING_TIMEOUT_MS = 120_000L
     const val LEASE_TTL_MS = 120_000L
     const val MAX_ATTEMPTS = 3
+
+    /**
+     * Conservative maximum retention TTL (7 days) for terminal `'failed'`
+     * staging records so raw SMS payloads are never retained indefinitely after
+     * exhausting retries.
+     */
+    const val FAILED_ITEM_RETENTION_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
     private val BACKOFF_DELAYS_MS = longArrayOf(10_000L, 60_000L, 300_000L)
 
@@ -723,6 +731,37 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     }
   }
 
+  /**
+   * Deletes terminal `'failed'` incoming SMS and native action staging rows
+   * older than [failedTtlMs] so raw SMS payloads cannot persist indefinitely.
+   *
+   * Preserves:
+   * - All retryable `'queued'` records.
+   * - All actively leased `'processing'` records (and any row with a non-null
+   *   `worker_token`).
+   * - Terminal `'failed'` rows still within the retention window.
+   */
+  fun cleanupExpiredFailedItems(
+    nowMs: Long = System.currentTimeMillis(),
+    failedTtlMs: Long = FAILED_ITEM_RETENTION_TTL_MS,
+  ): Int {
+    val safeTtlMs = failedTtlMs.coerceAtLeast(0L)
+    val cutoffMs = nowMs - safeTtlMs
+    return inWriteTransaction { db ->
+      val incomingDeleted = db.delete(
+        TABLE_INCOMING,
+        "status = ? AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, cutoffMs.toString()),
+      )
+      val actionsDeleted = db.delete(
+        TABLE_ACTIONS,
+        "status = ? AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, cutoffMs.toString()),
+      )
+      incomingDeleted + actionsDeleted
+    }
+  }
+
   /** Returns live counts and redacted failure metadata for diagnostics & retry. */
   fun getQueueDiagnostics(nowMs: Long = System.currentTimeMillis()): QueueDiagnosticsSnapshot {
     return writeLock.withLock {
@@ -780,6 +819,20 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       "status = ? AND processing_started_at_ms IS NOT NULL AND processing_started_at_ms < ?",
       arrayOf(STATUS_PROCESSING, staleCutoff.toString()),
     )
+    val earliestIncomingRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ?",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestActionRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_ACTIONS WHERE status = ?",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestQueuedRetryAtMs = listOfNotNull(
+      earliestIncomingRetryAtMs,
+      earliestActionRetryAtMs,
+    ).minOrNull()
 
     val failedIncomingItems = mutableListOf<Map<String, Any?>>()
     db.rawQuery(
@@ -841,7 +894,94 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       staleReclaimableCount = staleIncoming + staleActions,
       failedIncomingItems = failedIncomingItems,
       failedActionItems = failedActionItems,
+      earliestQueuedRetryAtMs = earliestQueuedRetryAtMs,
     )
+  }
+
+  /**
+   * Immediately releases any `'processing'` rows still claimed by a terminated
+   * or timed-out [ownerToken], incrementing `attempt_count` so retry workers do
+   * not skip interrupted rows during the 120-second stale lease window.
+   */
+  fun abandonProcessingRowsForWorker(
+    ownerToken: String,
+    error: String = "Headless worker interrupted before acknowledging queued items.",
+    nowMs: Long = System.currentTimeMillis(),
+  ): Int {
+    val trimmedOwner = ownerToken.trim()
+    if (trimmedOwner.isEmpty()) {
+      return 0
+    }
+    val safeError = error.trim().take(500)
+    return inWriteTransaction { db ->
+      var abandoned = 0
+
+      val incomingRows = mutableListOf<Pair<Long, Int>>()
+      db.rawQuery(
+        "SELECT id, attempt_count FROM $TABLE_INCOMING WHERE status = ? AND worker_token = ?",
+        arrayOf(STATUS_PROCESSING, trimmedOwner),
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          incomingRows.add(cursor.getLong(0) to cursor.getInt(1))
+        }
+      }
+      for ((id, attempts) in incomingRows) {
+        val nextAttempts = attempts + 1
+        val values = ContentValues().apply {
+          put("attempt_count", nextAttempts)
+          putNull("worker_token")
+          putNull("processing_started_at_ms")
+          put("last_error", safeError)
+          if (nextAttempts >= MAX_ATTEMPTS) {
+            put("status", STATUS_FAILED)
+            put("next_retry_at_ms", 0L)
+          } else {
+            put("status", STATUS_QUEUED)
+            put("next_retry_at_ms", nowMs)
+          }
+        }
+        abandoned += db.update(
+          TABLE_INCOMING,
+          values,
+          "id = ? AND status = ? AND worker_token = ?",
+          arrayOf(id.toString(), STATUS_PROCESSING, trimmedOwner),
+        )
+      }
+
+      val actionRows = mutableListOf<Pair<String, Int>>()
+      db.rawQuery(
+        "SELECT pending_tx_id, attempt_count FROM $TABLE_ACTIONS WHERE status = ? AND worker_token = ?",
+        arrayOf(STATUS_PROCESSING, trimmedOwner),
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          actionRows.add(cursor.getString(0) to cursor.getInt(1))
+        }
+      }
+      for ((pendingTxId, attempts) in actionRows) {
+        val nextAttempts = attempts + 1
+        val values = ContentValues().apply {
+          put("attempt_count", nextAttempts)
+          putNull("worker_token")
+          putNull("processing_started_at_ms")
+          put("last_error", safeError)
+          if (nextAttempts >= MAX_ATTEMPTS) {
+            put("status", STATUS_FAILED)
+            put("next_retry_at_ms", 0L)
+          } else {
+            put("status", STATUS_QUEUED)
+            put("next_retry_at_ms", nowMs)
+          }
+        }
+        abandoned += db.update(
+          TABLE_ACTIONS,
+          values,
+          "pending_tx_id = ? AND status = ? AND worker_token = ?",
+          arrayOf(pendingTxId, STATUS_PROCESSING, trimmedOwner),
+        )
+      }
+
+      abandoned
+    }
   }
 
   private fun reclaimStaleLeasesLocked(db: SQLiteDatabase, nowMs: Long): Int {
@@ -969,6 +1109,16 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   ): Int {
     db.rawQuery("SELECT COUNT(*) FROM $table WHERE $whereClause", args).use { cursor ->
       return if (cursor.moveToFirst()) cursor.getInt(0) else 0
+    }
+  }
+
+  private fun minLongOrNull(
+    db: SQLiteDatabase,
+    sql: String,
+    args: Array<String>,
+  ): Long? {
+    db.rawQuery(sql, args).use { cursor ->
+      return if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
     }
   }
 

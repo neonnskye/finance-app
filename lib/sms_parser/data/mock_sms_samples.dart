@@ -1,4 +1,4 @@
-/// A fictional bank SMS sample used to test format detection and parsing.
+/// A sample bank SMS message used to test format detection and parsing.
 class MockSmsSample {
   /// Creates an immutable [MockSmsSample].
   const MockSmsSample({
@@ -15,93 +15,108 @@ class MockSmsSample {
   /// Short descriptive title for display in the demo selector UI.
   final String title;
 
-  /// Simulated SMS sender ID (for example, `'LANKACREST'`).
+  /// Simulated SMS sender ID (for example, `'BOC'`).
   final String sender;
 
   /// Short category label describing what this sample exercises.
   final String scenario;
 
-  /// Raw fictional SMS body text.
+  /// Raw sample SMS body text.
   final String message;
 }
 
-/// Curated collection of fictional bank SMS messages for the standalone demo.
+/// Curated collection of sample bank SMS messages for the standalone demo.
 abstract final class MockSmsSamples {
-  /// All predefined mock SMS samples covering normal and edge-case inputs.
+  /// Predefined SMS samples covering the seven supported banks and edge cases.
   static const List<MockSmsSample> all = [
     MockSmsSample(
-      id: 'sms_debit_lkr',
-      title: 'Debit Purchase (LKR)',
-      sender: 'LANKACREST',
+      id: 'sms_hnb_purchase',
+      title: 'HNB Purchase Debit (LKR)',
+      sender: 'SMS Alert',
+      scenario: 'Debit • LKR • Account Ref • Balance',
+      message:
+          'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+          'Location:SUPER MART               , LK,'
+          'Amount(Approx.):4530.00 LKR,Av.Bal:7792.66 LKR,'
+          'Date:16.11.26,Time:20:33, Hot Line:0112462462',
+    ),
+    MockSmsSample(
+      id: 'sms_pb_cdm_credit',
+      title: "People's Bank CDM Credit",
+      sender: 'SMS Alert',
+      scenario: 'Credit • Rs. • Account Ref • Balance',
+      message:
+          'Dear Sir/Madam, Your A/C 053-2001****18 has been Credited by '
+          'Rs. 1000.00 (CDM @09:20 04/09/2026 at Nawalapitiya).'
+          '[Av_Bal: Rs. 91593.63 as of SMS]',
+    ),
+    MockSmsSample(
+      id: 'sms_sampath_atm_debit',
+      title: 'Sampath ATM Debit (LKR)',
+      sender: 'SMS Alert',
+      scenario: 'ATM • Debit • Account Ref',
+      message:
+          'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+          '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+          '-Do not Share OTP',
+    ),
+    MockSmsSample(
+      id: 'sms_sampath_credit',
+      title: 'Sampath Credit (LKR)',
+      sender: 'SMS Alert',
+      scenario: 'Credit • LKR • Account Ref',
+      message:
+          'LKR 3,000.00 credited to AC 8122 for paari kandy '
+          '09/11/2026 11:52:49 To Inq Call 0112303050 Get protected '
+          '-Do not Share OTP',
+    ),
+    MockSmsSample(
+      id: 'sms_boc_debit',
+      title: 'BOC Online Transfer Debit',
+      sender: 'BOC',
+      scenario: 'Debit • Rs • Missing Date Warning',
+      message:
+          'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+          'Balance available Rs 5779.13 - Thank you for banking with BOC',
+    ),
+    MockSmsSample(
+      id: 'sms_comb_card_purchase',
+      title: 'COMB Card Purchase (LKR)',
+      sender: 'SMS Alert',
+      scenario: 'POS • LKR • Card Ref',
+      message:
+          'Dear Cardholder, Purchase at My Fees lk Visa Master COLOMBO 01 LK '
+          'for LKR 22,500.00 on 15/07/26 08:09 PM has been authorised on '
+          'your debit card ending #**.',
+    ),
+    MockSmsSample(
+      id: 'sms_pabc_ceft_debit',
+      title: 'PABC CEFT Debit (LKR)',
+      sender: 'SMS Alert',
+      scenario: 'Debit • Rs. • Balance • No Year',
+      message:
+          'Yr A/C **1000 Debited  Rs. 3,935.00:'
+          '[CEFTOUT/6010/0004681906/shoe rack and ba/CFT] on 23-11 '
+          '20:56:40\nAs of available bal :Rs. 21,394.56 -0114667222',
+    ),
+    MockSmsSample(
+      id: 'sms_seylan_debit',
+      title: 'Seylan Bank Debit (LKR)',
+      sender: 'SMS Alert',
       scenario: 'Debit • LKR • Account Ref',
       message:
-          'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00 on '
-          '2026-11-18 14:22 at Green Valley Mart. Avl Bal: LKR 52,150.00.',
-    ),
-    MockSmsSample(
-      id: 'sms_credit_lkr',
-      title: 'Salary Credit (LKR)',
-      sender: 'SERENDIB',
-      scenario: 'Credit • Rs. • Account Ref',
-      message:
-          'Serendib Trust: Your Acct XX-7890 has been credited with '
-          'Rs. 85,000.00 on 18/11/2026 09:05 - Salary Deposit from '
-          'Crestline Tech. Bal: Rs. 118,400.00.',
-    ),
-    MockSmsSample(
-      id: 'sms_atm_withdrawal',
-      title: 'ATM Cash Withdrawal',
-      sender: 'HORIZONBNK',
-      scenario: 'ATM • Debit • Card Ref',
-      message:
-          'Ceylon Horizon Bank: ATM Cash Withdrawal of LKR 10,000.00 using '
-          'Card ending 3318 at Kandy Central ATM on 19-Nov-2026 17:40. '
-          'Avl Bal LKR 24,500.00.',
-    ),
-    MockSmsSample(
-      id: 'sms_pos_usd',
-      title: 'POS Card Payment (USD)',
-      sender: 'LANKACREST',
-      scenario: 'POS • USD • Card Ref',
-      message:
-          'Lanka Crest Bank: POS Purchase of USD 29.99 on Card •••• 6541 at '
-          'CloudHost Studio on 2026-11-20 11:15. Ref #LC90421.',
-    ),
-    MockSmsSample(
-      id: 'sms_bill_no_account',
-      title: 'Utility Bill Payment',
-      sender: 'SERENDIB',
-      scenario: 'Bill • LKR • No Account Ref',
-      message:
-          'Serendib Trust: Bill payment of Rs 3,240.00 to Starlight Telecom '
-          'completed on 21/11/2026 08:30. Thank you for banking with us.',
-    ),
-    MockSmsSample(
-      id: 'sms_credit_usd_no_account',
-      title: 'Incoming Transfer (USD)',
-      sender: 'HORIZONBNK',
-      scenario: r'Credit • $ • No Account Ref',
-      message:
-          r'Ceylon Horizon Bank: Incoming transfer of $240.50 received from '
-          'Northwind Design Co on 2026-11-22 16:05. Ref: HW8821.',
-    ),
-    MockSmsSample(
-      id: 'sms_missing_date',
-      title: 'Card Purchase (Missing Date)',
-      sender: 'LANKACREST',
-      scenario: 'Missing Date • LKR',
-      message:
-          'Lanka Crest Bank: Purchase of LKR 1,750.00 approved on Card '
-          '****4102 at Metro Roast Cafe. Avl Bal: LKR 50,400.00.',
+          'Your Account 036012815850120 was debited by LKR 9,500.00 '
+          'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. '
+          'SEYLAN SMS ALERT',
     ),
     MockSmsSample(
       id: 'sms_malformed',
       title: 'Incomplete / Malformed SMS',
-      sender: 'SERENDIB',
-      scenario: 'Malformed • Invalid Amount',
+      sender: 'BOC',
+      scenario: 'Malformed • Missing Amount',
       message:
-          'Serendib Trust: Txn alert for A/C XX-7890 amount LKR --- at '
-          'Merchant unavailable. Please contact support if unrecognized.',
+          'Online Transfer Debit Rs --- From A/C No XXXXXXXXXX906. '
+          'Balance available Rs 5779.13 - Thank you for banking with BOC',
     ),
     MockSmsSample(
       id: 'sms_unknown_format',

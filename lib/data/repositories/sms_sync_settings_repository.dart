@@ -78,7 +78,9 @@ class DriftSmsSyncSettingsRepository implements SmsSyncSettingsRepository {
       minAutoSyncConfidence: Value(settings.minAutoSyncConfidence),
       bocEnabled: Value(settings.bocEnabled),
       showPostRecordAlerts: Value(settings.showPostRecordAlerts),
-      rawSmsRetentionDays: Value(settings.rawSmsRetentionDays),
+      rawSmsRetentionDays: const Value(
+        SmsSyncSettings.fixedRawSmsRetentionDays,
+      ),
       lastProcessedAt: Value(settings.lastProcessedAt?.millisecondsSinceEpoch),
       updatedAt: settings.updatedAt.millisecondsSinceEpoch,
     );
@@ -92,7 +94,7 @@ class DriftSmsSyncSettingsRepository implements SmsSyncSettingsRepository {
       minAutoSyncConfidence: entry.minAutoSyncConfidence,
       bocEnabled: entry.bocEnabled,
       showPostRecordAlerts: entry.showPostRecordAlerts,
-      rawSmsRetentionDays: entry.rawSmsRetentionDays,
+      rawSmsRetentionDays: SmsSyncSettings.fixedRawSmsRetentionDays,
       lastProcessedAt: entry.lastProcessedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(entry.lastProcessedAt!),
@@ -105,7 +107,9 @@ class DriftSmsSyncSettingsRepository implements SmsSyncSettingsRepository {
 class InMemorySmsSyncSettingsRepository implements SmsSyncSettingsRepository {
   /// Creates an [InMemorySmsSyncSettingsRepository].
   InMemorySmsSyncSettingsRepository({SmsSyncSettings? initialSettings})
-    : _settings = initialSettings ?? SmsSyncSettings.defaults();
+    : _settings = (initialSettings ?? SmsSyncSettings.defaults()).copyWith(
+        rawSmsRetentionDays: SmsSyncSettings.fixedRawSmsRetentionDays,
+      );
 
   SmsSyncSettings _settings;
 
@@ -114,7 +118,9 @@ class InMemorySmsSyncSettingsRepository implements SmsSyncSettingsRepository {
 
   @override
   Future<void> saveSettings(SmsSyncSettings settings) async {
-    _settings = settings;
+    _settings = settings.copyWith(
+      rawSmsRetentionDays: SmsSyncSettings.fixedRawSmsRetentionDays,
+    );
   }
 
   @override

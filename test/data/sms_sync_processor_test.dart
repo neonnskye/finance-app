@@ -15,8 +15,10 @@ import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
+import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 
 class _FailingPendingRepository implements PendingSmsRepository {
   _FailingPendingRepository(this._delegate);
@@ -96,12 +98,12 @@ void main() {
           isPrimary: true,
         ),
         Account(
-          id: 'acc_lanka_usd',
-          name: 'Lanka Crest USD',
-          subtitle: 'Card ****4102',
+          id: 'acc_sampath',
+          name: 'Sampath Bank',
+          subtitle: 'Savings •••• 8122',
           color: Color(0xFF0077C8),
-          balanceMinor: 50000, // USD 500.00
-          currency: Currency.usd,
+          balanceMinor: 50000,
+          currency: Currency.lkr,
         ),
       ],
     );
@@ -133,6 +135,8 @@ void main() {
       ],
     );
     notificationSource = FakeSmsNotificationSource(clock: () => baseTime);
+    // Non-release strict processor explicitly enabling legacy BOC aliases for
+    // pre-verification BOC sync/deduplication/Auto-Sync fixture tests.
     processor = SmsSyncProcessor(
       notificationSource: notificationSource,
       settingsRepository: settingsRepository,
@@ -140,9 +144,30 @@ void main() {
       pendingSmsRepository: pendingRepository,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      parser: const SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      ),
       clock: () => baseTime,
     );
   });
+
+  // Explicit development content-matching processor (with open-sender
+  // disabled) for legacy Phase 2D-2F tests covering banks without verified
+  // production sender aliases yet.
+  SmsSyncProcessor createDevContentProcessor() {
+    return SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      parser: const SmsTransactionParser.development(
+        allowOpenSenderFallback: false,
+      ),
+      clock: () => baseTime,
+    );
+  }
 
   tearDown(() async {
     await notificationSource.dispose();
@@ -191,7 +216,7 @@ void main() {
       0,
     );
 
-    // 2. Enabled globally, BOC disabled -> skips BOC while processing Lanka Crest.
+    // 2. Enabled globally, BOC disabled -> skips BOC while processing Sampath.
     await settingsRepository.saveSettings(
       SmsSyncSettings(isEnabled: true, bocEnabled: false, updatedAt: baseTime),
     );
@@ -200,16 +225,19 @@ void main() {
     );
     notificationSource.enqueueIncomingForSync(
       IncomingSmsNotification(
-        notificationKey: 'k_lanka_on',
+        notificationKey: 'k_sampath_on',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'LANKACREST',
-        body: 'Lanka Crest Bank: LKR 1,500.00 debited from A/C ****1111 at Keells on 2026-12-06 11:30.',
+        sender: '+94770000001',
+        body:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
         receivedAt: baseTime,
-        exactFingerprint: 'fp_lanka_on',
+        exactFingerprint: 'fp_sampath_on',
       ),
     );
 
-    final SmsSyncCycleResult perBankResult = await processor
+    final SmsSyncCycleResult perBankResult = await createDevContentProcessor()
         .processPendingQueue(
           engineKind: SmsEngineKind.main,
           ownerToken: 'main_2',
@@ -218,7 +246,7 @@ void main() {
     expect(perBankResult.pendingSaved, 1);
     final List<PendingSmsTransaction> items = await pendingRepository
         .getPendingTransactions();
-    expect(items.single.bankFormat, SmsBankFormat.lankaCrestBank.name);
+    expect(items.single.bankFormat, SmsBankFormat.sampathBank.name);
   });
 
   test('Review mode saves pending without altering account balance and supports Accept/Dismiss idempotency', () async {
@@ -351,13 +379,23 @@ void main() {
       ),
     );
 
-    // Map USD Lanka Crest card wrongly to LKR BOC account to verify currency guard.
+    // Map USD BOC account wrongly to Sampath LKR SMS to verify currency guard.
+    await accountRepository.addAccount(
+      const Account(
+        id: 'acc_boc_usd',
+        name: 'BOC Foreign Currency',
+        subtitle: 'USD Account',
+        color: Color(0xFF2563EB),
+        balanceMinor: 50000,
+        currency: Currency.usd,
+      ),
+    );
     await mappingRepository.upsertMapping(
       SmsAccountMapping(
         id: 'map_currency_mismatch',
-        bankFormat: SmsBankFormat.lankaCrestBank.name,
-        accountReferenceNormalized: '****4102',
-        accountId: 'acc_boc',
+        bankFormat: SmsBankFormat.sampathBank.name,
+        accountReferenceNormalized: '8122',
+        accountId: 'acc_boc_usd',
         allowAutoSync: true,
         createdAt: baseTime,
       ),
@@ -375,22 +413,26 @@ void main() {
         timestamp: baseTime.add(const Duration(minutes: 2)),
       ),
     );
-    // 3. Currency mismatch USD SMS mapped to LKR account -> blocked from Auto-Sync.
+    // 3. Currency mismatch LKR SMS mapped to USD account -> blocked from Auto-Sync.
     notificationSource.enqueueIncomingForSync(
       IncomingSmsNotification(
-        notificationKey: 'k_usd_mismatch',
+        notificationKey: 'k_currency_mismatch',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'LANKACREST',
-        body: 'Lanka Crest Bank: USD 42.50 debited on Visa ****4102 at Cloud Host on 2026-12-06 12:03.',
+        sender: '+94770000002',
+        body:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
         receivedAt: baseTime.add(const Duration(minutes: 3)),
-        exactFingerprint: 'fp_usd_mismatch',
+        exactFingerprint: 'fp_currency_mismatch',
       ),
     );
 
-    final SmsSyncCycleResult result = await processor.processPendingQueue(
-      engineKind: SmsEngineKind.main,
-      ownerToken: 'main_auto',
-    );
+    final SmsSyncCycleResult result = await createDevContentProcessor()
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_auto',
+        );
     expect(result.autoRecorded, 1);
     expect(result.duplicatesFlagged, 1);
     expect(result.pendingSaved, 2);
@@ -429,6 +471,9 @@ void main() {
       pendingSmsRepository: failingPending,
       transactionRepository: transactionRepository,
       accountRepository: accountRepository,
+      parser: const SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      ),
       clock: () => baseTime,
     );
 
@@ -713,10 +758,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_hnb_internet',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_hnb_internet',
+            );
         expect(result.autoRecorded, 0);
         expect(result.pendingSaved, 1);
         expect(await transactionRepository.getTransactions(), isEmpty);
@@ -789,10 +835,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_pb_phase2d',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_pb_phase2d',
+            );
         expect(result.incomingClaimed, 2);
         expect(result.incomingSkipped, 1);
         expect(result.pendingSaved, 1);
@@ -929,10 +976,11 @@ void main() {
           ),
         );
 
-        final SmsSyncCycleResult result = await processor.processPendingQueue(
-          engineKind: SmsEngineKind.main,
-          ownerToken: 'main_phase2e',
-        );
+        final SmsSyncCycleResult result = await createDevContentProcessor()
+            .processPendingQueue(
+              engineKind: SmsEngineKind.main,
+              ownerToken: 'main_phase2e',
+            );
         expect(result.incomingClaimed, 4);
         expect(result.incomingSkipped, 2);
         expect(result.autoRecorded, 1);
@@ -963,5 +1011,302 @@ void main() {
         );
       },
     );
+  });
+
+  test('Review First notifications fire for valid queued transactions, skip invalid/duplicate SMS, and preserve pending items on notification UI dismissal', () async {
+    // 1. Two valid transactions (BOC + Sampath) -> 2 review notifications, 0 ledger commits.
+    notificationSource.enqueueIncomingForSync(
+      bocNotification(key: 'k_rf_1', exactFingerprint: 'fp_rf_1'),
+    );
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'k_rf_2',
+        packageName: 'com.google.android.apps.messaging',
+        sender: '+94770000099',
+        body:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        receivedAt: baseTime.add(const Duration(minutes: 10)),
+        exactFingerprint: 'fp_rf_2',
+      ),
+    );
+    // 2. Invalid OTP & unsupported bank SMS -> skipped without notifications.
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'k_rf_otp',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'BOC',
+        body: 'Your OTP is 123456 for LKR 1,000.00. Do not share.',
+        receivedAt: baseTime.add(const Duration(minutes: 11)),
+        exactFingerprint: 'fp_rf_otp',
+      ),
+    );
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'k_rf_unknown',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'PromoClub',
+        body: 'Enjoy 20% off today only!',
+        receivedAt: baseTime.add(const Duration(minutes: 12)),
+        exactFingerprint: 'fp_rf_unknown',
+      ),
+    );
+
+    final SmsSyncCycleResult firstCycle = await createDevContentProcessor()
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_rf_1',
+        );
+    expect(firstCycle.pendingSaved, 2);
+    expect(firstCycle.incomingSkipped, 2);
+    expect(firstCycle.autoRecorded, 0);
+    expect(notificationSource.shownConfirmationNotifications, hasLength(2));
+    expect(notificationSource.shownAddedNotifications, isEmpty);
+    expect(await transactionRepository.getTransactions(), isEmpty);
+
+    // 3. Replaying exact same fingerprint does NOT post duplicate review notification.
+    notificationSource.enqueueIncomingForSync(
+      bocNotification(key: 'k_rf_1_dup', exactFingerprint: 'fp_rf_1'),
+    );
+    final SmsSyncCycleResult dupCycle = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_rf_dup',
+    );
+    expect(dupCycle.incomingSkipped, 1);
+    expect(dupCycle.pendingSaved, 0);
+    expect(notificationSource.shownConfirmationNotifications, hasLength(2));
+
+    // 4. Dismissing notification UI alone leaves pending transactions available for review.
+    final List<PendingSmsTransaction> pendingBeforeDismiss =
+        await pendingRepository.getPendingTransactions(
+          status: PendingSmsStatus.pending,
+        );
+    expect(pendingBeforeDismiss, hasLength(2));
+    await notificationSource.dismissTransactionConfirmationNotification(
+      pendingBeforeDismiss.first.id,
+    );
+    final List<PendingSmsTransaction> pendingAfterDismiss =
+        await pendingRepository.getPendingTransactions(
+          status: PendingSmsStatus.pending,
+        );
+    expect(pendingAfterDismiss, hasLength(2));
+  });
+
+  test('Auto-Sync records transactions and posts Transaction Added Alerts independently without Review First notifications', () async {
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        showPostRecordAlerts: true,
+        rawSmsRetentionDays: 30,
+        updatedAt: baseTime,
+      ),
+    );
+
+    notificationSource.enqueueIncomingForSync(
+      bocNotification(key: 'k_auto_only_1', exactFingerprint: 'fp_auto_only_1'),
+    );
+    final SmsSyncCycleResult onResult = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_auto_on',
+    );
+    expect(onResult.autoRecorded, 1);
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, hasLength(1));
+    expect(
+      notificationSource.shownAddedNotifications.single.title,
+      'Dhare – Transaction Added',
+    );
+
+    // With Transaction Added Alerts disabled, Auto-Sync still records silently.
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        showPostRecordAlerts: false,
+        rawSmsRetentionDays: 30,
+        updatedAt: baseTime,
+      ),
+    );
+    notificationSource.enqueueIncomingForSync(
+      bocNotification(
+        key: 'k_auto_only_2',
+        exactFingerprint: 'fp_auto_only_2',
+        timestamp: baseTime.add(const Duration(minutes: 15)),
+      ),
+    );
+    final SmsSyncCycleResult offResult = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_auto_off',
+    );
+    expect(offResult.autoRecorded, 1);
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, hasLength(1));
+  });
+
+  test('strict production SmsSyncProcessor rejects unknown senders, arbitrary phone numbers, and open-sender alerts', () async {
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        updatedAt: baseTime,
+      ),
+    );
+    notificationSource.setAppNotificationsEnabled(true);
+
+    // 1. Arbitrary phone number with familiar Sampath body -> rejected.
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_phone_1',
+        packageName: 'com.google.android.apps.messaging',
+        sender: '+94770000001',
+        body:
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP',
+        receivedAt: baseTime,
+        exactFingerprint: 'fp_strict_phone_1',
+      ),
+    );
+    // 2. Open-sender merchant alert -> rejected.
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_merchant_1',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'PickMe',
+        body: 'PickMe: Paid LKR 890.00 for your ride via Visa ****4102.',
+        receivedAt: baseTime.add(const Duration(minutes: 1)),
+        exactFingerprint: 'fp_strict_merchant_1',
+      ),
+    );
+
+    final SmsSyncCycleResult result = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_strict_reject',
+    );
+    expect(result.incomingClaimed, 2);
+    expect(result.incomingSkipped, 2);
+    expect(result.pendingSaved, 0);
+    expect(result.autoRecorded, 0);
+    expect(await pendingRepository.getPendingTransactions(), isEmpty);
+    expect(await transactionRepository.getTransactions(), isEmpty);
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, isEmpty);
+
+    // Even if a dev parser with open-sender enabled were supplied,
+    // SmsSyncProcessor never records or queues unknown-sender notifications.
+    final SmsSyncProcessor devOpenProcessor = SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      parser: const SmsTransactionParser.development(
+        allowOpenSenderFallback: true,
+      ),
+      clock: () => baseTime,
+    );
+    notificationSource.enqueueIncomingForSync(
+      IncomingSmsNotification(
+        notificationKey: 'strict_open_guard',
+        packageName: 'com.google.android.apps.messaging',
+        sender: 'PickMe',
+        body: 'PickMe: Paid LKR 890.00 for your ride via Visa ****4102.',
+        receivedAt: baseTime.add(const Duration(minutes: 2)),
+        exactFingerprint: 'fp_strict_open_guard',
+      ),
+    );
+    final SmsSyncCycleResult guarded = await devOpenProcessor
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_open_guard',
+        );
+    expect(guarded.incomingSkipped, 1);
+    expect(guarded.pendingSaved, 0);
+    expect(guarded.autoRecorded, 0);
+  });
+
+  test('strict production fails closed across all six unconfigured banks without creating transactions or selecting unrelated accounts', () async {
+    await settingsRepository.saveSettings(
+      SmsSyncSettings(
+        isEnabled: true,
+        syncMode: SmsSyncMode.autoSync,
+        bocEnabled: true,
+        updatedAt: baseTime,
+      ),
+    );
+    notificationSource.setAppNotificationsEnabled(true);
+
+    final List<({String id, String sender, String body})> unconfiguredSms = [
+      (
+        id: 'comb',
+        sender: 'COMB',
+        body: 'Dear Cardholder, Purchase at My Fees lk COLOMBO 01 LK for LKR 22,500.00 on 15/07/26 08:09 PM has been authorised on your debit card ending #**.',
+      ),
+      (
+        id: 'hnb',
+        sender: 'HNB',
+        body: 'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, Location : SUPER MART, LK, Amount : 4530.00 LKR, Av.Bal : 7792.66 LKR, Date : 16.11.26, Time : 20:33',
+      ),
+      (
+        id: 'pb',
+        sender: 'PB',
+        body: 'Dear Sir/Madam, Your A/C 053-2001****18 has been Credited by Rs. 1,000.00 (CDM @09:20 04/09/2026 at Nawalapitiya). [Av_Bal: Rs. 91,593.63 as of SMS]',
+      ),
+      (
+        id: 'pabc',
+        sender: 'PABC',
+        body: 'Yr A/C **1000 Debited LKR 3,935.00:[CEFTOUT/6010/0004681906/shoe rack/CFT] on 10-08 14:20:00 As of available bal : 21,394.56 - 0114667222',
+      ),
+      (
+        id: 'seylan',
+        sender: 'SEYLAN',
+        body: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+      ),
+      (
+        id: 'sampath',
+        sender: 'SAMPATH',
+        body: 'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+      ),
+    ];
+
+    for (final item in unconfiguredSms) {
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'strict_unconf_${item.id}',
+          packageName: 'com.google.android.apps.messaging',
+          sender: item.sender,
+          body: item.body,
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_strict_unconf_${item.id}',
+        ),
+      );
+    }
+
+    final SmsSyncCycleResult result = await processor.processPendingQueue(
+      engineKind: SmsEngineKind.main,
+      ownerToken: 'main_unconf_6',
+    );
+    expect(result.incomingClaimed, 6);
+    expect(result.incomingSkipped, 6);
+    expect(result.pendingSaved, 0);
+    expect(result.autoRecorded, 0);
+    expect(await pendingRepository.getPendingTransactions(), isEmpty);
+    expect(await transactionRepository.getTransactions(), isEmpty);
+    expect(
+      (await accountRepository.getAccountById('acc_boc'))!.balanceMinor,
+      1000000,
+    );
+    expect(
+      (await accountRepository.getAccountById('acc_sampath'))!.balanceMinor,
+      50000,
+    );
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, isEmpty);
   });
 }

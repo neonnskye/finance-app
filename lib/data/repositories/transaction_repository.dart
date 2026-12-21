@@ -4,6 +4,7 @@ import '../../domain/models/account.dart';
 import '../../domain/models/currency.dart';
 import '../../domain/models/dashboard_transaction.dart';
 import '../../domain/models/pending_sms_transaction.dart';
+import '../../domain/models/sms_parsing_provenance.dart';
 import '../../domain/models/transaction_record.dart';
 import '../database/app_database.dart';
 import 'account_repository.dart';
@@ -117,6 +118,31 @@ class DriftTransactionRepository implements TransactionRepository {
     }
 
     return _database.transaction(() async {
+      final PendingSmsTransactionEntry? existingPending =
+          await (_database.select(_database.pendingSmsTransactions)..where(
+                (PendingSmsTransactions tbl) =>
+                    tbl.id.equals(pendingSmsId) &
+                    tbl.status.equals(PendingSmsStatus.pending.dbValue),
+              ))
+              .getSingleOrNull();
+      if (existingPending == null) {
+        return false;
+      }
+
+      if (_isAutomatedAcceptanceOrAutoSync(
+        targetStatus: targetStatus,
+        source: record.source,
+      )) {
+        if (_isDisallowedAutomatedProvenance(
+          rawDbParsingSource: existingPending.parsingSource,
+          pendingTemplateId: existingPending.templateId,
+          recordParsingSource: record.parsingSource,
+          recordTemplateId: record.templateId,
+        )) {
+          return false;
+        }
+      }
+
       final int transitioned =
           await (_database.update(_database.pendingSmsTransactions)..where(
                 (PendingSmsTransactions tbl) =>
@@ -137,6 +163,41 @@ class DriftTransactionRepository implements TransactionRepository {
       await _insertAndAdjustAccount(record);
       return true;
     });
+  }
+
+  static bool _isAutomatedAcceptanceOrAutoSync({
+    required PendingSmsStatus targetStatus,
+    required TransactionSource source,
+  }) {
+    return targetStatus == PendingSmsStatus.autoRecorded ||
+        targetStatus == PendingSmsStatus.accepted ||
+        source == TransactionSource.smsAuto ||
+        source == TransactionSource.smsAccept;
+  }
+
+  static bool _isDisallowedAutomatedProvenance({
+    required String? rawDbParsingSource,
+    required String? pendingTemplateId,
+    required SmsParsingSource? recordParsingSource,
+    required String? recordTemplateId,
+  }) {
+    if (SmsParsingSource.hasCloudLlmTemplateMarker(pendingTemplateId) ||
+        SmsParsingSource.hasCloudLlmTemplateMarker(recordTemplateId)) {
+      return true;
+    }
+    if (recordParsingSource != null &&
+        !recordParsingSource.isEligibleForQuickAccept) {
+      return true;
+    }
+    if (rawDbParsingSource != null && rawDbParsingSource.trim().isNotEmpty) {
+      final SmsParsingSource? parsed = SmsParsingSource.tryFromDbValue(
+        rawDbParsingSource,
+      );
+      if (parsed == null || !parsed.isEligibleForQuickAccept) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -310,6 +371,12 @@ class DriftTransactionRepository implements TransactionRepository {
       source: record.source.dbValue,
       pendingSmsId: Value(record.pendingSmsId),
       smsDedupKey: Value(record.smsDedupKey),
+      parsingSource: Value(record.parsingSource?.dbValue),
+      templateId: Value(record.templateId),
+      templateVersion: Value(record.templateVersion),
+      notificationReceivedAt: Value(
+        record.notificationReceivedAt?.millisecondsSinceEpoch,
+      ),
       createdAt: record.createdAt.millisecondsSinceEpoch,
       updatedAt: record.updatedAt.millisecondsSinceEpoch,
     );
@@ -334,6 +401,12 @@ class DriftTransactionRepository implements TransactionRepository {
       source: TransactionSource.fromDbValue(entry.source),
       pendingSmsId: entry.pendingSmsId,
       smsDedupKey: entry.smsDedupKey,
+      parsingSource: SmsParsingSource.tryFromDbValue(entry.parsingSource),
+      templateId: entry.templateId,
+      templateVersion: entry.templateVersion,
+      notificationReceivedAt: entry.notificationReceivedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(entry.notificationReceivedAt!),
       createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(entry.updatedAt),
     );
@@ -417,6 +490,22 @@ class InMemoryTransactionRepository implements TransactionRepository {
     );
     if (pendingIndex < 0) {
       return false;
+    }
+
+    final PendingSmsTransaction existingPending =
+        pendingSmsRepository.rawItems[pendingIndex];
+    if (DriftTransactionRepository._isAutomatedAcceptanceOrAutoSync(
+      targetStatus: targetStatus,
+      source: record.source,
+    )) {
+      if (DriftTransactionRepository._isDisallowedAutomatedProvenance(
+        rawDbParsingSource: existingPending.parsingSource?.dbValue,
+        pendingTemplateId: existingPending.templateId,
+        recordParsingSource: record.parsingSource,
+        recordTemplateId: record.templateId,
+      )) {
+        return false;
+      }
     }
 
     _assertNoDuplicateKeys(record);

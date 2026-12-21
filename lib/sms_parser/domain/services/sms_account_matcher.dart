@@ -120,7 +120,11 @@ class SmsAccountMatcher {
         if (mappingRef != normalizedRef) {
           continue;
         }
-        final Account? target = accountsById[mapping.accountId];
+        final String? linkedAccountId = mapping.accountId?.trim();
+        final Account? target =
+            linkedAccountId == null || linkedAccountId.isEmpty
+            ? null
+            : accountsById[linkedAccountId];
         if (target == null) {
           continue;
         }
@@ -137,7 +141,10 @@ class SmsAccountMatcher {
       if (!mapping.isBankWideDefault) {
         continue;
       }
-      final Account? target = accountsById[mapping.accountId];
+      final String? linkedAccountId = mapping.accountId?.trim();
+      final Account? target = linkedAccountId == null || linkedAccountId.isEmpty
+          ? null
+          : accountsById[linkedAccountId];
       if (target == null) {
         continue;
       }

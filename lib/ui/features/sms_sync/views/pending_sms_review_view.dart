@@ -9,9 +9,13 @@ import '../../../../domain/models/transaction_record.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
+import '../../../core/widgets/frosted_subpage_top_bar.dart';
+import '../../../core/widgets/section_label.dart';
+import '../../../core/widgets/squircle_inset_card.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../view_models/sms_sync_coordinator.dart';
 import 'widgets/pending_sms_edit_sheet.dart';
+import 'widgets/sms_parsing_provenance_badge.dart';
 
 /// Screen for reviewing, editing, confirming, dismissing, and retrying parsed
 /// pending bank SMS transactions.
@@ -48,6 +52,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
         await showModalBottomSheet<PendingSmsEditResult>(
           context: context,
           isScrollControlled: true,
+          useSafeArea: true,
           backgroundColor: colorScheme.surfaceContainerHigh,
           shape: AppShapes.topSquircle(24),
           builder: (BuildContext context) => PendingSmsEditSheet(
@@ -169,13 +174,12 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
   }
 
   void _showSnack(String message, {bool isError = false}) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: isError ? colorScheme.error : null,
+          backgroundColor: isError ? AppColors.darkError : null,
         ),
       );
   }
@@ -191,28 +195,9 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: const Text('Pending SMS Review'),
-        actions: [
-          if (widget.onOpenSettings != null)
-            IconButton(
-              tooltip: 'SMS Sync Settings',
-              onPressed: widget.onOpenSettings,
-              icon: const Icon(Icons.tune_rounded),
-            ),
-          IconButton(
-            tooltip: 'Sync Pending Queue',
-            onPressed: widget.coordinator.isSyncing
-                ? null
-                : () => widget.coordinator.refresh(),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
       body: Stack(
         children: [
-          const AtmosphericLimeGlow(height: 240, alpha: 0.22),
+          const AtmosphericLimeGlow(height: 260, alpha: 0.24),
           SafeArea(
             child: ListenableBuilder(
               listenable: combined,
@@ -225,14 +210,39 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                     widget.coordinator.queueDiagnostics.failedIncomingCount +
                     widget.coordinator.queueDiagnostics.failedActionCount;
 
+                final Widget topBar = FrostedSubpageTopBar(
+                  title: 'Pending SMS Review',
+                  trailing: _TopBarActions(
+                    onOpenSettings: widget.onOpenSettings,
+                    onRefresh: widget.coordinator.isSyncing
+                        ? null
+                        : () => widget.coordinator.refresh(),
+                  ),
+                );
+
                 if (widget.coordinator.isLoading && pending.isEmpty) {
-                  return const Center(
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      12,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                    ),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: AppSpacing.md),
-                        Text('Loading pending SMS transactions...'),
+                        topBar,
+                        const Expanded(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(),
+                                SizedBox(height: AppSpacing.md),
+                                Text('Loading pending SMS transactions...'),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -240,10 +250,29 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
 
                 return CustomScrollView(
                   slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        12,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      sliver: SliverToBoxAdapter(child: topBar),
+                    ),
                     if (widget.coordinator.isSyncing ||
                         widget.coordinator.isSaving)
-                      const SliverToBoxAdapter(
-                        child: LinearProgressIndicator(),
+                      const SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(999),
+                            ),
+                            child: LinearProgressIndicator(minHeight: 3),
+                          ),
+                        ),
                       ),
                     if (widget.coordinator.errorMessage != null)
                       SliverPadding(
@@ -286,9 +315,27 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                           colorScheme: colorScheme,
                         ),
                       )
-                    else
+                    else ...[
                       SliverPadding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          10,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: SectionLabel(
+                            title: 'AWAITING REVIEW (${pending.length})',
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.xl,
+                        ),
                         sliver: SliverList.separated(
                           itemCount: pending.length,
                           separatorBuilder: (_, int _) =>
@@ -311,12 +358,84 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                           },
                         ),
                       ),
+                    ],
                   ],
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TopBarActions extends StatelessWidget {
+  const _TopBarActions({required this.onOpenSettings, required this.onRefresh});
+
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onOpenSettings != null) ...[
+          _FrostedIconButton(
+            icon: Icons.tune_rounded,
+            tooltip: 'SMS Sync Settings',
+            onPressed: onOpenSettings,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+        ],
+        _FrostedIconButton(
+          icon: Icons.refresh_rounded,
+          tooltip: 'Sync Pending Queue',
+          onPressed: onRefresh,
+        ),
+      ],
+    );
+  }
+}
+
+class _FrostedIconButton extends StatelessWidget {
+  const _FrostedIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.07),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              icon,
+              size: 20,
+              color: onPressed == null
+                  ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
+                  : colorScheme.onSurface,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -396,16 +515,10 @@ class _PendingSmsReviewCard extends StatelessWidget {
         item.validationErrors.isEmpty &&
         !item.isPossibleDuplicate;
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        side: BorderSide(
-          color: isHighlighted
-              ? colorScheme.primary
-              : colorScheme.outlineVariant,
-          width: isHighlighted ? 1.5 : 1,
-        ),
-      ),
+    return SquircleInsetCard(
+      radius: 20,
+      borderColor: isHighlighted ? AppColors.lime : null,
+      borderWidth: isHighlighted ? 1.5 : 1,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
@@ -421,7 +534,7 @@ class _PendingSmsReviewCard extends StatelessWidget {
                       Text(
                         item.bankName,
                         style: textTheme.labelLarge?.copyWith(
-                          color: colorScheme.primary,
+                          color: AppColors.lime,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -444,16 +557,20 @@ class _PendingSmsReviewCard extends StatelessWidget {
                       '${isCredit ? '+' : '-'}$amountText',
                       style: textTheme.titleMedium?.copyWith(
                         color: isCredit
-                            ? const Color(0xFF4ADE80)
+                            ? AppColors.skyBlue
                             : colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       isCredit ? 'Credit' : 'Debit',
                       style: textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                        color: isCredit
+                            ? AppColors.skyBlue
+                            : colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -461,6 +578,15 @@ class _PendingSmsReviewCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SmsParsingProvenanceBadge(
+                parsingSource: item.parsingSource,
+                templateId: item.templateId,
+                templateVersion: item.templateVersion,
+                isPendingReview: true,
+              ),
+            ),
             Text(
               '${_dateFormat.format(item.occurredAt)} · Sender: ${item.sender}'
               '${item.accountReference != null ? ' · A/C ${item.accountReference}' : ''}',
@@ -488,6 +614,7 @@ class _PendingSmsReviewCard extends StatelessWidget {
                 '${MoneyFormatter.formatWithCodeMinor(item.availableBalanceMinor!, pendingCurrency, alwaysShowDecimals: true)}',
                 style: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -508,14 +635,16 @@ class _PendingSmsReviewCard extends StatelessWidget {
                 body: _hasAnyCompatibleAccount(pendingCurrency)
                     ? 'Review and choose a matching ${item.currency} account before confirming.'
                     : 'No ${item.currency} account available. Add or select a ${item.currency} account to confirm.',
-                color: colorScheme.error,
+                color: AppColors.darkError,
               ),
             ],
             for (final String error in item.validationErrors) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '• $error',
-                style: textTheme.bodySmall?.copyWith(color: colorScheme.error),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.darkError,
+                ),
               ),
             ],
             for (final String warning in item.validationWarnings)
@@ -530,29 +659,49 @@ class _PendingSmsReviewCard extends StatelessWidget {
                 ),
               ],
             const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              alignment: WrapAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: isBusy ? null : onDismiss,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colorScheme.error,
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: isBusy ? null : onDismiss,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.darkError,
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(14),
+                    ),
+                    child: const Text('Dismiss'),
                   ),
-                  child: const Text('Dismiss'),
-                ),
-                OutlinedButton(
-                  onPressed: isBusy ? null : onEdit,
-                  child: const Text('Edit'),
-                ),
-                FilledButton(
-                  onPressed: canQuickConfirm
-                      ? () => onQuickConfirm(matchedAccount)
-                      : null,
-                  child: const Text('Confirm'),
-                ),
-              ],
+                  OutlinedButton(
+                    onPressed: isBusy ? null : onEdit,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colorScheme.onSurface,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(14),
+                    ),
+                    child: const Text('Edit'),
+                  ),
+                  FilledButton(
+                    onPressed: canQuickConfirm
+                        ? () => onQuickConfirm(matchedAccount)
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.lime,
+                      foregroundColor: AppColors.onLime,
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(14),
+                    ),
+                    child: const Text('Confirm'),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -577,34 +726,42 @@ class _InlineWarningBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: ShapeDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.sm)),
-        border: Border.all(color: color.withValues(alpha: 0.65)),
+        shape: AppShapes.squircle(
+          14,
+          side: BorderSide(color: color.withValues(alpha: 0.55)),
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                Text(body, style: textTheme.bodySmall?.copyWith(color: color)),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    body,
+                    style: textTheme.bodySmall?.copyWith(color: color),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -623,30 +780,45 @@ class _ErrorBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    return Card(
-      color: colorScheme.error.withValues(alpha: 0.14),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        side: BorderSide(color: colorScheme.error),
-      ),
+    return SquircleInsetCard(
+      radius: 16,
+      color: AppColors.darkError.withValues(alpha: 0.12),
+      borderColor: AppColors.darkError.withValues(alpha: 0.65),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Icon(Icons.error_outline_rounded, color: colorScheme.error),
+            const Icon(Icons.error_outline_rounded, color: AppColors.darkError),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 message,
-                style: textTheme.bodySmall?.copyWith(color: colorScheme.error),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.darkError,
+                ),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.darkError,
+                minimumSize: const Size(0, AppSizes.tapTarget),
+                shape: AppShapes.squircle(12),
+              ),
+              child: const Text('Retry'),
+            ),
             IconButton(
               onPressed: onDismiss,
-              icon: const Icon(Icons.close_rounded, size: 18),
+              constraints: const BoxConstraints(
+                minWidth: AppSizes.tapTarget,
+                minHeight: AppSizes.tapTarget,
+              ),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppColors.darkError,
+              ),
               tooltip: 'Dismiss error',
             ),
           ],
@@ -666,12 +838,10 @@ class _RetryQueueBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     const Color amber = Color(0xFFFBBF24);
-    return Card(
-      color: amber.withValues(alpha: 0.12),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppSpacing.md)),
-        side: BorderSide(color: amber.withValues(alpha: 0.7)),
-      ),
+    return SquircleInsetCard(
+      radius: 16,
+      color: amber.withValues(alpha: 0.10),
+      borderColor: amber.withValues(alpha: 0.55),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
@@ -684,7 +854,17 @@ class _RetryQueueBanner extends StatelessWidget {
                 style: textTheme.bodySmall?.copyWith(color: amber),
               ),
             ),
-            FilledButton.tonal(onPressed: onRetry, child: const Text('Retry')),
+            const SizedBox(width: AppSpacing.sm),
+            FilledButton.tonal(
+              onPressed: onRetry,
+              style: FilledButton.styleFrom(
+                backgroundColor: amber.withValues(alpha: 0.18),
+                foregroundColor: amber,
+                minimumSize: const Size(0, AppSizes.tapTarget),
+                shape: AppShapes.squircle(12),
+              ),
+              child: const Text('Retry'),
+            ),
           ],
         ),
       ),
@@ -709,52 +889,82 @@ class _EmptyReviewState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.mark_email_read_outlined,
-              size: 48,
-              color: colorScheme.primary,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'No pending SMS transactions',
-              style: textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Incoming bank SMS notifications awaiting your review will appear here.',
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              alignment: WrapAlignment.center,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: SquircleInsetCard(
+          radius: 20,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                FilledButton.icon(
-                  onPressed: onSyncNow,
-                  icon: const Icon(Icons.sync_rounded, size: 18),
-                  label: const Text('Sync Now'),
-                ),
-                if (onOpenSettings != null)
-                  OutlinedButton.icon(
-                    onPressed: onOpenSettings,
-                    icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: const Text('SMS Sync Settings'),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: AppColors.lime.withValues(alpha: 0.12),
+                    shape: AppShapes.squircle(16),
                   ),
+                  child: const SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: Icon(
+                      Icons.mark_email_read_outlined,
+                      size: 28,
+                      color: AppColors.lime,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'No pending SMS transactions',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Incoming bank SMS notifications awaiting your review will appear here.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: onSyncNow,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.lime,
+                        foregroundColor: AppColors.onLime,
+                        minimumSize: const Size(0, AppSizes.tapTarget),
+                        shape: AppShapes.squircle(14),
+                      ),
+                      icon: const Icon(Icons.sync_rounded, size: 18),
+                      label: const Text('Sync Now'),
+                    ),
+                    if (onOpenSettings != null)
+                      OutlinedButton.icon(
+                        onPressed: onOpenSettings,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colorScheme.onSurface,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
+                          minimumSize: const Size(0, AppSizes.tapTarget),
+                          shape: AppShapes.squircle(14),
+                        ),
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        label: const Text('SMS Sync Settings'),
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

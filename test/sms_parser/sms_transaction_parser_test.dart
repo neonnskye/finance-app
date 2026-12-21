@@ -4,6 +4,7 @@ import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 
@@ -14,123 +15,171 @@ MockSmsSample _sampleById(String id) {
 }
 
 void main() {
-  const SmsTransactionParser parser = SmsTransactionParser();
+  // Explicitly opt into development content-based detection (with open-sender
+  // fallback disabled) for existing 7-bank template & sample regression tests.
+  const SmsTransactionParser parser = SmsTransactionParser.development(
+    allowOpenSenderFallback: false,
+  );
+  const SmsTransactionParser openSenderParser =
+      SmsTransactionParser.development();
 
   group('SmsTransactionParser mock samples', () {
-    test('parses Lanka Crest Bank debit purchase', () {
-      final MockSmsSample sample = _sampleById('sms_debit_lkr');
-      final SmsParseResult result = parser.parseSample(sample);
+    test('parses all supported bank mock samples cleanly', () {
+      final List<
+        ({
+          String id,
+          SmsBankFormat bankFormat,
+          String bankName,
+          SmsTransactionType transactionType,
+          int amountMinor,
+          String currency,
+          String accountReference,
+          String description,
+          int? availableBalanceMinor,
+          DateTime? occurredAt,
+        })
+      >
+      cases = [
+        (
+          id: 'sms_hnb_purchase',
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          bankName: 'Hatton National Bank (HNB)',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 453000,
+          currency: 'LKR',
+          accountReference: '1980***9498',
+          description: 'SUPER MART, LK',
+          availableBalanceMinor: 779266,
+          occurredAt: DateTime(2026, 11, 16, 20, 33),
+        ),
+        (
+          id: 'sms_pb_cdm_credit',
+          bankFormat: SmsBankFormat.peoplesBank,
+          bankName: "People's Bank (PB)",
+          transactionType: SmsTransactionType.credit,
+          amountMinor: 100000,
+          currency: 'LKR',
+          accountReference: '053-2001****18',
+          description: 'CDM · Nawalapitiya',
+          availableBalanceMinor: 9159363,
+          occurredAt: DateTime(2026, 9, 4, 9, 20),
+        ),
+        (
+          id: 'sms_sampath_atm_debit',
+          bankFormat: SmsBankFormat.sampathBank,
+          bankName: 'Sampath Bank (SAMP)',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 143000,
+          currency: 'LKR',
+          accountReference: '8122',
+          description: 'ATM · ICBS CASH SET',
+          availableBalanceMinor: null,
+          occurredAt: DateTime(2026, 11, 3, 7, 52, 49),
+        ),
+        (
+          id: 'sms_sampath_credit',
+          bankFormat: SmsBankFormat.sampathBank,
+          bankName: 'Sampath Bank (SAMP)',
+          transactionType: SmsTransactionType.credit,
+          amountMinor: 300000,
+          currency: 'LKR',
+          accountReference: '8122',
+          description: 'paari kandy',
+          availableBalanceMinor: null,
+          occurredAt: DateTime(2026, 11, 9, 11, 52, 49),
+        ),
+        (
+          id: 'sms_boc_debit',
+          bankFormat: SmsBankFormat.bankOfCeylon,
+          bankName: 'Bank of Ceylon (BOC)',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 270000,
+          currency: 'LKR',
+          accountReference: 'XXXXXXXXXX906',
+          description: 'Online Transfer',
+          availableBalanceMinor: 577913,
+          occurredAt: null,
+        ),
+        (
+          id: 'sms_comb_card_purchase',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          bankName: 'Commercial Bank of Ceylon (COMB)',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 2250000,
+          currency: 'LKR',
+          accountReference: '#**',
+          description: 'My Fees lk · COLOMBO 01 LK',
+          availableBalanceMinor: null,
+          occurredAt: DateTime(2026, 7, 15, 20, 9),
+        ),
+        (
+          id: 'sms_pabc_ceft_debit',
+          bankFormat: SmsBankFormat.panAsiaBank,
+          bankName: 'Pan Asia Banking Corporation (PABC)',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 393500,
+          currency: 'LKR',
+          accountReference: '**1000',
+          description: 'CEFTOUT/6010/0004681906/shoe rack and ba/CFT',
+          availableBalanceMinor: 2139456,
+          occurredAt: null,
+        ),
+        (
+          id: 'sms_seylan_debit',
+          bankFormat: SmsBankFormat.seylanBank,
+          bankName: 'Seylan Bank',
+          transactionType: SmsTransactionType.debit,
+          amountMinor: 950000,
+          currency: 'LKR',
+          accountReference: '036012815850120',
+          description: 'IB CEFTS',
+          availableBalanceMinor: null,
+          occurredAt: DateTime(2024, 1, 31, 13, 37, 45),
+        ),
+      ];
 
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.debit);
-      expect(tx.amount, 4850.0);
-      expect(tx.currency, 'LKR');
-      expect(tx.bankName, 'Lanka Crest Bank');
-      expect(tx.accountReference, '****4102');
-      expect(tx.description, 'Green Valley Mart');
-      expect(tx.occurredAt, DateTime(2026, 11, 18, 14, 22));
-      expect(tx.rawSms, sample.message);
-      expect(tx.confidence, 1.0);
-    });
-
-    test('parses Serendib Trust salary credit', () {
-      final MockSmsSample sample = _sampleById('sms_credit_lkr');
-      final SmsParseResult result = parser.parseSample(sample);
-
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.credit);
-      expect(tx.amount, 85000.0);
-      expect(tx.currency, 'LKR');
-      expect(tx.bankName, 'Serendib Trust');
-      expect(tx.accountReference, 'XX-7890');
-      expect(tx.description, 'Salary Deposit from Crestline Tech');
-      expect(tx.occurredAt, DateTime(2026, 11, 18, 9, 5));
-      expect(tx.confidence, 1.0);
-    });
-
-    test('parses Ceylon Horizon Bank ATM withdrawal', () {
-      final MockSmsSample sample = _sampleById('sms_atm_withdrawal');
-      final SmsParseResult result = parser.parseSample(sample);
-
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.debit);
-      expect(tx.amount, 10000.0);
-      expect(tx.currency, 'LKR');
-      expect(tx.bankName, 'Ceylon Horizon Bank');
-      expect(tx.accountReference, 'Card ending 3318');
-      expect(tx.description, 'Kandy Central ATM');
-      expect(tx.occurredAt, DateTime(2026, 11, 19, 17, 40));
-      expect(tx.confidence, 1.0);
-    });
-
-    test('parses Lanka Crest Bank USD POS payment without capturing ref', () {
-      final MockSmsSample sample = _sampleById('sms_pos_usd');
-      final SmsParseResult result = parser.parseSample(sample);
-
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.debit);
-      expect(tx.amount, 29.99);
-      expect(tx.currency, 'USD');
-      expect(tx.bankName, 'Lanka Crest Bank');
-      expect(tx.accountReference, '•••• 6541');
-      expect(tx.description, 'CloudHost Studio');
-      expect(tx.occurredAt, DateTime(2026, 11, 20, 11, 15));
-      expect(tx.accountReference, isNot(contains('90421')));
-    });
-
-    test('parses Serendib Trust utility bill payment without account ref', () {
-      final MockSmsSample sample = _sampleById('sms_bill_no_account');
-      final SmsParseResult result = parser.parseSample(sample);
-
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.debit);
-      expect(tx.amount, 3240.0);
-      expect(tx.currency, 'LKR');
-      expect(tx.bankName, 'Serendib Trust');
-      expect(tx.accountReference, isNull);
-      expect(tx.description, 'Starlight Telecom');
-      expect(tx.occurredAt, DateTime(2026, 11, 21, 8, 30));
-      expect(tx.confidence, closeTo(0.95, 0.0001));
-    });
-
-    test(
-      'parses Ceylon Horizon Bank incoming USD transfer without account ref',
-      () {
-        final MockSmsSample sample = _sampleById('sms_credit_usd_no_account');
+      for (final testCase in cases) {
+        final MockSmsSample sample = _sampleById(testCase.id);
         final SmsParseResult result = parser.parseSample(sample);
 
-        expect(result.isSuccess, isTrue);
+        expect(result.isSuccess, isTrue, reason: testCase.id);
+        expect(
+          result.detection.format,
+          testCase.bankFormat,
+          reason: testCase.id,
+        );
         final ParsedSmsTransaction tx = result.transaction!;
-        expect(tx.transactionType, SmsTransactionType.credit);
-        expect(tx.amount, 240.50);
-        expect(tx.currency, 'USD');
-        expect(tx.bankName, 'Ceylon Horizon Bank');
-        expect(tx.accountReference, isNull);
-        expect(tx.description, 'Northwind Design Co');
-        expect(tx.occurredAt, DateTime(2026, 11, 22, 16, 5));
-        expect(tx.confidence, closeTo(0.95, 0.0001));
-      },
-    );
-
-    test('parses missing-date purchase and keeps occurredAt as null', () {
-      final MockSmsSample sample = _sampleById('sms_missing_date');
-      final SmsParseResult result = parser.parseSample(sample);
-
-      expect(result.isSuccess, isTrue);
-      final ParsedSmsTransaction tx = result.transaction!;
-      expect(tx.transactionType, SmsTransactionType.debit);
-      expect(tx.amount, 1750.0);
-      expect(tx.currency, 'LKR');
-      expect(tx.bankName, 'Lanka Crest Bank');
-      expect(tx.accountReference, '****4102');
-      expect(tx.description, 'Metro Roast Cafe');
-      expect(tx.occurredAt, isNull);
-      expect(tx.confidence, closeTo(0.95, 0.0001));
+        expect(tx.bankFormat, testCase.bankFormat, reason: testCase.id);
+        expect(tx.bankName, testCase.bankName, reason: testCase.id);
+        expect(
+          tx.transactionType,
+          testCase.transactionType,
+          reason: testCase.id,
+        );
+        expect(tx.amountMinor, testCase.amountMinor, reason: testCase.id);
+        expect(
+          tx.resolvedAmountMinor,
+          testCase.amountMinor,
+          reason: testCase.id,
+        );
+        expect(tx.currency, testCase.currency, reason: testCase.id);
+        expect(
+          tx.accountReference,
+          testCase.accountReference,
+          reason: testCase.id,
+        );
+        expect(tx.description, testCase.description, reason: testCase.id);
+        expect(
+          tx.availableBalanceMinor,
+          testCase.availableBalanceMinor,
+          reason: testCase.id,
+        );
+        if (testCase.availableBalanceMinor == null) {
+          expect(tx.availableBalance, isNull, reason: testCase.id);
+        }
+        expect(tx.occurredAt, testCase.occurredAt, reason: testCase.id);
+        expect(tx.rawSms, sample.message, reason: testCase.id);
+      }
     });
 
     test('fails cleanly on incomplete/malformed SMS', () {
@@ -139,11 +188,11 @@ void main() {
 
       expect(result.isFailure, isTrue);
       expect(result.transaction, isNull);
-      expect(result.detection.format, SmsBankFormat.serendibTrust);
+      expect(result.detection.format, SmsBankFormat.bankOfCeylon);
       expect(result.failureReason, SmsParseFailureReason.missingAmount);
     });
 
-    test('fails cleanly on unknown bank format SMS', () {
+    test('fails cleanly on unknown bank format and removed fictional SMS', () {
       final MockSmsSample sample = _sampleById('sms_unknown_format');
       final SmsParseResult result = parser.parseSample(sample);
 
@@ -151,16 +200,39 @@ void main() {
       expect(result.transaction, isNull);
       expect(result.detection.format, SmsBankFormat.unknown);
       expect(result.failureReason, SmsParseFailureReason.unsupportedBankFormat);
+
+      for (final String removedFictional in const [
+        'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00 on 2026-11-18 14:22 at Green Valley Mart.',
+        'Serendib Trust: Your Acct XX-7890 has been credited with Rs. 85,000.00 on 18/11/2026 09:05 - Salary.',
+        'Ceylon Horizon Bank: ATM Cash Withdrawal of LKR 10,000.00 on 19-Nov-2026 17:40.',
+      ]) {
+        final SmsParseResult fictionalResult = parser.parse(
+          message: removedFictional,
+        );
+        expect(fictionalResult.isFailure, isTrue, reason: removedFictional);
+        expect(fictionalResult.detection.format, SmsBankFormat.unknown);
+        expect(
+          fictionalResult.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+        );
+      }
     });
   });
 
   group('SmsTransactionParser edge cases', () {
+    final DateTime edgeNow = DateTime(2026, 11, 25, 10, 0);
+
     test('excludes available balance when transaction amount is missing', () {
-      final SmsParseResult result = parser.parse(
-        sender: 'LANKACREST',
-        message:
-            'Lanka Crest Bank: A/C ****4102 debited at Green Valley Mart. '
-            'Avl Bal: LKR 52,150.00.',
+      final SmsParseResult result = openSenderParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'edge_missing_amt',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'ShopPay',
+          body:
+              'ShopPay: A/C ****4102 debited at Green Valley Mart. '
+              'Avl Bal: LKR 52,150.00.',
+          receivedAt: edgeNow,
+        ),
       );
 
       expect(result.isFailure, isTrue);
@@ -171,12 +243,18 @@ void main() {
     test(
       'does not mistake numeric reference numbers for account ref or amount',
       () {
-        final SmsParseResult result = parser.parse(
-          sender: 'HORIZONBNK',
-          message:
-              'Ceylon Horizon Bank: Incoming transfer of USD 125.00 received '
-              'from Brightline Labs on 2026-11-24 10:15. Ref: 445566.',
-        );
+        final SmsParseResult result = openSenderParser
+            .parseIncomingNotification(
+              IncomingSmsNotification(
+                notificationKey: 'edge_ref_num',
+                packageName: 'com.google.android.apps.messaging',
+                sender: 'Brightline',
+                body:
+                    'Brightline: Incoming transfer of USD 125.00 received '
+                    'from Brightline Labs on 2026-11-24 10:15. Ref: 445566.',
+                receivedAt: edgeNow,
+              ),
+            );
 
         expect(result.isSuccess, isTrue);
         final ParsedSmsTransaction tx = result.transaction!;
@@ -185,23 +263,25 @@ void main() {
       },
     );
 
-    test('returns null occurredAt for invalid calendar dates', () {
-      final SmsParseResult result = parser.parse(
-        sender: 'SERENDIB',
-        message:
-            'Serendib Trust: Bill payment of Rs 900.00 to Starlight Telecom '
-            'completed on 31/02/2026 08:30.',
+    test('falls back to notification timestamp for invalid calendar dates in open-sender alerts', () {
+      final SmsParseResult result = openSenderParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'edge_invalid_date',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'Starlight',
+          body:
+              'Starlight: Bill payment of Rs 900.00 to Starlight Telecom '
+              'completed on 31/02/2026 08:30.',
+          receivedAt: edgeNow,
+        ),
       );
 
       expect(result.isSuccess, isTrue);
-      expect(result.transaction!.occurredAt, isNull);
+      expect(result.transaction!.occurredAt, edgeNow);
     });
 
     test('fails cleanly on empty or whitespace-only messages', () {
-      final SmsParseResult empty = parser.parse(
-        sender: 'LANKACREST',
-        message: '',
-      );
+      final SmsParseResult empty = parser.parse(sender: 'BOC', message: '');
       expect(empty.isFailure, isTrue);
       expect(empty.failureReason, SmsParseFailureReason.emptyInput);
 
@@ -211,16 +291,17 @@ void main() {
     });
 
     test('produces deterministic IDs and supports custom idGenerator', () {
-      final MockSmsSample sample = _sampleById('sms_debit_lkr');
+      final MockSmsSample sample = _sampleById('sms_hnb_purchase');
       final SmsParseResult first = parser.parseSample(sample);
       final SmsParseResult second = parser.parseSample(sample);
 
       expect(first.transaction!.id, second.transaction!.id);
       expect(first.transaction!.id, startsWith('sms_tx_'));
 
-      final SmsTransactionParser customParser = SmsTransactionParser(
-        idGenerator: (String sender, String rawSms) => 'custom_id_001',
-      );
+      final SmsTransactionParser customParser =
+          SmsTransactionParser.development(
+            idGenerator: (String sender, String rawSms) => 'custom_id_001',
+          );
       final SmsParseResult custom = customParser.parseSample(sample);
       expect(custom.transaction!.id, 'custom_id_001');
     });
@@ -331,13 +412,13 @@ void main() {
           expectedRef: '****9012',
         ),
         (
-          sender: 'LANKACREST',
-          body: 'Lanka Crest Bank: A/C ****4102 debited by LKR 500.00 at Tea Stop.',
+          sender: 'CardAlert',
+          body: 'CardAlert: A/C ****4102 debited by LKR 500.00 at Tea Stop.',
           expectedRef: '****4102',
         ),
         (
-          sender: 'SERENDIB',
-          body: 'Serendib Trust: Your Acct XX-7890 credited Rs. 1,000.00 - Bonus.',
+          sender: 'PayAlert',
+          body: 'PayAlert: Your Acct XX-7890 credited Rs. 1,000.00 - Bonus.',
           expectedRef: 'XX-7890',
         ),
         (
@@ -347,22 +428,23 @@ void main() {
           expectedRef: 'XXXXXXXXXX906',
         ),
         (
-          sender: 'LANKACREST',
-          body: 'Lanka Crest Bank: Purchase of USD 15.00 on Card •••• 6541 at Cafe.',
+          sender: 'CardAlert',
+          body: 'CardAlert: Purchase of USD 15.00 on Card •••• 6541 at Cafe.',
           expectedRef: '•••• 6541',
         ),
       ];
 
       for (final item in cases) {
-        final SmsParseResult result = parser.parseIncomingNotification(
-          IncomingSmsNotification(
-            notificationKey: 'k_${item.expectedRef}',
-            packageName: 'com.google.android.apps.messaging',
-            sender: item.sender,
-            body: item.body,
-            receivedAt: receivedAt,
-          ),
-        );
+        final SmsParseResult result = openSenderParser
+            .parseIncomingNotification(
+              IncomingSmsNotification(
+                notificationKey: 'k_${item.expectedRef}',
+                packageName: 'com.google.android.apps.messaging',
+                sender: item.sender,
+                body: item.body,
+                receivedAt: receivedAt,
+              ),
+            );
         expect(result.isSuccess, isTrue, reason: item.body);
         expect(
           result.transaction!.accountReference,
@@ -373,27 +455,29 @@ void main() {
     });
 
     test('excludes ordinary reference numbers, unmasked tokens, and OTPs', () {
-      final SmsParseResult refResult = parser.parseIncomingNotification(
-        IncomingSmsNotification(
-          notificationKey: 'k_ref_only',
-          packageName: 'com.google.android.apps.messaging',
-          sender: 'PickMe',
-          body: 'PickMe: Paid LKR 890.00 for your ride Ref #LC90421.',
-          receivedAt: receivedAt,
-        ),
-      );
+      final SmsParseResult refResult = openSenderParser
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'k_ref_only',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'PickMe',
+              body: 'PickMe: Paid LKR 890.00 for your ride Ref #LC90421.',
+              receivedAt: receivedAt,
+            ),
+          );
       expect(refResult.isSuccess, isTrue);
       expect(refResult.transaction!.accountReference, isNull);
 
-      final SmsParseResult unmaskedCard = parser.parseIncomingNotification(
-        IncomingSmsNotification(
-          notificationKey: 'k_unmasked',
-          packageName: 'com.google.android.apps.messaging',
-          sender: 'ShopPay',
-          body: 'ShopPay: Paid LKR 500.00 via Visa 4102 at City Store.',
-          receivedAt: receivedAt,
-        ),
-      );
+      final SmsParseResult unmaskedCard = openSenderParser
+          .parseIncomingNotification(
+            IncomingSmsNotification(
+              notificationKey: 'k_unmasked',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'ShopPay',
+              body: 'ShopPay: Paid LKR 500.00 via Visa 4102 at City Store.',
+              receivedAt: receivedAt,
+            ),
+          );
       expect(unmaskedCard.isSuccess, isTrue);
       expect(unmaskedCard.transaction!.accountReference, isNull);
 
@@ -658,16 +742,16 @@ void main() {
 
       const String sampathTransferBody =
           'Sampath Bank: Your A/C ****1122 debited Rs. 2,500.00.';
-      final SmsParseResult sampathDeferred = parser.parse(
+      final SmsParseResult sampathMissingAmount = parser.parse(
         message: sampathTransferBody,
       );
-      expect(sampathDeferred.isFailure, isTrue);
-      expect(sampathDeferred.detection.format, SmsBankFormat.sampathBank);
+      expect(sampathMissingAmount.isFailure, isTrue);
+      expect(sampathMissingAmount.detection.format, SmsBankFormat.sampathBank);
       expect(
-        sampathDeferred.failureReason,
+        sampathMissingAmount.failureReason,
         SmsParseFailureReason.unsupportedBankFormat,
       );
-      expect(sampathDeferred.transaction, isNull);
+      expect(sampathMissingAmount.transaction, isNull);
     });
 
     test(
@@ -1516,6 +1600,84 @@ void main() {
         SmsParseFailureReason.unsupportedBankFormat,
       );
       expect(conflict.transaction, isNull);
+    });
+  });
+
+  group('SmsTransactionParser strict production and preprocessing', () {
+    const SmsTransactionParser strictParser = SmsTransactionParser();
+    final DateTime receivedAt = DateTime(2026, 3, 15, 14, 30);
+
+    test('rejects unknown sender and phone number even with familiar body', () {
+      final SmsParseResult phoneResult = strictParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'strict_phone_1',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94771234567',
+          body: 'Your A/C 1234567890 Debited LKR 2,500.00 on 15/03/2026 at 14:25:00 Bal LKR 10,000.00',
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(phoneResult.isFailure, isTrue);
+      expect(phoneResult.detection.format, SmsBankFormat.unknown);
+      expect(
+        phoneResult.failureReason,
+        SmsParseFailureReason.unsupportedBankFormat,
+      );
+      expect(phoneResult.transaction, isNull);
+    });
+
+    test(
+      'blocks open-sender demo fallback in strict mode and release builds',
+      () {
+        final IncomingSmsNotification demoNotification =
+            IncomingSmsNotification(
+              notificationKey: 'strict_open_1',
+              packageName: 'com.google.android.apps.messaging',
+              sender: 'Keells',
+              body: 'Spent LKR 1,250.00 at KEELLS on 15/03/2026',
+              receivedAt: receivedAt,
+            );
+
+        final SmsParseResult strictOpen = strictParser
+            .parseIncomingNotification(demoNotification);
+        expect(strictOpen.isFailure, isTrue);
+        expect(strictOpen.transaction, isNull);
+
+        const SmsTransactionParser releaseGuarded =
+            SmsTransactionParser.development(
+              allowOpenSenderFallback: true,
+              isReleaseBuild: true,
+            );
+        final SmsParseResult releaseOpen = releaseGuarded
+            .parseIncomingNotification(demoNotification);
+        expect(releaseOpen.isFailure, isTrue);
+        expect(releaseOpen.transaction, isNull);
+      },
+    );
+
+    test('preprocesses zero-width and multiline BOC SMS while preserving rawSms and reference numbers', () {
+      const SmsTransactionParser legacyOptInParser = SmsTransactionParser(
+        formatDetector: BankFormatDetector(allowLegacyUnverifiedSenders: true),
+      );
+      const String rawBody =
+          'Online\u200B Transfer  Debit\u00A0 Rs 2,500.50\r\n'
+          'From A/C No XXXXXXXXXX906.\uFEFF\n'
+          'Balance available Rs 10,000.00 - Thank you for banking with BOC';
+      final SmsParseResult result = legacyOptInParser.parseIncomingNotification(
+        IncomingSmsNotification(
+          notificationKey: 'strict_boc_preproc',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: rawBody,
+          receivedAt: receivedAt,
+        ),
+      );
+      expect(result.isSuccess, isTrue);
+      expect(result.transaction, isNotNull);
+      expect(result.transaction!.resolvedAmountMinor, 250050);
+      expect(result.transaction!.resolvedAvailableBalanceMinor, 1000000);
+      expect(result.transaction!.accountReference, 'XXXXXXXXXX906');
+      expect(result.transaction!.rawSms, rawBody);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/repositories/account_repository.dart';
+import '../../../../data/repositories/learned_sms_template_repository.dart';
 import '../../../../data/repositories/pending_sms_repository.dart';
 import '../../../../data/repositories/sms_account_mapping_repository.dart';
 import '../../../../data/repositories/sms_sync_settings_repository.dart';
@@ -12,9 +13,15 @@ import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
+import '../../../../domain/models/sms_parsing_provenance.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/incoming_sms_notification.dart';
+import '../../../../sms_parser/domain/models/llm_sms_interpretation.dart';
+import '../../../../sms_parser/domain/services/llm_sms_api_client.dart';
+import '../../../../sms_parser/domain/services/llm_sms_interpreter.dart';
+import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
+import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 
@@ -30,11 +37,23 @@ class SmsSyncCoordinator extends ChangeNotifier {
     required this._pendingSmsRepository,
     required this._transactionRepository,
     required AccountRepository accountRepository,
+    LocalSmsTemplateMatcher? localTemplateMatcher,
+    LearnedSmsTemplateRepository? learnedTemplateRepository,
+    LlmSmsInterpreter? llmSmsInterpreter,
+    LlmSmsApiClient? llmApiClient,
+    this._backendHealthChecker,
+    this._reviewedTemplateLearner,
     SmsSyncProcessor? processor,
     this._onLedgerChanged,
     DateTime Function()? clock,
     this._ownerTokenGenerator,
   }) : _clock = clock ?? DateTime.now,
+       _llmApiClient = llmApiClient ?? llmSmsInterpreter?.apiClient,
+       _learnedTemplateRepository =
+           learnedTemplateRepository ??
+           (localTemplateMatcher is RepositoryLocalSmsTemplateMatcher
+               ? localTemplateMatcher.templateRepository
+               : null),
        _processor =
            processor ??
            SmsSyncProcessor(
@@ -44,6 +63,9 @@ class SmsSyncCoordinator extends ChangeNotifier {
              pendingSmsRepository: _pendingSmsRepository,
              transactionRepository: _transactionRepository,
              accountRepository: accountRepository,
+             localTemplateMatcher: localTemplateMatcher,
+             learnedTemplateRepository: learnedTemplateRepository,
+             llmSmsInterpreter: llmSmsInterpreter,
              clock: clock,
            ),
        _settings = SmsSyncSettings.defaults(now: (clock ?? DateTime.now)());
@@ -53,6 +75,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final SmsAccountMappingRepository _mappingRepository;
   final PendingSmsRepository _pendingSmsRepository;
   final TransactionRepository _transactionRepository;
+  final LlmSmsApiClient? _llmApiClient;
+  final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
+  final LearnedSmsTemplateRepository? _learnedTemplateRepository;
+  final ReviewedLlmTemplateLearner? _reviewedTemplateLearner;
   final SmsSyncProcessor _processor;
   final FutureOr<void> Function()? _onLedgerChanged;
   final DateTime Function() _clock;
@@ -64,12 +90,14 @@ class SmsSyncCoordinator extends ChangeNotifier {
   NativeQueueDiagnostics _queueDiagnostics = NativeQueueDiagnostics.empty;
   NativeNotificationNavigationIntent? _pendingNavigationIntent;
   SmsSyncCycleResult? _lastCycleResult;
+  BackendHealthCheckResult? _backendHealthResult;
 
   bool _isNotificationAccessEnabled = false;
   bool _areAppNotificationsEnabled = false;
   bool _isLoading = true;
   bool _isSyncing = false;
   bool _isSaving = false;
+  bool _isCheckingBackendHealth = false;
   String? _errorMessage;
 
   bool _isInitialized = false;
@@ -86,6 +114,22 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
   /// Current persisted SMS synchronization settings.
   SmsSyncSettings get settings => _settings;
+
+  /// Optional repository for managing locally learned SMS templates.
+  LearnedSmsTemplateRepository? get learnedTemplateRepository =>
+      _learnedTemplateRepository;
+
+  /// Whether a Cloud AI backend client is currently configured.
+  bool get isBackendConfigured => _llmApiClient?.isAvailable ?? false;
+
+  /// Latest manual Cloud AI backend health check result, if checked.
+  BackendHealthCheckResult? get backendHealthResult => _backendHealthResult;
+
+  /// Whether a manual backend health check is currently in flight.
+  bool get isCheckingBackendHealth => _isCheckingBackendHealth;
+
+  /// Returns the coordinator's current timestamp (supports deterministic tests).
+  DateTime currentTime() => _clock();
 
   /// Configured bank-to-account SMS mappings.
   List<SmsAccountMapping> get mappings => List.unmodifiable(_mappings);
@@ -173,7 +217,9 @@ class SmsSyncCoordinator extends ChangeNotifier {
       return;
     }
     try {
-      await _refreshPermissions();
+      if (await _refreshPermissions()) {
+        _notifyIfActive();
+      }
       await _checkPendingNavigationIntent();
       final SmsSyncCycleResult? result = await syncPendingQueue();
       if (_isDisposed) {
@@ -190,6 +236,21 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _errorMessage = 'Failed to refresh SMS sync on resume.';
         _notifyIfActive();
       }
+    }
+  }
+
+  /// Refreshes Android notification listener and app notification permission
+  /// state without triggering a queue sync cycle.
+  Future<void> refreshPermissions() async {
+    if (_isDisposed) {
+      return;
+    }
+    try {
+      if (await _refreshPermissions()) {
+        _notifyIfActive();
+      }
+    } catch (_) {
+      // Permission probes fail closed via NotificationListenerBridge defaults.
     }
   }
 
@@ -244,37 +305,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
     );
   }
 
-  /// Updates whether Bank of Ceylon (BOC) alerts are processed.
-  Future<bool> setBocEnabled(bool enabled) {
-    return updateSettings(
-      _settings.copyWith(bocEnabled: enabled, updatedAt: _clock()),
-    );
-  }
-
   /// Updates whether post-Auto-Sync confirmation alerts are shown.
   Future<bool> setShowPostRecordAlerts(bool enabled) {
     return updateSettings(
       _settings.copyWith(showPostRecordAlerts: enabled, updatedAt: _clock()),
-    );
-  }
-
-  /// Updates minimum parser confidence required for Auto-Sync (`0.0..1.0`).
-  Future<bool> setMinAutoSyncConfidence(double confidence) {
-    final double clamped = confidence.clamp(0.0, 1.0);
-    return updateSettings(
-      _settings.copyWith(minAutoSyncConfidence: clamped, updatedAt: _clock()),
-    );
-  }
-
-  /// Updates raw SMS retention days before resolved bodies are scrubbed.
-  Future<bool> setRawSmsRetentionDays(int days) {
-    if (days < 0) {
-      _errorMessage = 'Retention days must not be negative.';
-      _notifyIfActive();
-      return Future<bool>.value(false);
-    }
-    return updateSettings(
-      _settings.copyWith(rawSmsRetentionDays: days, updatedAt: _clock()),
     );
   }
 
@@ -293,6 +327,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
     try {
       final SmsSyncSettings stamped = nextSettings.copyWith(
+        rawSmsRetentionDays: SmsSyncSettings.fixedRawSmsRetentionDays,
         updatedAt: _clock(),
       );
       await _settingsRepository.saveSettings(stamped);
@@ -317,11 +352,12 @@ class SmsSyncCoordinator extends ChangeNotifier {
     }
   }
 
-  /// Creates or updates a bank-to-account SMS mapping.
+  /// Creates or updates a monitored bank SMS rule.
   Future<bool> upsertAccountMapping({
     required String bankFormat,
     String? accountReference,
-    required String accountId,
+    String? accountId,
+    String? targetAccountType,
     bool allowAutoSync = false,
     bool isActive = true,
   }) async {
@@ -329,9 +365,16 @@ class SmsSyncCoordinator extends ChangeNotifier {
       return false;
     }
     final String trimmedBank = bankFormat.trim();
-    final String trimmedAccountId = accountId.trim();
-    if (trimmedBank.isEmpty || trimmedAccountId.isEmpty) {
-      _errorMessage = 'Bank format and account ID are required.';
+    final String? trimmedAccountId = accountId?.trim();
+    final String? normalizedAccountId =
+        trimmedAccountId == null || trimmedAccountId.isEmpty
+        ? null
+        : trimmedAccountId;
+    final String? normalizedTargetType =
+        SmsAccountMapping.normalizeTargetAccountType(targetAccountType);
+    if (trimmedBank.isEmpty ||
+        (normalizedAccountId == null && normalizedTargetType == null)) {
+      _errorMessage = 'Bank format and account type or account are required.';
       _notifyIfActive();
       return false;
     }
@@ -349,7 +392,8 @@ class SmsSyncCoordinator extends ChangeNotifier {
         id: 'map_${now.microsecondsSinceEpoch}_${++_mappingSequence}',
         bankFormat: trimmedBank,
         accountReferenceNormalized: normalizedRef,
-        accountId: trimmedAccountId,
+        accountId: normalizedAccountId,
+        targetAccountType: normalizedTargetType,
         allowAutoSync: allowAutoSync,
         isActive: isActive,
         createdAt: now,
@@ -357,6 +401,18 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _mappingRepository.upsertMapping(mapping);
       if (_isDisposed) {
         return false;
+      }
+      if (trimmedBank == 'bankOfCeylon' && !_settings.bocEnabled) {
+        final SmsSyncSettings enabledSettings = _settings.copyWith(
+          bocEnabled: true,
+          rawSmsRetentionDays: SmsSyncSettings.fixedRawSmsRetentionDays,
+          updatedAt: now,
+        );
+        await _settingsRepository.saveSettings(enabledSettings);
+        if (_isDisposed) {
+          return false;
+        }
+        _settings = enabledSettings;
       }
       _mappings = List.unmodifiable(await _mappingRepository.getMappings());
       _isSaving = false;
@@ -462,6 +518,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
         source: TransactionSource.smsReview,
         pendingSmsId: pending.id,
         smsDedupKey: pending.exactFingerprint,
+        parsingSource: pending.parsingSource,
+        templateId: pending.templateId,
+        templateVersion: pending.templateVersion,
+        notificationReceivedAt: pending.notificationReceivedAt,
         createdAt: now,
         updatedAt: now,
       );
@@ -479,6 +539,26 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _notificationSource.dismissTransactionConfirmationNotification(
         pending.id,
       );
+      if (committed && pending.parsingSource == SmsParsingSource.cloudLlm) {
+        final ReviewedLlmTemplateLearner? learner =
+            _reviewedTemplateLearner ??
+            (_learnedTemplateRepository == null
+                ? null
+                : ReviewedLlmTemplateLearner(
+                    templateRepository: _learnedTemplateRepository,
+                    clock: _clock,
+                  ));
+        if (learner != null) {
+          try {
+            await learner.learnFromReviewedPending(
+              reviewedPending: pending.copyWith(status: targetStatus),
+              confirmedRecord: record,
+            );
+          } catch (_) {
+            // Candidate learning failure must never roll back or block confirmed ledger writes.
+          }
+        }
+      }
       await _reloadSnapshotState();
       if (committed) {
         await _onLedgerChanged?.call();
@@ -593,6 +673,59 @@ class SmsSyncCoordinator extends ChangeNotifier {
     }
   }
 
+  /// Runs a manual, non-sensitive Cloud AI backend health check (`GET /health`).
+  ///
+  /// Never polls automatically, never leaks credentials or raw backend errors,
+  /// and preserves safe NoOp behaviour when the backend is unconfigured.
+  Future<BackendHealthCheckResult> checkBackendHealth() async {
+    if (_isDisposed) {
+      return BackendHealthCheckResult(
+        state: BackendHealthCheckState.notConfigured,
+        checkedAt: _clock(),
+      );
+    }
+    if (_isCheckingBackendHealth) {
+      return _backendHealthResult ??
+          BackendHealthCheckResult(
+            state: isBackendConfigured
+                ? BackendHealthCheckState.unavailable
+                : BackendHealthCheckState.notConfigured,
+            checkedAt: _clock(),
+          );
+    }
+
+    _isCheckingBackendHealth = true;
+    _notifyIfActive();
+
+    try {
+      final Future<BackendHealthCheckResult> Function()? customChecker =
+          _backendHealthChecker;
+      final BackendHealthCheckResult result = customChecker != null
+          ? await customChecker()
+          : await LlmBackendHealthChecker.check(_llmApiClient, clock: _clock);
+      if (!_isDisposed) {
+        _backendHealthResult = result;
+      }
+      return result;
+    } catch (_) {
+      final BackendHealthCheckResult fallback = BackendHealthCheckResult(
+        state: isBackendConfigured
+            ? BackendHealthCheckState.unavailable
+            : BackendHealthCheckState.notConfigured,
+        checkedAt: _clock(),
+      );
+      if (!_isDisposed) {
+        _backendHealthResult = fallback;
+      }
+      return fallback;
+    } finally {
+      if (!_isDisposed) {
+        _isCheckingBackendHealth = false;
+        _notifyIfActive();
+      }
+    }
+  }
+
   /// Opens Android Notification Access system settings.
   Future<bool> openNotificationAccessSettings() {
     return _notificationSource.openNotificationAccessSettings();
@@ -682,16 +815,20 @@ class SmsSyncCoordinator extends ChangeNotifier {
     }
   }
 
-  Future<void> _refreshPermissions() async {
+  Future<bool> _refreshPermissions() async {
     final bool accessEnabled = await _notificationSource
         .isNotificationAccessEnabled();
     final bool appAlertsEnabled = await _notificationSource
         .areAppNotificationsEnabled();
     if (_isDisposed) {
-      return;
+      return false;
     }
+    final bool changed =
+        _isNotificationAccessEnabled != accessEnabled ||
+        _areAppNotificationsEnabled != appAlertsEnabled;
     _isNotificationAccessEnabled = accessEnabled;
     _areAppNotificationsEnabled = appAlertsEnabled;
+    return changed;
   }
 
   Future<void> _checkPendingNavigationIntent() async {

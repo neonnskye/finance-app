@@ -58,6 +58,13 @@ class DriftSmsAccountMappingRepository implements SmsAccountMappingRepository {
     final String normalizedRef = SmsAccountMapping.normalizeAccountReference(
       mapping.accountReferenceNormalized,
     );
+    final String? trimmedAccountId = mapping.accountId?.trim();
+    final String? normalizedAccountId =
+        trimmedAccountId == null || trimmedAccountId.isEmpty
+        ? null
+        : trimmedAccountId;
+    final String? normalizedTargetType =
+        SmsAccountMapping.normalizeTargetAccountType(mapping.targetAccountType);
 
     await _database.transaction(() async {
       final SmsAccountMappingEntry? existingByPair =
@@ -74,7 +81,8 @@ class DriftSmsAccountMappingRepository implements SmsAccountMappingRepository {
             ))
             .write(
               SmsAccountMappingsCompanion(
-                accountId: Value(mapping.accountId),
+                accountId: Value(normalizedAccountId),
+                targetAccountType: Value(normalizedTargetType),
                 allowAutoSync: Value(mapping.allowAutoSync),
                 isActive: Value(mapping.isActive),
               ),
@@ -89,7 +97,8 @@ class DriftSmsAccountMappingRepository implements SmsAccountMappingRepository {
               id: mapping.id,
               bankFormat: mapping.bankFormat,
               accountReferenceNormalized: Value(normalizedRef),
-              accountId: mapping.accountId,
+              accountId: Value(normalizedAccountId),
+              targetAccountType: Value(normalizedTargetType),
               allowAutoSync: Value(mapping.allowAutoSync),
               isActive: Value(mapping.isActive),
               createdAt: mapping.createdAt.millisecondsSinceEpoch,
@@ -111,6 +120,7 @@ class DriftSmsAccountMappingRepository implements SmsAccountMappingRepository {
       bankFormat: entry.bankFormat,
       accountReferenceNormalized: entry.accountReferenceNormalized,
       accountId: entry.accountId,
+      targetAccountType: entry.targetAccountType,
       allowAutoSync: entry.allowAutoSync,
       isActive: entry.isActive,
       createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
@@ -147,8 +157,19 @@ class InMemorySmsAccountMappingRepository
     final String normalizedRef = SmsAccountMapping.normalizeAccountReference(
       mapping.accountReferenceNormalized,
     );
+    final String? trimmedAccountId = mapping.accountId?.trim();
+    final String? normalizedAccountId =
+        trimmedAccountId == null || trimmedAccountId.isEmpty
+        ? null
+        : trimmedAccountId;
+    final String? normalizedTargetType =
+        SmsAccountMapping.normalizeTargetAccountType(mapping.targetAccountType);
     final SmsAccountMapping normalized = mapping.copyWith(
       accountReferenceNormalized: normalizedRef,
+      accountId: normalizedAccountId,
+      clearAccountId: normalizedAccountId == null,
+      targetAccountType: normalizedTargetType,
+      clearTargetAccountType: normalizedTargetType == null,
     );
     final int pairIndex = _mappings.indexWhere(
       (SmsAccountMapping existing) =>
@@ -158,6 +179,9 @@ class InMemorySmsAccountMappingRepository
     if (pairIndex >= 0) {
       _mappings[pairIndex] = _mappings[pairIndex].copyWith(
         accountId: normalized.accountId,
+        clearAccountId: normalizedAccountId == null,
+        targetAccountType: normalized.targetAccountType,
+        clearTargetAccountType: normalizedTargetType == null,
         allowAutoSync: normalized.allowAutoSync,
         isActive: normalized.isActive,
       );

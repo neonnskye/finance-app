@@ -19,6 +19,7 @@ import android.provider.Settings
 import androidx.annotation.VisibleForTesting
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -75,7 +76,9 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
   const val UNIQUE_SYNC_WORK_NAME = "dhare_sms_sync_work"
   const val UNIQUE_RECOVERY_WORK_NAME = "dhare_sms_sync_recovery"
+  const val UNIQUE_NATIVE_RETRY_WORK_NAME = "dhare_sms_native_retry_work"
   const val RECOVERY_DELAY_SECONDS = 20L
+  const val MIN_NATIVE_RETRY_DELAY_MS = 1_000L
 
   const val REQUEST_POST_NOTIFICATIONS = 9031
 
@@ -103,6 +106,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private const val METHOD_FAIL_NATIVE_ACTION = "failNativeAction"
   private const val METHOD_GET_QUEUE_DIAGNOSTICS = "getQueueDiagnostics"
   private const val METHOD_RETRY_FAILED_QUEUE_ITEMS = "retryFailedQueueItems"
+  private const val METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS =
+    "cleanupExpiredFailedQueueItems"
   private const val METHOD_CONSUME_PENDING_NAVIGATION_INTENT =
     "consumePendingNavigationIntent"
 
@@ -118,12 +123,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private val pendingActionQueue = ArrayDeque<Map<String, Any?>>()
   private var pendingNavigationIntent: Map<String, Any?>? = null
   private var pendingSyncReschedule = false
+  private var pendingNativeRetryAtMs: Long? = null
+  private var pendingNativeRetryCommit = false
 
   private var appContext: Context? = null
   private var activityRef: WeakReference<Activity>? = null
   private var pendingPermissionResult: MethodChannel.Result? = null
 
   private var mainEngineAttached = false
+  private var mainEngineForeground = false
   private var mainEngineGeneration = 0L
   private var mainMethodChannel: MethodChannel? = null
   private var eventChannel: EventChannel? = null
@@ -320,8 +328,26 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   fun isMainEngineAttached(): Boolean = synchronized(lock) { mainEngineAttached }
 
   /**
+   * Updates whether the main [MainActivity] UI is currently in the foreground
+   * (`onStart`..`onStop`).
+   */
+  fun setMainEngineForeground(isForeground: Boolean) {
+    synchronized(lock) {
+      mainEngineForeground = isForeground && mainEngineAttached
+    }
+  }
+
+  /**
+   * Whether a main UI FlutterEngine is attached AND its Activity is currently
+   * in the foreground (`onStart`..`onStop`).
+   */
+  fun isMainEngineInForeground(): Boolean =
+    synchronized(lock) { mainEngineAttached && mainEngineForeground }
+
+  /**
    * Attaches the main UI [FlutterEngine] and [activity]. Preserves separate
-   * headless state if present, though WorkManager yields while main is attached.
+   * headless state if present, though WorkManager yields while main is active
+   * in the foreground.
    */
   fun attach(
     context: Context,
@@ -329,10 +355,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     activity: Activity? = null,
   ) {
     detach()
+    val appCtx = context.applicationContext
     synchronized(lock) {
-      appContext = context.applicationContext
+      appContext = appCtx
       activityRef = activity?.let { WeakReference(it) }
       mainEngineAttached = true
+      mainEngineForeground = true
       mainEngineGeneration += 1
       val boundMainGeneration = mainEngineGeneration
       mainMethodChannel = MethodChannel(messenger, METHOD_CHANNEL_NAME).apply {
@@ -352,12 +380,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         setStreamHandler(actionStreamHandler)
       }
     }
+    ensureNotificationChannels(appCtx)
   }
 
   /** Detaches the main UI [FlutterEngine] without clearing persistent DB rows. */
   fun detach() {
     synchronized(lock) {
       mainEngineAttached = false
+      mainEngineForeground = false
       mainEngineGeneration += 1
       mainMethodChannel?.setMethodCallHandler(null)
       eventChannel?.setStreamHandler(null)
@@ -514,10 +544,13 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       put("postTimeMs", postTimeMs)
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       dispatchIncomingToMainSink(enrichedPayload)
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        dispatchIncomingToMainSink(enrichedPayload)
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -562,7 +595,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       return
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       enqueueAction(
         mapOf(
           "action" to actionType,
@@ -572,6 +605,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       )
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        enqueueAction(
+          mapOf(
+            "action" to actionType,
+            "transactionId" to trimmed,
+            "notificationId" to notificationId,
+          ),
+        )
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -742,11 +784,137 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     try {
       val diagnostics = NativeIncomingSmsQueueDb.getInstance(context).getQueueDiagnostics()
       if (!diagnostics.hasAnyUnfinishedWork) {
-        WorkManager.getInstance(context.applicationContext)
-          .cancelUniqueWork(UNIQUE_RECOVERY_WORK_NAME)
+        val manager = WorkManager.getInstance(context.applicationContext)
+        manager.cancelUniqueWork(UNIQUE_RECOVERY_WORK_NAME)
+        scheduleNativeQueueRetryWork(context, null)
       }
     } catch (_: Exception) {
       // Non-fatal: worker re-checks diagnostics and exits immediately if idle.
+    }
+  }
+
+  /**
+   * Schedules or cancels [UNIQUE_NATIVE_RETRY_WORK_NAME] for transient
+   * backoff retries (`10s`, `60s`, `300s`) recorded via
+   * `failIncomingNotification` or `failNativeAction`.
+   *
+   * Never replaces an actively `RUNNING` retry worker mid-flight; instead
+   * defers follow-up scheduling until worker teardown via
+   * [commitPendingNativeRetryScheduleAfterRun].
+   */
+  fun scheduleNativeQueueRetryWork(
+    context: Context,
+    earliestRetryAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val appCtx = context.applicationContext
+    return try {
+      val manager = WorkManager.getInstance(appCtx)
+      val existingInfos = try {
+        manager.getWorkInfosForUniqueWork(UNIQUE_NATIVE_RETRY_WORK_NAME).get()
+      } catch (_: Exception) {
+        emptyList()
+      }
+      val hasRunningRetryWorker = existingInfos.any {
+        it.state == WorkInfo.State.RUNNING
+      }
+
+      if (earliestRetryAtMs == null) {
+        synchronized(lock) {
+          pendingNativeRetryAtMs = null
+          pendingNativeRetryCommit = false
+        }
+        if (!hasRunningRetryWorker) {
+          manager.cancelUniqueWork(UNIQUE_NATIVE_RETRY_WORK_NAME)
+        }
+        return true
+      }
+
+      if (hasRunningRetryWorker) {
+        synchronized(lock) {
+          pendingNativeRetryAtMs = earliestRetryAtMs
+          pendingNativeRetryCommit = true
+        }
+        return true
+      }
+
+      synchronized(lock) {
+        pendingNativeRetryAtMs = null
+        pendingNativeRetryCommit = false
+      }
+      val delayMs = (earliestRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
+      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        .build()
+      manager.enqueueUniqueWork(
+        UNIQUE_NATIVE_RETRY_WORK_NAME,
+        ExistingWorkPolicy.REPLACE,
+        request,
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  internal fun commitPendingNativeRetryScheduleAfterRun(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val targetRetryAtMs = synchronized(lock) {
+      val shouldCommit = pendingNativeRetryCommit
+      val target = pendingNativeRetryAtMs
+      pendingNativeRetryCommit = false
+      pendingNativeRetryAtMs = null
+      if (shouldCommit) target else null
+    } ?: return false
+
+    val delayMs = (targetRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
+    return try {
+      val request = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        .build()
+      WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+        UNIQUE_NATIVE_RETRY_WORK_NAME,
+        ExistingWorkPolicy.APPEND_OR_REPLACE,
+        request,
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  /**
+   * Reconciles native queues, interrupted leases, and scheduled native retries
+   * after device reboot (`BOOT_COMPLETED`) or app upgrade (`MY_PACKAGE_REPLACED`).
+   */
+  fun reconcileRecoveryOnAppWake(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val appCtx = context.applicationContext
+    return try {
+      val db = NativeIncomingSmsQueueDb.getInstance(appCtx)
+      db.reclaimStaleLeases(nowMs)
+      val diagnostics = db.getQueueDiagnostics(nowMs)
+      if (diagnostics.hasRunnableWork) {
+        if (isMainEngineInForeground()) {
+          nudgeMainEngineDrain()
+          scheduleRecoveryWatchdog(appCtx)
+        } else {
+          enqueueBackgroundSyncWork(appCtx)
+        }
+      } else if (diagnostics.earliestQueuedRetryAtMs != null) {
+        scheduleNativeQueueRetryWork(
+          context = appCtx,
+          earliestRetryAtMs = diagnostics.earliestQueuedRetryAtMs,
+          nowMs = nowMs,
+        )
+      }
+      true
+    } catch (_: Exception) {
+      false
     }
   }
 
@@ -770,7 +938,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
     val granted = grantResults.isNotEmpty() &&
       grantResults[0] == PackageManager.PERMISSION_GRANTED
-    val enabled = granted && (context?.let { areAppNotificationsEnabled(it) } ?: true)
+    val enabled = granted && (context?.let {
+      ensureNotificationChannels(it)
+      areAppNotificationsEnabled(it)
+    } ?: true)
     result.success(enabled)
     return true
   }
@@ -1011,7 +1182,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           return
         }
         runDbMethodAsync(context, token, result) { db ->
-          db.failIncomingNotification(queueId, ownerToken, error)
+          val recorded = db.failIncomingNotification(queueId, ownerToken, error)
+          if (recorded) {
+            scheduleNativeQueueRetryWork(
+              context,
+              db.getQueueDiagnostics().earliestQueuedRetryAtMs,
+            )
+          }
+          recorded
         }
       }
       METHOD_CLAIM_NEXT_NATIVE_ACTIONS -> {
@@ -1072,7 +1250,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           return
         }
         runDbMethodAsync(context, token, result) { db ->
-          db.failNativeAction(pendingTxId, ownerToken, error)
+          val recorded = db.failNativeAction(pendingTxId, ownerToken, error)
+          if (recorded) {
+            scheduleNativeQueueRetryWork(
+              context,
+              db.getQueueDiagnostics().earliestQueuedRetryAtMs,
+            )
+          }
+          recorded
         }
       }
       METHOD_GET_QUEUE_DIAGNOSTICS -> {
@@ -1091,6 +1276,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
             }
           }
           resetCount
+        }
+      }
+      METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS -> {
+        val requestedTtlMs = call.argument<Number>("failedTtlMs")?.toLong()
+        val effectiveTtlMs = requestedTtlMs
+          ?.coerceIn(0L, NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS)
+          ?: NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS
+        runDbMethodAsync(context, token, result) { db ->
+          db.cleanupExpiredFailedItems(failedTtlMs = effectiveTtlMs)
         }
       }
       METHOD_CONSUME_PENDING_NAVIGATION_INTENT -> {
@@ -1370,12 +1564,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     result: MethodChannel.Result,
   ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
     if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
       PackageManager.PERMISSION_GRANTED
     ) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
@@ -1418,7 +1614,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       .ifEmpty { "Dhare – Transaction Detected" }
     val body = args["notificationBody"]?.toString()?.trim().orEmpty()
       .ifEmpty { "Tap Review Details to inspect and confirm." }
-    val transactionJson = JSONObject(args).toString()
+    val transactionJson = serializeTransactionJson(args)
 
     val manager =
       context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -1427,6 +1623,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
     val notificationId = notificationIdFor(transactionId)
     val pendingFlags = pendingIntentFlags()
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
 
     val reviewPendingIntent = PendingIntent.getActivity(
       context,
@@ -1459,7 +1657,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1506,8 +1704,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_HIGH)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
   }
 
   private fun showAddedNotification(
@@ -1534,6 +1736,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     ensureAddedChannel(manager)
 
     val notificationId = notificationIdFor("added:$confirmedTxId")
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
     val viewDetailsPendingIntent = PendingIntent.getActivity(
       context,
       uniqueRequestCode("view", confirmedTxId),
@@ -1549,7 +1753,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1574,8 +1778,31 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_LOW)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun ensureNotificationChannels(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
+    val manager =
+      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return
+    ensureDetectedChannel(manager)
+    ensureAddedChannel(manager)
+  }
+
+  private fun serializeTransactionJson(args: Map<String, Any?>): String? {
+    return try {
+      JSONObject(args).toString()
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun pendingIntentFlags(): Int {

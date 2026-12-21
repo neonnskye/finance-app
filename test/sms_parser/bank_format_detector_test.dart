@@ -11,85 +11,60 @@ MockSmsSample _sampleById(String id) {
 }
 
 void main() {
-  const BankFormatDetector detector = BankFormatDetector();
+  // Explicitly opt into development content-based detection when testing the
+  // seven bank body templates without verified production sender IDs.
+  const BankFormatDetector detector = BankFormatDetector.development();
 
   group('BankFormatDetector', () {
-    test('detects Lanka Crest Bank from mock samples', () {
-      for (final String id in [
-        'sms_debit_lkr',
-        'sms_pos_usd',
-        'sms_missing_date',
-      ]) {
-        final BankFormatDetectionResult result = detector.detectSample(
-          _sampleById(id),
-        );
-        expect(result.format, SmsBankFormat.lankaCrestBank);
-        expect(result.bankName, 'Lanka Crest Bank');
-        expect(result.isRecognized, isTrue);
-        expect(result.matchSource, BankFormatMatchSource.senderAndContent);
-        expect(result.confidence, 1.0);
-      }
-    });
+    test('detects all supported bank mock samples and unknown sample', () {
+      final Map<String, SmsBankFormat> expectedFormats = {
+        'sms_hnb_purchase': SmsBankFormat.hattonNationalBank,
+        'sms_pb_cdm_credit': SmsBankFormat.peoplesBank,
+        'sms_sampath_atm_debit': SmsBankFormat.sampathBank,
+        'sms_sampath_credit': SmsBankFormat.sampathBank,
+        'sms_boc_debit': SmsBankFormat.bankOfCeylon,
+        'sms_comb_card_purchase': SmsBankFormat.commercialBankOfCeylon,
+        'sms_pabc_ceft_debit': SmsBankFormat.panAsiaBank,
+        'sms_seylan_debit': SmsBankFormat.seylanBank,
+        'sms_malformed': SmsBankFormat.bankOfCeylon,
+        'sms_unknown_format': SmsBankFormat.unknown,
+      };
 
-    test(
-      'detects Serendib Trust from mock samples including malformed alert',
-      () {
-        for (final String id in [
-          'sms_credit_lkr',
-          'sms_bill_no_account',
-          'sms_malformed',
-        ]) {
-          final BankFormatDetectionResult result = detector.detectSample(
-            _sampleById(id),
-          );
-          expect(result.format, SmsBankFormat.serendibTrust);
-          expect(result.bankName, 'Serendib Trust');
-          expect(result.isRecognized, isTrue);
-          expect(result.matchSource, BankFormatMatchSource.senderAndContent);
-          expect(result.confidence, 1.0);
-        }
-      },
-    );
-
-    test('detects Ceylon Horizon Bank from mock samples', () {
-      for (final String id in [
-        'sms_atm_withdrawal',
-        'sms_credit_usd_no_account',
-      ]) {
-        final BankFormatDetectionResult result = detector.detectSample(
-          _sampleById(id),
-        );
-        expect(result.format, SmsBankFormat.ceylonHorizonBank);
-        expect(result.bankName, 'Ceylon Horizon Bank');
-        expect(result.isRecognized, isTrue);
-        expect(result.matchSource, BankFormatMatchSource.senderAndContent);
-        expect(result.confidence, 1.0);
+      for (final MockSmsSample sample in MockSmsSamples.all) {
+        final BankFormatDetectionResult result = detector.detectSample(sample);
+        final SmsBankFormat expected = expectedFormats[sample.id]!;
+        expect(result.format, expected, reason: sample.id);
+        expect(result.isRecognized, expected.isKnown, reason: sample.id);
       }
     });
 
     test('detects bank using sender information when body omits bank name', () {
       final BankFormatDetectionResult result = detector.detect(
-        sender: 'lanka-crest',
+        sender: 'boc-sms',
         message: 'A/C ****4102 debited by LKR 1,200.00 at City Cafe.',
       );
 
-      expect(result.format, SmsBankFormat.lankaCrestBank);
+      expect(result.format, SmsBankFormat.bankOfCeylon);
       expect(result.isRecognized, isTrue);
       expect(result.matchSource, BankFormatMatchSource.senderOnly);
-      expect(result.matchedClues, contains('sender:LANKACREST'));
+      expect(result.matchedClues, contains('sender:BOCSMS'));
     });
 
     test('detects bank using message content when sender is missing', () {
       final BankFormatDetectionResult result = detector.detect(
         message:
-            'Ceylon Horizon Bank: ATM Cash Withdrawal of LKR 5,000.00 on '
-            '2026-11-23.',
+            'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+            'Location:SUPER MART, LK,Amount(Approx.):4530.00 LKR,'
+            'Av.Bal:7792.66 LKR,Date:16.11.26,Time:20:33, Hot Line:0112462462',
       );
 
-      expect(result.format, SmsBankFormat.ceylonHorizonBank);
+      expect(result.format, SmsBankFormat.hattonNationalBank);
       expect(result.isRecognized, isTrue);
       expect(result.matchSource, BankFormatMatchSource.contentOnly);
-      expect(result.matchedClues, contains('content:Ceylon Horizon Bank'));
+      expect(
+        result.matchedClues,
+        contains('content:Hatton National Bank (HNB)'),
+      );
     });
 
     test('returns unknown for unknown sender and unknown message format', () {
@@ -107,6 +82,18 @@ void main() {
       );
       expect(customResult.format, SmsBankFormat.unknown);
       expect(customResult.isRecognized, isFalse);
+
+      for (final String removedFictional in const [
+        'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00 on 2026-11-18 14:22 at Green Valley Mart.',
+        'Serendib Trust: Your Acct XX-7890 has been credited with Rs. 85,000.00.',
+        'Ceylon Horizon Bank: ATM Cash Withdrawal of LKR 10,000.00 on 2026-11-23.',
+      ]) {
+        expect(
+          detector.detect(message: removedFictional).format,
+          SmsBankFormat.unknown,
+          reason: removedFictional,
+        );
+      }
     });
 
     test('keeps generic payment notifications as unknown', () {
@@ -122,35 +109,29 @@ void main() {
       expect(result.matchSource, BankFormatMatchSource.none);
     });
 
-    test('returns unknown for empty, whitespace, incomplete, or conflicting input', () {
-      expect(detector.detect(message: '').format, SmsBankFormat.unknown);
-      expect(
-        detector.detect(sender: 'LANKACREST', message: '   \n\t ').format,
-        SmsBankFormat.unknown,
-      );
-      expect(
-        detector.detect(sender: '', message: 'Txn alert').format,
-        SmsBankFormat.unknown,
-      );
-      expect(
-        detector
-            .detect(
-              sender: 'LANKACREST',
-              message: 'Serendib Trust: Your Acct XX-7890 was credited.',
-            )
-            .format,
-        SmsBankFormat.unknown,
-      );
-      expect(
-        detector
-            .detect(
-              message:
-                  'Transfer between Lanka Crest Bank and Ceylon Horizon Bank.',
-            )
-            .format,
-        SmsBankFormat.unknown,
-      );
-    });
+    test(
+      'returns unknown for empty, whitespace, incomplete, or conflicting input',
+      () {
+        expect(detector.detect(message: '').format, SmsBankFormat.unknown);
+        expect(
+          detector.detect(sender: 'BOC', message: '   \n\t ').format,
+          SmsBankFormat.unknown,
+        );
+        expect(
+          detector.detect(sender: '', message: 'Txn alert').format,
+          SmsBankFormat.unknown,
+        );
+        expect(
+          detector
+              .detect(
+                sender: 'BOC',
+                message: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+              )
+              .format,
+          SmsBankFormat.unknown,
+        );
+      },
+    );
 
     test('detects Bank of Ceylon (BOC) from real SMS content and sender', () {
       const String bocSms =
@@ -376,6 +357,169 @@ void main() {
             )
             .format,
         SmsBankFormat.unknown,
+      );
+    });
+  });
+
+  group('BankFormatDetector strict production mode', () {
+    const BankFormatDetector strictDetector = BankFormatDetector();
+    const BankFormatDetector explicitLegacyDetector = BankFormatDetector(
+      allowLegacyUnverifiedSenders: true,
+    );
+
+    test('rejects legacyUnverified BOC aliases by default in strict production mode', () {
+      for (final String alias in const [
+        'BOC',
+        'BANKOFCEYLON',
+        'BOCLANKA',
+        'BOCSMS',
+      ]) {
+        final BankFormatDetectionResult result = strictDetector.detect(
+          sender: alias,
+          message: 'Your A/C 1234567890 Debited LKR 500.00 on 15/02/2026 at 10:30:00 Bal LKR 1,000.00',
+        );
+        expect(result.format, SmsBankFormat.unknown, reason: alias);
+        expect(result.isRecognized, isFalse, reason: alias);
+      }
+    });
+
+    test('identifies BOC via configured sender aliases only when legacy opt-in is explicitly enabled in non-release mode', () {
+      final BankFormatDetectionResult result = explicitLegacyDetector.detect(
+        sender: 'BOC',
+        message: 'Your A/C 1234567890 Debited LKR 500.00 on 15/02/2026 at 10:30:00 Bal LKR 1,000.00',
+      );
+      expect(result.format, SmsBankFormat.bankOfCeylon);
+      expect(result.isRecognized, isTrue);
+      expect(result.hasConflict, isFalse);
+    });
+
+    test('rejects arbitrary phone numbers and unknown senders even with familiar bank bodies', () {
+      final BankFormatDetectionResult phoneSender = strictDetector.detect(
+        sender: '+94771234567',
+        message: 'Your A/C 1234567890 Debited LKR 500.00 on 15/02/2026 at 10:30:00 Bal LKR 1,000.00',
+      );
+      expect(phoneSender.format, SmsBankFormat.unknown);
+      expect(phoneSender.isRecognized, isFalse);
+
+      final BankFormatDetectionResult familiarComb = strictDetector.detect(
+        sender: 'UNKNOWN_SENDER',
+        message: 'Dear Customer, a purchase transaction of LKR 1,500.00 at KEELLS on 15/02/2026 10:30:00 has been made on your Commercial Bank Card ending 1234.',
+      );
+      expect(familiarComb.format, SmsBankFormat.unknown);
+
+      final BankFormatDetectionResult noSender = strictDetector.detect(
+        message: 'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050',
+      );
+      expect(noSender.format, SmsBankFormat.unknown);
+    });
+
+    test(
+      'rejects conflicting sender and body identification in strict mode',
+      () {
+        final BankFormatDetectionResult conflict = explicitLegacyDetector
+            .detect(
+              sender: 'BOC',
+              message: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+            );
+        expect(conflict.format, SmsBankFormat.unknown);
+        expect(conflict.hasConflict, isTrue);
+      },
+    );
+
+    test('release build guard forces strict mode and blocks legacy aliases even when explicitly requested', () {
+      const BankFormatDetector releaseGuardedDetector =
+          BankFormatDetector.development(isReleaseBuild: true);
+      expect(
+        releaseGuardedDetector.effectiveMode,
+        BankFormatDetectionMode.strictProduction,
+      );
+      expect(
+        releaseGuardedDetector.effectiveAllowLegacyUnverifiedSenders,
+        isFalse,
+      );
+      final BankFormatDetectionResult result = releaseGuardedDetector.detect(
+        sender: '+94771234567',
+        message: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+      );
+      expect(result.format, SmsBankFormat.unknown);
+
+      const BankFormatDetector releaseLegacyAttempt = BankFormatDetector(
+        allowLegacyUnverifiedSenders: true,
+        isReleaseBuild: true,
+      );
+      expect(
+        releaseLegacyAttempt.effectiveAllowLegacyUnverifiedSenders,
+        isFalse,
+      );
+      final BankFormatDetectionResult blockedBoc = releaseLegacyAttempt.detect(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+      expect(blockedBoc.format, SmsBankFormat.unknown);
+      expect(blockedBoc.isRecognized, isFalse);
+    });
+
+    test('fails closed across all six unconfigured banks even with realistic sender headers and bodies', () {
+      const List<({String sender, String body})> unconfiguredSamples = [
+        (
+          sender: 'COMB',
+          body: 'Dear Cardholder, Purchase at My Fees lk COLOMBO 01 LK for LKR 22,500.00 on 15/07/26 08:09 PM has been authorised on your debit card ending #**.',
+        ),
+        (
+          sender: 'HNB',
+          body: 'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, Location : SUPER MART, LK, Amount : 4530.00 LKR, Av.Bal : 7792.66 LKR, Date : 16.11.26, Time : 20:33',
+        ),
+        (
+          sender: 'PEOPLESBANK',
+          body: 'Dear Sir/Madam, Your A/C 053-2001****18 has been Credited by Rs. 1,000.00 (CDM @09:20 04/09/2026 at Nawalapitiya). [Av_Bal: Rs. 91,593.63 as of SMS]',
+        ),
+        (
+          sender: 'PABC',
+          body: 'Yr A/C **1000 Debited LKR 3,935.00:[CEFTOUT/6010/0004681906/shoe rack/CFT] on 10-08 14:20:00 As of available bal : 21,394.56 - 0114667222',
+        ),
+        (
+          sender: 'SEYLAN',
+          body: 'Your Account 036012815850120 was debited by LKR 9,500.00 DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Thank you. SEYLAN SMS ALERT',
+        ),
+        (
+          sender: 'SAMPATH',
+          body: 'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET 03/11/2026 07:52:49 To Inq Call 0112303050 Get protected -Do not Share OTP',
+        ),
+      ];
+
+      for (final sample in unconfiguredSamples) {
+        final BankFormatDetectionResult result = strictDetector.detect(
+          sender: sample.sender,
+          message: sample.body,
+        );
+        expect(result.format, SmsBankFormat.unknown, reason: sample.sender);
+        expect(result.isRecognized, isFalse, reason: sample.sender);
+      }
+    });
+
+    test('enforces explicit legacyUnverified policy and records verification provenance', () {
+      final BankFormatDetectionResult defaultBlocked = strictDetector.detect(
+        sender: 'BOC',
+        message:
+            'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 5779.13 - Thank you for banking with BOC',
+      );
+      expect(defaultBlocked.format, SmsBankFormat.unknown);
+      expect(defaultBlocked.isRecognized, isFalse);
+
+      final BankFormatDetectionResult optedInLegacy = explicitLegacyDetector
+          .detect(
+            sender: 'BOC',
+            message:
+                'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+                'Balance available Rs 5779.13 - Thank you for banking with BOC',
+          );
+      expect(optedInLegacy.format, SmsBankFormat.bankOfCeylon);
+      expect(
+        optedInLegacy.matchedClues,
+        contains('verification:legacyUnverified'),
       );
     });
   });

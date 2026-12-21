@@ -1,5 +1,22 @@
 import '../../../../domain/models/account.dart';
 
+/// Account-type categories exposed in the SMS Target Account dropdown.
+enum SyncTargetAccountType {
+  savings(label: 'Savings Account', defaultSubtitle: 'Savings'),
+  current(label: 'Current Account', defaultSubtitle: 'Current');
+
+  const SyncTargetAccountType({
+    required this.label,
+    required this.defaultSubtitle,
+  });
+
+  /// User-facing label shown in the Target Account dropdown.
+  final String label;
+
+  /// Default subtitle pre-filled when creating a new account of this type.
+  final String defaultSubtitle;
+}
+
 /// Selectable bank options supported in the SMS Sync bank setup UI.
 ///
 /// Display labels are kept separate from internal [id] keys so existing
@@ -177,5 +194,62 @@ class SupportedSyncBank {
       return '${account.name} · $subtitle (${account.currency.code})';
     }
     return '${account.name} (${account.currency.code})';
+  }
+
+  /// Classifies [account] into [SyncTargetAccountType] from its name and
+  /// subtitle, or returns `null` if neither Savings nor Current is indicated.
+  static SyncTargetAccountType? classifyAccountType(Account account) {
+    final String lowerName = account.name.trim().toLowerCase();
+    final String lowerSubtitle = account.subtitle?.trim().toLowerCase() ?? '';
+    final Set<String> tokens = '$lowerName $lowerSubtitle'
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((String token) => token.isNotEmpty)
+        .toSet();
+
+    final bool isSavings =
+        tokens.contains('savings') || tokens.contains('saving');
+    final bool isCurrent =
+        tokens.contains('current') ||
+        tokens.contains('checking') ||
+        tokens.contains('cheque');
+
+    if (isSavings && !isCurrent) {
+      return SyncTargetAccountType.savings;
+    }
+    if (isCurrent && !isSavings) {
+      return SyncTargetAccountType.current;
+    }
+    return null;
+  }
+
+  /// Returns suitable non-cash accounts in [accounts] classified as [targetType].
+  static List<Account> accountsForTargetType({
+    required SyncTargetAccountType targetType,
+    required List<Account> accounts,
+  }) {
+    return suitableTargetAccounts(accounts)
+        .where((Account account) => classifyAccountType(account) == targetType)
+        .toList(growable: false);
+  }
+
+  /// Returns suitable non-cash accounts in [accounts] matching both
+  /// [bankFormatId] and [targetType].
+  static List<Account> matchingAccountsForBankAndType({
+    required String bankFormatId,
+    required SyncTargetAccountType targetType,
+    required List<Account> accounts,
+  }) {
+    return matchingAccountsForBank(
+          bankFormatId: bankFormatId,
+          accounts: accounts,
+        )
+        .where((Account account) => classifyAccountType(account) == targetType)
+        .toList(growable: false);
+  }
+
+  /// Formats an [Account] as a generic account-type label (`Savings Account`,
+  /// `Current Account`, or `Bank Account`) without exposing bank names.
+  static String formatAccountTypeLabel(Account account) {
+    return classifyAccountType(account)?.label ?? 'Bank Account';
   }
 }

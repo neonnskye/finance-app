@@ -1,49 +1,95 @@
+import 'package:flutter/foundation.dart';
+
 import '../../data/mock_sms_samples.dart';
 import '../models/sms_bank_format.dart';
+import 'sms_preprocessor.dart';
+import 'trusted_bank_sender_registry.dart';
+
+/// Detection policy controlling how [BankFormatDetector] identifies banks.
+enum BankFormatDetectionMode {
+  /// Strict production mode: identifies banks solely through
+  /// [TrustedBankSenderRegistry] sender aliases and fails closed when sender
+  /// is unknown, unconfigured, or conflicts with body signatures.
+  strictProduction,
+
+  /// Development and testing mode: permits content-based pattern fallback
+  /// when sender is absent or unconfigured (never active in release builds).
+  developmentAndTesting,
+}
 
 class _BankSignature {
-  const _BankSignature({
-    required this.format,
-    required this.senderAliases,
-    required this.contentPatterns,
-  });
+  const _BankSignature({required this.format, required this.contentPatterns});
 
   final SmsBankFormat format;
-  final Set<String> senderAliases;
   final List<RegExp> contentPatterns;
 }
 
-/// Identifies which fictional bank format an SMS message belongs to using
-/// sender IDs and explicit bank identifiers in the message body.
+/// Identifies which supported bank format an SMS message belongs to using
+/// [TrustedBankSenderRegistry] in strict production mode, or optional content
+/// pattern fallback in development/testing mode.
 class BankFormatDetector {
-  /// Creates a [BankFormatDetector].
-  const BankFormatDetector();
+  /// Creates a strict production [BankFormatDetector] by default.
+  ///
+  /// Defaults to `allowLegacyUnverifiedSenders = false` so production
+  /// processing requires carrier-verified sender aliases in
+  /// [TrustedBankSenderRegistry]. Non-release debug/test callers may
+  /// explicitly set [allowLegacyUnverifiedSenders] to `true` to permit
+  /// preserved `legacyUnverified` aliases under strict cross-bank conflict
+  /// checks. Release builds (`isReleaseBuild == true`) always fail closed and
+  /// ignore [allowLegacyUnverifiedSenders].
+  const BankFormatDetector({
+    this.mode = BankFormatDetectionMode.strictProduction,
+    this.senderRegistry = const TrustedBankSenderRegistry(),
+    this.preprocessor = const SmsPreprocessor(),
+    this.allowLegacyUnverifiedSenders = false,
+    this.isReleaseBuild = kReleaseMode,
+  });
+
+  /// Creates a development/testing [BankFormatDetector] that permits
+  /// content-based bank identification and legacy-unverified sender aliases
+  /// when `!isReleaseBuild`.
+  ///
+  /// Release builds always enforce [BankFormatDetectionMode.strictProduction]
+  /// and reject `legacyUnverified` aliases.
+  const BankFormatDetector.development({
+    this.senderRegistry = const TrustedBankSenderRegistry(),
+    this.preprocessor = const SmsPreprocessor(),
+    this.allowLegacyUnverifiedSenders = true,
+    this.isReleaseBuild = kReleaseMode,
+  }) : mode = BankFormatDetectionMode.developmentAndTesting;
+
+  /// Configured detection mode.
+  final BankFormatDetectionMode mode;
+
+  /// Registry of trusted bank sender IDs and aliases.
+  final TrustedBankSenderRegistry senderRegistry;
+
+  /// Preprocessor used to safely normalize sender and body inputs.
+  final SmsPreprocessor preprocessor;
+
+  /// Whether preserved `legacyUnverified` sender aliases (such as BOC) are
+  /// requested to be permitted in non-release builds under strict cross-bank
+  /// conflict checks. Always forced to `false` in release builds.
+  final bool allowLegacyUnverifiedSenders;
+
+  /// Whether the detector is running in a release build (`kReleaseMode`).
+  ///
+  /// When `true`, development content-based fallback and legacy-unverified
+  /// sender acceptance are forcefully disabled.
+  final bool isReleaseBuild;
+
+  /// Effective detection mode after enforcing release-build safety.
+  BankFormatDetectionMode get effectiveMode =>
+      isReleaseBuild ? BankFormatDetectionMode.strictProduction : mode;
+
+  /// Effective legacy-unverified sender policy after enforcing release-build
+  /// fail-closed protection.
+  bool get effectiveAllowLegacyUnverifiedSenders =>
+      !isReleaseBuild && allowLegacyUnverifiedSenders;
 
   static final List<_BankSignature> _signatures = [
     _BankSignature(
-      format: SmsBankFormat.lankaCrestBank,
-      senderAliases: {'LANKACREST', 'LANKACRESTBANK'},
-      contentPatterns: [
-        RegExp(r'\blanka\s+crest\s+bank\b', caseSensitive: false),
-      ],
-    ),
-    _BankSignature(
-      format: SmsBankFormat.serendibTrust,
-      senderAliases: {'SERENDIB', 'SERENDIBTRUST'},
-      contentPatterns: [
-        RegExp(r'\bserendib\s+trust(?:\s+bank)?\b', caseSensitive: false),
-      ],
-    ),
-    _BankSignature(
-      format: SmsBankFormat.ceylonHorizonBank,
-      senderAliases: {'HORIZONBNK', 'CEYLONHORIZON', 'CEYLONHORIZONBANK'},
-      contentPatterns: [
-        RegExp(r'\bceylon\s+horizon\s+bank\b', caseSensitive: false),
-      ],
-    ),
-    _BankSignature(
       format: SmsBankFormat.bankOfCeylon,
-      senderAliases: {'BOC', 'BANKOFCEYLON', 'BOCLANKA', 'BOCSMS'},
       contentPatterns: [
         RegExp(r'\bbank\s+of\s+ceylon\b', caseSensitive: false),
         RegExp(
@@ -58,7 +104,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.commercialBankOfCeylon,
-      senderAliases: {},
       contentPatterns: [
         RegExp(
           r'\bcommercial\s+bank(?:\s+of\s+ceylon)?\b',
@@ -77,7 +122,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.hattonNationalBank,
-      senderAliases: {},
       contentPatterns: [
         RegExp(r'\bhatton\s+national(?:\s+bank)?\b', caseSensitive: false),
         RegExp(r'\bHNB\s+SMS\s+ALERT\b', caseSensitive: false),
@@ -90,7 +134,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.peoplesBank,
-      senderAliases: {},
       contentPatterns: [
         RegExp(r"\bpeople'?s\s+(?:bank|wave)\b", caseSensitive: false),
         RegExp(
@@ -105,7 +148,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.sampathBank,
-      senderAliases: {},
       contentPatterns: [
         RegExp(r'\bsampath\s+(?:bank|vishwa)\b', caseSensitive: false),
         RegExp(
@@ -116,7 +158,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.panAsiaBank,
-      senderAliases: {},
       contentPatterns: [
         RegExp(
           r'\bpan\s+asia\s+bank(?:ing\s+corporation)?\b',
@@ -131,7 +172,6 @@ class BankFormatDetector {
     ),
     _BankSignature(
       format: SmsBankFormat.seylanBank,
-      senderAliases: {},
       contentPatterns: [
         RegExp(r'\bSEYLAN\s+SMS\s+ALERT\b', caseSensitive: false),
         RegExp(
@@ -151,94 +191,97 @@ class BankFormatDetector {
 
   /// Detects the bank SMS format from optional [sender] and [message] text.
   ///
-  /// Returns an `unknown` result when [message] is empty/whitespace-only, when
-  /// neither [sender] nor [message] provides clear bank evidence, or when
-  /// sender and content point to conflicting banks.
+  /// In [BankFormatDetectionMode.strictProduction] (the default and always
+  /// enforced when [isReleaseBuild] is `true`), only senders verified in
+  /// [senderRegistry] are accepted; unknown senders and conflicting
+  /// sender/body bank signatures fail closed.
   BankFormatDetectionResult detect({String? sender, required String message}) {
-    final String normalizedMessage = message.trim();
-    if (normalizedMessage.isEmpty) {
+    final PreprocessedSms preprocessed = preprocessor.preprocess(
+      sender: sender,
+      body: message,
+    );
+    if (preprocessed.isEmpty) {
       return const BankFormatDetectionResult.unknown();
     }
 
-    final String normalizedSender = _normalizeSender(sender);
-    final _BankSignature? senderMatch = _matchBySender(normalizedSender);
-    final _BankSignature? contentMatch = _matchByContent(normalizedMessage);
-
-    if (senderMatch != null &&
-        contentMatch != null &&
-        senderMatch.format != contentMatch.format) {
-      // Conflicting sender and body signatures cannot be trusted automatically.
+    final TrustedBankSenderMatchResult senderMatch = senderRegistry
+        .resolveSender(preprocessed.rawSender);
+    if (senderMatch.hasConflict) {
       return const BankFormatDetectionResult.conflict();
     }
 
-    if (senderMatch != null && contentMatch != null) {
-      return BankFormatDetectionResult(
-        format: senderMatch.format,
-        matchSource: BankFormatMatchSource.senderAndContent,
-        confidence: 1.0,
-        matchedClues: List.unmodifiable([
-          'sender:$normalizedSender',
-          'content:${senderMatch.format.bankName}',
-        ]),
-      );
-    }
+    final List<_BankSignature> contentMatches = _findContentMatches(
+      preprocessed.normalizedBody,
+    );
 
-    if (contentMatch != null) {
-      return BankFormatDetectionResult(
-        format: contentMatch.format,
-        matchSource: BankFormatMatchSource.contentOnly,
-        confidence: 0.85,
-        matchedClues: List.unmodifiable([
-          'content:${contentMatch.format.bankName}',
-        ]),
-      );
-    }
+    if (senderMatch.isMatched) {
+      if (senderMatch.isLegacyUnverified &&
+          !effectiveAllowLegacyUnverifiedSenders) {
+        return const BankFormatDetectionResult.unknown();
+      }
 
-    if (senderMatch != null) {
+      final bool hasConflictingBody = contentMatches.any(
+        (_BankSignature sig) => sig.format != senderMatch.format,
+      );
+      if (hasConflictingBody) {
+        // Conflicting sender and body signatures cannot be trusted automatically.
+        return const BankFormatDetectionResult.conflict();
+      }
+
+      final bool matchesOwnContent =
+          contentMatches.length == 1 &&
+          contentMatches.single.format == senderMatch.format;
+      if (matchesOwnContent) {
+        return BankFormatDetectionResult(
+          format: senderMatch.format,
+          matchSource: BankFormatMatchSource.senderAndContent,
+          confidence: 1.0,
+          matchedClues: List.unmodifiable([
+            'sender:${senderMatch.normalizedSender}',
+            'verification:${senderMatch.verificationStatus.name}',
+            'content:${senderMatch.format.bankName}',
+          ]),
+        );
+      }
+
       return BankFormatDetectionResult(
         format: senderMatch.format,
         matchSource: BankFormatMatchSource.senderOnly,
         confidence: 0.8,
-        matchedClues: List.unmodifiable(['sender:$normalizedSender']),
+        matchedClues: List.unmodifiable([
+          'sender:${senderMatch.normalizedSender}',
+          'verification:${senderMatch.verificationStatus.name}',
+        ]),
+      );
+    }
+
+    if (effectiveMode == BankFormatDetectionMode.strictProduction) {
+      return const BankFormatDetectionResult.unknown();
+    }
+
+    if (contentMatches.length == 1) {
+      final SmsBankFormat matchedFormat = contentMatches.single.format;
+      return BankFormatDetectionResult(
+        format: matchedFormat,
+        matchSource: BankFormatMatchSource.contentOnly,
+        confidence: 0.85,
+        matchedClues: List.unmodifiable(['content:${matchedFormat.bankName}']),
       );
     }
 
     return const BankFormatDetectionResult.unknown();
   }
 
-  static String _normalizeSender(String? sender) {
-    if (sender == null) {
-      return '';
-    }
-    return sender.trim().toUpperCase().replaceAll(RegExp(r'[\s\-_]+'), '');
-  }
-
-  static _BankSignature? _matchBySender(String normalizedSender) {
-    if (normalizedSender.isEmpty) {
-      return null;
-    }
-    for (final _BankSignature signature in _signatures) {
-      if (signature.senderAliases.contains(normalizedSender)) {
-        return signature;
-      }
-    }
-    return null;
-  }
-
-  static _BankSignature? _matchByContent(String message) {
-    _BankSignature? matched;
+  static List<_BankSignature> _findContentMatches(String message) {
+    final List<_BankSignature> matches = <_BankSignature>[];
     for (final _BankSignature signature in _signatures) {
       final bool hitsPattern = signature.contentPatterns.any(
         (RegExp pattern) => pattern.hasMatch(message),
       );
       if (hitsPattern) {
-        if (matched != null) {
-          // Ambiguous message referencing multiple supported banks.
-          return null;
-        }
-        matched = signature;
+        matches.add(signature);
       }
     }
-    return matched;
+    return matches;
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/account.dart';
@@ -6,6 +8,9 @@ import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../sms_parser/domain/models/sms_bank_format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
+import '../../../core/widgets/frosted_subpage_top_bar.dart';
+import '../../../core/widgets/section_label.dart';
+import '../../../core/widgets/squircle_inset_card.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../models/supported_sync_bank.dart';
 import '../view_models/sms_sync_coordinator.dart';
@@ -36,16 +41,39 @@ class SmsSyncSettingsView extends StatefulWidget {
 }
 
 class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
-  double? _confidenceDraft;
-  bool _advancedExpanded = false;
+  AppLifecycleListener? _lifecycleListener;
 
-  void _openPendingReview() {
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _refreshPermissionsIfMounted,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshPermissionsIfMounted();
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener?.dispose();
+    super.dispose();
+  }
+
+  void _refreshPermissionsIfMounted() {
+    if (!mounted) {
+      return;
+    }
+    unawaited(widget.coordinator.refreshPermissions());
+  }
+
+  Future<void> _openPendingReview() async {
     final VoidCallback? custom = widget.onOpenPendingReview;
     if (custom != null) {
       custom();
       return;
     }
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => PendingSmsReviewView(
           coordinator: widget.coordinator,
@@ -53,6 +81,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
         ),
       ),
     );
+    _refreshPermissionsIfMounted();
   }
 
   Future<void> _openAddMappingSheet({SmsAccountMapping? initialMapping}) async {
@@ -61,10 +90,12 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
         await showModalBottomSheet<SmsAccountMappingFormResult>(
           context: context,
           isScrollControlled: true,
+          useSafeArea: true,
           backgroundColor: colorScheme.surfaceContainerHigh,
           shape: AppShapes.topSquircle(24),
           builder: (BuildContext context) => SmsAccountMappingSheet(
             accounts: widget.accountsViewModel.accounts,
+            accountsViewModel: widget.accountsViewModel,
             initialMapping: initialMapping,
           ),
         );
@@ -77,6 +108,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
       bankFormat: result.bankFormat,
       accountReference: result.accountReference,
       accountId: result.accountId,
+      targetAccountType: result.targetAccountType.name,
       allowAutoSync: result.allowAutoSync,
     );
     if (!mounted) {
@@ -98,6 +130,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
       bankFormat: mapping.bankFormat,
       accountReference: mapping.accountReferenceNormalized,
       accountId: mapping.accountId,
+      targetAccountType: mapping.targetAccountType,
       allowAutoSync: allowAutoSync,
     );
     if (!mounted) {
@@ -130,11 +163,20 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
 
   Future<void> _handleSettingUpdate(
     Future<bool> Function() action,
-    String successMessage,
-  ) async {
+    String successMessage, {
+    bool requestAppNotificationsIfDisabled = false,
+  }) async {
     final bool ok = await action();
     if (!mounted) {
       return;
+    }
+    if (ok &&
+        requestAppNotificationsIfDisabled &&
+        !widget.coordinator.areAppNotificationsEnabled) {
+      await widget.coordinator.requestAppNotificationsPermission();
+      if (!mounted) {
+        return;
+      }
     }
     _showResultSnackBar(
       success: ok,
@@ -208,8 +250,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
 
                 final SmsSyncSettings settings = widget.coordinator.settings;
                 final bool isMasterEnabled = settings.isEnabled;
-                final double sliderValue =
-                    _confidenceDraft ?? settings.minAutoSyncConfidence;
                 final int failedCount =
                     widget.coordinator.queueDiagnostics.failedIncomingCount +
                     widget.coordinator.queueDiagnostics.failedActionCount;
@@ -224,17 +264,8 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                     AppSpacing.xl,
                   ),
                   children: [
-                    _SmsSyncTopBar(
-                      isSyncing: widget.coordinator.isSyncing,
-                      onRefresh: widget.coordinator.refresh,
-                    ),
+                    const FrostedSubpageTopBar(title: 'Bank SMS Auto-Sync'),
                     const SizedBox(height: AppSpacing.md),
-                    if (widget.coordinator.isSaving ||
-                        widget.coordinator.isSyncing)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 12),
-                        child: LinearProgressIndicator(),
-                      ),
                     if (widget.coordinator.errorMessage != null) ...[
                       _SettingsErrorCard(
                         message: widget.coordinator.errorMessage!,
@@ -251,7 +282,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                     ),
                     const SizedBox(height: 20),
                     // Master Switch Card
-                    _InsetGroupCard(
+                    SquircleInsetCard(
                       child: SwitchListTile(
                         value: isMasterEnabled,
                         activeThumbColor: AppColors.onLime,
@@ -263,20 +294,13 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                 value
                                     ? 'Bank SMS sync enabled.'
                                     : 'Bank SMS sync disabled.',
+                                requestAppNotificationsIfDisabled: value,
                               ),
                         title: Text(
                           'Enable Bank SMS Sync',
                           style: textTheme.titleSmall?.copyWith(
                             color: colorScheme.onSurface,
                             fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          isMasterEnabled
-                              ? 'Monitoring incoming bank SMS alerts'
-                              : 'Turn on to configure sync mode & monitored banks',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -291,9 +315,9 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const _SectionLabel(title: 'PROCESSING & ALERTS'),
+                            const SectionLabel(title: 'PROCESSING & ALERTS'),
                             const SizedBox(height: 10),
-                            _InsetGroupCard(
+                            SquircleInsetCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -318,8 +342,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                             Expanded(
                                               child: _ModeOptionTile(
                                                 title: 'Review First',
-                                                subtitle:
-                                                    'Approve before recording',
                                                 selected:
                                                     isMasterEnabled &&
                                                     settings.syncMode ==
@@ -327,23 +349,22 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                                 onTap:
                                                     widget.coordinator.isSaving
                                                     ? null
-                                                    : () =>
-                                                          _handleSettingUpdate(
-                                                            () => widget
-                                                                .coordinator
-                                                                .setSyncMode(
-                                                                  SmsSyncMode
-                                                                      .review,
-                                                                ),
-                                                            'Switched to Review mode.',
-                                                          ),
+                                                    : () => _handleSettingUpdate(
+                                                        () => widget.coordinator
+                                                            .setSyncMode(
+                                                              SmsSyncMode
+                                                                  .review,
+                                                            ),
+                                                        'Switched to Review mode.',
+                                                        requestAppNotificationsIfDisabled:
+                                                            settings.isEnabled,
+                                                      ),
                                               ),
                                             ),
                                             const SizedBox(width: 10),
                                             Expanded(
                                               child: _ModeOptionTile(
                                                 title: 'Auto-Sync',
-                                                subtitle: 'Auto-record trusted matches',
                                                 selected:
                                                     isMasterEnabled &&
                                                     settings.syncMode ==
@@ -396,21 +417,15 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      'Notify when Auto-Sync records a transaction.',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 20),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const _SectionLabel(title: 'MONITORED BANKS'),
+                                const SectionLabel(title: 'MONITORED BANKS'),
                                 TextButton.icon(
                                   onPressed: widget.coordinator.isSaving
                                       ? null
@@ -425,282 +440,93 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            _InsetGroupCard(
-                              child: Column(
-                                children: [
-                                  _BuiltInBocBankRow(
-                                    enabled: settings.bocEnabled,
-                                    isMasterEnabled: isMasterEnabled,
-                                    isBusy: widget.coordinator.isSaving,
-                                    onChanged: (bool value) =>
-                                        _handleSettingUpdate(
-                                          () => widget.coordinator
-                                              .setBocEnabled(value),
-                                          value
-                                              ? 'Bank of Ceylon (BOC) sync enabled.'
-                                              : 'Bank of Ceylon (BOC) sync disabled.',
-                                        ),
-                                  ),
-                                  for (final SmsAccountMapping mapping
-                                      in mappings) ...[
-                                    Divider(
-                                      height: 1,
-                                      indent: 68,
-                                      endIndent: AppSpacing.md,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.06,
-                                      ),
-                                    ),
-                                    _MonitoredBankMappingRow(
-                                      mapping: mapping,
-                                      accounts:
-                                          widget.accountsViewModel.accounts,
-                                      isMasterEnabled: isMasterEnabled,
-                                      isBusy: widget.coordinator.isSaving,
-                                      onToggleAutoSync: (bool value) =>
-                                          _toggleMappingAutoSync(
-                                            mapping,
-                                            value,
-                                          ),
-                                      onEdit: () => _openAddMappingSheet(
-                                        initialMapping: mapping,
-                                      ),
-                                      onDelete: () => _deleteMapping(mapping),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _InsetGroupCard(
-                              child: Column(
-                                children: [
-                                  InkWell(
-                                    onTap: () => setState(
-                                      () => _advancedExpanded =
-                                          !_advancedExpanded,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.md,
-                                        vertical: 14,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          DecoratedBox(
-                                            decoration: ShapeDecoration(
-                                              color: const Color(0xFF334155),
-                                              shape: AppShapes.squircle(10),
-                                            ),
-                                            child: const SizedBox(
-                                              width: 36,
-                                              height: 36,
-                                              child: Icon(
-                                                Icons.tune_rounded,
-                                                color: Colors.white,
-                                                size: 19,
+                            SquircleInsetCard(
+                              child: mappings.isEmpty
+                                  ? _EmptyMonitoredBanksRow(
+                                      onTap: widget.coordinator.isSaving
+                                          ? null
+                                          : () => _openAddMappingSheet(),
+                                    )
+                                  : Column(
+                                      children: [
+                                        for (
+                                          int i = 0;
+                                          i < mappings.length;
+                                          i++
+                                        ) ...[
+                                          if (i > 0)
+                                            Divider(
+                                              height: 1,
+                                              indent: 68,
+                                              endIndent: AppSpacing.md,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.06,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Advanced Settings',
-                                                  style: textTheme.titleSmall
-                                                      ?.copyWith(
-                                                        color: colorScheme
-                                                            .onSurface,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  '${(sliderValue * 100).round()}% confidence · ${settings.rawSmsRetentionDays} days retention',
-                                                  style: textTheme.bodySmall
-                                                      ?.copyWith(
-                                                        color: colorScheme
-                                                            .onSurfaceVariant,
-                                                        fontFeatures: const [
-                                                          FontFeature.tabularFigures(),
-                                                        ],
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Icon(
-                                            _advancedExpanded
-                                                ? Icons.expand_less_rounded
-                                                : Icons.expand_more_rounded,
-                                            color: colorScheme.onSurfaceVariant,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  if (_advancedExpanded) ...[
-                                    Divider(
-                                      height: 1,
-                                      indent: AppSpacing.md,
-                                      endIndent: AppSpacing.md,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.06,
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(
-                                        AppSpacing.md,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  'Minimum Auto-Sync Confidence',
-                                                  style: textTheme.bodyMedium
-                                                      ?.copyWith(
-                                                        color: colorScheme
-                                                            .onSurface,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                ),
-                                              ),
-                                              Text(
-                                                '${(sliderValue * 100).round()}%',
-                                                style: textTheme.labelLarge?.copyWith(
-                                                  color: isMasterEnabled
-                                                      ? colorScheme.primary
-                                                      : colorScheme
-                                                            .onSurfaceVariant,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontFeatures: const [
-                                                    FontFeature.tabularFigures(),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          Slider(
-                                            value: sliderValue.clamp(0.5, 1.0),
-                                            min: 0.5,
-                                            max: 1.0,
-                                            divisions: 10,
-                                            activeColor: isMasterEnabled
-                                                ? colorScheme.primary
-                                                : colorScheme.onSurfaceVariant,
-                                            label:
-                                                '${(sliderValue * 100).round()}%',
-                                            onChanged: (double value) {
-                                              setState(
-                                                () => _confidenceDraft = value,
-                                              );
-                                            },
-                                            onChangeEnd: (double value) {
-                                              setState(
-                                                () => _confidenceDraft = null,
-                                              );
-                                              _handleSettingUpdate(
-                                                () => widget.coordinator
-                                                    .setMinAutoSyncConfidence(
-                                                      value,
-                                                    ),
-                                                'Confidence threshold updated.',
-                                              );
-                                            },
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Text(
-                                            'Raw SMS Retention',
-                                            style: textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  color: colorScheme.onSurface,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          _RetentionSegmentedControl(
-                                            selectedDays:
-                                                settings.rawSmsRetentionDays,
+                                          _MonitoredBankMappingRow(
+                                            mapping: mappings[i],
+                                            accounts: widget
+                                                .accountsViewModel
+                                                .accounts,
                                             isMasterEnabled: isMasterEnabled,
-                                            onSelect: (int days) {
-                                              _handleSettingUpdate(
-                                                () => widget.coordinator
-                                                    .setRawSmsRetentionDays(
-                                                      days,
-                                                    ),
-                                                'Raw SMS retention set to $days days.',
-                                              );
-                                            },
+                                            isBusy: widget.coordinator.isSaving,
+                                            onToggleAutoSync: (bool value) =>
+                                                _toggleMappingAutoSync(
+                                                  mappings[i],
+                                                  value,
+                                                ),
+                                            onEdit: () => _openAddMappingSheet(
+                                              initialMapping: mappings[i],
+                                            ),
+                                            onDelete: () =>
+                                                _deleteMapping(mappings[i]),
                                           ),
                                         ],
-                                      ),
+                                      ],
                                     ),
-                                  ],
-                                ],
-                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    const _SectionLabel(title: 'DEVICE PERMISSIONS'),
+                    const SizedBox(height: 20),
+                    const SectionLabel(title: 'DEVICE PERMISSIONS'),
                     const SizedBox(height: 10),
-                    _InsetGroupCard(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            title: const Text('Notification Listener Access'),
-                            subtitle: Text(
-                              widget.coordinator.isNotificationAccessEnabled
-                                  ? 'Enabled'
-                                  : 'Disabled · Required to capture incoming bank SMS alerts',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            trailing: TextButton(
-                              onPressed: widget
+                    SquircleInsetCard(
+                      child: ListTile(
+                        onTap:
+                            widget.coordinator.openNotificationAccessSettings,
+                        title: Text(
+                          'Notification Listener Access',
+                          style: textTheme.titleSmall?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Required to capture incoming bank SMS alerts',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _PermissionStatusBadge(
+                              enabled: widget
                                   .coordinator
-                                  .openNotificationAccessSettings,
-                              child: const Text('Open'),
+                                  .isNotificationAccessEnabled,
                             ),
-                          ),
-                          Divider(
-                            height: 1,
-                            indent: AppSpacing.md,
-                            endIndent: AppSpacing.md,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
-                          ListTile(
-                            title: const Text('Confirmation Notifications'),
-                            subtitle: Text(
-                              widget.coordinator.areAppNotificationsEnabled
-                                  ? 'Allowed'
-                                  : 'Not allowed · Required for Review/Auto-Sync alerts',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.65,
                               ),
+                              size: 20,
                             ),
-                            trailing: TextButton(
-                              onPressed: widget
-                                  .coordinator
-                                  .requestAppNotificationsPermission,
-                              child: const Text('Allow'),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -710,78 +536,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SmsSyncTopBar extends StatelessWidget {
-  const _SmsSyncTopBar({required this.isSyncing, required this.onRefresh});
-
-  final bool isSyncing;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Row(
-      children: [
-        Material(
-          color: Colors.white.withValues(alpha: 0.07),
-          shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(
-                Icons.chevron_left_rounded,
-                color: colorScheme.onSurface,
-                size: 24,
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            'Bank SMS Auto-Sync',
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.titleMedium?.copyWith(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-            ),
-          ),
-        ),
-        Material(
-          color: Colors.white.withValues(alpha: 0.07),
-          shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isSyncing ? null : onRefresh,
-            child: Tooltip(
-              message: 'Sync Pending Queue',
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Icon(
-                  Icons.sync_rounded,
-                  color: colorScheme.onSurface,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -809,7 +563,7 @@ class _PendingQueueBanner extends StatelessWidget {
       return Material(
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
-          18,
+          20,
           side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -848,6 +602,12 @@ class _PendingQueueBanner extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                  size: 20,
                 ),
               ],
             ),
@@ -937,61 +697,14 @@ class _PendingQueueBanner extends StatelessWidget {
   }
 }
 
-class _InsetGroupCard extends StatelessWidget {
-  const _InsetGroupCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-
-    return Material(
-      color: colorScheme.surfaceContainerHigh,
-      shape: AppShapes.squircle(
-        20,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        title,
-        style: textTheme.labelMedium?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.9,
-        ),
-      ),
-    );
-  }
-}
-
 class _ModeOptionTile extends StatelessWidget {
   const _ModeOptionTile({
     required this.title,
-    required this.subtitle,
     required this.selected,
     required this.onTap,
   });
 
   final String title;
-  final String subtitle;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -1017,25 +730,17 @@ class _ModeOptionTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: textTheme.labelLarge?.copyWith(
-                  color: selected ? colorScheme.primary : colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Center(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelLarge?.copyWith(
+                color: selected ? colorScheme.primary : colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1043,18 +748,10 @@ class _ModeOptionTile extends StatelessWidget {
   }
 }
 
-class _BuiltInBocBankRow extends StatelessWidget {
-  const _BuiltInBocBankRow({
-    required this.enabled,
-    required this.isMasterEnabled,
-    required this.isBusy,
-    required this.onChanged,
-  });
+class _EmptyMonitoredBanksRow extends StatelessWidget {
+  const _EmptyMonitoredBanksRow({this.onTap});
 
-  final bool enabled;
-  final bool isMasterEnabled;
-  final bool isBusy;
-  final ValueChanged<bool> onChanged;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1062,25 +759,25 @@ class _BuiltInBocBankRow extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return InkWell(
-      onTap: isBusy ? null : () => onChanged(!enabled),
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: 12,
+          vertical: 16,
         ),
         child: Row(
           children: [
             DecoratedBox(
               decoration: ShapeDecoration(
-                color: const Color(0xFFD97706),
+                color: Colors.white.withValues(alpha: 0.06),
                 shape: AppShapes.squircle(11),
               ),
-              child: const SizedBox(
+              child: SizedBox(
                 width: 38,
                 height: 38,
                 child: Icon(
-                  Icons.account_balance_rounded,
-                  color: Colors.white,
+                  Icons.account_balance_outlined,
+                  color: colorScheme.onSurfaceVariant,
                   size: 19,
                 ),
               ),
@@ -1091,36 +788,21 @@ class _BuiltInBocBankRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Bank of Ceylon (BOC)',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    'No banks added',
                     style: textTheme.titleSmall?.copyWith(
                       color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Process debit and credit SMS alerts',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    'Tap Add to link a bank for SMS sync.',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Switch(
-              value: enabled,
-              activeThumbColor: isMasterEnabled
-                  ? AppColors.onLime
-                  : colorScheme.onSurfaceVariant,
-              activeTrackColor: isMasterEnabled
-                  ? AppColors.lime
-                  : Colors.white.withValues(alpha: 0.14),
-              onChanged: isBusy ? null : onChanged,
             ),
           ],
         ),
@@ -1162,9 +844,13 @@ class _MonitoredBankMappingRow extends StatelessWidget {
     );
   }
 
-  Account? _resolveAccount(String accountId) {
+  Account? _resolveAccount(String? accountId) {
+    final String? trimmed = accountId?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return null;
+    }
     for (final Account acc in accounts) {
-      if (acc.id == accountId) {
+      if (acc.id == trimmed) {
         return acc;
       }
     }
@@ -1176,6 +862,7 @@ class _MonitoredBankMappingRow extends StatelessWidget {
       return linkedAccount.color;
     }
     return switch (mapping.bankFormat) {
+      'bankOfCeylon' => const Color(0xFFD97706),
       'commercialBankOfCeylon' => const Color(0xFF2563EB),
       'sampathBank' => const Color(0xFFD97706),
       'hattonNationalBank' => const Color(0xFF0EA5E9),
@@ -1191,12 +878,6 @@ class _MonitoredBankMappingRow extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Account? linkedAccount = _resolveAccount(mapping.accountId);
-    final String refLabel = mapping.isBankWideDefault
-        ? 'Bank-wide default'
-        : 'Ref: ${mapping.accountReferenceNormalized}';
-    final String accountLabel = linkedAccount == null
-        ? 'Missing account (${mapping.accountId})'
-        : SupportedSyncBank.formatAccountLabel(linkedAccount);
 
     return InkWell(
       onTap: isBusy ? null : onEdit,
@@ -1224,28 +905,14 @@ class _MonitoredBankMappingRow extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _resolveBankLabel(mapping.bankFormat),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$refLabel · $accountLabel',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+              child: Text(
+                _resolveBankLabel(mapping.bankFormat),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             Switch(
@@ -1260,9 +927,11 @@ class _MonitoredBankMappingRow extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Remove bank account link',
-              visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              constraints: const BoxConstraints(
+                minWidth: AppSizes.tapTarget,
+                minHeight: AppSizes.tapTarget,
+              ),
               onPressed: isBusy ? null : onDelete,
               icon: Icon(
                 Icons.delete_outline_rounded,
@@ -1277,18 +946,10 @@ class _MonitoredBankMappingRow extends StatelessWidget {
   }
 }
 
-class _RetentionSegmentedControl extends StatelessWidget {
-  const _RetentionSegmentedControl({
-    required this.selectedDays,
-    required this.isMasterEnabled,
-    required this.onSelect,
-  });
+class _PermissionStatusBadge extends StatelessWidget {
+  const _PermissionStatusBadge({required this.enabled});
 
-  static const List<int> _options = [7, 30, 90];
-
-  final int selectedDays;
-  final bool isMasterEnabled;
-  final ValueChanged<int> onSelect;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1297,52 +958,19 @@ class _RetentionSegmentedControl extends StatelessWidget {
 
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: AppColors.darkBackground,
-        shape: AppShapes.squircle(
-          12,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-        ),
+        color: enabled
+            ? colorScheme.primary.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.06),
+        shape: const StadiumBorder(),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: _options
-              .map((int days) {
-                final bool selected = selectedDays == days;
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => onSelect(days),
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: selected
-                            ? (isMasterEnabled
-                                  ? colorScheme.primary
-                                  : Colors.white.withValues(alpha: 0.14))
-                            : Colors.transparent,
-                        shape: AppShapes.squircle(9),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        child: Text(
-                          '$days days',
-                          textAlign: TextAlign.center,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: selected
-                                ? (isMasterEnabled
-                                      ? colorScheme.onPrimary
-                                      : colorScheme.onSurface)
-                                : colorScheme.onSurfaceVariant,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              })
-              .toList(growable: false),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Text(
+          enabled ? 'Enabled' : 'Disabled',
+          style: textTheme.labelSmall?.copyWith(
+            color: enabled ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
