@@ -16,7 +16,13 @@ enum SenderAliasVerificationStatus {
 
 /// Outcome status when resolving an SMS sender ID via
 /// [TrustedBankSenderRegistry].
-enum TrustedSenderMatchStatus { matched, unknown, ambiguous, empty }
+enum TrustedSenderMatchStatus {
+  matched,
+  unknown,
+  ambiguous,
+  empty,
+  untrustedSource,
+}
 
 /// Immutable per-alias metadata for a trusted bank SMS sender entry.
 ///
@@ -30,7 +36,10 @@ class TrustedSenderAliasEntry {
     required this.alias,
     required this.verificationStatus,
     this.alertChannel,
+    this.verificationEvidence,
     this.verificationNote,
+    this.allowedPackageNames = const <String>{},
+    this.supportedSenderSources = const <String>{},
   });
 
   /// Supported bank format associated with [alias].
@@ -46,9 +55,22 @@ class TrustedSenderAliasEntry {
   /// `'card_alerts'`, or `'digital_banking'`). Never store SMS bodies or PII.
   final String? alertChannel;
 
+  /// Non-sensitive verification evidence citation (for example, logcat header
+  /// capture batch or carrier trace identifier). Never store SMS bodies or PII.
+  final String? verificationEvidence;
+
   /// Optional non-sensitive provenance note describing how this alias was
   /// established. Never store raw SMS content or personal data.
   final String? verificationNote;
+
+  /// Optional restricted set of Android SMS app package names permitted to
+  /// deliver this alias (empty means any eligible default SMS app package).
+  final Set<String> allowedPackageNames;
+
+  /// Optional restricted set of Android notification extraction sources
+  /// (for example, `'messaging_person'`, `'messaging_legacy'`,
+  /// `'notification_title'`; empty means any source).
+  final Set<String> supportedSenderSources;
 
   /// Whether this entry is independently verified against real carrier headers.
   bool get isCarrierVerified =>
@@ -57,6 +79,37 @@ class TrustedSenderAliasEntry {
   /// Whether this entry is a preserved legacy unverified alias.
   bool get isLegacyUnverified =>
       verificationStatus == SenderAliasVerificationStatus.legacyUnverified;
+
+  /// Whether [packageName] satisfies [allowedPackageNames] when restricted.
+  bool allowsPackage(String? packageName) {
+    if (allowedPackageNames.isEmpty) {
+      return true;
+    }
+    final String normalized = packageName?.trim().toLowerCase() ?? '';
+    if (normalized.isEmpty) {
+      return false;
+    }
+    return allowedPackageNames.any(
+      (String allowed) => allowed.trim().toLowerCase() == normalized,
+    );
+  }
+
+  /// Whether [senderSource] satisfies [supportedSenderSources] when restricted.
+  ///
+  /// Fails closed when [supportedSenderSources] is non-empty and
+  /// [senderSource] is missing, blank, or not in the allowlist.
+  bool allowsSenderSource(String? senderSource) {
+    if (supportedSenderSources.isEmpty) {
+      return true;
+    }
+    final String normalized = senderSource?.trim().toLowerCase() ?? '';
+    if (normalized.isEmpty) {
+      return false;
+    }
+    return supportedSenderSources.any(
+      (String allowed) => allowed.trim().toLowerCase() == normalized,
+    );
+  }
 }
 
 /// Immutable lookup result returned by [TrustedBankSenderRegistry.resolveSender].
@@ -167,7 +220,12 @@ class TrustedBankSenderRegistry {
           bankFormat: SmsBankFormat.bankOfCeylon,
           alias: 'BOC',
           verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
-          verificationNote: 'Preserved pre-B1 legacy alias; unverified.',
+          alertChannel: 'core_account',
+          verificationEvidence:
+              'com.google.android.apps.messaging:messaging_person:BOC',
+          verificationNote:
+              'Preserved pre-B1 legacy alias; unverified (single-device '
+              'header observed, multi-carrier/format confirmation pending).',
         ),
         TrustedSenderAliasEntry(
           bankFormat: SmsBankFormat.bankOfCeylon,
@@ -230,12 +288,13 @@ class TrustedBankSenderRegistry {
   ///
   /// Entries with unknown bank format, blank normalized alias, or
   /// [SenderAliasVerificationStatus.unconfigured] are excluded fail-closed.
-  /// Duplicate normalized aliases within the same bank degrade fail-safe to
-  /// `legacyUnverified` if verification statuses disagree.
+  /// Duplicate normalized aliases within the same bank and delivery scope
+  /// degrade fail-safe to `legacyUnverified` if verification statuses disagree.
   List<TrustedSenderAliasEntry> get allEntries {
     final List<TrustedSenderAliasEntry> rawEntries = _rawConfiguredEntries();
-    final Map<(SmsBankFormat, String), TrustedSenderAliasEntry> deduped =
-        <(SmsBankFormat, String), TrustedSenderAliasEntry>{};
+    final Map<(SmsBankFormat, String, String, String), TrustedSenderAliasEntry>
+    deduped =
+        <(SmsBankFormat, String, String, String), TrustedSenderAliasEntry>{};
 
     for (final TrustedSenderAliasEntry entry in rawEntries) {
       if (!entry.bankFormat.isKnown ||
@@ -248,13 +307,35 @@ class TrustedBankSenderRegistry {
         continue;
       }
 
-      final (SmsBankFormat, String) key = (entry.bankFormat, normalized);
+      final Set<String> normalizedPackages = Set<String>.unmodifiable(
+        entry.allowedPackageNames
+            .map((String p) => p.trim().toLowerCase())
+            .where((String p) => p.isNotEmpty)
+            .toSet(),
+      );
+      final Set<String> normalizedSources = Set<String>.unmodifiable(
+        entry.supportedSenderSources
+            .map((String s) => s.trim().toLowerCase())
+            .where((String s) => s.isNotEmpty)
+            .toSet(),
+      );
+      final List<String> sortedPackages = normalizedPackages.toList()..sort();
+      final List<String> sortedSources = normalizedSources.toList()..sort();
+      final (SmsBankFormat, String, String, String) key = (
+        entry.bankFormat,
+        normalized,
+        sortedPackages.join(','),
+        sortedSources.join(','),
+      );
       final TrustedSenderAliasEntry normalizedEntry = TrustedSenderAliasEntry(
         bankFormat: entry.bankFormat,
         alias: normalized,
         verificationStatus: entry.verificationStatus,
         alertChannel: entry.alertChannel,
+        verificationEvidence: entry.verificationEvidence,
         verificationNote: entry.verificationNote,
+        allowedPackageNames: normalizedPackages,
+        supportedSenderSources: normalizedSources,
       );
 
       final TrustedSenderAliasEntry? existing = deduped[key];
@@ -269,13 +350,54 @@ class TrustedBankSenderRegistry {
           alias: normalized,
           verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
           alertChannel: existing.alertChannel ?? normalizedEntry.alertChannel,
+          verificationEvidence:
+              existing.verificationEvidence ??
+              normalizedEntry.verificationEvidence,
           verificationNote:
               existing.verificationNote ?? normalizedEntry.verificationNote,
+          allowedPackageNames: normalizedPackages,
+          supportedSenderSources: normalizedSources,
         );
       }
     }
 
     return List<TrustedSenderAliasEntry>.unmodifiable(deduped.values);
+  }
+
+  /// Returns a new [TrustedBankSenderRegistry] extending this registry with
+  /// [additionalEntries] without mutating the base entries.
+  TrustedBankSenderRegistry withAdditionalEntries(
+    Iterable<TrustedSenderAliasEntry> additionalEntries,
+  ) {
+    return TrustedBankSenderRegistry.fromEntries(
+      entries: <TrustedSenderAliasEntry>[...allEntries, ...additionalEntries],
+      preprocessor: preprocessor,
+    );
+  }
+
+  /// Validates whether [normalizedAlias] avoids generic non-bank headers and
+  /// raw phone-number strings before promotion to verified production lists.
+  static bool isProhibitedGenericOrPhoneAlias(String normalizedAlias) {
+    const Set<String> genericHeaders = <String>{
+      'SMSALERT',
+      'ALERT',
+      'ALERTS',
+      'BANK',
+      'BANKALERT',
+      'SMS',
+      'INFO',
+      'NOTIFY',
+      'NOTIFICATION',
+      'PAYMENT',
+      'OTP',
+    };
+    final RegExp phonePattern = RegExp(r'^(?:\+?\d{7,15}|0\d{8,10})$');
+    final String normalized = const SmsPreprocessor().normalizeSender(
+      normalizedAlias,
+    );
+    return normalized.isEmpty ||
+        genericHeaders.contains(normalized) ||
+        phonePattern.hasMatch(normalized);
   }
 
   /// Returns configured normalized per-alias entries for [format].
@@ -401,12 +523,17 @@ class TrustedBankSenderRegistry {
     return Map<String, List<SmsBankFormat>>.unmodifiable(conflicts);
   }
 
-  /// Resolves [sender] against configured trusted bank aliases.
+  /// Resolves [sender] (and optional delivery [packageName] / [senderSource])
+  /// against configured trusted bank aliases.
   ///
-  /// Fails closed (`unknown` or `ambiguous`) if [sender] is empty, unrecognized,
-  /// or mapped to multiple banks. Returns the exact per-alias verification
-  /// status and metadata on a unique match.
-  TrustedBankSenderMatchResult resolveSender(String? sender) {
+  /// Fails closed (`unknown`, `ambiguous`, or `untrustedSource`) if [sender]
+  /// is empty, unrecognized, mapped to multiple banks, or delivered by an
+  /// unauthorized package/channel. Never inspects message body content.
+  TrustedBankSenderMatchResult resolveSender(
+    String? sender, {
+    String? packageName,
+    String? senderSource,
+  }) {
     final String normalized = preprocessor.normalizeSender(sender);
     if (normalized.isEmpty) {
       return const TrustedBankSenderMatchResult(
@@ -416,14 +543,15 @@ class TrustedBankSenderRegistry {
       );
     }
 
-    final List<TrustedSenderAliasEntry> matches = <TrustedSenderAliasEntry>[];
+    final List<TrustedSenderAliasEntry> aliasMatches =
+        <TrustedSenderAliasEntry>[];
     for (final TrustedSenderAliasEntry entry in allEntries) {
       if (entry.alias == normalized) {
-        matches.add(entry);
+        aliasMatches.add(entry);
       }
     }
 
-    if (matches.isEmpty) {
+    if (aliasMatches.isEmpty) {
       return TrustedBankSenderMatchResult(
         status: TrustedSenderMatchStatus.unknown,
         format: SmsBankFormat.unknown,
@@ -431,26 +559,54 @@ class TrustedBankSenderRegistry {
       );
     }
 
-    if (matches.length > 1) {
+    final Set<SmsBankFormat> distinctBanks = aliasMatches
+        .map((TrustedSenderAliasEntry e) => e.bankFormat)
+        .toSet();
+    if (distinctBanks.length > 1) {
       return TrustedBankSenderMatchResult(
         status: TrustedSenderMatchStatus.ambiguous,
         format: SmsBankFormat.unknown,
         normalizedSender: normalized,
         matchedAlias: normalized,
-        conflictingFormats: List<SmsBankFormat>.unmodifiable(
-          matches.map((TrustedSenderAliasEntry e) => e.bankFormat),
-        ),
+        conflictingFormats: List<SmsBankFormat>.unmodifiable(distinctBanks),
       );
     }
 
-    final TrustedSenderAliasEntry matchedEntry = matches.single;
+    final List<TrustedSenderAliasEntry> eligibleMatches = aliasMatches
+        .where(
+          (TrustedSenderAliasEntry entry) =>
+              entry.allowsPackage(packageName) &&
+              entry.allowsSenderSource(senderSource),
+        )
+        .toList(growable: false);
+
+    if (eligibleMatches.isEmpty) {
+      return TrustedBankSenderMatchResult(
+        status: TrustedSenderMatchStatus.untrustedSource,
+        format: SmsBankFormat.unknown,
+        normalizedSender: normalized,
+        matchedAlias: normalized,
+      );
+    }
+
+    final bool allVerified = eligibleMatches.every(
+      (TrustedSenderAliasEntry entry) => entry.isCarrierVerified,
+    );
+    final TrustedSenderAliasEntry selectedEntry = allVerified
+        ? eligibleMatches.first
+        : eligibleMatches.firstWhere(
+            (TrustedSenderAliasEntry entry) => entry.isLegacyUnverified,
+            orElse: () => eligibleMatches.first,
+          );
     return TrustedBankSenderMatchResult(
       status: TrustedSenderMatchStatus.matched,
-      format: matchedEntry.bankFormat,
+      format: selectedEntry.bankFormat,
       normalizedSender: normalized,
       matchedAlias: normalized,
-      matchedEntry: matchedEntry,
-      verificationStatus: matchedEntry.verificationStatus,
+      matchedEntry: selectedEntry,
+      verificationStatus: allVerified
+          ? SenderAliasVerificationStatus.verified
+          : SenderAliasVerificationStatus.legacyUnverified,
     );
   }
 

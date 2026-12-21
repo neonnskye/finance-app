@@ -1810,5 +1810,415 @@ void main() {
         isTrue,
       );
     });
+
+    test('Phase B4.9 Task 2 — enforces evidence-based sender verification, package/source checks, spoofing isolation, and B4.8 retention/retry/dismiss', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          updatedAt: baseTime,
+        ),
+      );
+      await accountRepository.addAccount(
+        const Account(
+          id: 'acc_comb_sav_t2',
+          name: 'Commercial Bank',
+          subtitle: 'Savings •••• 1122',
+          color: Color(0xFF0077C8),
+          balanceMinor: 500000,
+          currency: Currency.lkr,
+        ),
+      );
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_comb_t2',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: true,
+          createdAt: baseTime,
+        ),
+      );
+
+      final FakeSmsNotificationSource dedupSource = FakeSmsNotificationSource(
+        deduplicateProcessedFingerprints: true,
+        clock: () => baseTime,
+      );
+      addTearDown(dedupSource.dispose);
+
+      final TrustedBankSenderRegistry strictCustomRegistry =
+          const TrustedBankSenderRegistry().withAdditionalEntries([
+            const TrustedSenderAliasEntry(
+              bankFormat: SmsBankFormat.commercialBankOfCeylon,
+              alias: 'TEST-COMB-VERIFIED',
+              verificationStatus: SenderAliasVerificationStatus.verified,
+              alertChannel: 'core_account',
+              verificationEvidence: 'synthetic_carrier_trace_2',
+              verificationNote: 'Test package & source verified alias.',
+              allowedPackageNames: {'com.google.android.apps.messaging'},
+              supportedSenderSources: {'messaging_person'},
+            ),
+          ]);
+
+      final SmsSyncProcessor task2Processor = SmsSyncProcessor(
+        notificationSource: dedupSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            senderRegistry: strictCustomRegistry,
+            isReleaseBuild: true,
+          ),
+          isReleaseBuild: true,
+        ),
+        clock: () => baseTime,
+      );
+
+      // 1. Verified sender + matching package/source + recognized format -> Auto-Syncs safely.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_verified_ok',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'test_comb_verified',
+          senderSource: 'messaging_person',
+          body: 'Credit for LKR 2,500.00 to 11223344 at 10:15 at COLOMBO.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_verified_ok',
+        ),
+      );
+      // 2. Verified sender + unsupported format -> held in B4.8 rejected (unsupportedBankFormat).
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_verified_unsupported',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-COMB-VERIFIED',
+          senderSource: 'messaging_person',
+          body: 'COMB Transfer of LKR 1,100.00 completed from your account.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_verified_unsupported',
+        ),
+      );
+      // 3. Verified sender delivered via unauthorized app package -> held as unverifiedSender, never Auto-Syncs.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_wrong_pkg',
+          packageName: 'com.untrusted.thirdparty.sms',
+          sender: 'TEST-COMB-VERIFIED',
+          senderSource: 'messaging_person',
+          body: 'Credit for LKR 9,999.00 to 11223344 at 10:16 at COLOMBO.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_wrong_pkg',
+        ),
+      );
+      // 4. Legacy BOC sender in release mode -> held as unverifiedSender.
+      dedupSource.enqueueIncomingForSync(
+        bocNotification(key: 'nk_t2_boc_legacy', exactFingerprint: 'fp_t2_boc'),
+      );
+      // 5. Spoofing attempt using Commercial Bank signature from unknown sender -> held as unknownSender with bank hint.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_spoof_body',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'ALERTMSG',
+          senderSource: 'messaging_person',
+          body:
+              'Dear Cardholder, Purchase at My Fees lk COLOMBO 01 LK for '
+              'LKR 4,500.00 on 15/07/26 08:09 PM has been authorised on your '
+              'debit card ending #**12.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_spoof_body',
+        ),
+      );
+      // 6. Unknown sender + non-financial message -> ACK-skipped, not retained.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_unknown_chat',
+          packageName: 'com.google.android.apps.messaging',
+          sender: '+94771234567',
+          senderSource: 'messaging_person',
+          body: 'See you tomorrow at 5pm!',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_unknown_chat',
+        ),
+      );
+
+      final SmsSyncCycleResult firstCycle = await task2Processor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_t2_cycle1',
+          );
+      expect(firstCycle.autoRecorded, 1);
+      expect(firstCycle.incomingRejected, 4);
+      expect(firstCycle.incomingSkipped, 1);
+      expect(await transactionRepository.getTransactions(), hasLength(1));
+
+      final NativeQueueDiagnostics diag = await dedupSource
+          .getQueueDiagnostics();
+      expect(diag.rejectedIncomingCount, 4);
+      expect(
+        diag.rejectedIncomingItems.any(
+          (RejectedIncomingQueueItem item) =>
+              item.rejectionReason ==
+                  NativeIncomingRejectionReason.unsupportedBankFormat &&
+              item.detectedBankFormat ==
+                  SmsBankFormat.commercialBankOfCeylon.name,
+        ),
+        isTrue,
+      );
+      expect(
+        diag.rejectedIncomingItems.any(
+          (RejectedIncomingQueueItem item) =>
+              item.rejectionReason ==
+                  NativeIncomingRejectionReason.unknownSender &&
+              item.detectedBankFormat ==
+                  SmsBankFormat.commercialBankOfCeylon.name,
+        ),
+        isTrue,
+      );
+
+      // Explicit retry keeps still-unverified items rejected; dismiss removes and blocks redelivery.
+      expect(await dedupSource.retryRejectedQueueItems(), 4);
+      final SmsSyncCycleResult retryCycle = await task2Processor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_t2_retry',
+          );
+      expect(retryCycle.incomingRejected, 4);
+      expect(retryCycle.autoRecorded, 0);
+
+      final RejectedIncomingQueueItem firstRejected =
+          (await dedupSource.getQueueDiagnostics()).rejectedIncomingItems.first;
+      expect(
+        await dedupSource.dismissRejectedQueueItem(
+          queueId: firstRejected.queueId,
+        ),
+        isTrue,
+      );
+      expect(
+        (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
+        3,
+      );
+      // Repeated notification callback after dismiss stays blocked.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_verified_unsupported',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-COMB-VERIFIED',
+          senderSource: 'messaging_person',
+          body: 'COMB Transfer of LKR 1,100.00 completed from your account.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_verified_unsupported',
+        ),
+      );
+      final SmsSyncCycleResult postDismissCycle = await task2Processor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_t2_post_dismiss',
+          );
+      expect(postDismissCycle.incomingClaimed, 0);
+    });
+
+    test('Phase B4.9 Task 2 follow-up — fails closed when required senderSource is missing/invalid and supports unrestricted & recovered native queue rows', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          updatedAt: baseTime,
+        ),
+      );
+      await accountRepository.addAccount(
+        const Account(
+          id: 'acc_comb_followup',
+          name: 'Commercial Bank',
+          subtitle: 'Savings •••• 1122',
+          color: Color(0xFF0077C8),
+          balanceMinor: 500000,
+          currency: Currency.lkr,
+        ),
+      );
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_comb_followup',
+          bankFormat: SmsBankFormat.commercialBankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: true,
+          createdAt: baseTime,
+        ),
+      );
+
+      final FakeSmsNotificationSource dedupSource = FakeSmsNotificationSource(
+        deduplicateProcessedFingerprints: true,
+        clock: () => baseTime,
+      );
+      addTearDown(dedupSource.dispose);
+
+      final TrustedBankSenderRegistry registry =
+          const TrustedBankSenderRegistry().withAdditionalEntries([
+            const TrustedSenderAliasEntry(
+              bankFormat: SmsBankFormat.commercialBankOfCeylon,
+              alias: 'TEST-SRC-REQUIRED',
+              verificationStatus: SenderAliasVerificationStatus.verified,
+              allowedPackageNames: {'com.google.android.apps.messaging'},
+              supportedSenderSources: {'messaging_person'},
+            ),
+            const TrustedSenderAliasEntry(
+              bankFormat: SmsBankFormat.commercialBankOfCeylon,
+              alias: 'TEST-SRC-ANY',
+              verificationStatus: SenderAliasVerificationStatus.verified,
+              allowedPackageNames: {'com.google.android.apps.messaging'},
+            ),
+          ]);
+
+      final SmsSyncProcessor followUpProcessor = SmsSyncProcessor(
+        notificationSource: dedupSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            senderRegistry: registry,
+            isReleaseBuild: true,
+          ),
+          isReleaseBuild: true,
+        ),
+        clock: () => baseTime,
+      );
+
+      // 1. Required source present and valid -> Auto-Syncs.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_valid_src',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-REQUIRED',
+          senderSource: 'messaging_person',
+          body: 'Credit for LKR 1,000.00 to 11223344 at 09:00 at COLOMBO.',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_fu_valid_src',
+        ),
+      );
+      // 2. Required source missing -> fails closed into B4.8 rejected (unverifiedSender).
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_missing_src',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-REQUIRED',
+          senderSource: null,
+          body: 'Credit for LKR 2,000.00 to 11223344 at 09:05 at HEAD OFFICE.',
+          receivedAt: baseTime.add(const Duration(minutes: 5)),
+          exactFingerprint: 'fp_fu_missing_src',
+        ),
+      );
+      // 3. Required source invalid -> fails closed into B4.8 rejected (unverifiedSender).
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_invalid_src',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-REQUIRED',
+          senderSource: 'notification_title',
+          body: 'Credit for LKR 3,000.00 to 11223344 at 09:10 at HEAD OFFICE.',
+          receivedAt: baseTime.add(const Duration(minutes: 10)),
+          exactFingerprint: 'fp_fu_invalid_src',
+        ),
+      );
+      // 4. Alias without source restrictions allows missing senderSource -> Auto-Syncs.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_unrestricted_missing_src',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-ANY',
+          senderSource: null,
+          body: 'Credit for LKR 4,000.00 to 11223344 at 09:15 at COLOMBO.',
+          receivedAt: baseTime.add(const Duration(minutes: 15)),
+          exactFingerprint: 'fp_fu_unrestricted_missing_src',
+        ),
+      );
+
+      final SmsSyncCycleResult cycle = await followUpProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_t2_followup_1',
+          );
+      expect(cycle.autoRecorded, 2);
+      expect(cycle.incomingRejected, 2);
+      expect(await transactionRepository.getTransactions(), hasLength(2));
+      expect(
+        (await accountRepository.getAccountById('acc_comb_followup'))!
+            .balanceMinor,
+        500000 + 100000 + 400000,
+      );
+      final NativeQueueDiagnostics diag1 = await dedupSource
+          .getQueueDiagnostics();
+      expect(diag1.rejectedIncomingCount, 2);
+      expect(
+        diag1.rejectedIncomingItems.every(
+          (RejectedIncomingQueueItem item) =>
+              item.rejectionReason ==
+                  NativeIncomingRejectionReason.unverifiedSender &&
+              item.detectedBankFormat ==
+                  SmsBankFormat.commercialBankOfCeylon.name,
+        ),
+        isTrue,
+      );
+
+      // 5. Native queue recovery after stale processing lease with missing senderSource
+      // fails closed for source-restricted alias and succeeds cleanly for unrestricted alias.
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_recovered_restricted',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-REQUIRED',
+          senderSource: null,
+          body: 'Credit for LKR 5,000.00 to 11223344 at 09:20 at COLOMBO.',
+          receivedAt: baseTime.add(const Duration(minutes: 20)),
+          exactFingerprint: 'fp_fu_recovered_restricted',
+        ),
+      );
+      dedupSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_fu_recovered_unrestricted',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'TEST-SRC-ANY',
+          senderSource: null,
+          body: 'Credit for LKR 6,000.00 to 11223344 at 09:25 at COLOMBO.',
+          receivedAt: baseTime.add(const Duration(minutes: 25)),
+          exactFingerprint: 'fp_fu_recovered_unrestricted',
+        ),
+      );
+      // Simulate interrupted worker claiming rows then releasing before completion.
+      expect(
+        await dedupSource.acquireSyncLease(
+          engineKind: SmsEngineKind.headless,
+          ownerToken: 'crashed_worker',
+        ),
+        isTrue,
+      );
+      final List<IncomingSmsNotification> abandoned = await dedupSource
+          .claimNextIncomingBatch(ownerToken: 'crashed_worker');
+      expect(abandoned, hasLength(2));
+      expect(await dedupSource.releaseSyncLease('crashed_worker'), isTrue);
+
+      final SmsSyncCycleResult recoveryCycle = await followUpProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'b49_t2_followup_recovery',
+          );
+      expect(recoveryCycle.autoRecorded, 1);
+      expect(recoveryCycle.incomingRejected, 1);
+      expect(
+        (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
+        3,
+      );
+      expect(
+        (await accountRepository.getAccountById('acc_comb_followup'))!
+            .balanceMinor,
+        500000 + 100000 + 400000 + 600000,
+      );
+    });
   });
 }

@@ -398,5 +398,126 @@ void main() {
         }
       }
     });
+
+    test('enforces allowedPackageNames, supportedSenderSources, evidence metadata, and extensible helper', () {
+      final TrustedBankSenderRegistry extended = registry.withAdditionalEntries(
+        [
+          const TrustedSenderAliasEntry(
+            bankFormat: SmsBankFormat.commercialBankOfCeylon,
+            alias: SyntheticTestSenders.comb,
+            verificationStatus: SenderAliasVerificationStatus.verified,
+            alertChannel: 'core_account',
+            verificationEvidence: 'synthetic_logcat_evidence_1',
+            verificationNote: 'Test package & channel-scoped verified alias.',
+            allowedPackageNames: {'com.google.android.apps.messaging'},
+            supportedSenderSources: {'messaging_person'},
+          ),
+        ],
+      );
+
+      // Preserves legacy BOC aliases unverified while adding the verified alias.
+      expect(
+        extended.resolveSender('BOC').verificationStatus,
+        SenderAliasVerificationStatus.legacyUnverified,
+      );
+
+      final TrustedBankSenderMatchResult validDelivery = extended.resolveSender(
+        SyntheticTestSenders.comb,
+        packageName: 'COM.GOOGLE.ANDROID.APPS.MESSAGING',
+        senderSource: 'messaging_person',
+      );
+      expect(validDelivery.isMatched, isTrue);
+      expect(validDelivery.isCarrierVerified, isTrue);
+      expect(validDelivery.format, SmsBankFormat.commercialBankOfCeylon);
+      expect(
+        validDelivery.matchedEntry?.verificationEvidence,
+        'synthetic_logcat_evidence_1',
+      );
+
+      // Mismatched app package or missing source fails closed as untrustedSource.
+      final TrustedBankSenderMatchResult wrongPackage = extended.resolveSender(
+        SyntheticTestSenders.comb,
+        packageName: 'com.evil.spoofed.sms',
+        senderSource: 'messaging_person',
+      );
+      expect(wrongPackage.isMatched, isFalse);
+      expect(wrongPackage.status, TrustedSenderMatchStatus.untrustedSource);
+      expect(wrongPackage.format, SmsBankFormat.unknown);
+
+      final TrustedBankSenderMatchResult wrongSource = extended.resolveSender(
+        SyntheticTestSenders.comb,
+        packageName: 'com.google.android.apps.messaging',
+        senderSource: 'notification_title',
+      );
+      expect(wrongSource.isMatched, isFalse);
+      expect(wrongSource.status, TrustedSenderMatchStatus.untrustedSource);
+      expect(wrongSource.format, SmsBankFormat.unknown);
+
+      final TrustedBankSenderMatchResult omittedPkg = extended.resolveSender(
+        SyntheticTestSenders.comb,
+      );
+      expect(omittedPkg.isMatched, isFalse);
+      expect(omittedPkg.status, TrustedSenderMatchStatus.untrustedSource);
+
+      // With valid package and missing/blank senderSource when restricted, fail closed.
+      final TrustedBankSenderMatchResult missingSourceWithPkg = extended
+          .resolveSender(
+            SyntheticTestSenders.comb,
+            packageName: 'com.google.android.apps.messaging',
+          );
+      expect(missingSourceWithPkg.isMatched, isFalse);
+      expect(
+        missingSourceWithPkg.status,
+        TrustedSenderMatchStatus.untrustedSource,
+      );
+      expect(missingSourceWithPkg.format, SmsBankFormat.unknown);
+
+      final TrustedBankSenderMatchResult blankSourceWithPkg = extended
+          .resolveSender(
+            SyntheticTestSenders.comb,
+            packageName: 'com.google.android.apps.messaging',
+            senderSource: '   ',
+          );
+      expect(blankSourceWithPkg.isMatched, isFalse);
+      expect(
+        blankSourceWithPkg.status,
+        TrustedSenderMatchStatus.untrustedSource,
+      );
+
+      // Alias without source restrictions allows missing senderSource.
+      final TrustedBankSenderRegistry unrestrictedSourceRegistry = registry
+          .withAdditionalEntries([
+            const TrustedSenderAliasEntry(
+              bankFormat: SmsBankFormat.commercialBankOfCeylon,
+              alias: SyntheticTestSenders.combCards,
+              verificationStatus: SenderAliasVerificationStatus.verified,
+              allowedPackageNames: {'com.google.android.apps.messaging'},
+            ),
+          ]);
+      final TrustedBankSenderMatchResult unrestrictedMatch =
+          unrestrictedSourceRegistry.resolveSender(
+            SyntheticTestSenders.combCards,
+            packageName: 'com.google.android.apps.messaging',
+          );
+      expect(unrestrictedMatch.isMatched, isTrue);
+      expect(unrestrictedMatch.isCarrierVerified, isTrue);
+
+      expect(
+        TrustedBankSenderRegistry.isProhibitedGenericOrPhoneAlias('SMS Alert'),
+        isTrue,
+      );
+      expect(
+        TrustedBankSenderRegistry.isProhibitedGenericOrPhoneAlias(
+          '+94771234567',
+        ),
+        isTrue,
+      );
+      expect(
+        TrustedBankSenderRegistry.isProhibitedGenericOrPhoneAlias(
+          'TESTCOMBANK',
+        ),
+        isFalse,
+      );
+    });
   });
 }

@@ -179,9 +179,15 @@ class LlmSmsInterpreter {
     }
 
     final TrustedBankSenderMatchResult senderMatch = _senderRegistry
-        .resolveSender(notification.sender);
+        .resolveSender(
+          notification.sender,
+          packageName: notification.packageName,
+          senderSource: notification.senderSource,
+        );
     final BankFormatDetectionResult detection = _effectiveFormatDetector.detect(
       sender: notification.sender,
+      packageName: notification.packageName,
+      senderSource: notification.senderSource,
       message: pre.normalizedBody,
     );
 

@@ -457,7 +457,11 @@ class SmsSyncProcessor {
     final BankFormatDetector effectiveDetector = parser.effectiveFormatDetector;
     final TrustedBankSenderMatchResult senderMatch = effectiveDetector
         .senderRegistry
-        .resolveSender(notification.sender);
+        .resolveSender(
+          notification.sender,
+          packageName: notification.packageName,
+          senderSource: notification.senderSource,
+        );
     final bool effectiveReleaseBuild = parser.effectiveIsReleaseBuild;
     final bool allowLegacy = parser.effectiveAllowLegacyUnverifiedSenders;
     final bool senderAllowed =
@@ -561,6 +565,24 @@ class SmsSyncProcessor {
       final bool looksFinancial = SmsPreprocessor.looksLikeTransactionCandidate(
         preprocessed.normalizedBody,
       );
+      final SmsBankFormat candidateBank = bankFormat.isKnown
+          ? bankFormat
+          : parseResult.detection.contentCandidateFormat;
+      final String? diagnosticBankFormat = candidateBank.isKnown
+          ? candidateBank.name
+          : null;
+
+      if (senderMatch.status == TrustedSenderMatchStatus.untrustedSource) {
+        if (looksFinancial ||
+            parseResult.failureReason == SmsParseFailureReason.missingAmount) {
+          return _IncomingOutcome.rejected(
+            reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
+            bankFormat: diagnosticBankFormat,
+          );
+        }
+        return const _IncomingOutcome.skipped();
+      }
+
       if (senderMatch.isMatched &&
           senderMatch.isLegacyUnverified &&
           !allowLegacy) {
@@ -588,7 +610,7 @@ class SmsSyncProcessor {
       if (looksFinancial) {
         return _IncomingOutcome.rejected(
           reason: NativeIncomingRejectionReason.unknownSender.dbValue,
-          bankFormat: bankFormat.isKnown ? bankFormat.name : null,
+          bankFormat: diagnosticBankFormat,
         );
       }
 

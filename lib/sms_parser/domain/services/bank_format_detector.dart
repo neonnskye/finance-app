@@ -189,13 +189,34 @@ class BankFormatDetector {
     return detect(sender: sample.sender, message: sample.message);
   }
 
-  /// Detects the bank SMS format from optional [sender] and [message] text.
+  /// Evaluates SMS body patterns alone to identify a possible bank format
+  /// without establishing any sender trust.
   ///
-  /// In [BankFormatDetectionMode.strictProduction] (the default and always
-  /// enforced when [isReleaseBuild] is `true`), only senders verified in
-  /// [senderRegistry] are accepted; unknown senders and conflicting
-  /// sender/body bank signatures fail closed.
-  BankFormatDetectionResult detect({String? sender, required String message}) {
+  /// Returns [SmsBankFormat.unknown] if zero or multiple banks match.
+  SmsBankFormat detectPossibleBankFormatByContent(String message) {
+    final String normalizedBody = preprocessor.normalizeBody(message);
+    if (normalizedBody.isEmpty) {
+      return SmsBankFormat.unknown;
+    }
+    final List<_BankSignature> matches = _findContentMatches(normalizedBody);
+    return matches.length == 1 ? matches.single.format : SmsBankFormat.unknown;
+  }
+
+  /// Detects the bank SMS format from optional [sender], delivery
+  /// [packageName]/[senderSource], and [message] text.
+  ///
+  /// Check 1 (sender identity) and Check 2 (content pattern) run
+  /// independently: in [BankFormatDetectionMode.strictProduction] (the default
+  /// and always enforced when [isReleaseBuild] is `true`), only senders verified
+  /// in [senderRegistry] are trusted; message content alone never establishes
+  /// sender trust even when [BankFormatDetectionResult.contentCandidateFormat]
+  /// identifies a possible bank.
+  BankFormatDetectionResult detect({
+    String? sender,
+    String? packageName,
+    String? senderSource,
+    required String message,
+  }) {
     final PreprocessedSms preprocessed = preprocessor.preprocess(
       sender: sender,
       body: message,
@@ -204,20 +225,34 @@ class BankFormatDetector {
       return const BankFormatDetectionResult.unknown();
     }
 
+    // Independent Check 1: sender identity verification.
     final TrustedBankSenderMatchResult senderMatch = senderRegistry
-        .resolveSender(preprocessed.rawSender);
-    if (senderMatch.hasConflict) {
-      return const BankFormatDetectionResult.conflict();
-    }
+        .resolveSender(
+          preprocessed.rawSender,
+          packageName: packageName,
+          senderSource: senderSource,
+        );
 
+    // Independent Check 2: content-based candidate format identification.
     final List<_BankSignature> contentMatches = _findContentMatches(
       preprocessed.normalizedBody,
     );
+    final SmsBankFormat contentCandidate = contentMatches.length == 1
+        ? contentMatches.single.format
+        : SmsBankFormat.unknown;
+
+    if (senderMatch.hasConflict) {
+      return BankFormatDetectionResult.conflict(
+        contentCandidateFormat: contentCandidate,
+      );
+    }
 
     if (senderMatch.isMatched) {
       if (senderMatch.isLegacyUnverified &&
           !effectiveAllowLegacyUnverifiedSenders) {
-        return const BankFormatDetectionResult.unknown();
+        return BankFormatDetectionResult.unknown(
+          contentCandidateFormat: contentCandidate,
+        );
       }
 
       final bool hasConflictingBody = contentMatches.any(
@@ -225,7 +260,9 @@ class BankFormatDetector {
       );
       if (hasConflictingBody) {
         // Conflicting sender and body signatures cannot be trusted automatically.
-        return const BankFormatDetectionResult.conflict();
+        return BankFormatDetectionResult.conflict(
+          contentCandidateFormat: contentCandidate,
+        );
       }
 
       final bool matchesOwnContent =
@@ -241,6 +278,7 @@ class BankFormatDetector {
             'verification:${senderMatch.verificationStatus.name}',
             'content:${senderMatch.format.bankName}',
           ]),
+          contentCandidateFormat: contentCandidate,
         );
       }
 
@@ -252,20 +290,25 @@ class BankFormatDetector {
           'sender:${senderMatch.normalizedSender}',
           'verification:${senderMatch.verificationStatus.name}',
         ]),
+        contentCandidateFormat: contentCandidate,
       );
     }
 
     if (effectiveMode == BankFormatDetectionMode.strictProduction) {
-      return const BankFormatDetectionResult.unknown();
+      return BankFormatDetectionResult.unknown(
+        contentCandidateFormat: contentCandidate,
+      );
     }
 
-    if (contentMatches.length == 1) {
-      final SmsBankFormat matchedFormat = contentMatches.single.format;
+    if (contentCandidate.isKnown) {
       return BankFormatDetectionResult(
-        format: matchedFormat,
+        format: contentCandidate,
         matchSource: BankFormatMatchSource.contentOnly,
         confidence: 0.85,
-        matchedClues: List.unmodifiable(['content:${matchedFormat.bankName}']),
+        matchedClues: List.unmodifiable([
+          'content:${contentCandidate.bankName}',
+        ]),
+        contentCandidateFormat: contentCandidate,
       );
     }
 

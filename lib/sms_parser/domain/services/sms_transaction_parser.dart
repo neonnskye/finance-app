@@ -371,6 +371,8 @@ class SmsTransactionParser {
 
     final BankFormatDetectionResult detection = effectiveFormatDetector.detect(
       sender: notification.sender,
+      packageName: notification.packageName,
+      senderSource: notification.senderSource,
       message: preprocessed.normalizedBody,
     );
 

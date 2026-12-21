@@ -522,5 +522,31 @@ void main() {
         contains('verification:legacyUnverified'),
       );
     });
+
+    test(
+      'keeps content candidate detection independent from sender verification',
+      () {
+        const String spoofedSampathBody =
+            'LKR 1,430.00 debited from AC 8122 via ATM at ICBS CASH SET '
+            '03/11/2026 07:52:49 To Inq Call 0112303050 Get protected '
+            '-Do not Share OTP';
+
+        // Content format identifies Sampath as possible bank...
+        expect(
+          strictDetector.detectPossibleBankFormatByContent(spoofedSampathBody),
+          SmsBankFormat.sampathBank,
+        );
+
+        // ...but strict production fails closed when sender is unverified/spoofed.
+        final BankFormatDetectionResult spoofedRes = strictDetector.detect(
+          sender: 'SAMPATH-BANK-SPOOF',
+          packageName: 'com.google.android.apps.messaging',
+          message: spoofedSampathBody,
+        );
+        expect(spoofedRes.format, SmsBankFormat.unknown);
+        expect(spoofedRes.isRecognized, isFalse);
+        expect(spoofedRes.contentCandidateFormat, SmsBankFormat.sampathBank);
+      },
+    );
   });
 }

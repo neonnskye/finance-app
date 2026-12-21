@@ -968,6 +968,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
       notificationKey: notification.notificationKey,
       packageName: notification.packageName,
       sender: notification.sender,
+      senderSource: notification.senderSource,
       body: notification.body,
       receivedAt: notification.receivedAt,
       queueId: assignedId,
