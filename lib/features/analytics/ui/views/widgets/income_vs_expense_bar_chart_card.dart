@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../ui/core/theme/app_theme.dart';
 import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
-import 'analytics_colors.dart';
+import '../theme/analytics_theme.dart';
 
 /// Grouped Income vs Expenses vertical bar chart card powered by `fl_chart`,
 /// displayed on the Financial Analytics Dashboard.
@@ -39,18 +39,13 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String heading = rangeLabel.isEmpty
         ? 'Income vs Expenses'
         : 'Income vs Expenses ($rangeLabel)';
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -69,21 +64,18 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onSurface,
+                      color: AnalyticsTheme.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 const _LegendDot(
-                  color: AnalyticsColors.incomeAccent,
+                  color: AnalyticsTheme.primaryLime,
                   label: 'In',
                 ),
                 const SizedBox(width: 10),
-                const _LegendDot(
-                  color: AnalyticsColors.expenseKpiFill,
-                  label: 'Ex',
-                ),
+                const _LegendDot(color: AnalyticsTheme.expenseRed, label: 'Ex'),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -116,7 +108,6 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     int maxMinor = 0;
@@ -136,7 +127,7 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
     final bool hasMultiLineAxis = series.any(
       (IncomeExpensePairPoint p) => p.label.contains('\n'),
     );
-    final Color gridColor = colorScheme.outlineVariant.withValues(alpha: 0.25);
+    final Color gridColor = AnalyticsTheme.dividerHairline;
 
     return BarChart(
       BarChartData(
@@ -189,8 +180,8 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
                           fontSize: 10,
                           height: 1.15,
                           color: point.isHighlighted
-                              ? AnalyticsColors.incomeAccent
-                              : colorScheme.onSurfaceVariant,
+                              ? AnalyticsTheme.primaryLime
+                              : AnalyticsTheme.textSecondary,
                           fontWeight: point.isHighlighted
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -230,8 +221,7 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
               horizontal: 10,
               vertical: 6,
             ),
-            getTooltipColor: (BarChartGroupData group) =>
-                colorScheme.surfaceContainerHighest,
+            getTooltipColor: (BarChartGroupData group) => AnalyticsTheme.canvas,
             getTooltipItem:
                 (
                   BarChartGroupData group,
@@ -248,8 +238,8 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
                       ? point.incomeMinor
                       : point.expenseMinor;
                   final Color color = rodIndex == 0
-                      ? AnalyticsColors.incomeAccent
-                      : AnalyticsColors.expenseKpiFill;
+                      ? AnalyticsTheme.primaryLime
+                      : AnalyticsTheme.expenseRed;
                   return BarTooltipItem(
                     '$kind: ${AnalyticsMoneyFormatter.formatAmount(minor)}',
                     (textTheme.labelSmall ?? const TextStyle()).copyWith(
@@ -270,7 +260,7 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
                 BarChartRodData(
                   toY: series[i].incomeMinor.toDouble(),
                   width: 11,
-                  color: AnalyticsColors.incomeAccent,
+                  color: AnalyticsTheme.primaryLime,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
                   ),
@@ -278,7 +268,7 @@ class _IncomeExpenseFlBarChart extends StatelessWidget {
                 BarChartRodData(
                   toY: series[i].expenseMinor.toDouble(),
                   width: 11,
-                  color: AnalyticsColors.expenseKpiFill,
+                  color: AnalyticsTheme.expenseRed,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
                   ),
@@ -322,7 +312,6 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Row(
@@ -337,7 +326,7 @@ class _LegendDot extends StatelessWidget {
         Text(
           label,
           style: textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+            color: AnalyticsTheme.textSecondary,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -353,7 +342,6 @@ class _ChartEmptyPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return SizedBox(
@@ -364,17 +352,17 @@ class _ChartEmptyPlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.bar_chart_rounded,
                 size: 28,
-                color: colorScheme.onSurfaceVariant,
+                color: AnalyticsTheme.textMuted,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: AnalyticsTheme.textSecondary,
                 ),
               ),
             ],

@@ -91,6 +91,11 @@ void main() {
         find.text('No income or expense activity in this period yet.'),
         findsOneWidget,
       );
+      await tester.scrollUntilVisible(
+        find.text('Export Reports'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Expenses prediction'), findsOneWidget);
       expect(find.text('Anomaly Detection'), findsOneWidget);
       expect(find.text('Export Reports'), findsOneWidget);
