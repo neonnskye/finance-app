@@ -202,6 +202,17 @@ class BankFormatDetector {
     return matches.length == 1 ? matches.single.format : SmsBankFormat.unknown;
   }
 
+  /// Returns `true` if [message] matches content signatures belonging to any
+  /// bank other than [expectedBank].
+  bool hasConflictingBodyForBank(SmsBankFormat expectedBank, String message) {
+    final String normalizedBody = preprocessor.normalizeBody(message);
+    if (normalizedBody.isEmpty || !expectedBank.isKnown) {
+      return false;
+    }
+    final List<_BankSignature> matches = _findContentMatches(normalizedBody);
+    return matches.any((_BankSignature sig) => sig.format != expectedBank);
+  }
+
   /// Detects the bank SMS format from optional [sender], delivery
   /// [packageName]/[senderSource], and [message] text.
   ///
@@ -275,6 +286,7 @@ class BankFormatDetector {
           confidence: 1.0,
           matchedClues: List.unmodifiable([
             'sender:${senderMatch.normalizedSender}',
+            'senderType:${senderMatch.identifierType?.name ?? 'alphanumeric'}',
             'verification:${senderMatch.verificationStatus.name}',
             'content:${senderMatch.format.bankName}',
           ]),
@@ -288,6 +300,7 @@ class BankFormatDetector {
         confidence: 0.8,
         matchedClues: List.unmodifiable([
           'sender:${senderMatch.normalizedSender}',
+          'senderType:${senderMatch.identifierType?.name ?? 'alphanumeric'}',
           'verification:${senderMatch.verificationStatus.name}',
         ]),
         contentCandidateFormat: contentCandidate,

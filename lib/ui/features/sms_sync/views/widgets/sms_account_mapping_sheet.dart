@@ -65,7 +65,6 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
 
   late String _selectedBankId;
   SyncTargetAccountType? _selectedAccountType;
-  bool _allowAutoSync = false;
 
   bool get _isEditing => widget.initialMapping != null;
 
@@ -79,7 +78,6 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
     _selectedBankId =
         matchedBank?.id ?? SupportedSyncBank.selectableBanks.first.id;
     _selectedAccountType = _resolveInitialAccountType(initial);
-    _allowAutoSync = initial?.allowAutoSync ?? false;
     if (initial != null && initial.accountReferenceNormalized.isNotEmpty) {
       _referenceController.text = initial.accountReferenceNormalized;
     }
@@ -158,7 +156,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
         targetAccountType: targetType,
         accountId: preservedAccountId,
         accountReference: trimmedRef.isEmpty ? null : trimmedRef,
-        allowAutoSync: _allowAutoSync,
+        allowAutoSync: initial?.allowAutoSync ?? false,
       ),
     );
   }
@@ -285,30 +283,7 @@ class _SmsAccountMappingSheetState extends State<SmsAccountMappingSheet> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: AppColors.onLime,
-                activeTrackColor: AppColors.lime,
-                value: _allowAutoSync,
-                onChanged: (bool value) {
-                  setState(() => _allowAutoSync = value);
-                },
-                title: Text(
-                  'Allow Auto-Sync',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  'Automatically record SMS alerts matching this rule when Auto-Sync mode is enabled.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 onPressed: _selectedAccountType == null ? null : _save,
                 style: FilledButton.styleFrom(

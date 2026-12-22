@@ -122,30 +122,6 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
     );
   }
 
-  Future<void> _toggleMappingAutoSync(
-    SmsAccountMapping mapping,
-    bool allowAutoSync,
-  ) async {
-    final bool saved = await widget.coordinator.upsertAccountMapping(
-      bankFormat: mapping.bankFormat,
-      accountReference: mapping.accountReferenceNormalized,
-      accountId: mapping.accountId,
-      targetAccountType: mapping.targetAccountType,
-      allowAutoSync: allowAutoSync,
-    );
-    if (!mounted) {
-      return;
-    }
-    _showResultSnackBar(
-      success: saved,
-      successMessage: allowAutoSync
-          ? 'Bank auto-sync enabled.'
-          : 'Bank auto-sync disabled.',
-      failureFallback:
-          widget.coordinator.errorMessage ?? 'Could not update bank sync.',
-    );
-  }
-
   Future<void> _deleteMapping(SmsAccountMapping mapping) async {
     final bool deleted = await widget.coordinator.deleteAccountMapping(
       mapping.id,
@@ -471,13 +447,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                             accounts: widget
                                                 .accountsViewModel
                                                 .accounts,
-                                            isMasterEnabled: isMasterEnabled,
                                             isBusy: widget.coordinator.isSaving,
-                                            onToggleAutoSync: (bool value) =>
-                                                _toggleMappingAutoSync(
-                                                  mappings[i],
-                                                  value,
-                                                ),
                                             onEdit: () => _openAddMappingSheet(
                                               initialMapping: mappings[i],
                                             ),
@@ -841,18 +811,14 @@ class _MonitoredBankMappingRow extends StatelessWidget {
   const _MonitoredBankMappingRow({
     required this.mapping,
     required this.accounts,
-    required this.isMasterEnabled,
     required this.isBusy,
-    required this.onToggleAutoSync,
     required this.onEdit,
     required this.onDelete,
   });
 
   final SmsAccountMapping mapping;
   final List<Account> accounts;
-  final bool isMasterEnabled;
   final bool isBusy;
-  final ValueChanged<bool> onToggleAutoSync;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -941,16 +907,7 @@ class _MonitoredBankMappingRow extends StatelessWidget {
                 ),
               ),
             ),
-            Switch(
-              value: mapping.allowAutoSync,
-              activeThumbColor: isMasterEnabled
-                  ? AppColors.onLime
-                  : colorScheme.onSurfaceVariant,
-              activeTrackColor: isMasterEnabled
-                  ? AppColors.lime
-                  : Colors.white.withValues(alpha: 0.14),
-              onChanged: isBusy ? null : onToggleAutoSync,
-            ),
+            const SizedBox(width: AppSpacing.xs),
             IconButton(
               tooltip: 'Remove bank account link',
               padding: EdgeInsets.zero,

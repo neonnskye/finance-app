@@ -75,7 +75,7 @@ void main() {
         IncomingSmsNotification(
           notificationKey: 'prov_hnb_1',
           packageName: 'com.google.android.apps.messaging',
-          sender: 'HNB',
+          sender: 'UNKNOWN_HNB',
           body:
               'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, '
               'Location : SUPER MART, LK, Amount : 4530.00 LKR, '
@@ -417,7 +417,7 @@ void main() {
         IncomingSmsNotification(
           notificationKey: 'k_hnb_unverified',
           packageName: 'com.google.android.apps.messaging',
-          sender: 'HNB',
+          sender: 'UNKNOWN_HNB',
           body:
               'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, '
               'Location : SUPER MART, LK, Amount : 4530.00 LKR, Av.Bal : 7792.66 LKR, '

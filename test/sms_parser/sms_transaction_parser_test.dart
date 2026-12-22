@@ -384,6 +384,46 @@ void main() {
       expect(alphaAmount.isFailure, isTrue);
       expect(alphaAmount.failureReason, SmsParseFailureReason.missingAmount);
     });
+
+    test('SYNTHETIC unsupported BOC card/POS, foreign-currency, fee, and reversal alerts fail closed without misclassifying or assuming LKR', () {
+      const List<String> syntheticUnsupportedCases = [
+        // SYNTHETIC Card/POS purchase format (no real BOC capture available yet).
+        'BOC Card Alert: Purchase at SuperMart for LKR 3,500.00 on Card ****1234.',
+        // SYNTHETIC USD foreign-currency transfer.
+        'Online Transfer Debit USD 25.00 From A/C No XXXXXXXXXX906. Balance available USD 100.00 - Thank you for banking with BOC',
+        // SYNTHETIC EUR foreign-currency transfer.
+        'Online Transfer Debit EUR 50.00 From A/C No XXXXXXXXXX906. Balance available EUR 200.00 - Thank you for banking with BOC',
+        // SYNTHETIC fee debit alert.
+        'Annual Fee Debit Rs 1,500.00 From A/C No XXXXXXXXXX906. Balance available Rs 4279.13 - Thank you for banking with BOC',
+        // SYNTHETIC reversal / refund alert.
+        'Transaction Reversal Credit Rs 2,700.00 To A/C No XXXXXXXXXX906. Balance available Rs 8479.13 - Thank you for banking with BOC',
+      ];
+
+      for (final String syntheticSms in syntheticUnsupportedCases) {
+        final SmsParseResult res = parser.parse(
+          sender: 'BOC',
+          message: syntheticSms,
+        );
+        expect(res.isFailure, isTrue, reason: syntheticSms);
+        expect(res.transaction, isNull, reason: syntheticSms);
+        expect(
+          res.failureReason,
+          SmsParseFailureReason.unsupportedBankFormat,
+          reason: syntheticSms,
+        );
+      }
+
+      // Declined BOC notice -> nonTransactionMessage.
+      final SmsParseResult declined = parser.parse(
+        sender: 'BOC',
+        message: 'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906 - Declined.',
+      );
+      expect(declined.isFailure, isTrue);
+      expect(
+        declined.failureReason,
+        SmsParseFailureReason.nonTransactionMessage,
+      );
+    });
   });
 
   group('SmsTransactionParser account reference extraction', () {
@@ -1751,6 +1791,19 @@ void main() {
             'due to insufficient funds on 10/12/2026.',
       );
       expect(insufficientFunds.isFailure, isTrue);
+    });
+
+    test('SYNTHETIC cross-currency available balance omits mismatched LKR balance from USD transaction without mislabeling currency', () {
+      const String mixedCurrencyHnb =
+          'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+          'Location:CLOUD HOSTING, US,'
+          'Amount(Approx.):25.00 USD,Av.Bal:7792.66 LKR,'
+          'Date:16.11.26,Time:20:33, Hot Line:0112462462';
+      final SmsParseResult parsed = parser.parse(message: mixedCurrencyHnb);
+      expect(parsed.isSuccess, isTrue);
+      expect(parsed.transaction!.currency, 'USD');
+      expect(parsed.transaction!.amountMinor, 2500);
+      expect(parsed.transaction!.availableBalanceMinor, isNull);
     });
   });
 }

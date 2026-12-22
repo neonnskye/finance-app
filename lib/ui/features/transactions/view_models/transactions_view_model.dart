@@ -231,6 +231,21 @@ class TransactionsViewModel extends ChangeNotifier {
     )) {
       return false;
     }
+    if (original.isSmsImported) {
+      if (account.isPhysicalCashWallet ||
+          account.id != original.accountId ||
+          account.currency.code != original.currency) {
+        _mutationErrorMessage =
+            'SMS-imported transactions must keep their assigned bank account.';
+        _notifyIfActive();
+        return false;
+      }
+      if (transactionType != original.transactionType) {
+        _mutationErrorMessage = 'Transaction direction cannot be changed for SMS-imported transactions.';
+        _notifyIfActive();
+        return false;
+      }
+    }
     if (_isSaving) {
       return false;
     }
@@ -241,18 +256,28 @@ class TransactionsViewModel extends ChangeNotifier {
 
     try {
       final DateTime now = _clock();
-      final bool accountChanged = original.accountId != account.id;
-      final TransactionRecord updated = original.copyWith(
-        accountId: account.id,
-        transactionType: transactionType,
-        amountMinor: amountMinor,
-        currency: account.currency.code,
-        bankName: accountChanged ? account.name : original.bankName,
-        description: trimmedDescription,
-        category: category,
-        occurredAt: occurredAt,
-        updatedAt: now,
-      );
+      final TransactionRecord updated;
+      if (original.isSmsImported) {
+        updated = original.copyWith(
+          amountMinor: amountMinor,
+          description: trimmedDescription,
+          occurredAt: occurredAt,
+          updatedAt: now,
+        );
+      } else {
+        final bool accountChanged = original.accountId != account.id;
+        updated = original.copyWith(
+          accountId: account.id,
+          transactionType: transactionType,
+          amountMinor: amountMinor,
+          currency: account.currency.code,
+          bankName: accountChanged ? account.name : original.bankName,
+          description: trimmedDescription,
+          category: category,
+          occurredAt: occurredAt,
+          updatedAt: now,
+        );
+      }
       await _transactionRepository.updateTransaction(updated);
       await _reloadAfterMutation();
       return true;

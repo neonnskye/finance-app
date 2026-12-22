@@ -8,7 +8,6 @@ import 'package:finance_app/data/repositories/sms_sync_settings_repository.dart'
 import 'package:finance_app/data/repositories/transaction_repository.dart';
 import 'package:finance_app/domain/models/account.dart';
 import 'package:finance_app/domain/models/currency.dart';
-import 'package:finance_app/domain/models/dashboard_transaction.dart';
 import 'package:finance_app/domain/models/pending_sms_transaction.dart';
 import 'package:finance_app/domain/models/sms_account_mapping.dart';
 import 'package:finance_app/domain/models/sms_parsing_provenance.dart';
@@ -405,12 +404,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Edit transaction details and select Groceries category before confirming.
+      // Edit transaction amount and description (category & raw SMS are removed).
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
 
       expect(find.text('Review Pending SMS'), findsOneWidget);
-      expect(find.textContaining('Original SMS Message'), findsOneWidget);
+      expect(find.textContaining('Original SMS Message'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
 
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Description'),
@@ -420,8 +420,6 @@ void main() {
         find.widgetWithText(TextFormField, 'Amount'),
         '2500.50',
       );
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Groceries'));
-      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Confirm Transaction'));
       await tester.tap(find.text('Confirm Transaction'));
@@ -435,8 +433,8 @@ void main() {
       );
       expect(harness.transactionsVm.transactions.single.amountMinor, 250050);
       expect(
-        harness.transactionsVm.transactions.single.category,
-        TransactionCategory.groceries,
+        harness.transactionsVm.transactions.single.bankName,
+        'Bank of Ceylon (BOC)',
       );
       expect(
         harness.accountsVm.accounts
@@ -578,7 +576,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Currency Mismatch — Confirmation Blocked'),
+        find.text('No Matching Bank of Ceylon (BOC) Account'),
         findsOneWidget,
       );
       final FilledButton confirmBtn = tester.widget<FilledButton>(
@@ -776,7 +774,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextFormField).last, 'acct 4102');
-      await tester.tap(find.text('Allow Auto-Sync'));
+      // Per-bank Auto-Sync toggle must NOT appear in Add Bank Account sheet.
+      expect(find.text('Allow Auto-Sync'), findsNothing);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
@@ -791,18 +790,36 @@ void main() {
         harness.coordinator.mappings.single.accountReferenceNormalized,
         'ACCT4102',
       );
+      expect(harness.coordinator.mappings.single.allowAutoSync, isFalse);
       expect(find.text('Commercial Bank of Ceylon (COMB)'), findsOneWidget);
       expect(find.text('Ref: ACCT4102 · Savings Account'), findsNothing);
 
-      // Tap existing row to edit and toggle Auto-Sync off.
+      // Only the 2 global SwitchListTiles (Enable Bank SMS Sync + Transaction Added Alerts)
+      // exist — no per-bank Switch next to the monitored bank row.
+      expect(find.byType(Switch), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Commercial Bank of Ceylon (COMB)'),
+            matching: find.byType(Row),
+          ),
+          matching: find.byType(Switch),
+        ),
+        findsNothing,
+      );
+
+      // Tap existing row to edit target account type (no per-bank Auto-Sync toggle).
       await tester.ensureVisible(find.text('Commercial Bank of Ceylon (COMB)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Commercial Bank of Ceylon (COMB)'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Bank Account'), findsOneWidget);
-      await tester.tap(find.text('Allow Auto-Sync'));
+      expect(find.text('Allow Auto-Sync'), findsNothing);
+      await tester.tap(find.text('Current'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
+      expect(harness.coordinator.mappings.single.targetAccountType, 'current');
       expect(harness.coordinator.mappings.single.allowAutoSync, isFalse);
 
       // Delete button preserves >= 48dp minimum tap target and removes mapping.
@@ -1368,7 +1385,7 @@ void main() {
         type: AccountType.bank,
       );
 
-      // 1. Only Cash on Hand exists -> shows No Eligible Bank Accounts & disables confirm.
+      // 1. Only Cash on Hand exists -> shows No Matching Bank Account & disables confirm.
       await tester.pumpWidget(
         _wrapWithApp(
           Scaffold(
@@ -1379,7 +1396,10 @@ void main() {
           ),
         ),
       );
-      expect(find.text('No Eligible Bank Accounts'), findsOneWidget);
+      expect(
+        find.text('No Matching Bank of Ceylon (BOC) Account'),
+        findsOneWidget,
+      );
       expect(find.text('Cash on Hand (LKR)'), findsNothing);
       final FilledButton disabledConfirmOnlyCash = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Confirm Transaction'),
@@ -1387,8 +1407,8 @@ void main() {
       expect(disabledConfirmOnlyCash.onPressed, isNull);
 
       // 2. Bank accounts exist alongside Cash on Hand, and matchedAccountId points
-      // to an unavailable/cash account -> Cash on Hand excluded, no silent
-      // substitution of bocBank/usdBank, confirm disabled until chosen.
+      // to an unavailable/cash account -> Cash on Hand and unrelated USD account
+      // are excluded, no silent substitution, confirm disabled until BOC chosen.
       await tester.pumpWidget(
         _wrapWithApp(
           Scaffold(
@@ -1399,39 +1419,33 @@ void main() {
           ),
         ),
       );
-      expect(
-        find.text('Select a LKR bank account to confirm.'),
-        findsOneWidget,
-      );
       final FilledButton disabledMissingSelection = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Confirm Transaction'),
       );
       expect(disabledMissingSelection.onPressed, isNull);
 
-      // Open account dropdown: Bank of Ceylon and USD appear; Cash on Hand does NOT.
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
+      // Account dropdown is removed; Cash on Hand and USD Foreign Account are never shown.
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
       expect(find.text('Cash on Hand (LKR)'), findsNothing);
-      expect(find.text('Bank of Ceylon (LKR)'), findsWidgets);
-      expect(find.text('USD Foreign Account (USD)'), findsWidgets);
+      expect(find.text('USD Foreign Account (USD)'), findsNothing);
 
-      // Selecting USD currency account blocks confirm due to currency mismatch.
-      await tester.tap(find.text('USD Foreign Account (USD)').last);
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Currency Mismatch — Confirmation Blocked'),
-        findsOneWidget,
+      // When matched to the eligible LKR Bank of Ceylon account, it displays read-only
+      // and Confirm Transaction is enabled.
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: PendingSmsEditSheet(
+              pending: _pendingItem(
+                time: now,
+                matchedAccountId: 'acc_boc_bank',
+              ),
+              accounts: const [cashWallet, bocBank, usdBank],
+            ),
+          ),
+        ),
       );
-      final FilledButton mismatchButton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Confirm Transaction'),
-      );
-      expect(mismatchButton.onPressed, isNull);
-
-      // Selecting LKR Bank of Ceylon enables Confirm Transaction cleanly.
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bank of Ceylon (LKR)').last);
-      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.text('Bank of Ceylon (LKR)'), findsOneWidget);
       final FilledButton enabledButton = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Confirm Transaction'),
       );
@@ -1503,7 +1517,7 @@ void main() {
         IncomingSmsNotification(
           notificationKey: 'nk_ui_boc_held',
           packageName: 'com.google.android.apps.messaging',
-          sender: 'BOC',
+          sender: 'BOCSMS',
           body:
               'SECRET_SMS_BODY Online Transfer Credit Rs 88,888.00 '
               'To A/C No 9988776655. Balance available Rs 123,456.78',
@@ -1543,7 +1557,7 @@ void main() {
         ),
       );
       expect(find.text('1 Held Notification'), findsOneWidget);
-      expect(find.text('BOC'), findsOneWidget);
+      expect(find.text('BOCSMS'), findsOneWidget);
       expect(
         find.textContaining('Sender requires verification'),
         findsOneWidget,

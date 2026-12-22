@@ -930,19 +930,20 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_prod',
           );
+      // B6 Task 1: 'BOC' is an observed candidate -> Review First only (no Auto-Sync,
+      // no Cloud AI, no learned templates); the other 3 legacy aliases remain rejected.
       expect(cycle.incomingSkipped, 0);
-      expect(cycle.incomingRejected, legacyBocAliases.length);
-      expect(cycle.pendingSaved, 0);
+      expect(cycle.incomingRejected, legacyBocAliases.length - 1);
+      expect(cycle.pendingSaved, 1);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
       expect(llmClient.callCount, 0);
-      expect(await pendingRepo.getPendingTransactions(), isEmpty);
+      expect(await pendingRepo.getPendingTransactions(), hasLength(1));
       expect(await txRepo.getTransactions(), isEmpty);
       expect(
         (await accountRepo.getAccountById('acc_boc'))!.balanceMinor,
         5000000,
       );
-      expect(notificationSource.shownConfirmationNotifications, isEmpty);
       expect(notificationSource.shownAddedNotifications, isEmpty);
 
       // 7. ReviewedLlmTemplateLearner also rejects legacyUnverified by default.
@@ -1256,14 +1257,16 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_rel',
           );
+      // B6 Task 1: 'BOC' observed candidate enters Review First only (never Auto-Sync,
+      // never Cloud AI, never learned template); other 3 legacy aliases stay rejected.
       expect(cycle.incomingSkipped, 0);
-      expect(cycle.incomingRejected, legacyBocAliases.length);
-      expect(cycle.pendingSaved, 0);
+      expect(cycle.incomingRejected, legacyBocAliases.length - 1);
+      expect(cycle.pendingSaved, 1);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
       expect(llmClient.callCount, 0);
       expect(await txRepo.getTransactions(), isEmpty);
-      expect(await pendingRepo.getPendingTransactions(), isEmpty);
+      expect(await pendingRepo.getPendingTransactions(), hasLength(1));
     });
 
     test('keeps verified aliases working in release builds while allowing legacy aliases only in explicitly permitted non-release configs', () async {

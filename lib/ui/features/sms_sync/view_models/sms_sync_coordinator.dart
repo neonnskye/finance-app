@@ -22,6 +22,7 @@ import '../../../../sms_parser/domain/services/llm_sms_api_client.dart';
 import '../../../../sms_parser/domain/services/llm_sms_interpreter.dart';
 import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
 import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dart';
+import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 
@@ -483,10 +484,37 @@ class SmsSyncCoordinator extends ChangeNotifier {
       _notifyIfActive();
       return false;
     }
+    if (account.isPhysicalCashWallet) {
+      _errorMessage =
+          'Cash on Hand wallets cannot receive bank SMS transactions.';
+      _notifyIfActive();
+      return false;
+    }
     final Currency? pendingCurrency = Currency.tryFromToken(pending.currency);
     if (pendingCurrency == null || pendingCurrency != account.currency) {
       _errorMessage =
           'Selected account uses ${account.currency.code}, which does not match SMS currency ${pending.currency}.';
+      _notifyIfActive();
+      return false;
+    }
+    if (!SmsAccountMatcher.isAccountEligibleForPending(
+      pending: pending,
+      account: account,
+    )) {
+      _errorMessage =
+          'Selected account "${account.name}" does not belong to ${pending.bankName}. '
+          'Please select a matching ${pending.bankName} account.';
+      _notifyIfActive();
+      return false;
+    }
+    final TransactionDirection detectedDirection =
+        pending.transactionType == TransactionDirection.credit.dbValue
+        ? TransactionDirection.credit
+        : TransactionDirection.debit;
+    if (transactionType != detectedDirection) {
+      _errorMessage =
+          'Transaction direction (${detectedDirection.dbValue}) is determined '
+          'from the bank notification and cannot be changed.';
       _notifyIfActive();
       return false;
     }
@@ -506,7 +534,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
       final TransactionRecord record = TransactionRecord(
         id: 'txn_${pending.id}',
         accountId: account.id,
-        transactionType: transactionType,
+        transactionType: detectedDirection,
         amountMinor: amountMinor,
         currency: account.currency.code,
         bankName: pending.bankName,

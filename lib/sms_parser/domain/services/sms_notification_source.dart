@@ -895,6 +895,17 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   final List<_FakeIncomingEntry> _incomingQueue = [];
   final Map<String, _FakeNativeActionEntry> _actionQueue = {};
   final Map<String, DateTime> _processedFingerprints = {};
+  final List<ObservedNotificationSenderHeader> _observedSenderHeaders = [];
+
+  /// Replaces simulated debug sender headers returned by
+  /// [getObservedSenderHeaders] in tests.
+  void setObservedSenderHeadersForTesting(
+    Iterable<ObservedNotificationSenderHeader> headers,
+  ) {
+    _observedSenderHeaders
+      ..clear()
+      ..addAll(headers);
+  }
 
   /// Number of times [openNotificationAccessSettings] was invoked.
   int get openSettingsCallCount => _openSettingsCallCount;
@@ -1561,7 +1572,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   @override
   Future<List<ObservedNotificationSenderHeader>>
   getObservedSenderHeaders() async {
-    return const <ObservedNotificationSenderHeader>[];
+    return List.unmodifiable(_observedSenderHeaders);
   }
 
   /// Releases stream resources held by this fake source.

@@ -154,6 +154,13 @@ class TransactionRecord {
   int get signedBalanceDeltaMinor =>
       transactionType.signedMinorDelta(amountMinor);
 
+  /// Whether this transaction originated from Dhare's SMS ingestion pipeline
+  /// rather than manual entry.
+  bool get isSmsImported =>
+      source != TransactionSource.manual ||
+      pendingSmsId != null ||
+      parsingSource != null;
+
   /// Returns a copy with updated fields.
   TransactionRecord copyWith({
     String? id,

@@ -2896,13 +2896,17 @@ class NativeIncomingSmsQueueDbTest {
       val releaseResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
       assertEquals(emptyList<Any>(), releaseResp.successValue)
 
-      // 2. Debug mode captures sender header + senderSource without SMS body and redacts phones.
+      // 2. Debug mode captures sender header + senderSource + channel/category/OS
+      //    metadata without SMS body and redacts phones.
       NotificationListenerBridge.allowSenderDiagnosticsForTesting = true
       val extras = android.os.Bundle().apply {
         putCharSequence(Notification.EXTRA_TITLE, "TEST-HNB")
         putCharSequence(Notification.EXTRA_TEXT, "SECRET BODY TEXT MUST NEVER APPEAR")
       }
-      val notif = Notification().apply { this.extras = extras }
+      val notif = Notification.Builder(context, "sms_incoming_channel")
+        .setCategory(Notification.CATEGORY_MESSAGE)
+        .setExtras(extras)
+        .build()
       val sbn = android.service.notification.StatusBarNotification(
         "com.samsung.android.messaging",
         "com.samsung.android.messaging",
@@ -2916,6 +2920,22 @@ class NativeIncomingSmsQueueDbTest {
         2000L,
       )
       for (payload in service.extractPayloads(sbn, notif)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      // Distinct timestamp observation for the same sender/channel increments observationCount.
+      val sbnSecond = android.service.notification.StatusBarNotification(
+        "com.samsung.android.messaging",
+        "com.samsung.android.messaging",
+        88,
+        null,
+        1000,
+        0,
+        0,
+        notif,
+        android.os.Process.myUserHandle(),
+        2500L,
+      )
+      for (payload in service.extractPayloads(sbnSecond, notif)) {
         NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
       }
       NotificationListenerBridge.onIncomingNotificationCaptured(
@@ -2933,22 +2953,37 @@ class NativeIncomingSmsQueueDbTest {
       val debugResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
       @Suppress("UNCHECKED_CAST")
       val headers = debugResp.successValue as List<Map<String, Any?>>
-      assertEquals(2, headers.size)
+      assertEquals(3, headers.size)
 
       assertEquals("TEST-HNB", headers[0]["rawSender"])
       assertEquals("TESTHNB", headers[0]["normalizedSender"])
       assertEquals("com.samsung.android.messaging", headers[0]["packageName"])
       assertEquals("notification_title", headers[0]["senderSource"])
+      assertEquals("sms_incoming_channel", headers[0]["notificationChannelId"])
+      assertEquals(Notification.CATEGORY_MESSAGE, headers[0]["notificationCategory"])
+      assertEquals(34, headers[0]["androidSdkInt"])
+      assertEquals(1, headers[0]["observationCount"])
       assertEquals(1, headers[0]["batchIndex"])
       assertEquals(1, headers[0]["batchCount"])
       assertEquals(false, headers[0]["isDuplicateKey"])
       assertFalse(headers[0].containsKey("body"))
 
-      assertEquals("<PHONE:****4567>", headers[1]["rawSender"])
-      assertEquals("<PHONE:****4567>", headers[1]["normalizedSender"])
-      assertEquals("messaging_person", headers[1]["senderSource"])
-      assertEquals(1, headers[1]["batchIndex"])
-      assertEquals(1, headers[1]["batchCount"])
+      assertEquals("TEST-HNB", headers[1]["rawSender"])
+      assertEquals(2, headers[1]["observationCount"])
+      assertFalse(headers[1].values.joinToString("|").contains("SECRET BODY"))
+
+      assertEquals("<PHONE:****4567>", headers[2]["rawSender"])
+      assertEquals("<PHONE:****4567>", headers[2]["normalizedSender"])
+      assertEquals("messaging_person", headers[2]["senderSource"])
+      assertEquals(1, headers[2]["observationCount"])
+      assertEquals(1, headers[2]["batchIndex"])
+      assertEquals(1, headers[2]["batchCount"])
+      for (entry in headers) {
+        val serializedValues = entry.values.joinToString("|")
+        assertFalse(serializedValues.contains("SECRET BODY"))
+        assertFalse(serializedValues.contains("Private personal"))
+        assertFalse(serializedValues.contains("+94771234567"))
+      }
     } finally {
       WorkManager.getInstance(context).cancelAllWork()
       Shadows.shadowOf(Looper.getMainLooper()).idle()

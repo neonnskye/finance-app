@@ -61,6 +61,12 @@ class BankNotificationListenerService : NotificationListenerService() {
     val extras = notification.extras ?: Bundle.EMPTY
     val fallbackTitle =
       extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+    val notificationChannelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      notification.channelId?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+      null
+    }
+    val notificationCategory = notification.category?.trim()?.takeIf { it.isNotEmpty() }
 
     val bundledMessages = extractMessagingStylePayloads(
       sbn = sbn,
@@ -68,7 +74,12 @@ class BankNotificationListenerService : NotificationListenerService() {
       fallbackTitle = fallbackTitle,
     )
     if (bundledMessages.isNotEmpty()) {
-      return bundledMessages
+      return bundledMessages.map { payload ->
+        payload.toMutableMap().apply {
+          put("notificationChannelId", notificationChannelId)
+          put("notificationCategory", notificationCategory)
+        }
+      }
     }
 
     val bigText =
@@ -93,6 +104,8 @@ class BankNotificationListenerService : NotificationListenerService() {
         "batchIndex" to 1,
         "batchCount" to 1,
         "isDuplicateKey" to false,
+        "notificationChannelId" to notificationChannelId,
+        "notificationCategory" to notificationCategory,
       ),
     )
   }

@@ -1,4 +1,5 @@
 import 'parsed_sms_transaction.dart';
+import 'sms_bank_format.dart';
 import 'sms_notification_source_types.dart';
 
 export 'sms_notification_source_types.dart';
@@ -578,6 +579,13 @@ class ObservedNotificationSenderHeader {
     this.batchIndex = 1,
     this.batchCount = 1,
     this.isDuplicateKey = false,
+    this.notificationChannelId,
+    this.notificationCategory,
+    this.deviceModel,
+    this.androidVersion,
+    this.androidSdkInt,
+    this.observationCount = 1,
+    this.contentCandidateFormat,
   });
 
   /// Captured notification sender label (phone numbers pre-redacted nativeside).
@@ -605,6 +613,55 @@ class ObservedNotificationSenderHeader {
   /// Whether `#dupN` disambiguation was applied for identical `(time, body)`
   /// entries within the same notification snapshot.
   final bool isDuplicateKey;
+
+  /// Non-PII Android notification channel ID (API 26+), when available.
+  final String? notificationChannelId;
+
+  /// Non-PII Android notification category, when available.
+  final String? notificationCategory;
+
+  /// Non-PII device manufacturer/model label recorded only in debug diagnostics.
+  final String? deviceModel;
+
+  /// Android OS release version string (for example `'14'`), when available.
+  final String? androidVersion;
+
+  /// Android API SDK level (`Build.VERSION.SDK_INT`), when available.
+  final int? androidSdkInt;
+
+  /// Total debug session observations recorded for this sender/package/source.
+  final int observationCount;
+
+  /// Strictly non-authoritative candidate bank inferred only in debug workflows.
+  ///
+  /// Never establishes sender trust or enables Auto-Sync.
+  final SmsBankFormat? contentCandidateFormat;
+
+  /// Returns a copy with updated diagnostic metadata (such as attaching a
+  /// non-authoritative [contentCandidateFormat] in debug workflows).
+  ObservedNotificationSenderHeader copyWith({
+    SmsBankFormat? contentCandidateFormat,
+    int? observationCount,
+  }) {
+    return ObservedNotificationSenderHeader(
+      rawSender: rawSender,
+      normalizedSender: normalizedSender,
+      packageName: packageName,
+      senderSource: senderSource,
+      capturedAt: capturedAt,
+      batchIndex: batchIndex,
+      batchCount: batchCount,
+      isDuplicateKey: isDuplicateKey,
+      notificationChannelId: notificationChannelId,
+      notificationCategory: notificationCategory,
+      deviceModel: deviceModel,
+      androidVersion: androidVersion,
+      androidSdkInt: androidSdkInt,
+      observationCount: observationCount ?? this.observationCount,
+      contentCandidateFormat:
+          contentCandidateFormat ?? this.contentCandidateFormat,
+    );
+  }
 
   /// Reconstructs from a platform channel map, returning `null` if malformed.
   static ObservedNotificationSenderHeader? tryFromMap(Object? raw) {
@@ -637,6 +694,34 @@ class ObservedNotificationSenderHeader {
         : 1;
     final Object? rawIsDup = raw['isDuplicateKey'];
     final bool isDuplicateKey = rawIsDup is bool ? rawIsDup : false;
+    final Object? rawObsCount = raw['observationCount'];
+    final int observationCount = rawObsCount is int && rawObsCount >= 1
+        ? rawObsCount
+        : 1;
+    final Object? rawSdk = raw['androidSdkInt'];
+    final int? androidSdkInt = rawSdk is int && rawSdk > 0 ? rawSdk : null;
+
+    String? optionalTrimmedString(Object? value) {
+      if (value is! String) {
+        return null;
+      }
+      final String trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    SmsBankFormat? parseCandidate(Object? value) {
+      if (value is! String) {
+        return null;
+      }
+      final String trimmed = value.trim();
+      for (final SmsBankFormat candidate in SmsBankFormat.values) {
+        if (candidate.name == trimmed && candidate.isKnown) {
+          return candidate;
+        }
+      }
+      return null;
+    }
+
     return ObservedNotificationSenderHeader(
       rawSender: rawSender.trim(),
       normalizedSender: normalizedSender.trim(),
@@ -646,6 +731,15 @@ class ObservedNotificationSenderHeader {
       batchIndex: batchIndex,
       batchCount: batchCount,
       isDuplicateKey: isDuplicateKey,
+      notificationChannelId: optionalTrimmedString(
+        raw['notificationChannelId'],
+      ),
+      notificationCategory: optionalTrimmedString(raw['notificationCategory']),
+      deviceModel: optionalTrimmedString(raw['deviceModel']),
+      androidVersion: optionalTrimmedString(raw['androidVersion']),
+      androidSdkInt: androidSdkInt,
+      observationCount: observationCount,
+      contentCandidateFormat: parseCandidate(raw['contentCandidateFormat']),
     );
   }
 }

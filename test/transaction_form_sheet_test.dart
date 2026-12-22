@@ -278,10 +278,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Edit Transaction'), findsOneWidget);
-      expect(
-        find.text('Currency: LKR · Bank: Bank of Ceylon (BOC)'),
-        findsOneWidget,
-      );
+      expect(find.text('Bank of Ceylon (BOC)'), findsOneWidget);
+      expect(find.text('Debit'), findsOneWidget);
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.text('Category'), findsNothing);
+      expect(find.text('Shopping'), findsNothing);
       expect(find.text('2700.00'), findsOneWidget);
       expect(find.text('Online Transfer'), findsOneWidget);
       expect(find.text('05 Dec 2026'), findsOneWidget);
@@ -294,9 +295,6 @@ void main() {
         find.widgetWithText(TextFormField, 'Description'),
         'Edited BOC Transfer',
       );
-      await _scrollToAndSettle(tester, find.text('Shopping'));
-      await tester.tap(find.text('Shopping'));
-      await tester.pumpAndSettle();
 
       await _scrollToAndSettle(tester, find.text('Update Transaction'));
       await tester.tap(find.text('Update Transaction'));
@@ -313,7 +311,7 @@ void main() {
       expect(updated.currency, 'LKR');
       expect(updated.bankName, 'Bank of Ceylon (BOC)');
       expect(updated.description, 'Edited BOC Transfer');
-      expect(updated.category, TransactionCategory.shopping);
+      expect(updated.category, TransactionCategory.bills);
       expect(updated.source, TransactionSource.smsReview);
       expect(updated.pendingSmsId, 'pend_boc_1');
       expect(updated.smsDedupKey, 'fp_boc_1');

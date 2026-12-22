@@ -133,6 +133,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private val pendingQueue = ArrayDeque<Map<String, Any?>>()
   private val pendingActionQueue = ArrayDeque<Map<String, Any?>>()
   private val observedSenderHeaders = ArrayDeque<Map<String, Any?>>()
+  private val observedSenderEvidenceCounts = HashMap<String, Int>()
   private var pendingNavigationIntent: Map<String, Any?>? = null
   private var pendingSyncReschedule = false
   private var pendingNativeRetryAtMs: Long? = null
@@ -178,6 +179,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   internal fun clearObservedSenderHeadersForTesting() {
     synchronized(lock) {
       observedSenderHeaders.clear()
+      observedSenderEvidenceCounts.clear()
     }
   }
 
@@ -195,34 +197,69 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     batchIndex: Int = 1,
     batchCount: Int = 1,
     isDuplicateKey: Boolean = false,
+    notificationChannelId: String? = null,
+    notificationCategory: String? = null,
   ) {
     if (!isSenderDiagnosticsEnabled(context)) {
       return
     }
+    val trimmedPackage = packageName.trim()
     val (safeRaw, safeNormalized) = sanitizeSenderForDiagnostics(rawSender)
     val safeSource = senderSource.trim().ifEmpty { "unknown" }
     val safeBatchCount = batchCount.coerceAtLeast(1)
     val safeBatchIndex = batchIndex.coerceIn(1, safeBatchCount)
-    val entry = mapOf(
-      "rawSender" to safeRaw,
-      "normalizedSender" to safeNormalized,
-      "packageName" to packageName.trim(),
-      "senderSource" to safeSource,
-      "capturedAtMs" to capturedAtMs,
-      "batchIndex" to safeBatchIndex,
-      "batchCount" to safeBatchCount,
-      "isDuplicateKey" to isDuplicateKey,
-    )
-    synchronized(lock) {
+    val safeChannelId = notificationChannelId?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+    val safeCategory = notificationCategory?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+    val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+    val model = Build.MODEL?.trim().orEmpty()
+    val deviceModel = when {
+      model.isEmpty() && manufacturer.isEmpty() -> null
+      model.isEmpty() -> manufacturer.take(64)
+      manufacturer.isEmpty() -> model.take(64)
+      model.startsWith(manufacturer, ignoreCase = true) -> model.take(64)
+      else -> "$manufacturer $model".take(64)
+    }
+    val androidVersion = Build.VERSION.RELEASE?.trim()?.takeIf { it.isNotEmpty() }?.take(32)
+    val androidSdkInt = Build.VERSION.SDK_INT
+    val evidenceKey = "$trimmedPackage|$safeSource|$safeNormalized|${safeChannelId.orEmpty()}"
+    val observationCount = synchronized(lock) {
+      val nextCount = (observedSenderEvidenceCounts[evidenceKey] ?: 0) + 1
+      observedSenderEvidenceCounts[evidenceKey] = nextCount
+      val entry = mutableMapOf<String, Any?>(
+        "rawSender" to safeRaw,
+        "normalizedSender" to safeNormalized,
+        "packageName" to trimmedPackage,
+        "senderSource" to safeSource,
+        "capturedAtMs" to capturedAtMs,
+        "batchIndex" to safeBatchIndex,
+        "batchCount" to safeBatchCount,
+        "isDuplicateKey" to isDuplicateKey,
+        "androidSdkInt" to androidSdkInt,
+        "observationCount" to nextCount,
+      ).apply {
+        if (safeChannelId != null) {
+          put("notificationChannelId", safeChannelId)
+        }
+        if (safeCategory != null) {
+          put("notificationCategory", safeCategory)
+        }
+        if (deviceModel != null) {
+          put("deviceModel", deviceModel)
+        }
+        if (androidVersion != null) {
+          put("androidVersion", androidVersion)
+        }
+      }
       observedSenderHeaders.addLast(entry)
       while (observedSenderHeaders.size > MAX_MEMORY_QUEUE_SIZE) {
         observedSenderHeaders.removeFirst()
       }
+      nextCount
     }
     try {
       Log.i(
         SENDER_DIAG_TAG,
-        "pkg=${packageName.trim()} source=$safeSource raw=$safeRaw normalized=$safeNormalized batch=$safeBatchIndex/$safeBatchCount dupKey=$isDuplicateKey",
+        "pkg=$trimmedPackage source=$safeSource raw=$safeRaw normalized=$safeNormalized channel=${safeChannelId ?: "none"} category=${safeCategory ?: "none"} sdk=$androidSdkInt count=$observationCount batch=$safeBatchIndex/$safeBatchCount dupKey=$isDuplicateKey",
       )
     } catch (_: Exception) {
       // Non-fatal in JVM/unit test environments without Android Log stub.
@@ -634,6 +671,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     val batchIndex = (payload["batchIndex"] as? Number)?.toInt() ?: 1
     val batchCount = (payload["batchCount"] as? Number)?.toInt() ?: 1
     val isDuplicateKey = (payload["isDuplicateKey"] as? Boolean) ?: false
+    val notificationChannelId = payload["notificationChannelId"]?.toString()
+    val notificationCategory = payload["notificationCategory"]?.toString()
     recordObservedSenderHeaderIfDebug(
       context = appCtx,
       packageName = packageName,
@@ -643,6 +682,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       batchIndex = batchIndex,
       batchCount = batchCount,
       isDuplicateKey = isDuplicateKey,
+      notificationChannelId = notificationChannelId,
+      notificationCategory = notificationCategory,
     )
 
     val enrichedPayload = payload.toMutableMap().apply {

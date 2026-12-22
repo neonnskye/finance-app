@@ -674,6 +674,13 @@ void main() {
                     'packageName': 'com.samsung.android.messaging',
                     'senderSource': 'notification_title',
                     'capturedAtMs': 1700000000000,
+                    'notificationChannelId': 'sms_channel_1',
+                    'notificationCategory': 'msg',
+                    'deviceModel': 'Samsung Galaxy A34 5G',
+                    'androidVersion': '14',
+                    'androidSdkInt': 34,
+                    'observationCount': 3,
+                    'contentCandidateFormat': 'commercialBankOfCeylon',
                   },
                   <String, Object?>{'malformed': true},
                 ];
@@ -688,6 +695,16 @@ void main() {
         expect(headers.single.normalizedSender, 'TESTCOMB');
         expect(headers.single.packageName, 'com.samsung.android.messaging');
         expect(headers.single.senderSource, 'notification_title');
+        expect(headers.single.notificationChannelId, 'sms_channel_1');
+        expect(headers.single.notificationCategory, 'msg');
+        expect(headers.single.deviceModel, 'Samsung Galaxy A34 5G');
+        expect(headers.single.androidVersion, '14');
+        expect(headers.single.androidSdkInt, 34);
+        expect(headers.single.observationCount, 3);
+        expect(
+          headers.single.contentCandidateFormat?.name,
+          'commercialBankOfCeylon',
+        );
         expect(
           headers.single.capturedAt,
           DateTime.fromMillisecondsSinceEpoch(1700000000000),

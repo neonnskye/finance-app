@@ -7,6 +7,8 @@ import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
+import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
+import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -527,24 +529,31 @@ class _PendingSmsReviewCard extends StatelessWidget {
   final VoidCallback onDismiss;
   final void Function(Account account) onQuickConfirm;
 
-  Account? _resolveMatchedAccount() {
-    final String? id = item.matchedAccountId;
-    if (id == null) {
-      return null;
-    }
-    for (final Account acc in accounts) {
-      if (acc.id == id) {
-        return acc;
-      }
-    }
-    return null;
+  List<Account> _eligibleBankAccounts() {
+    return SmsAccountMatcher.filterEligibleAccountsForPending(
+      bankFormatName: item.bankFormat,
+      transactionCurrency: item.currency,
+      accounts: accounts,
+    );
   }
 
-  bool _hasAnyCompatibleAccount(Currency? pendingCurrency) {
-    if (pendingCurrency == null) {
-      return false;
+  Account? _resolveMatchedAccount(List<Account> eligibleBankAccounts) {
+    final String? id = item.matchedAccountId;
+    if (id != null) {
+      for (final Account acc in eligibleBankAccounts) {
+        if (acc.id == id) {
+          return acc;
+        }
+      }
+      // Never silently fall back to an unrelated bank or cash wallet.
+      return null;
     }
-    return accounts.any((Account a) => a.currency == pendingCurrency);
+    // If exactly one eligible account exists for the detected bank & currency,
+    // allow explicit manual confirmation in Review First without requiring an
+    // extra Edit round-trip.
+    return eligibleBankAccounts.length == 1
+        ? eligibleBankAccounts.single
+        : null;
   }
 
   @override
@@ -552,18 +561,25 @@ class _PendingSmsReviewCard extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Currency? pendingCurrency = Currency.tryFromToken(item.currency);
-    final Account? matchedAccount = _resolveMatchedAccount();
+    final List<Account> eligibleBankAccounts = _eligibleBankAccounts();
+    final Account? matchedAccount = _resolveMatchedAccount(
+      eligibleBankAccounts,
+    );
     final bool matchedCompatible =
         matchedAccount != null &&
-        pendingCurrency != null &&
-        matchedAccount.currency == pendingCurrency;
+        SmsAccountMatcher.isAccountEligibleForPending(
+          pending: item,
+          account: matchedAccount,
+        );
     final bool hasCurrencyMismatchWarning =
         pendingCurrency == null ||
-        !_hasAnyCompatibleAccount(pendingCurrency) ||
-        (matchedAccount != null && !matchedCompatible) ||
         item.validationWarnings.any(
           (String w) => w.toLowerCase().contains('currency'),
         );
+    final bool hasNoBankAccount =
+        pendingCurrency != null && eligibleBankAccounts.isEmpty;
+    final bool needsManualAccountChoice =
+        !matchedCompatible && eligibleBankAccounts.length > 1;
 
     final bool isCredit = item.transactionType == 'credit';
     final String amountText = pendingCurrency != null
@@ -574,7 +590,10 @@ class _PendingSmsReviewCard extends StatelessWidget {
           )
         : '${item.currency} ${item.amountMinor}';
 
-    final bool canQuickConfirm =
+    // Manual confirmation eligibility in Review First is strictly separate
+    // from background Quick Accept / Auto-Sync: valid unverified candidates
+    // CAN be explicitly confirmed here once an eligible bank account is matched.
+    final bool canManualConfirm =
         !isBusy &&
         matchedCompatible &&
         item.validationErrors.isEmpty &&
@@ -697,10 +716,28 @@ class _PendingSmsReviewCard extends StatelessWidget {
               _InlineWarningBox(
                 icon: Icons.currency_exchange_rounded,
                 title: 'Currency Mismatch',
-                body: _hasAnyCompatibleAccount(pendingCurrency)
-                    ? 'Review and choose a matching ${item.currency} account before confirming.'
-                    : 'No ${item.currency} account available. Add or select a ${item.currency} account to confirm.',
+                body: eligibleBankAccounts.isNotEmpty
+                    ? 'Review and choose a matching ${item.bankName} (${item.currency}) account before confirming.'
+                    : 'No ${item.bankName} (${item.currency}) account available. Create a ${item.bankName} ${item.currency} account to confirm.',
                 color: AppColors.darkError,
+              ),
+            ] else if (hasNoBankAccount) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _InlineWarningBox(
+                icon: Icons.account_balance_outlined,
+                title: 'No Matching ${item.bankName} Account',
+                body:
+                    'Create a ${item.bankName} (${item.currency}) account before confirming.',
+                color: AppColors.darkError,
+              ),
+            ] else if (needsManualAccountChoice) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _InlineWarningBox(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Account Selection Required',
+                body:
+                    'Multiple ${item.bankName} (${item.currency}) accounts found. Tap Edit to select the correct account.',
+                color: const Color(0xFFFBBF24),
               ),
             ],
             for (final String error in item.validationErrors) ...[
@@ -713,7 +750,8 @@ class _PendingSmsReviewCard extends StatelessWidget {
               ),
             ],
             for (final String warning in item.validationWarnings)
-              if (!warning.toLowerCase().contains('duplicate') &&
+              if (warning != SmsSyncProcessor.unverifiedSenderReviewWarning &&
+                  !warning.toLowerCase().contains('duplicate') &&
                   !warning.toLowerCase().contains('currency')) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -754,7 +792,7 @@ class _PendingSmsReviewCard extends StatelessWidget {
                     child: const Text('Edit'),
                   ),
                   FilledButton(
-                    onPressed: canQuickConfirm
+                    onPressed: canManualConfirm
                         ? () => onQuickConfirm(matchedAccount)
                         : null,
                     style: FilledButton.styleFrom(

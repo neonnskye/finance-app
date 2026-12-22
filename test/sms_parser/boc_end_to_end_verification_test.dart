@@ -442,7 +442,7 @@ void main() {
       );
       expect(productionProcessor.parser.effectiveIsReleaseBuild, isTrue);
 
-      // 1. Real-style BOC sender with valid BOC body -> held in B4.8 rejected (unverifiedSender).
+      // 1. Real-style BOC sender (observed candidate) with valid BOC body -> enters Review First (never Auto-Synced!).
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
           notificationKey: 'nk_sec_boc_valid',
@@ -452,6 +452,18 @@ void main() {
           body: bocCreditFixture,
           receivedAt: baseTime,
           exactFingerprint: 'fp_sec_boc_valid',
+        ),
+      );
+      // 1b. Non-candidate legacy BOC alias -> held in B4.8 rejected (unverifiedSender).
+      notificationSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_sec_boc_legacy_non_cand',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOCSMS',
+          senderSource: 'messaging_person',
+          body: bocCreditFixture,
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_sec_boc_legacy_non_cand',
         ),
       );
       // 2. Unknown phone sender with BOC-looking body -> held in B4.8 rejected (unknownSender).
@@ -495,11 +507,17 @@ void main() {
             ownerToken: 'boc_prod_sec_1',
           );
       expect(prodCycle.autoRecorded, 0);
-      expect(prodCycle.pendingSaved, 0);
+      expect(prodCycle.pendingSaved, 1);
       expect(prodCycle.incomingRejected, 3);
       expect(prodCycle.incomingSkipped, 1);
       expect(await transactionRepository.getTransactions(), isEmpty);
-      expect(await pendingRepository.getPendingTransactions(), isEmpty);
+      final List<PendingSmsTransaction> reviewPending = await pendingRepository
+          .getPendingTransactions();
+      expect(reviewPending, hasLength(1));
+      expect(
+        reviewPending.single.validationWarnings,
+        isNot(contains(SmsSyncProcessor.unverifiedSenderReviewWarning)),
+      );
 
       final NativeQueueDiagnostics prodDiag = await notificationSource
           .getQueueDiagnostics();
@@ -507,7 +525,7 @@ void main() {
       expect(
         prodDiag.rejectedIncomingItems.any(
           (RejectedIncomingQueueItem item) =>
-              item.sender == 'BOC' &&
+              item.sender == 'BOCSMS' &&
               item.rejectionReason ==
                   NativeIncomingRejectionReason.unverifiedSender,
         ),
@@ -539,7 +557,7 @@ void main() {
       final RejectedIncomingQueueItem bocHeld =
           (await notificationSource.getQueueDiagnostics()).rejectedIncomingItems
               .firstWhere(
-                (RejectedIncomingQueueItem item) => item.sender == 'BOC',
+                (RejectedIncomingQueueItem item) => item.sender == 'BOCSMS',
               );
       expect(
         await notificationSource.dismissRejectedQueueItem(
@@ -553,13 +571,13 @@ void main() {
       );
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
-          notificationKey: 'nk_sec_boc_valid',
+          notificationKey: 'nk_sec_boc_legacy_non_cand',
           packageName: 'com.google.android.apps.messaging',
-          sender: 'BOC',
+          sender: 'BOCSMS',
           senderSource: 'messaging_person',
           body: bocCreditFixture,
           receivedAt: baseTime,
-          exactFingerprint: 'fp_sec_boc_valid',
+          exactFingerprint: 'fp_sec_boc_legacy_non_cand',
         ),
       );
       final SmsSyncCycleResult redeliveryCycle = await productionProcessor
@@ -665,6 +683,163 @@ void main() {
                   i.rejectionReason ==
                   NativeIncomingRejectionReason.unverifiedSender,
             ),
+        isTrue,
+      );
+    });
+
+    test('SYNTHETIC unsupported BOC card/POS, USD/EUR FX, fee, and reversal alerts remain held in B4.8 rejected recovery under both production and verified pipelines without Auto-Sync or wrong currency/classification', () async {
+      await settingsRepository.saveSettings(
+        SmsSyncSettings(
+          isEnabled: true,
+          syncMode: SmsSyncMode.autoSync,
+          bocEnabled: true,
+          updatedAt: baseTime,
+        ),
+      );
+      await mappingRepository.upsertMapping(
+        SmsAccountMapping(
+          id: 'map_newui_boc_sav',
+          bankFormat: SmsBankFormat.bankOfCeylon.name,
+          accountId: null,
+          targetAccountType: 'savings',
+          allowAutoSync: true,
+          createdAt: baseTime,
+        ),
+      );
+
+      final TrustedBankSenderRegistry testVerifiedBocRegistry =
+          TrustedBankSenderRegistry.fromEntries(
+            entries: const [
+              TrustedSenderAliasEntry(
+                bankFormat: SmsBankFormat.bankOfCeylon,
+                alias: 'BOC',
+                verificationStatus: SenderAliasVerificationStatus.verified,
+                allowedPackageNames: {'com.google.android.apps.messaging'},
+                supportedSenderSources: {'messaging_person'},
+              ),
+            ],
+          );
+
+      final SmsSyncProcessor verifiedProcessor = SmsSyncProcessor(
+        notificationSource: notificationSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            senderRegistry: testVerifiedBocRegistry,
+            isReleaseBuild: true,
+          ),
+          isReleaseBuild: true,
+        ),
+        clock: () => baseTime,
+      );
+
+      final List<({String key, String body})> syntheticUnsupported = [
+        (
+          key: 'nk_syn_card',
+          body: 'SYNTHETIC BOC Card Alert: Purchase at SuperMart for LKR 3,500.00 on Card ****1234.',
+        ),
+        (
+          key: 'nk_syn_usd',
+          body: 'Online Transfer Debit USD 25.00 From A/C No XXXXXXXXXX906. Balance available USD 100.00 - Thank you for banking with BOC',
+        ),
+        (
+          key: 'nk_syn_eur',
+          body: 'Online Transfer Debit EUR 50.00 From A/C No XXXXXXXXXX906. Balance available EUR 200.00 - Thank you for banking with BOC',
+        ),
+        (
+          key: 'nk_syn_fee',
+          body: 'SYNTHETIC Annual Fee Debit Rs 1,500.00 From A/C No XXXXXXXXXX906. Balance available Rs 4279.13 - Thank you for banking with BOC',
+        ),
+        (
+          key: 'nk_syn_rev',
+          body: 'SYNTHETIC Transaction Reversal Credit Rs 2,700.00 To A/C No XXXXXXXXXX906. Balance available Rs 8479.13 - Thank you for banking with BOC',
+        ),
+      ];
+
+      for (final f in syntheticUnsupported) {
+        notificationSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: f.key,
+            packageName: 'com.google.android.apps.messaging',
+            sender: 'BOC',
+            senderSource: 'messaging_person',
+            body: f.body,
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_${f.key}',
+          ),
+        );
+      }
+
+      final SmsSyncCycleResult verifiedCycle = await verifiedProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'boc_syn_verified',
+          );
+      expect(verifiedCycle.autoRecorded, 0);
+      expect(verifiedCycle.pendingSaved, 0);
+      expect(verifiedCycle.incomingRejected, 5);
+      expect(await transactionRepository.getTransactions(), isEmpty);
+
+      final NativeQueueDiagnostics diag = await notificationSource
+          .getQueueDiagnostics();
+      expect(diag.rejectedIncomingCount, 5);
+      expect(
+        diag.rejectedIncomingItems.every(
+          (RejectedIncomingQueueItem item) =>
+              item.rejectionReason ==
+                  NativeIncomingRejectionReason.unsupportedBankFormat &&
+              item.detectedBankFormat == SmsBankFormat.bankOfCeylon.name,
+        ),
+        isTrue,
+      );
+
+      // Production strict mode (`legacyUnverified` BOC) retains the same alerts under unverifiedSender.
+      final FakeSmsNotificationSource prodSource = FakeSmsNotificationSource(
+        deduplicateProcessedFingerprints: true,
+        clock: () => baseTime,
+      );
+      addTearDown(prodSource.dispose);
+      final SmsSyncProcessor prodProcessor = SmsSyncProcessor(
+        notificationSource: prodSource,
+        settingsRepository: settingsRepository,
+        mappingRepository: mappingRepository,
+        pendingSmsRepository: pendingRepository,
+        transactionRepository: transactionRepository,
+        accountRepository: accountRepository,
+        parser: const SmsTransactionParser(isReleaseBuild: true),
+        clock: () => baseTime,
+      );
+      for (final f in syntheticUnsupported) {
+        prodSource.enqueueIncomingForSync(
+          IncomingSmsNotification(
+            notificationKey: '${f.key}_prod',
+            packageName: 'com.google.android.apps.messaging',
+            sender: 'BOC',
+            senderSource: 'messaging_person',
+            body: f.body,
+            receivedAt: baseTime,
+            exactFingerprint: 'fp_${f.key}_prod',
+          ),
+        );
+      }
+      final SmsSyncCycleResult prodCycle = await prodProcessor
+          .processPendingQueue(
+            engineKind: SmsEngineKind.main,
+            ownerToken: 'boc_syn_prod',
+          );
+      expect(prodCycle.autoRecorded, 0);
+      expect(prodCycle.pendingSaved, 0);
+      expect(prodCycle.incomingRejected, 5);
+      expect(
+        (await prodSource.getQueueDiagnostics()).rejectedIncomingItems.every(
+          (RejectedIncomingQueueItem item) =>
+              item.rejectionReason ==
+              NativeIncomingRejectionReason.unsupportedBankFormat,
+        ),
         isTrue,
       );
     });

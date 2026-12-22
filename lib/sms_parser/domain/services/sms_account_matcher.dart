@@ -80,7 +80,7 @@ class SmsAccountMatcher {
     SmsBankFormat.bankOfCeylon: (phrases: ['bank of ceylon'], tokens: ['boc']),
     SmsBankFormat.commercialBankOfCeylon: (
       phrases: ['commercial bank'],
-      tokens: ['comb'],
+      tokens: ['comb', 'combank'],
     ),
     SmsBankFormat.hattonNationalBank: (
       phrases: ['hatton national'],
@@ -94,6 +94,71 @@ class SmsAccountMatcher {
     SmsBankFormat.panAsiaBank: (phrases: ['pan asia'], tokens: ['pabc']),
     SmsBankFormat.seylanBank: (phrases: ['seylan'], tokens: []),
   };
+
+  /// Parses a persisted [bankFormatName] (such as `'bankOfCeylon'`) into its
+  /// [SmsBankFormat], returning `null` if blank or unknown.
+  static SmsBankFormat? tryParseBankFormat(String? bankFormatName) {
+    final String trimmed = bankFormatName?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    for (final SmsBankFormat format in SmsBankFormat.values) {
+      if (format.name == trimmed && format.isKnown) {
+        return format;
+      }
+    }
+    return null;
+  }
+
+  /// Returns `true` when [account] is a non-cash bank account belonging to
+  /// [bankFormat].
+  static bool accountMatchesBank(Account account, SmsBankFormat bankFormat) {
+    if (account.isPhysicalCashWallet || !bankFormat.isKnown) {
+      return false;
+    }
+    return _accountMatchesBank(account, bankFormat);
+  }
+
+  /// Filters [accounts] strictly to non-cash accounts belonging to the
+  /// detected [bankFormatName] and matching [transactionCurrency].
+  ///
+  /// Fails closed (returns an empty list) when the bank format or currency is
+  /// unknown, and never returns Cash on Hand or unrelated bank accounts.
+  static List<Account> filterEligibleAccountsForPending({
+    required String bankFormatName,
+    required String transactionCurrency,
+    required List<Account> accounts,
+  }) {
+    final SmsBankFormat? bankFormat = tryParseBankFormat(bankFormatName);
+    final Currency? currency = Currency.tryFromToken(transactionCurrency);
+    if (bankFormat == null || currency == null) {
+      return const <Account>[];
+    }
+    return accounts
+        .where(
+          (Account account) =>
+              !account.isPhysicalCashWallet &&
+              account.currency == currency &&
+              _accountMatchesBank(account, bankFormat),
+        )
+        .toList(growable: false);
+  }
+
+  /// Validates that [account] is eligible to receive [pending]: non-cash,
+  /// matching currency, and belonging to the detected bank format.
+  static bool isAccountEligibleForPending({
+    required PendingSmsTransaction pending,
+    required Account account,
+  }) {
+    final SmsBankFormat? bankFormat = tryParseBankFormat(pending.bankFormat);
+    final Currency? currency = Currency.tryFromToken(pending.currency);
+    if (bankFormat == null || currency == null) {
+      return false;
+    }
+    return !account.isPhysicalCashWallet &&
+        account.currency == currency &&
+        _accountMatchesBank(account, bankFormat);
+  }
 
   /// Matches [bankFormat], [accountReference], and [transactionCurrency]
   /// against active [mappings] and [accounts].

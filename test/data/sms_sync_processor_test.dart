@@ -1257,7 +1257,7 @@ void main() {
       ),
       (
         id: 'hnb',
-        sender: 'HNB',
+        sender: 'HNB_UNCONF',
         body: 'HNB SMS ALERT: PURCHASE, Debit account : 1980***9498, Location : SUPER MART, LK, Amount : 4530.00 LKR, Av.Bal : 7792.66 LKR, Date : 16.11.26, Time : 20:33',
       ),
       (
@@ -1348,7 +1348,7 @@ void main() {
       final IncomingSmsNotification genuineBocCredit = IncomingSmsNotification(
         notificationKey: 'nk_b48_boc_1',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'BOC',
+        sender: 'BOCSMS',
         body:
             'Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906. '
             'Balance available Rs 15000.00 - Thank you for banking with BOC',
@@ -1376,7 +1376,7 @@ void main() {
       expect(diag1.queuedIncomingCount, 0);
       expect(diag1.failedIncomingCount, 0);
       expect(diag1.rejectedIncomingCount, 1);
-      expect(diag1.rejectedIncomingItems.single.sender, 'BOC');
+      expect(diag1.rejectedIncomingItems.single.sender, 'BOCSMS');
       expect(
         diag1.rejectedIncomingItems.single.rejectionReason,
         NativeIncomingRejectionReason.unverifiedSender,
@@ -1913,9 +1913,18 @@ void main() {
           exactFingerprint: 'fp_t2_wrong_pkg',
         ),
       );
-      // 4. Legacy BOC sender in release mode -> held as unverifiedSender.
+      // 4. Legacy non-candidate BOC sender in release mode -> held as unverifiedSender.
       dedupSource.enqueueIncomingForSync(
-        bocNotification(key: 'nk_t2_boc_legacy', exactFingerprint: 'fp_t2_boc'),
+        IncomingSmsNotification(
+          notificationKey: 'nk_t2_boc_legacy',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOCSMS',
+          body:
+              'Online Transfer Credit Rs 5000.00 To A/C No XXXXXXXXXX906. '
+              'Balance available Rs 15000.00 - Thank you for banking with BOC',
+          receivedAt: baseTime,
+          exactFingerprint: 'fp_t2_boc',
+        ),
       );
       // 5. Spoofing attempt using Commercial Bank signature from unknown sender -> held as unknownSender with bank hint.
       dedupSource.enqueueIncomingForSync(

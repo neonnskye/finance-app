@@ -94,6 +94,12 @@ class SmsSyncCycleResult {
 /// into Drift (`pending_sms_transactions` and `transaction_entries`) with strict
 /// lease coordination, integer minor-unit math, duplicate guards, and safe ack.
 class SmsSyncProcessor {
+  /// Visible Review First warning attached to transactions parsed from
+  /// unverified observed sender candidates.
+  static const String unverifiedSenderReviewWarning =
+      'Sender not independently verified – please check this transaction '
+      'before accepting.';
+
   /// Creates an [SmsSyncProcessor].
   const SmsSyncProcessor({
     required this._notificationSource,
@@ -398,13 +404,14 @@ class SmsSyncProcessor {
     final BankFormatDetector effectiveDetector = parser.effectiveFormatDetector;
     final TrustedBankSenderMatchResult senderMatch = effectiveDetector
         .senderRegistry
-        .resolveSender(pending.sender);
+        .resolvePersistedSender(pending.sender);
     final bool allowLegacy = parser.effectiveAllowLegacyUnverifiedSenders;
     if (senderMatch.hasConflict ||
         (senderMatch.isLegacyUnverified && !allowLegacy) ||
         (effectiveDetector.effectiveMode ==
                 BankFormatDetectionMode.strictProduction &&
-            !senderMatch.isMatched)) {
+            (!senderMatch.isMatched ||
+                senderMatch.format.name != pending.bankFormat))) {
       return null;
     }
     if (pending.validationErrors.isNotEmpty ||
@@ -479,6 +486,34 @@ class SmsSyncProcessor {
     }
 
     SmsParseResult parseResult = parser.parseIncomingNotification(notification);
+    bool isObservedUnverifiedCandidate = false;
+    ObservedSenderCandidateMatchResult? observedCandidateMatch;
+
+    if (!senderAllowed &&
+        !senderMatch.hasConflict &&
+        senderMatch.status != TrustedSenderMatchStatus.untrustedSource &&
+        !parseResult.detection.hasConflict &&
+        (parseResult.isFailure ||
+            parseResult.transaction == null ||
+            !parseResult.detection.isRecognized)) {
+      observedCandidateMatch = effectiveDetector.senderRegistry
+          .resolveObservedCandidate(notification.sender);
+      if (observedCandidateMatch.hasConflict) {
+        return const _IncomingOutcome.rejected(reason: 'sender_body_conflict');
+      }
+      if (observedCandidateMatch.isMatched) {
+        if (observedCandidateMatch.format == SmsBankFormat.bankOfCeylon &&
+            !settings.bocEnabled) {
+          return const _IncomingOutcome.skipped();
+        }
+        parseResult = parser.parseForObservedCandidate(
+          notification: notification,
+          candidateFormat: observedCandidateMatch.format,
+        );
+        isObservedUnverifiedCandidate = true;
+      }
+    }
+
     if (parseResult.isSuccess &&
         parseResult.detection.format == SmsBankFormat.bankOfCeylon &&
         !settings.bocEnabled) {
@@ -585,7 +620,8 @@ class SmsSyncProcessor {
 
       if (senderMatch.isMatched &&
           senderMatch.isLegacyUnverified &&
-          !allowLegacy) {
+          !allowLegacy &&
+          !isObservedUnverifiedCandidate) {
         if (looksFinancial ||
             parseResult.failureReason == SmsParseFailureReason.missingAmount) {
           return _IncomingOutcome.rejected(
@@ -596,14 +632,17 @@ class SmsSyncProcessor {
         return const _IncomingOutcome.skipped();
       }
 
-      if (senderMatch.isMatched) {
+      if (senderMatch.isMatched || isObservedUnverifiedCandidate) {
+        final SmsBankFormat resolvedBank = senderMatch.isMatched
+            ? senderMatch.format
+            : observedCandidateMatch!.format;
         if (!looksFinancial &&
             parseResult.failureReason != SmsParseFailureReason.missingAmount) {
           return const _IncomingOutcome.skipped();
         }
         return _IncomingOutcome.rejected(
           reason: _rejectionReasonForFailure(parseResult.failureReason),
-          bankFormat: senderMatch.format.name,
+          bankFormat: resolvedBank.name,
         );
       }
 
@@ -740,14 +779,22 @@ class SmsSyncProcessor {
           templateId: parsedTx.templateId,
           learnedTemplateValidated: learnedTemplateValidated,
           learnedTemplateSuccessCount: learnedTemplateSuccessCount,
-          senderVerificationStatus: senderMatch.verificationStatus,
-          allowLegacyUnverifiedSenders: allowLegacy,
-          allowDevelopmentContentOnly:
-              effectiveDetector.effectiveMode ==
-              BankFormatDetectionMode.developmentAndTesting,
-          isReleaseBuild: effectiveReleaseBuild,
+          senderVerificationStatus: isObservedUnverifiedCandidate
+              ? SenderAliasVerificationStatus.unconfigured
+              : senderMatch.verificationStatus,
+          allowLegacyUnverifiedSenders: isObservedUnverifiedCandidate
+              ? false
+              : allowLegacy,
+          allowDevelopmentContentOnly: isObservedUnverifiedCandidate
+              ? false
+              : effectiveDetector.effectiveMode ==
+                    BankFormatDetectionMode.developmentAndTesting,
+          isReleaseBuild: isObservedUnverifiedCandidate
+              ? true
+              : effectiveReleaseBuild,
         );
-    final bool canAutoSync = autoSyncEligibility.isEligible;
+    final bool canAutoSync =
+        !isObservedUnverifiedCandidate && autoSyncEligibility.isEligible;
 
     if (canAutoSync) {
       final Account matchedAccount = matchResult.matchedAccount!;
@@ -787,6 +834,7 @@ class SmsSyncProcessor {
     }
 
     final bool canQuickAccept =
+        !isObservedUnverifiedCandidate &&
         parsedTx.parsingSource.isEligibleForQuickAccept &&
         !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
         validation.isValid &&

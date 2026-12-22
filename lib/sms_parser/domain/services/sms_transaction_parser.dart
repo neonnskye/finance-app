@@ -396,6 +396,79 @@ class SmsTransactionParser {
     return result;
   }
 
+  /// Deterministically parses [notification] for an exact, unverified observed
+  /// sender candidate mapped to [candidateFormat] for **Review First** only.
+  ///
+  /// Independently checks for cross-bank content conflicts and never falls
+  /// back to open-sender heuristics or Cloud AI.
+  SmsParseResult parseForObservedCandidate({
+    required IncomingSmsNotification notification,
+    required SmsBankFormat candidateFormat,
+  }) {
+    final String rawSms = notification.body.trim();
+    final PreprocessedSms preprocessed = preprocessor.preprocess(
+      sender: notification.sender,
+      body: rawSms,
+    );
+    if (rawSms.isEmpty || preprocessed.isEmpty || !candidateFormat.isKnown) {
+      return const SmsParseResult.failure(
+        detection: BankFormatDetectionResult.unknown(),
+        failureReason: SmsParseFailureReason.emptyInput,
+        errorMessage: 'SMS message is empty or bank candidate is unknown.',
+      );
+    }
+
+    final SmsBankFormat contentCandidate = effectiveFormatDetector
+        .detectPossibleBankFormatByContent(preprocessed.normalizedBody);
+    if (effectiveFormatDetector.hasConflictingBodyForBank(
+      candidateFormat,
+      preprocessed.normalizedBody,
+    )) {
+      return SmsParseResult.failure(
+        detection: BankFormatDetectionResult.conflict(
+          contentCandidateFormat: contentCandidate,
+        ),
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage: 'Observed sender candidate and SMS body identify conflicting banks.',
+      );
+    }
+
+    final bool matchesOwnContent = contentCandidate == candidateFormat;
+    final BankFormatDetectionResult candidateDetection =
+        BankFormatDetectionResult(
+          format: candidateFormat,
+          matchSource: matchesOwnContent
+              ? BankFormatMatchSource.senderAndContent
+              : BankFormatMatchSource.senderOnly,
+          confidence: matchesOwnContent ? 0.9 : 0.75,
+          matchedClues: List<String>.unmodifiable(<String>[
+            'sender:${preprocessed.normalizedSender}',
+            'verification:observedCandidate',
+            if (matchesOwnContent) 'content:${candidateFormat.bankName}',
+          ]),
+          contentCandidateFormat: contentCandidate,
+        );
+
+    final SmsParseResult result = _parseDetectedMessage(
+      rawSms: rawSms,
+      workingSms: preprocessed.normalizedBody,
+      detection: candidateDetection,
+      idKey: '${notification.notificationKey}|${notification.sender}',
+      sender: notification.sender,
+      fallbackTimestamp: notification.effectiveTimestamp,
+      isLiveNotification: false,
+    );
+    if (result.isSuccess && result.transaction != null) {
+      return SmsParseResult.success(
+        detection: result.detection,
+        transaction: result.transaction!.copyWith(
+          notificationReceivedAt: notification.effectiveTimestamp,
+        ),
+      );
+    }
+    return result;
+  }
+
   /// Parses an SMS [message] with an optional [sender] ID.
   SmsParseResult parse({String? sender, required String message}) {
     final String rawSms = message.trim();
@@ -547,8 +620,13 @@ class SmsTransactionParser {
 
     final RegExpMatch? match = _bocTransactionPattern.firstMatch(workingSms);
     if (match == null) {
+      final bool hasForeignCurrencyAmount = RegExp(
+        r'(?:\b(?:USD|EUR|GBP)\s*[0-9]|[€£]\s*[0-9])',
+        caseSensitive: false,
+      ).hasMatch(workingSms);
       final bool looksLikeMissingAmount =
           _bocHeaderCheckPattern.hasMatch(workingSms) &&
+          !hasForeignCurrencyAmount &&
           !_amountCurrencyPattern.hasMatch(workingSms);
       return SmsParseResult.failure(
         detection: detection,
@@ -1786,6 +1864,11 @@ class SmsTransactionParser {
         Currency.tryFromToken(currencyToken) ??
         Currency.tryFromToken(fallbackCurrency) ??
         Currency.lkr;
+    if (currencyToken != null &&
+        currencyToken.trim().isNotEmpty &&
+        balanceCurrency.code != fallbackCurrency.trim().toUpperCase()) {
+      return null;
+    }
     final int? amountMinor = balanceCurrency.tryParseMinorUnits(rawAmount);
     if (amountMinor == null || amountMinor < 0) {
       return null;

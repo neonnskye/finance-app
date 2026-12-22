@@ -6,6 +6,7 @@ import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
+import '../../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/sheet_drag_handle.dart';
@@ -16,14 +17,16 @@ enum PendingSmsEditAction { confirm, dismiss }
 
 /// Result returned when closing [PendingSmsEditSheet].
 class PendingSmsEditResult {
-  /// Creates a confirmation result with user-edited fields.
+  /// Creates a confirmation result preserving immutable bank, direction, and
+  /// internally assigned bank account alongside the user's edited amount,
+  /// description, date, and time.
   const PendingSmsEditResult.confirm({
     required Account this.account,
     required TransactionDirection this.transactionType,
     required int this.amountMinor,
-    required TransactionCategory this.category,
     required String this.description,
     required DateTime this.occurredAt,
+    TransactionCategory this.category = TransactionCategory.bills,
   }) : action = PendingSmsEditAction.confirm;
 
   /// Creates a dismissal result.
@@ -39,34 +42,37 @@ class PendingSmsEditResult {
   /// Selected user action.
   final PendingSmsEditAction action;
 
-  /// Target Dhare account when confirming.
+  /// Internally assigned Dhare bank account when confirming.
   final Account? account;
 
-  /// Debit or credit transaction direction when confirming.
+  /// Immutable debit or credit direction derived from the bank notification.
   final TransactionDirection? transactionType;
 
   /// Validated integer minor-unit amount when confirming.
   final int? amountMinor;
 
-  /// Selected category when confirming.
+  /// Default internal category persisted on the ledger record.
   final TransactionCategory? category;
 
   /// Trimmed merchant or description when confirming.
   final String? description;
 
-  /// Selected occurrence timestamp when confirming.
+  /// User-reviewed occurrence date and time when confirming.
   final DateTime? occurredAt;
 }
 
-/// Modal bottom sheet allowing review and editing of a [PendingSmsTransaction]
-/// before confirming or dismissing it.
+/// Modal bottom sheet allowing review and focused editing of a
+/// [PendingSmsTransaction] before confirming or dismissing it.
+///
+/// Only Amount, Description, Date, and Time are editable. Bank identity,
+/// transaction type, currency, and internally assigned bank account remain
+/// read-only and immutable (no account dropdown or category selector).
 class PendingSmsEditSheet extends StatefulWidget {
   /// Creates a [PendingSmsEditSheet].
   const PendingSmsEditSheet({
     super.key,
     required this.pending,
     required this.accounts,
-    this.initialCategory = TransactionCategory.bills,
   });
 
   /// Pending SMS transaction under review.
@@ -74,9 +80,6 @@ class PendingSmsEditSheet extends StatefulWidget {
 
   /// Available Dhare accounts.
   final List<Account> accounts;
-
-  /// Initial category selection.
-  final TransactionCategory initialCategory;
 
   @override
   State<PendingSmsEditSheet> createState() => _PendingSmsEditSheetState();
@@ -90,64 +93,20 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   late final TextEditingController _amountController;
   late final TextEditingController _descriptionController;
 
-  late TransactionDirection _direction;
-  late TransactionCategory _category;
+  late final TransactionDirection _direction;
   late DateTime _occurredAt;
-  String? _selectedAccountId;
 
-  List<Account> get _eligibleAccounts => widget.accounts
-      .where((Account account) => !account.isPhysicalCashWallet)
-      .toList(growable: false);
+  List<Account> get _eligibleAccounts =>
+      SmsAccountMatcher.filterEligibleAccountsForPending(
+        bankFormatName: widget.pending.bankFormat,
+        transactionCurrency: widget.pending.currency,
+        accounts: widget.accounts,
+      );
 
   Currency? get _pendingCurrency =>
       Currency.tryFromToken(widget.pending.currency);
 
-  Account? get _selectedAccount {
-    final String? id = _selectedAccountId;
-    if (id == null) {
-      return null;
-    }
-    for (final Account account in _eligibleAccounts) {
-      if (account.id == id) {
-        return account;
-      }
-    }
-    return null;
-  }
-
-  bool get _hasCompatibleCurrency {
-    final Currency? pendingCurrency = _pendingCurrency;
-    final Account? account = _selectedAccount;
-    return pendingCurrency != null &&
-        account != null &&
-        !account.isPhysicalCashWallet &&
-        account.currency == pendingCurrency;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _direction = widget.pending.transactionType == 'credit'
-        ? TransactionDirection.credit
-        : TransactionDirection.debit;
-    _category = widget.initialCategory;
-    _occurredAt = widget.pending.occurredAt;
-    _selectedAccountId = _resolveInitialAccount()?.id;
-
-    final Currency amountCurrency =
-        _pendingCurrency ?? _selectedAccount?.currency ?? Currency.lkr;
-    _amountController = TextEditingController(
-      text: _formatEditableMinorAmount(
-        widget.pending.amountMinor,
-        amountCurrency,
-      ),
-    );
-    _descriptionController = TextEditingController(
-      text: widget.pending.description,
-    );
-  }
-
-  Account? _resolveInitialAccount() {
+  Account? get _assignedAccount {
     final List<Account> eligible = _eligibleAccounts;
     if (eligible.isEmpty) {
       return null;
@@ -159,19 +118,41 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
           return account;
         }
       }
-      // Previous selection is unavailable or points to a physical cash wallet:
-      // never silently substitute another account.
+      // Never silently substitute an unrelated bank or cash wallet.
       return null;
     }
-    final Currency? pendingCurrency = _pendingCurrency;
-    if (pendingCurrency != null) {
-      for (final Account account in eligible) {
-        if (account.currency == pendingCurrency) {
-          return account;
-        }
-      }
-    }
-    return null;
+    // Use the single unambiguous account for this bank & currency when present.
+    return eligible.length == 1 ? eligible.single : null;
+  }
+
+  bool get _canConfirm {
+    final Account? account = _assignedAccount;
+    return account != null &&
+        SmsAccountMatcher.isAccountEligibleForPending(
+          pending: widget.pending,
+          account: account,
+        );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _direction = widget.pending.transactionType == 'credit'
+        ? TransactionDirection.credit
+        : TransactionDirection.debit;
+    _occurredAt = widget.pending.occurredAt;
+
+    final Currency amountCurrency =
+        _pendingCurrency ?? _assignedAccount?.currency ?? Currency.lkr;
+    _amountController = TextEditingController(
+      text: _formatEditableMinorAmount(
+        widget.pending.amountMinor,
+        amountCurrency,
+      ),
+    );
+    _descriptionController = TextEditingController(
+      text: widget.pending.description,
+    );
   }
 
   static String _formatEditableMinorAmount(int amountMinor, Currency currency) {
@@ -199,7 +180,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _occurredAt,
-      firstDate: DateTime(2020),
+      firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
     if (!mounted || picked == null) {
@@ -236,12 +217,14 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   }
 
   void _confirm() {
-    final Account? account = _selectedAccount;
+    final Account? account = _assignedAccount;
     final Currency? pendingCurrency = _pendingCurrency;
     if (account == null ||
-        account.isPhysicalCashWallet ||
         pendingCurrency == null ||
-        account.currency != pendingCurrency) {
+        !SmsAccountMatcher.isAccountEligibleForPending(
+          pending: widget.pending,
+          account: account,
+        )) {
       return;
     }
     if (!(_formKey.currentState?.validate() ?? false)) {
@@ -258,7 +241,6 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
         account: account,
         transactionType: _direction,
         amountMinor: amountMinor,
-        category: _category,
         description: _descriptionController.text.trim(),
         occurredAt: _occurredAt,
       ),
@@ -303,13 +285,9 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final Account? selectedAccount = _selectedAccount;
+    final List<Account> eligibleAccounts = _eligibleAccounts;
+    final Account? assignedAccount = _assignedAccount;
     final Currency? pendingCurrency = _pendingCurrency;
-
-    final String? mismatchReason = _buildCurrencyMismatchMessage(
-      pendingCurrency: pendingCurrency,
-      selectedAccount: selectedAccount,
-    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -334,26 +312,76 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '${widget.pending.bankName} · Sender: ${widget.pending.sender}'
-                '${widget.pending.accountReference != null ? ' · A/C ${widget.pending.accountReference}' : ''}',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (widget.pending.availableBalanceMinor != null &&
-                  pendingCurrency != null) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Informational SMS balance: '
-                  '${MoneyFormatter.formatWithCodeMinor(widget.pending.availableBalanceMinor!, pendingCurrency, alwaysShowDecimals: true)}',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(height: AppSpacing.sm),
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.45,
+                  ),
+                  shape: AppShapes.squircle(
+                    14,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                 ),
-              ],
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _ReadOnlyMetaRow(
+                        label: 'Bank',
+                        value: widget.pending.bankName,
+                        highlightColor: AppColors.lime,
+                      ),
+                      const SizedBox(height: 6),
+                      _ReadOnlyMetaRow(
+                        label: 'Type',
+                        value: _direction == TransactionDirection.credit
+                            ? 'Credit'
+                            : 'Debit',
+                        highlightColor:
+                            _direction == TransactionDirection.credit
+                            ? AppColors.skyBlue
+                            : colorScheme.onSurface,
+                      ),
+                      const SizedBox(height: 6),
+                      _ReadOnlyMetaRow(
+                        label: 'Currency',
+                        value: pendingCurrency?.code ?? widget.pending.currency,
+                      ),
+                      if (assignedAccount != null) ...[
+                        const SizedBox(height: 6),
+                        _ReadOnlyMetaRow(
+                          label: 'Account',
+                          value:
+                              '${assignedAccount.name} (${assignedAccount.currency.code})',
+                        ),
+                      ],
+                      if (widget.pending.accountReference != null) ...[
+                        const SizedBox(height: 6),
+                        _ReadOnlyMetaRow(
+                          label: 'Account Ref',
+                          value: widget.pending.accountReference!,
+                        ),
+                      ],
+                      if (widget.pending.availableBalanceMinor != null &&
+                          pendingCurrency != null) ...[
+                        const SizedBox(height: 6),
+                        _ReadOnlyMetaRow(
+                          label: 'SMS Balance',
+                          value: MoneyFormatter.formatWithCodeMinor(
+                            widget.pending.availableBalanceMinor!,
+                            pendingCurrency,
+                            alwaysShowDecimals: true,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
               if (widget.pending.isPossibleDuplicate) ...[
                 const SizedBox(height: AppSpacing.md),
                 const _AlertBanner(
@@ -367,133 +395,25 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   foregroundColor: Color(0xFFFBBF24),
                 ),
               ],
-              if (mismatchReason != null) ...[
+              if (assignedAccount == null) ...[
                 const SizedBox(height: AppSpacing.md),
-                _AlertBanner(
-                  icon: Icons.currency_exchange_rounded,
-                  title: 'Currency Mismatch — Confirmation Blocked',
-                  message: mismatchReason,
-                  borderColor: AppColors.darkError,
-                  backgroundColor: AppColors.darkError.withValues(alpha: 0.14),
-                  foregroundColor: AppColors.darkError,
-                ),
-              ],
-              if (widget.pending.rawSms != null &&
-                  widget.pending.rawSms!.trim().isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    shape: AppShapes.squircle(
-                      14,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Original SMS Message',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.pending.rawSms!,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DirectionButton(
-                      label: 'Debit',
-                      icon: Icons.arrow_upward_rounded,
-                      selected: _direction == TransactionDirection.debit,
-                      activeColor: AppColors.lime,
-                      activeForegroundColor: AppColors.onLime,
-                      onTap: () => setState(
-                        () => _direction = TransactionDirection.debit,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _DirectionButton(
-                      label: 'Credit',
-                      icon: Icons.arrow_downward_rounded,
-                      selected: _direction == TransactionDirection.credit,
-                      activeColor: AppColors.skyBlue,
-                      activeForegroundColor: const Color(0xFF041E2E),
-                      onTap: () => setState(
-                        () => _direction = TransactionDirection.credit,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (_eligibleAccounts.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: selectedAccount?.id,
-                  isExpanded: true,
-                  hint: Text(
-                    'Select a ${pendingCurrency?.code ?? widget.pending.currency} bank account',
-                  ),
-                  decoration: _squircleInputDecoration(
-                    context: context,
-                    labelText: 'Account (${widget.pending.currency} required)',
-                  ),
-                  items: _eligibleAccounts
-                      .map(
-                        (Account acc) => DropdownMenuItem<String>(
-                          value: acc.id,
-                          child: Text(
-                            '${acc.name} (${acc.currency.code})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
-                  validator: (String? value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Select an eligible bank account.';
-                    }
-                    return null;
-                  },
-                  onChanged: (String? value) {
-                    if (value == null) {
-                      return;
-                    }
-                    setState(() {
-                      _selectedAccountId = value;
-                    });
-                  },
-                )
-              else
                 _AlertBanner(
                   icon: Icons.account_balance_outlined,
-                  title: 'No Eligible Bank Accounts',
-                  message:
-                      'Cash on Hand wallets cannot receive bank SMS transactions. '
-                      'Add a ${widget.pending.currency} bank account before confirming.',
+                  title: eligibleAccounts.isEmpty
+                      ? 'No Matching ${widget.pending.bankName} Account'
+                      : 'Assigned ${widget.pending.bankName} Account Required',
+                  message: eligibleAccounts.isEmpty
+                      ? 'No ${widget.pending.bankName} (${widget.pending.currency}) '
+                            'account was found. Create a ${widget.pending.bankName} '
+                            '${widget.pending.currency} account before confirming. '
+                            'Cash on Hand and other bank accounts cannot be used.'
+                      : 'Configure a monitored bank mapping for ${widget.pending.bankName} '
+                            'so Dhare can assign the exact ${widget.pending.currency} account.',
                   borderColor: AppColors.darkError,
                   backgroundColor: AppColors.darkError.withValues(alpha: 0.14),
                   foregroundColor: AppColors.darkError,
                 ),
+              ],
               const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _amountController,
@@ -511,7 +431,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                 ),
                 validator: (String? value) {
                   final Currency? parseCurrency =
-                      pendingCurrency ?? selectedAccount?.currency;
+                      pendingCurrency ?? assignedAccount?.currency;
                   if (parseCurrency == null) {
                     return 'Unsupported SMS currency.';
                   }
@@ -540,66 +460,6 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                 },
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(
-                'Category',
-                style: textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: TransactionCategory.values
-                    .map((TransactionCategory cat) {
-                      final bool isSelected = _category == cat;
-                      return ChoiceChip(
-                        avatar: Icon(
-                          cat.icon,
-                          size: 16,
-                          color: isSelected
-                              ? AppColors.onLime
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        label: Text(cat.label),
-                        selected: isSelected,
-                        showCheckmark: false,
-                        selectedColor: AppColors.lime,
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                        shape: const StadiumBorder(),
-                        side: BorderSide(
-                          color: isSelected
-                              ? AppColors.lime
-                              : Colors.white.withValues(alpha: 0.08),
-                        ),
-                        labelStyle: textTheme.labelMedium?.copyWith(
-                          color: isSelected
-                              ? AppColors.onLime
-                              : colorScheme.onSurface,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                        onSelected: (bool selected) {
-                          if (selected) {
-                            setState(() => _category = cat);
-                          }
-                        },
-                      );
-                    })
-                    .toList(growable: false),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SmsParsingProvenanceBadge(
-                  parsingSource: widget.pending.parsingSource,
-                  templateId: widget.pending.templateId,
-                  templateVersion: widget.pending.templateVersion,
-                  isPendingReview: true,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
                   Expanded(
@@ -621,9 +481,19 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SmsParsingProvenanceBadge(
+                  parsingSource: widget.pending.parsingSource,
+                  templateId: widget.pending.templateId,
+                  templateVersion: widget.pending.templateVersion,
+                  isPendingReview: true,
+                ),
+              ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
-                onPressed: _hasCompatibleCurrency ? _confirm : null,
+                onPressed: _canConfirm ? _confirm : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.lime,
                   foregroundColor: AppColors.onLime,
@@ -650,26 +520,112 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
       ),
     );
   }
+}
 
-  String? _buildCurrencyMismatchMessage({
-    required Currency? pendingCurrency,
-    required Account? selectedAccount,
-  }) {
-    if (_eligibleAccounts.isEmpty) {
-      return null;
-    }
-    if (pendingCurrency == null) {
-      return 'SMS currency "${widget.pending.currency}" is not supported.';
-    }
-    if (selectedAccount == null) {
-      return 'Select a ${pendingCurrency.code} bank account to confirm.';
-    }
-    if (selectedAccount.currency != pendingCurrency) {
-      return 'SMS is in ${pendingCurrency.code}, but "${selectedAccount.name}" '
-          'uses ${selectedAccount.currency.code}. Select a matching '
-          '${pendingCurrency.code} account before confirming.';
-    }
-    return null;
+class _SheetPickerTile extends StatelessWidget {
+  const _SheetPickerTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+      shape: AppShapes.squircle(
+        14,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.lime),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReadOnlyMetaRow extends StatelessWidget {
+  const _ReadOnlyMetaRow({
+    required this.label,
+    required this.value,
+    this.highlightColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: textTheme.bodySmall?.copyWith(
+              color: highlightColor ?? colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -727,147 +683,6 @@ class _AlertBanner extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DirectionButton extends StatelessWidget {
-  const _DirectionButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.activeColor,
-    required this.activeForegroundColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color activeColor;
-  final Color activeForegroundColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? activeColor : colorScheme.surfaceContainerHighest,
-        shape: AppShapes.squircle(
-          12,
-          side: BorderSide(
-            color: selected
-                ? activeColor
-                : Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSizes.tapTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: selected
-                        ? activeForegroundColor
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: textTheme.labelLarge?.copyWith(
-                      color: selected
-                          ? activeForegroundColor
-                          : colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetPickerTile extends StatelessWidget {
-  const _SheetPickerTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      color: colorScheme.surfaceContainerHighest,
-      shape: AppShapes.squircle(
-        12,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.tapTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

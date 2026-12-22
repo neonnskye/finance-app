@@ -14,6 +14,16 @@ enum SenderAliasVerificationStatus {
   unconfigured,
 }
 
+/// Classification of a trusted bank SMS sender identifier.
+enum SenderIdentifierType {
+  /// Alphanumeric sender ID (for example `BOC`, `COMBANK`, `HNB`).
+  alphanumeric,
+
+  /// Explicitly registered numeric sender ID (dedicated bank phone number or
+  /// carrier short code, for example `+94112345678` or `1975`).
+  numeric,
+}
+
 /// Outcome status when resolving an SMS sender ID via
 /// [TrustedBankSenderRegistry].
 enum TrustedSenderMatchStatus {
@@ -35,6 +45,7 @@ class TrustedSenderAliasEntry {
     required this.bankFormat,
     required this.alias,
     required this.verificationStatus,
+    this.identifierType = SenderIdentifierType.alphanumeric,
     this.alertChannel,
     this.verificationEvidence,
     this.verificationNote,
@@ -50,6 +61,17 @@ class TrustedSenderAliasEntry {
 
   /// Individual verification status for this specific alias.
   final SenderAliasVerificationStatus verificationStatus;
+
+  /// Whether this entry matches an alphanumeric or numeric sender ID.
+  final SenderIdentifierType identifierType;
+
+  /// Whether this entry represents an explicitly registered numeric sender ID.
+  bool get isNumericIdentifier =>
+      identifierType == SenderIdentifierType.numeric;
+
+  /// Whether this entry represents an alphanumeric sender ID.
+  bool get isAlphanumericIdentifier =>
+      identifierType == SenderIdentifierType.alphanumeric;
 
   /// Optional non-sensitive alert channel label (for example, `'core_account'`,
   /// `'card_alerts'`, or `'digital_banking'`). Never store SMS bodies or PII.
@@ -75,6 +97,14 @@ class TrustedSenderAliasEntry {
   /// Whether this entry is independently verified against real carrier headers.
   bool get isCarrierVerified =>
       verificationStatus == SenderAliasVerificationStatus.verified;
+
+  /// Whether this verified entry includes all required provenance fields
+  /// (`verificationEvidence`, `allowedPackageNames`, and `verificationNote`).
+  bool get hasDocumentedVerificationMetadata =>
+      isCarrierVerified &&
+      (verificationEvidence?.trim().isNotEmpty ?? false) &&
+      allowedPackageNames.isNotEmpty &&
+      (verificationNote?.trim().isNotEmpty ?? false);
 
   /// Whether this entry is a preserved legacy unverified alias.
   bool get isLegacyUnverified =>
@@ -110,6 +140,80 @@ class TrustedSenderAliasEntry {
       (String allowed) => allowed.trim().toLowerCase() == normalized,
     );
   }
+}
+
+/// Immutable bank-specific observed sender candidate awaiting independent
+/// carrier verification evidence.
+///
+/// Candidates are strictly non-authoritative: they are never treated as
+/// `verified` or `legacyUnverified` by [TrustedBankSenderRegistry.resolveSender]
+/// and cannot bypass sender verification or reach Auto-Sync until explicitly
+/// promoted with documented evidence.
+class BankSenderCandidateEntry {
+  /// Creates an immutable [BankSenderCandidateEntry].
+  const BankSenderCandidateEntry({
+    required this.bankFormat,
+    required this.alias,
+    this.identifierType = SenderIdentifierType.alphanumeric,
+    this.sourceNote,
+  });
+
+  /// Target supported Sri Lankan bank for this observed candidate.
+  final SmsBankFormat bankFormat;
+
+  /// Raw or normalized candidate sender label (for example `BOC`, `HNB`,
+  /// `SAMPATHTXN`, or a dedicated numeric short code/number).
+  final String alias;
+
+  /// Whether this candidate is alphanumeric or numeric.
+  final SenderIdentifierType identifierType;
+
+  /// Non-PII provenance note describing where the candidate label came from.
+  final String? sourceNote;
+
+  /// Whether this candidate represents a numeric sender ID.
+  bool get isNumericIdentifier =>
+      identifierType == SenderIdentifierType.numeric;
+}
+
+/// Outcome of matching an incoming sender against non-authoritative
+/// [BankSenderCandidateEntry] entries for Review-First-only processing.
+///
+/// Kept strictly separate from [TrustedBankSenderMatchResult] so observed
+/// candidates can never be mistaken for carrier-verified senders, bypass
+/// Cloud AI trust checks, or qualify for Auto-Sync.
+class ObservedSenderCandidateMatchResult {
+  /// Creates an immutable [ObservedSenderCandidateMatchResult].
+  const ObservedSenderCandidateMatchResult({
+    required this.status,
+    required this.format,
+    required this.normalizedSender,
+    this.matchedCandidate,
+    this.conflictingFormats = const <SmsBankFormat>[],
+  });
+
+  /// Resolution outcome (`matched`, `unknown`, `ambiguous`, or `empty`).
+  final TrustedSenderMatchStatus status;
+
+  /// Associated bank when [isMatched] is `true`; otherwise
+  /// [SmsBankFormat.unknown].
+  final SmsBankFormat format;
+
+  /// Normalized sender string evaluated against observed candidates.
+  final String normalizedSender;
+
+  /// Matched [BankSenderCandidateEntry] when [isMatched] is `true`.
+  final BankSenderCandidateEntry? matchedCandidate;
+
+  /// Conflicting banks when a candidate is mapped ambiguously.
+  final List<SmsBankFormat> conflictingFormats;
+
+  /// Whether [format] matched uniquely to an exact registered candidate.
+  bool get isMatched =>
+      status == TrustedSenderMatchStatus.matched && format.isKnown;
+
+  /// Whether an ambiguous multi-bank candidate conflict was detected.
+  bool get hasConflict => status == TrustedSenderMatchStatus.ambiguous;
 }
 
 /// Immutable lookup result returned by [TrustedBankSenderRegistry.resolveSender].
@@ -161,6 +265,10 @@ class TrustedBankSenderMatchResult {
       isMatched &&
       verificationStatus == SenderAliasVerificationStatus.legacyUnverified;
 
+  /// Identifier classification (`alphanumeric` or `numeric`) of [matchedEntry]
+  /// when matched; otherwise `null`.
+  SenderIdentifierType? get identifierType => matchedEntry?.identifierType;
+
   /// Whether the registry detected an ambiguous/conflicting sender mapping.
   bool get hasConflict => status == TrustedSenderMatchStatus.ambiguous;
 }
@@ -185,17 +293,79 @@ class TrustedBankSenderRegistry {
     List<TrustedSenderAliasEntry>? entries,
     Map<SmsBankFormat, Set<String>>? aliasesByBank,
     this._verificationByBank,
+    List<BankSenderCandidateEntry>? observedCandidates,
     this.preprocessor = const SmsPreprocessor(),
   }) : _entries =
            entries ?? (aliasesByBank == null ? defaultAliasEntries : null),
-       _aliasesByBank = aliasesByBank;
+       _aliasesByBank = aliasesByBank,
+       _observedCandidates = observedCandidates ?? defaultObservedCandidates;
 
   /// Creates a [TrustedBankSenderRegistry] strictly from per-alias [entries].
   const TrustedBankSenderRegistry.fromEntries({
     required List<TrustedSenderAliasEntry> this._entries,
+    List<BankSenderCandidateEntry>? observedCandidates,
     this.preprocessor = const SmsPreprocessor(),
   }) : _aliasesByBank = null,
-       _verificationByBank = null;
+       _verificationByBank = null,
+       _observedCandidates = observedCandidates ?? defaultObservedCandidates;
+
+  /// User-observed bank sender candidates awaiting multi-carrier verification.
+  ///
+  /// Only explicitly user-supplied candidates are listed here; Seylan Bank
+  /// remains intentionally absent until its sender name is provided.
+  /// Candidates never bypass [resolveSender], never call Cloud AI, and never
+  /// qualify for Auto-Sync.
+  static const List<BankSenderCandidateEntry> defaultObservedCandidates =
+      <BankSenderCandidateEntry>[
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.bankOfCeylon,
+          alias: 'BOC',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          alias: 'HNB',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.sampathBank,
+          alias: 'SAMPATHTXN',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          alias: 'COMBANK',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.peoplesBank,
+          alias: 'PeoplesBank',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.panAsiaBank,
+          alias: 'PABC ALERTS',
+          identifierType: SenderIdentifierType.alphanumeric,
+          sourceNote:
+              'User-observed alphanumeric candidate; Review First only until '
+              'independently verified.',
+        ),
+      ];
 
   /// Preserved legacy sender aliases for Bank of Ceylon (BOC).
   ///
@@ -283,6 +453,91 @@ class TrustedBankSenderRegistry {
   final List<TrustedSenderAliasEntry>? _entries;
   final Map<SmsBankFormat, Set<String>>? _aliasesByBank;
   final Map<SmsBankFormat, SenderAliasVerificationStatus>? _verificationByBank;
+  final List<BankSenderCandidateEntry> _observedCandidates;
+
+  /// All normalized, non-authoritative observed sender candidates across
+  /// supported banks.
+  ///
+  /// Excludes unknown banks, blank/invalid aliases, and personal mobile
+  /// numbers. Never grants sender trust on its own.
+  List<BankSenderCandidateEntry> get allObservedCandidates {
+    final Map<
+      (SmsBankFormat, SenderIdentifierType, String),
+      BankSenderCandidateEntry
+    >
+    deduped =
+        <
+          (SmsBankFormat, SenderIdentifierType, String),
+          BankSenderCandidateEntry
+        >{};
+    for (final BankSenderCandidateEntry candidate in _observedCandidates) {
+      if (!candidate.bankFormat.isKnown) {
+        continue;
+      }
+      final String normalized = candidate.isNumericIdentifier
+          ? preprocessor.normalizeNumericSender(candidate.alias)
+          : preprocessor.normalizeSender(candidate.alias);
+      if (normalized.isEmpty) {
+        continue;
+      }
+      if (candidate.isNumericIdentifier) {
+        if (!isValidNumericSenderId(normalized) ||
+            isLikelyPersonalMobileNumber(normalized)) {
+          continue;
+        }
+      } else if (SmsPreprocessor.isNumericSenderCandidate(candidate.alias) ||
+          isProhibitedGenericOrPhoneAlias(normalized)) {
+        continue;
+      }
+      final (SmsBankFormat, SenderIdentifierType, String) key = (
+        candidate.bankFormat,
+        candidate.identifierType,
+        normalized,
+      );
+      deduped.putIfAbsent(
+        key,
+        () => BankSenderCandidateEntry(
+          bankFormat: candidate.bankFormat,
+          alias: normalized,
+          identifierType: candidate.identifierType,
+          sourceNote: candidate.sourceNote,
+        ),
+      );
+    }
+    return List<BankSenderCandidateEntry>.unmodifiable(deduped.values);
+  }
+
+  /// Returns non-authoritative observed sender candidates configured for
+  /// [format].
+  List<BankSenderCandidateEntry> observedCandidatesFor(SmsBankFormat format) {
+    if (!format.isKnown) {
+      return const <BankSenderCandidateEntry>[];
+    }
+    return List<BankSenderCandidateEntry>.unmodifiable(
+      allObservedCandidates.where(
+        (BankSenderCandidateEntry c) => c.bankFormat == format,
+      ),
+    );
+  }
+
+  /// Returns a new [TrustedBankSenderRegistry] extending the non-authoritative
+  /// observed candidate list without modifying active trusted entries.
+  ///
+  /// Makes it straightforward to add observed alphanumeric or numeric
+  /// candidates for pending banks once supplied, while keeping verification
+  /// strictly gated.
+  TrustedBankSenderRegistry withObservedCandidates(
+    Iterable<BankSenderCandidateEntry> additionalCandidates,
+  ) {
+    return TrustedBankSenderRegistry.fromEntries(
+      entries: allEntries,
+      observedCandidates: <BankSenderCandidateEntry>[
+        ...allObservedCandidates,
+        ...additionalCandidates,
+      ],
+      preprocessor: preprocessor,
+    );
+  }
 
   /// All active normalized per-alias entries across known banks.
   ///
@@ -292,9 +547,15 @@ class TrustedBankSenderRegistry {
   /// degrade fail-safe to `legacyUnverified` if verification statuses disagree.
   List<TrustedSenderAliasEntry> get allEntries {
     final List<TrustedSenderAliasEntry> rawEntries = _rawConfiguredEntries();
-    final Map<(SmsBankFormat, String, String, String), TrustedSenderAliasEntry>
+    final Map<
+      (SmsBankFormat, SenderIdentifierType, String, String, String),
+      TrustedSenderAliasEntry
+    >
     deduped =
-        <(SmsBankFormat, String, String, String), TrustedSenderAliasEntry>{};
+        <
+          (SmsBankFormat, SenderIdentifierType, String, String, String),
+          TrustedSenderAliasEntry
+        >{};
 
     for (final TrustedSenderAliasEntry entry in rawEntries) {
       if (!entry.bankFormat.isKnown ||
@@ -302,8 +563,13 @@ class TrustedBankSenderRegistry {
               SenderAliasVerificationStatus.unconfigured) {
         continue;
       }
-      final String normalized = preprocessor.normalizeSender(entry.alias);
+      final String normalized = entry.isNumericIdentifier
+          ? preprocessor.normalizeNumericSender(entry.alias)
+          : preprocessor.normalizeSender(entry.alias);
       if (normalized.isEmpty) {
+        continue;
+      }
+      if (entry.isNumericIdentifier && !isValidNumericSenderId(normalized)) {
         continue;
       }
 
@@ -321,16 +587,19 @@ class TrustedBankSenderRegistry {
       );
       final List<String> sortedPackages = normalizedPackages.toList()..sort();
       final List<String> sortedSources = normalizedSources.toList()..sort();
-      final (SmsBankFormat, String, String, String) key = (
-        entry.bankFormat,
-        normalized,
-        sortedPackages.join(','),
-        sortedSources.join(','),
-      );
+      final (SmsBankFormat, SenderIdentifierType, String, String, String) key =
+          (
+            entry.bankFormat,
+            entry.identifierType,
+            normalized,
+            sortedPackages.join(','),
+            sortedSources.join(','),
+          );
       final TrustedSenderAliasEntry normalizedEntry = TrustedSenderAliasEntry(
         bankFormat: entry.bankFormat,
         alias: normalized,
         verificationStatus: entry.verificationStatus,
+        identifierType: entry.identifierType,
         alertChannel: entry.alertChannel,
         verificationEvidence: entry.verificationEvidence,
         verificationNote: entry.verificationNote,
@@ -349,6 +618,7 @@ class TrustedBankSenderRegistry {
           bankFormat: entry.bankFormat,
           alias: normalized,
           verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+          identifierType: entry.identifierType,
           alertChannel: existing.alertChannel ?? normalizedEntry.alertChannel,
           verificationEvidence:
               existing.verificationEvidence ??
@@ -371,8 +641,257 @@ class TrustedBankSenderRegistry {
   ) {
     return TrustedBankSenderRegistry.fromEntries(
       entries: <TrustedSenderAliasEntry>[...allEntries, ...additionalEntries],
+      observedCandidates: allObservedCandidates,
       preprocessor: preprocessor,
     );
+  }
+
+  /// Validates and creates a documented `verified` [TrustedSenderAliasEntry],
+  /// rejecting generic headers, unknown banks, or missing provenance metadata
+  /// (`verificationEvidence`, `allowedPackageNames`, `verificationNote`).
+  ///
+  /// Defaults to [SenderIdentifierType.alphanumeric], which rejects phone-number
+  /// strings. To register a dedicated bank numeric sender ID or short code,
+  /// use [createVerifiedNumericEntry] or pass
+  /// `identifierType: SenderIdentifierType.numeric`.
+  static TrustedSenderAliasEntry createVerifiedEntry({
+    required SmsBankFormat bankFormat,
+    required String alias,
+    required String verificationEvidence,
+    required Set<String> allowedPackageNames,
+    required String verificationNote,
+    SenderIdentifierType identifierType = SenderIdentifierType.alphanumeric,
+    Set<String> supportedSenderSources = const <String>{},
+    String? alertChannel,
+    SmsPreprocessor preprocessor = const SmsPreprocessor(),
+  }) {
+    if (!bankFormat.isKnown) {
+      throw ArgumentError.value(
+        bankFormat,
+        'bankFormat',
+        'A known bank format is required for verified sender entries.',
+      );
+    }
+    final String normalizedAlias;
+    if (identifierType == SenderIdentifierType.numeric) {
+      if (alias.trim().startsWith('<PHONE:')) {
+        throw ArgumentError.value(
+          alias,
+          'alias',
+          'Redacted phone placeholders cannot be registered as numeric sender IDs.',
+        );
+      }
+      normalizedAlias = preprocessor.normalizeNumericSender(alias);
+      if (!isValidNumericSenderId(normalizedAlias)) {
+        throw ArgumentError.value(
+          alias,
+          'alias',
+          'Verified numeric sender alias must be a valid short code (3-6 digits) '
+              'or dedicated bank phone number (7-15 digits, optional leading +).',
+        );
+      }
+      if (isLikelyPersonalMobileNumber(normalizedAlias)) {
+        throw ArgumentError.value(
+          alias,
+          'alias',
+          'Ordinary personal mobile phone numbers cannot be registered as '
+              'dedicated bank numeric sender IDs.',
+        );
+      }
+    } else {
+      normalizedAlias = preprocessor.normalizeSender(alias);
+      if (normalizedAlias.isEmpty ||
+          normalizedAlias.startsWith('<PHONE:') ||
+          SmsPreprocessor.isNumericSenderCandidate(alias) ||
+          isProhibitedGenericOrPhoneAlias(normalizedAlias)) {
+        throw ArgumentError.value(
+          alias,
+          'alias',
+          'Verified alphanumeric sender alias must be a non-generic bank '
+              'header, not blank or a numeric/phone identifier.',
+        );
+      }
+    }
+    final String trimmedEvidence = verificationEvidence.trim();
+    if (trimmedEvidence.isEmpty) {
+      throw ArgumentError.value(
+        verificationEvidence,
+        'verificationEvidence',
+        'verificationEvidence is required when adding a verified sender alias.',
+      );
+    }
+    final Set<String> normalizedPackages = Set<String>.unmodifiable(
+      allowedPackageNames
+          .map((String p) => p.trim().toLowerCase())
+          .where((String p) => p.isNotEmpty)
+          .toSet(),
+    );
+    if (normalizedPackages.isEmpty) {
+      throw ArgumentError.value(
+        allowedPackageNames,
+        'allowedPackageNames',
+        'At least one allowedPackageNames restriction is required for verified sender entries.',
+      );
+    }
+    final String trimmedNote = verificationNote.trim();
+    if (trimmedNote.isEmpty) {
+      throw ArgumentError.value(
+        verificationNote,
+        'verificationNote',
+        'verificationNote is required when adding a verified sender alias.',
+      );
+    }
+    final Set<String> normalizedSources = Set<String>.unmodifiable(
+      supportedSenderSources
+          .map((String s) => s.trim().toLowerCase())
+          .where((String s) => s.isNotEmpty)
+          .toSet(),
+    );
+    return TrustedSenderAliasEntry(
+      bankFormat: bankFormat,
+      alias: normalizedAlias,
+      verificationStatus: SenderAliasVerificationStatus.verified,
+      identifierType: identifierType,
+      alertChannel: alertChannel?.trim().isNotEmpty == true
+          ? alertChannel!.trim()
+          : null,
+      verificationEvidence: trimmedEvidence,
+      verificationNote: trimmedNote,
+      allowedPackageNames: normalizedPackages,
+      supportedSenderSources: normalizedSources,
+    );
+  }
+
+  /// Validates and creates a documented `verified` numeric
+  /// [TrustedSenderAliasEntry] (dedicated bank phone number or short code),
+  /// rejecting ordinary personal mobile numbers, redacted `<PHONE:...>`
+  /// masks, malformed values, or missing provenance metadata.
+  static TrustedSenderAliasEntry createVerifiedNumericEntry({
+    required SmsBankFormat bankFormat,
+    required String numericSenderId,
+    required String verificationEvidence,
+    required Set<String> allowedPackageNames,
+    required String verificationNote,
+    Set<String> supportedSenderSources = const <String>{},
+    String? alertChannel,
+    SmsPreprocessor preprocessor = const SmsPreprocessor(),
+  }) {
+    return createVerifiedEntry(
+      bankFormat: bankFormat,
+      alias: numericSenderId,
+      verificationEvidence: verificationEvidence,
+      allowedPackageNames: allowedPackageNames,
+      verificationNote: verificationNote,
+      identifierType: SenderIdentifierType.numeric,
+      supportedSenderSources: supportedSenderSources,
+      alertChannel: alertChannel,
+      preprocessor: preprocessor,
+    );
+  }
+
+  /// Returns a new [TrustedBankSenderRegistry] adding a validated, documented
+  /// carrier-verified sender alias without mutating the base entries.
+  ///
+  /// When promoting an alias that was previously preserved as `legacyUnverified`
+  /// for the same [bankFormat] and normalized alias, supersedes that legacy
+  /// entry so the new package-scoped `verified` entry takes effect cleanly
+  /// without silently promoting any other legacy aliases.
+  TrustedBankSenderRegistry withVerifiedAlias({
+    required SmsBankFormat bankFormat,
+    required String alias,
+    required String verificationEvidence,
+    required Set<String> allowedPackageNames,
+    required String verificationNote,
+    SenderIdentifierType identifierType = SenderIdentifierType.alphanumeric,
+    Set<String> supportedSenderSources = const <String>{},
+    String? alertChannel,
+  }) {
+    final TrustedSenderAliasEntry entry = createVerifiedEntry(
+      bankFormat: bankFormat,
+      alias: alias,
+      verificationEvidence: verificationEvidence,
+      allowedPackageNames: allowedPackageNames,
+      verificationNote: verificationNote,
+      identifierType: identifierType,
+      supportedSenderSources: supportedSenderSources,
+      alertChannel: alertChannel,
+      preprocessor: preprocessor,
+    );
+    final List<TrustedSenderAliasEntry> retained = allEntries
+        .where(
+          (TrustedSenderAliasEntry existing) =>
+              !(existing.bankFormat == entry.bankFormat &&
+                  existing.alias == entry.alias &&
+                  existing.identifierType == entry.identifierType &&
+                  existing.isLegacyUnverified),
+        )
+        .toList(growable: false);
+    return TrustedBankSenderRegistry.fromEntries(
+      entries: <TrustedSenderAliasEntry>[...retained, entry],
+      observedCandidates: allObservedCandidates,
+      preprocessor: preprocessor,
+    );
+  }
+
+  /// Returns a new [TrustedBankSenderRegistry] adding a validated, documented
+  /// carrier-verified numeric sender ID (dedicated bank phone number or short
+  /// code) without mutating the base entries.
+  TrustedBankSenderRegistry withVerifiedNumericAlias({
+    required SmsBankFormat bankFormat,
+    required String numericSenderId,
+    required String verificationEvidence,
+    required Set<String> allowedPackageNames,
+    required String verificationNote,
+    Set<String> supportedSenderSources = const <String>{},
+    String? alertChannel,
+  }) {
+    return withVerifiedAlias(
+      bankFormat: bankFormat,
+      alias: numericSenderId,
+      verificationEvidence: verificationEvidence,
+      allowedPackageNames: allowedPackageNames,
+      verificationNote: verificationNote,
+      identifierType: SenderIdentifierType.numeric,
+      supportedSenderSources: supportedSenderSources,
+      alertChannel: alertChannel,
+    );
+  }
+
+  /// Validates whether [rawOrNormalized] is a well-formed numeric bank sender
+  /// ID: either a carrier short code (3–6 digits without `+`) or a dedicated
+  /// numeric sender number (7–15 digits, optional leading `+`).
+  static bool isValidNumericSenderId(String rawOrNormalized) {
+    final String normalized = const SmsPreprocessor().normalizeNumericSender(
+      rawOrNormalized,
+    );
+    if (normalized.isEmpty) {
+      return false;
+    }
+    final bool hasLeadingPlus = normalized.startsWith('+');
+    final String digits = hasLeadingPlus ? normalized.substring(1) : normalized;
+    if (digits.length < 3 || digits.length > 15) {
+      return false;
+    }
+    // Carrier short codes (< 7 digits) must not carry an international `+`.
+    if (hasLeadingPlus && digits.length < 7) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Returns `true` when [rawOrNormalized] matches an ordinary Sri Lankan
+  /// personal mobile phone number (`07XXXXXXXX` or `+947XXXXXXXX` /
+  /// `947XXXXXXXX`), preventing accidental confusion with dedicated bank
+  /// sender IDs.
+  static bool isLikelyPersonalMobileNumber(String rawOrNormalized) {
+    final String normalized = const SmsPreprocessor().normalizeNumericSender(
+      rawOrNormalized,
+    );
+    if (normalized.isEmpty) {
+      return false;
+    }
+    final RegExp slPersonalMobile = RegExp(r'^(?:07\d{8}|\+?947\d{8})$');
+    return slPersonalMobile.hasMatch(normalized);
   }
 
   /// Validates whether [normalizedAlias] avoids generic non-bank headers and
@@ -523,6 +1042,61 @@ class TrustedBankSenderRegistry {
     return Map<String, List<SmsBankFormat>>.unmodifiable(conflicts);
   }
 
+  /// Resolves [sender] against exact normalized non-authoritative
+  /// [allObservedCandidates] for Review-First-only deterministic parsing.
+  ///
+  /// Enforces exact equality and identifier-type consistency without partial,
+  /// prefix, or suffix matching. Never returns a trusted sender status.
+  ObservedSenderCandidateMatchResult resolveObservedCandidate(String? sender) {
+    final String normalized = preprocessor.normalizeSender(sender);
+    if (normalized.isEmpty) {
+      return const ObservedSenderCandidateMatchResult(
+        status: TrustedSenderMatchStatus.empty,
+        format: SmsBankFormat.unknown,
+        normalizedSender: '',
+      );
+    }
+
+    final SenderIdentifierType incomingType =
+        SmsPreprocessor.isNumericSenderCandidate(sender)
+        ? SenderIdentifierType.numeric
+        : SenderIdentifierType.alphanumeric;
+
+    final List<BankSenderCandidateEntry> matches = allObservedCandidates
+        .where(
+          (BankSenderCandidateEntry c) =>
+              c.identifierType == incomingType && c.alias == normalized,
+        )
+        .toList(growable: false);
+
+    if (matches.isEmpty) {
+      return ObservedSenderCandidateMatchResult(
+        status: TrustedSenderMatchStatus.unknown,
+        format: SmsBankFormat.unknown,
+        normalizedSender: normalized,
+      );
+    }
+
+    final Set<SmsBankFormat> distinctBanks = matches
+        .map((BankSenderCandidateEntry c) => c.bankFormat)
+        .toSet();
+    if (distinctBanks.length > 1) {
+      return ObservedSenderCandidateMatchResult(
+        status: TrustedSenderMatchStatus.ambiguous,
+        format: SmsBankFormat.unknown,
+        normalizedSender: normalized,
+        conflictingFormats: List<SmsBankFormat>.unmodifiable(distinctBanks),
+      );
+    }
+
+    return ObservedSenderCandidateMatchResult(
+      status: TrustedSenderMatchStatus.matched,
+      format: matches.first.bankFormat,
+      normalizedSender: normalized,
+      matchedCandidate: matches.first,
+    );
+  }
+
   /// Resolves [sender] (and optional delivery [packageName] / [senderSource])
   /// against configured trusted bank aliases.
   ///
@@ -543,10 +1117,15 @@ class TrustedBankSenderRegistry {
       );
     }
 
+    final SenderIdentifierType incomingType =
+        SmsPreprocessor.isNumericSenderCandidate(sender)
+        ? SenderIdentifierType.numeric
+        : SenderIdentifierType.alphanumeric;
+
     final List<TrustedSenderAliasEntry> aliasMatches =
         <TrustedSenderAliasEntry>[];
     for (final TrustedSenderAliasEntry entry in allEntries) {
-      if (entry.alias == normalized) {
+      if (entry.identifierType == incomingType && entry.alias == normalized) {
         aliasMatches.add(entry);
       }
     }
@@ -597,6 +1176,78 @@ class TrustedBankSenderRegistry {
         : eligibleMatches.firstWhere(
             (TrustedSenderAliasEntry entry) => entry.isLegacyUnverified,
             orElse: () => eligibleMatches.first,
+          );
+    return TrustedBankSenderMatchResult(
+      status: TrustedSenderMatchStatus.matched,
+      format: selectedEntry.bankFormat,
+      normalizedSender: normalized,
+      matchedAlias: normalized,
+      matchedEntry: selectedEntry,
+      verificationStatus: allVerified
+          ? SenderAliasVerificationStatus.verified
+          : SenderAliasVerificationStatus.legacyUnverified,
+    );
+  }
+
+  /// Resolves a sender string already persisted in `pending_sms_transactions`
+  /// (where Drift schema v6 does not store delivery `packageName` /
+  /// `senderSource`, because delivery restrictions were already enforced at
+  /// ingest time).
+  ///
+  /// Still enforces exact normalized matching, identifier type consistency,
+  /// cross-bank ambiguity detection, and `verified` vs `legacyUnverified`
+  /// status checks. Never use this for raw incoming notifications.
+  TrustedBankSenderMatchResult resolvePersistedSender(String? sender) {
+    final String normalized = preprocessor.normalizeSender(sender);
+    if (normalized.isEmpty) {
+      return const TrustedBankSenderMatchResult(
+        status: TrustedSenderMatchStatus.empty,
+        format: SmsBankFormat.unknown,
+        normalizedSender: '',
+      );
+    }
+
+    final SenderIdentifierType incomingType =
+        SmsPreprocessor.isNumericSenderCandidate(sender)
+        ? SenderIdentifierType.numeric
+        : SenderIdentifierType.alphanumeric;
+
+    final List<TrustedSenderAliasEntry> aliasMatches = allEntries
+        .where(
+          (TrustedSenderAliasEntry entry) =>
+              entry.identifierType == incomingType && entry.alias == normalized,
+        )
+        .toList(growable: false);
+
+    if (aliasMatches.isEmpty) {
+      return TrustedBankSenderMatchResult(
+        status: TrustedSenderMatchStatus.unknown,
+        format: SmsBankFormat.unknown,
+        normalizedSender: normalized,
+      );
+    }
+
+    final Set<SmsBankFormat> distinctBanks = aliasMatches
+        .map((TrustedSenderAliasEntry e) => e.bankFormat)
+        .toSet();
+    if (distinctBanks.length > 1) {
+      return TrustedBankSenderMatchResult(
+        status: TrustedSenderMatchStatus.ambiguous,
+        format: SmsBankFormat.unknown,
+        normalizedSender: normalized,
+        matchedAlias: normalized,
+        conflictingFormats: List<SmsBankFormat>.unmodifiable(distinctBanks),
+      );
+    }
+
+    final bool allVerified = aliasMatches.every(
+      (TrustedSenderAliasEntry entry) => entry.isCarrierVerified,
+    );
+    final TrustedSenderAliasEntry selectedEntry = allVerified
+        ? aliasMatches.first
+        : aliasMatches.firstWhere(
+            (TrustedSenderAliasEntry entry) => entry.isLegacyUnverified,
+            orElse: () => aliasMatches.first,
           );
     return TrustedBankSenderMatchResult(
       status: TrustedSenderMatchStatus.matched,

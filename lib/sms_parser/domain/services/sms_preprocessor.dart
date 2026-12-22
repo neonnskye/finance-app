@@ -81,6 +81,11 @@ class SmsPreprocessor {
   static final RegExp _excessNewlinesPattern = RegExp(r'\n{3,}');
   static final RegExp _anyWhitespacePattern = RegExp(r'\s+');
   static final RegExp _senderSeparatorPattern = RegExp(r'[\s\-_]+');
+  static final RegExp _numericSenderCandidatePattern = RegExp(
+    r'^[+0-9\s\-_().]+$',
+  );
+  static final RegExp _numericSenderSeparatorPattern = RegExp(r'[\s\-_().]+');
+  static final RegExp _canonicalNumericSenderPattern = RegExp(r'^\+?\d+$');
 
   // Cloud-sanitization patterns (strictly separate from local parser input).
   static final RegExp _cloudAccountKeywordPattern = RegExp(
@@ -199,10 +204,56 @@ class SmsPreprocessor {
     return normalized.replaceAll(_anyWhitespacePattern, ' ').trim();
   }
 
+  /// Returns `true` when [sender] is a pure numeric sender ID (dedicated bank
+  /// phone number or short code) containing only digits, an optional leading
+  /// `+`, and harmless visual formatting separators (`spaces`, `-`, `_`, `(`,
+  /// `)`, `.`).
+  static bool isNumericSenderCandidate(String? sender) {
+    return const SmsPreprocessor().normalizeNumericSender(sender).isNotEmpty;
+  }
+
+  /// Safely normalizes a numeric sender ID (dedicated bank phone number or
+  /// short code) by removing invisible characters, fullwidth ASCII, and
+  /// harmless formatting separators (`spaces`, `-`, `_`, `(`, `)`, `.`) while
+  /// preserving an optional leading `+`.
+  ///
+  /// Returns `''` if [sender] contains letters, multiple/misplaced `+` signs,
+  /// or no digits. Never performs partial matching or strips country prefixes.
+  String normalizeNumericSender(String? sender) {
+    if (sender == null || sender.isEmpty) {
+      return '';
+    }
+    final String cleaned = _normalizeFullwidthAscii(
+      sender
+          .replaceAll(_unconditionalInvisiblePattern, '')
+          .replaceAll(_nonIndicZwjPattern, '')
+          .replaceAll(_unicodeSpacePattern, ' '),
+    ).trim();
+    if (cleaned.isEmpty || !_numericSenderCandidatePattern.hasMatch(cleaned)) {
+      return '';
+    }
+    final String compact = cleaned.replaceAll(
+      _numericSenderSeparatorPattern,
+      '',
+    );
+    if (!_canonicalNumericSenderPattern.hasMatch(compact)) {
+      return '';
+    }
+    return compact;
+  }
+
   /// Normalizes [sender] consistently for trusted registry lookup.
+  ///
+  /// Supports both numeric sender IDs (preserving optional leading `+` and
+  /// stripping harmless phone formatting characters) and alphanumeric sender
+  /// IDs (uppercasing and stripping harmless separators).
   String normalizeSender(String? sender) {
     if (sender == null || sender.isEmpty) {
       return '';
+    }
+    final String numeric = normalizeNumericSender(sender);
+    if (numeric.isNotEmpty) {
+      return numeric;
     }
     final String cleaned = _normalizeFullwidthAscii(
       sender

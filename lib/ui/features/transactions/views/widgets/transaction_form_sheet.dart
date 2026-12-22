@@ -44,10 +44,21 @@ class TransactionFormResult {
 
   /// Builds an updated [TransactionRecord] preserving [originalTransaction]
   /// provenance and SMS metadata when editing.
+  ///
+  /// For SMS-imported transactions, preserves immutable bank identity,
+  /// direction, account assignment, currency, and category.
   TransactionRecord? toUpdatedRecord({DateTime? updatedAt}) {
     final TransactionRecord? original = originalTransaction;
     if (original == null) {
       return null;
+    }
+    if (original.isSmsImported) {
+      return original.copyWith(
+        amountMinor: amountMinor,
+        description: description,
+        occurredAt: occurredAt,
+        updatedAt: updatedAt ?? DateTime.now(),
+      );
     }
     final bool accountChanged = original.accountId != account.id;
     return original.copyWith(
@@ -104,6 +115,8 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
   bool get _isEditing => widget.initialTransaction != null;
 
+  bool get _isSmsImported => widget.initialTransaction?.isSmsImported ?? false;
+
   Account? get _selectedAccount {
     final String? id = _selectedAccountId;
     if (id == null) {
@@ -113,6 +126,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
       if (account.id == id) {
         return account;
       }
+    }
+    // Never silently substitute an unrelated account for SMS-imported entries.
+    if (_isSmsImported) {
+      return null;
     }
     return widget.accounts.isNotEmpty ? widget.accounts.first : null;
   }
@@ -153,8 +170,16 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     if (initial != null) {
       for (final Account account in widget.accounts) {
         if (account.id == initial.accountId) {
+          if (initial.isSmsImported && account.isPhysicalCashWallet) {
+            return null;
+          }
           return account;
         }
+      }
+      // For SMS-imported transactions, never silently fall back to primary/first
+      // or an unrelated bank account if the assigned account is missing.
+      if (initial.isSmsImported) {
+        return null;
       }
     }
     for (final Account account in widget.accounts) {
@@ -224,6 +249,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     if (account == null) {
       return;
     }
+    if (_isSmsImported &&
+        (account.isPhysicalCashWallet ||
+            account.id != widget.initialTransaction!.accountId)) {
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
@@ -236,9 +266,13 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     Navigator.of(context).pop(
       TransactionFormResult(
         account: account,
-        transactionType: _direction,
+        transactionType: _isSmsImported
+            ? widget.initialTransaction!.transactionType
+            : _direction,
         amountMinor: amountMinor,
-        category: _category,
+        category: _isSmsImported
+            ? widget.initialTransaction!.category
+            : _category,
         description: _descriptionController.text.trim(),
         occurredAt: _occurredAt,
         originalTransaction: widget.initialTransaction,
@@ -297,66 +331,79 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.md),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _DirectionOption(
-                            label: 'Debit',
-                            icon: Icons.arrow_upward_rounded,
-                            selected: _direction == TransactionDirection.debit,
-                            onTap: () => setState(
-                              () => _direction = TransactionDirection.debit,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _DirectionOption(
-                            label: 'Credit',
-                            icon: Icons.arrow_downward_rounded,
-                            selected: _direction == TransactionDirection.credit,
-                            onTap: () => setState(
-                              () => _direction = TransactionDirection.credit,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    DropdownButtonFormField<String>(
-                      initialValue: account.id,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Account',
-                        border: OutlineInputBorder(),
+                    if (_isSmsImported) ...[
+                      _SmsReadOnlyMetaCard(
+                        bankName: widget.initialTransaction!.bankName,
+                        direction: widget.initialTransaction!.transactionType,
+                        currencyCode: account.currency.code,
+                        accountLabel:
+                            '${account.name} (${account.currency.code})',
                       ),
-                      items: widget.accounts
-                          .map(
-                            (Account item) => DropdownMenuItem<String>(
-                              value: item.id,
-                              child: Text(
-                                '${item.name} (${item.currency.code})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                    ] else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _DirectionOption(
+                              label: 'Debit',
+                              icon: Icons.arrow_upward_rounded,
+                              selected:
+                                  _direction == TransactionDirection.debit,
+                              onTap: () => setState(
+                                () => _direction = TransactionDirection.debit,
                               ),
                             ),
-                          )
-                          .toList(growable: false),
-                      onChanged: (String? nextId) {
-                        if (nextId != null) {
-                          setState(() => _selectedAccountId = nextId);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    _DerivedAccountMeta(
-                      currencyCode: account.currency.code,
-                      bankName:
-                          _isEditing &&
-                              widget.initialTransaction!.accountId == account.id
-                          ? widget.initialTransaction!.bankName
-                          : account.name,
-                    ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _DirectionOption(
+                              label: 'Credit',
+                              icon: Icons.arrow_downward_rounded,
+                              selected:
+                                  _direction == TransactionDirection.credit,
+                              onTap: () => setState(
+                                () => _direction = TransactionDirection.credit,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      DropdownButtonFormField<String>(
+                        initialValue: account.id,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Account',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: widget.accounts
+                            .map(
+                              (Account item) => DropdownMenuItem<String>(
+                                value: item.id,
+                                child: Text(
+                                  '${item.name} (${item.currency.code})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(growable: false),
+                        onChanged: (String? nextId) {
+                          if (nextId != null) {
+                            setState(() => _selectedAccountId = nextId);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      _DerivedAccountMeta(
+                        currencyCode: account.currency.code,
+                        bankName:
+                            _isEditing &&
+                                widget.initialTransaction!.accountId ==
+                                    account.id
+                            ? widget.initialTransaction!.bankName
+                            : account.name,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _amountController,
@@ -401,27 +448,30 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Category',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    if (!_isSmsImported) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Category',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: TransactionCategory.values
-                          .map(
-                            (TransactionCategory category) => _CategoryOption(
-                              category: category,
-                              selected: _category == category,
-                              onTap: () => setState(() => _category = category),
-                            ),
-                          )
-                          .toList(growable: false),
-                    ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: TransactionCategory.values
+                            .map(
+                              (TransactionCategory category) => _CategoryOption(
+                                category: category,
+                                selected: _category == category,
+                                onTap: () =>
+                                    setState(() => _category = category),
+                              ),
+                            )
+                            .toList(growable: false),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
@@ -463,6 +513,84 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _SmsReadOnlyMetaCard extends StatelessWidget {
+  const _SmsReadOnlyMetaCard({
+    required this.bankName,
+    required this.direction,
+    required this.currencyCode,
+    required this.accountLabel,
+  });
+
+  final String bankName;
+  final TransactionDirection direction;
+  final String currencyCode;
+  final String accountLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    Widget row(String label, String value, {Color? highlightColor}) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.bodySmall?.copyWith(
+                color: highlightColor ?? colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        shape: AppShapes.squircle(
+          14,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            row('Bank', bankName, highlightColor: AppColors.lime),
+            const SizedBox(height: 6),
+            row(
+              'Type',
+              direction == TransactionDirection.credit ? 'Credit' : 'Debit',
+              highlightColor: direction == TransactionDirection.credit
+                  ? AppColors.skyBlue
+                  : colorScheme.onSurface,
+            ),
+            const SizedBox(height: 6),
+            row('Currency', currencyCode),
+            const SizedBox(height: 6),
+            row('Account', accountLabel),
+          ],
+        ),
+      ),
     );
   }
 }
