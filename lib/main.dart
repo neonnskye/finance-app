@@ -229,6 +229,7 @@ class _MyAppState extends State<MyApp> {
                       );
                     },
                 onGoogleSignIn: _authViewModel.signInWithGoogle,
+                onSkipLogin: _authViewModel.skipLoginForDev,
                 onSignUpTap: () {
                   Navigator.of(authContext).push(
                     MaterialPageRoute<void>(

@@ -16,6 +16,7 @@ class LoginView extends StatefulWidget {
     this.onForgotPasswordTap,
     this.onAppleSignIn,
     this.onGoogleSignIn,
+    this.onSkipLogin,
   });
 
   final Future<void> Function({
@@ -29,6 +30,7 @@ class LoginView extends StatefulWidget {
   final VoidCallback? onForgotPasswordTap;
   final VoidCallback? onAppleSignIn;
   final Future<void> Function()? onGoogleSignIn;
+  final VoidCallback? onSkipLogin;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -118,12 +120,13 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool showBackButton =
         widget.onBack != null || Navigator.of(context).canPop();
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: colorScheme.surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -301,7 +304,7 @@ class _LoginViewState extends State<LoginView> {
                   Text(
                     "Don't have an account? ",
                     style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.darkOnSurfaceVariant,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                   GestureDetector(
@@ -309,13 +312,33 @@ class _LoginViewState extends State<LoginView> {
                     child: Text(
                       'Sign Up',
                       style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.lime,
+                        color: colorScheme.primary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ],
               ),
+              if (widget.onSkipLogin != null) ...[
+                const SizedBox(height: 16),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: widget.onSkipLogin,
+                    icon: Icon(
+                      Icons.fast_forward_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    label: Text(
+                      'Skip Login (Dev)',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

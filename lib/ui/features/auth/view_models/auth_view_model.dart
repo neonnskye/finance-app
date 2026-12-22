@@ -87,6 +87,20 @@ class AuthViewModel extends ChangeNotifier {
     return _authRepository.resetPassword(email);
   }
 
+  /// Bypasses authentication with a local dev profile for testing.
+  void skipLoginForDev() {
+    if (_isDisposed) {
+      return;
+    }
+    _currentUser = const UserProfile(
+      id: 'dev_local_user',
+      email: 'dev@local.test',
+      fullName: 'Dev Tester',
+    );
+    _isInitializing = false;
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     await _authRepository.signOut();
     if (!_isDisposed) {
