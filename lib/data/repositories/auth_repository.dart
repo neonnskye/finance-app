@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/user_profile.dart';
@@ -33,6 +34,9 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  /// Signs in or signs up using Google OAuth.
+  Future<void> signInWithGoogle();
+
   /// Sends a password reset email to [email].
   Future<void> resetPassword(String email);
 
@@ -42,9 +46,10 @@ abstract interface class AuthRepository {
 
 /// Supabase Auth + Postgres `profiles` implementation of [AuthRepository].
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository({required this._client});
+  SupabaseAuthRepository({required this._client, this._mobileRedirectUrl});
 
   final SupabaseClient _client;
+  final String? _mobileRedirectUrl;
 
   @override
   Stream<UserProfile?> watchAuthState() {
@@ -122,6 +127,23 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> signInWithGoogle() async {
+    try {
+      final String? redirectTo = kIsWeb
+          ? Uri.base.origin
+          : (_mobileRedirectUrl != null && _mobileRedirectUrl.trim().isNotEmpty
+                ? _mobileRedirectUrl.trim()
+                : null);
+      await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: redirectTo,
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(e.message);
+    }
+  }
+
+  @override
   Future<void> resetPassword(String email) async {
     try {
       await _client.auth.resetPasswordForEmail(email.trim());
@@ -144,6 +166,16 @@ class SupabaseAuthRepository implements AuthRepository {
     String? fallbackName,
     String? fallbackPhone,
   }) async {
+    final Map<String, dynamic>? metadata = user.userMetadata;
+    final String resolvedName =
+        fallbackName ??
+        (metadata?['full_name'] as String?) ??
+        (metadata?['name'] as String?) ??
+        '';
+    final String resolvedPhone =
+        fallbackPhone ?? (metadata?['phone_number'] as String?) ?? '';
+    final String resolvedEmail = user.email ?? '';
+
     try {
       final Map<String, dynamic>? row = await _client
           .from('profiles')
@@ -151,19 +183,62 @@ class SupabaseAuthRepository implements AuthRepository {
           .eq('id', user.id)
           .maybeSingle();
       if (row != null) {
-        return UserProfile.fromMap(row);
+        final UserProfile existing = UserProfile.fromMap(row);
+        if (existing.fullName.trim().isEmpty && resolvedName.isNotEmpty) {
+          final Map<String, dynamic>? updated = await _client
+              .from('profiles')
+              .update(<String, Object>{'full_name': resolvedName})
+              .eq('id', user.id)
+              .select()
+              .maybeSingle();
+          if (updated != null) {
+            return UserProfile.fromMap(updated);
+          }
+        }
+        return existing;
       }
-    } catch (_) {
+
+      // Ensure a Postgres profiles row exists for OAuth / legacy users.
+      try {
+        final Map<String, dynamic>? inserted = await _client
+            .from('profiles')
+            .upsert(<String, Object>{
+              'id': user.id,
+              'email': resolvedEmail,
+              'full_name': resolvedName,
+              'phone_number': resolvedPhone,
+            }, onConflict: 'id')
+            .select()
+            .maybeSingle();
+        if (inserted != null) {
+          return UserProfile.fromMap(inserted);
+        }
+      } on PostgrestException catch (e) {
+        debugPrint('Supabase profiles upsert with phone_number failed: $e');
+        // Retry without optional `phone_number` in case the table schema omits it.
+        final Map<String, dynamic>? inserted = await _client
+            .from('profiles')
+            .upsert(<String, Object>{
+              'id': user.id,
+              'email': resolvedEmail,
+              'full_name': resolvedName,
+            }, onConflict: 'id')
+            .select()
+            .maybeSingle();
+        if (inserted != null) {
+          return UserProfile.fromMap(inserted);
+        }
+      }
+    } catch (e) {
+      debugPrint('Supabase profiles sync error: $e');
       // Fall back to Auth metadata if the profiles row is not yet readable.
     }
 
-    final Map<String, dynamic>? metadata = user.userMetadata;
     return UserProfile(
       id: user.id,
-      email: user.email ?? '',
-      fullName: fallbackName ?? (metadata?['full_name'] as String?) ?? '',
-      phoneNumber:
-          fallbackPhone ?? (metadata?['phone_number'] as String?) ?? '',
+      email: resolvedEmail,
+      fullName: resolvedName,
+      phoneNumber: resolvedPhone,
     );
   }
 }
@@ -223,6 +298,17 @@ class InMemoryAuthRepository implements AuthRepository {
     _currentUser = profile;
     _controller.add(_currentUser);
     return profile;
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    const UserProfile profile = UserProfile(
+      id: 'local_google_user',
+      email: 'google.user@gmail.com',
+      fullName: 'Google User',
+    );
+    _currentUser = profile;
+    _controller.add(_currentUser);
   }
 
   @override

@@ -23,12 +23,14 @@ class AuthViewModel extends ChangeNotifier {
   /// Loads any persisted session and subscribes to live auth state changes.
   Future<void> initialize() async {
     await _authSubscription?.cancel();
+    bool receivedAuthEvent = false;
     _authSubscription = _authRepository.watchAuthState().listen((
       UserProfile? profile,
     ) {
       if (_isDisposed) {
         return;
       }
+      receivedAuthEvent = true;
       _currentUser = profile;
       _isInitializing = false;
       notifyListeners();
@@ -36,7 +38,7 @@ class AuthViewModel extends ChangeNotifier {
 
     try {
       final UserProfile? existing = await _authRepository.getCurrentProfile();
-      if (_isDisposed) {
+      if (_isDisposed || receivedAuthEvent) {
         return;
       }
       _currentUser = existing;
@@ -75,6 +77,10 @@ class AuthViewModel extends ChangeNotifier {
       _currentUser = profile;
       notifyListeners();
     }
+  }
+
+  Future<void> signInWithGoogle() async {
+    await _authRepository.signInWithGoogle();
   }
 
   Future<void> resetPassword(String email) {

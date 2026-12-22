@@ -31,6 +31,10 @@ import 'ui/features/transactions/view_models/transactions_view_model.dart';
 
 const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+const String _supabaseRedirectUrl = String.fromEnvironment(
+  'SUPABASE_REDIRECT_URL',
+  defaultValue: 'io.supabase.financeapp://login-callback',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,7 +85,10 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _database = AppDatabase();
     _authRepository = widget.useSupabaseAuth
-        ? SupabaseAuthRepository(client: Supabase.instance.client)
+        ? SupabaseAuthRepository(
+            client: Supabase.instance.client,
+            mobileRedirectUrl: _supabaseRedirectUrl,
+          )
         : InMemoryAuthRepository();
     _authViewModel = AuthViewModel(authRepository: _authRepository);
     _accountRepository = DriftAccountRepository(database: _database);
@@ -221,10 +228,18 @@ class _MyAppState extends State<MyApp> {
                         password: password,
                       );
                     },
+                onGoogleSignIn: _authViewModel.signInWithGoogle,
                 onSignUpTap: () {
                   Navigator.of(authContext).push(
                     MaterialPageRoute<void>(
                       builder: (BuildContext signUpContext) => SignUpView(
+                        onGoogleSignUp: () async {
+                          await _authViewModel.signInWithGoogle();
+                          if (signUpContext.mounted &&
+                              _authViewModel.isAuthenticated) {
+                            Navigator.of(signUpContext).pop();
+                          }
+                        },
                         onSignUp:
                             ({
                               required String fullName,

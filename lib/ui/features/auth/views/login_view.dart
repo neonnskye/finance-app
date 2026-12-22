@@ -28,7 +28,7 @@ class LoginView extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onForgotPasswordTap;
   final VoidCallback? onAppleSignIn;
-  final VoidCallback? onGoogleSignIn;
+  final Future<void> Function()? onGoogleSignIn;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -76,6 +76,29 @@ class _LoginViewState extends State<LoginView> {
         password: password,
         rememberMe: _rememberMe,
       );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorText = e.toString());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    final Future<void> Function()? callback = widget.onGoogleSignIn;
+    if (callback == null) {
+      _showPlaceholderMessage('Google Sign-In will connect to Supabase OAuth.');
+      return;
+    }
+    setState(() {
+      _errorText = null;
+      _isSubmitting = true;
+    });
+    try {
+      await callback();
     } catch (e) {
       if (mounted) {
         setState(() => _errorText = e.toString());
@@ -153,7 +176,7 @@ class _LoginViewState extends State<LoginView> {
               const SizedBox(height: 8),
               AuthInputField(
                 controller: _emailController,
-                hintText: 'kavinda.perera@email.lk',
+                hintText: 'yourname@email.com',
                 leadingIcon: Icons.mail_outline_rounded,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -268,11 +291,7 @@ class _LoginViewState extends State<LoginView> {
                     () => _showPlaceholderMessage(
                       'Apple Sign-In will connect to Supabase OAuth.',
                     ),
-                onGoogleTap:
-                    widget.onGoogleSignIn ??
-                    () => _showPlaceholderMessage(
-                      'Google Sign-In will connect to Supabase OAuth.',
-                    ),
+                onGoogleTap: _handleGoogleSignIn,
               ),
               const SizedBox(height: 28),
               Wrap(

@@ -193,5 +193,11 @@ void main() {
     );
     expect(authViewModel.isAuthenticated, isTrue);
     expect(authViewModel.currentUser?.fullName, 'Nimali Fernando');
+
+    await authViewModel.signOut();
+    await authViewModel.signInWithGoogle();
+    await Future<void>.delayed(Duration.zero);
+    expect(authViewModel.isAuthenticated, isTrue);
+    expect(authViewModel.currentUser?.email, 'google.user@gmail.com');
   });
 }

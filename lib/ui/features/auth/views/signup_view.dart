@@ -27,7 +27,7 @@ class SignUpView extends StatefulWidget {
   final VoidCallback? onSignInTap;
   final VoidCallback? onBack;
   final VoidCallback? onAppleSignUp;
-  final VoidCallback? onGoogleSignUp;
+  final Future<void> Function()? onGoogleSignUp;
 
   @override
   State<SignUpView> createState() => _SignUpViewState();
@@ -134,6 +134,29 @@ class _SignUpViewState extends State<SignUpView> {
     }
   }
 
+  Future<void> _handleGoogleSignUp() async {
+    final Future<void> Function()? callback = widget.onGoogleSignUp;
+    if (callback == null) {
+      _showPlaceholderMessage('Google Sign-Up will connect to Supabase OAuth.');
+      return;
+    }
+    setState(() {
+      _errorText = null;
+      _isSubmitting = true;
+    });
+    try {
+      await callback();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorText = e.toString());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
   void _showPlaceholderMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -186,7 +209,7 @@ class _SignUpViewState extends State<SignUpView> {
               const SizedBox(height: 8),
               AuthInputField(
                 controller: _fullNameController,
-                hintText: 'Kavinda Perera',
+                hintText: 'Your Name',
                 leadingIcon: Icons.person_outline_rounded,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
@@ -197,7 +220,7 @@ class _SignUpViewState extends State<SignUpView> {
               const SizedBox(height: 8),
               AuthInputField(
                 controller: _emailController,
-                hintText: 'kavinda.perera@email.lk',
+                hintText: 'yourname@email.com',
                 leadingIcon: Icons.mail_outline_rounded,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -319,11 +342,7 @@ class _SignUpViewState extends State<SignUpView> {
                     () => _showPlaceholderMessage(
                       'Apple Sign-Up will connect to Supabase OAuth.',
                     ),
-                onGoogleTap:
-                    widget.onGoogleSignUp ??
-                    () => _showPlaceholderMessage(
-                      'Google Sign-Up will connect to Supabase OAuth.',
-                    ),
+                onGoogleTap: _handleGoogleSignUp,
               ),
               const SizedBox(height: 22),
               Wrap(
