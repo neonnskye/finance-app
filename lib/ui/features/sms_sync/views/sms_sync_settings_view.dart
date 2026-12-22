@@ -853,16 +853,7 @@ class _MonitoredBankMappingRow extends StatelessWidget {
     if (linkedAccount != null) {
       return linkedAccount.color;
     }
-    return switch (mapping.bankFormat) {
-      'bankOfCeylon' => const Color(0xFFD97706),
-      'commercialBankOfCeylon' => const Color(0xFF2563EB),
-      'sampathBank' => const Color(0xFFD97706),
-      'hattonNationalBank' => const Color(0xFF0EA5E9),
-      'peoplesBank' => const Color(0xFFE11D48),
-      'seylanBank' => const Color(0xFF7C3AED),
-      'panAsiaBank' => const Color(0xFF10B981),
-      _ => const Color(0xFF475569),
-    };
+    return SupportedSyncBank.badgeColorForId(mapping.bankFormat);
   }
 
   @override

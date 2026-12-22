@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../../../domain/models/account.dart';
 
 /// Account-type categories exposed in the SMS Target Account dropdown.
@@ -27,6 +29,7 @@ class SupportedSyncBank {
   const SupportedSyncBank({
     required this.id,
     required this.displayName,
+    this.badgeColor = const Color(0xFF475569),
     this.matchPhrases = const [],
     this.matchTokens = const [],
   });
@@ -36,6 +39,9 @@ class SupportedSyncBank {
 
   /// Human-readable bank label shown in setup dropdowns and mapping rows.
   final String displayName;
+
+  /// Default accent color used for bank badges and monitored-bank accounts.
+  final Color badgeColor;
 
   /// Lowercase multi-word phrases used to match user [Account] names/subtitles.
   final List<String> matchPhrases;
@@ -48,45 +54,57 @@ class SupportedSyncBank {
     SupportedSyncBank(
       id: 'bankOfCeylon',
       displayName: 'Bank of Ceylon (BOC)',
+      badgeColor: Color(0xFFD97706),
       matchPhrases: ['bank of ceylon'],
       matchTokens: ['boc'],
     ),
     SupportedSyncBank(
       id: 'commercialBankOfCeylon',
       displayName: 'Commercial Bank of Ceylon (COMB)',
+      badgeColor: Color(0xFF2563EB),
       matchPhrases: ['commercial bank'],
       matchTokens: ['comb'],
     ),
     SupportedSyncBank(
       id: 'hattonNationalBank',
       displayName: 'Hatton National Bank (HNB)',
+      badgeColor: Color(0xFF0EA5E9),
       matchPhrases: ['hatton national'],
       matchTokens: ['hnb'],
     ),
     SupportedSyncBank(
       id: 'peoplesBank',
       displayName: "People's Bank (PB)",
+      badgeColor: Color(0xFFE11D48),
       matchPhrases: ["people's bank", 'peoples bank'],
       matchTokens: ['pb'],
     ),
     SupportedSyncBank(
       id: 'sampathBank',
       displayName: 'Sampath Bank (SAMP)',
+      badgeColor: Color(0xFFD97706),
       matchPhrases: ['sampath'],
       matchTokens: ['samp'],
     ),
     SupportedSyncBank(
       id: 'seylanBank',
       displayName: 'Seylan Bank',
+      badgeColor: Color(0xFF7C3AED),
       matchPhrases: ['seylan'],
     ),
     SupportedSyncBank(
       id: 'panAsiaBank',
       displayName: 'Pan Asia Banking Corporation (PABC)',
+      badgeColor: Color(0xFF10B981),
       matchPhrases: ['pan asia'],
       matchTokens: ['pabc'],
     ),
   ];
+
+  /// Returns the default accent color for [bankFormatId].
+  static Color badgeColorForId(String bankFormatId) {
+    return tryById(bankFormatId)?.badgeColor ?? const Color(0xFF475569);
+  }
 
   /// Returns the [SupportedSyncBank] matching [id], or `null` if absent.
   static SupportedSyncBank? tryById(String id) {

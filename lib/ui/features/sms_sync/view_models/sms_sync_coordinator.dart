@@ -18,6 +18,7 @@ import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/incoming_sms_notification.dart';
 import '../../../../sms_parser/domain/models/llm_sms_interpretation.dart';
+import '../../../../sms_parser/domain/models/sms_bank_format.dart';
 import '../../../../sms_parser/domain/services/llm_sms_api_client.dart';
 import '../../../../sms_parser/domain/services/llm_sms_interpreter.dart';
 import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
@@ -25,6 +26,7 @@ import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dar
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
+import '../models/supported_sync_bank.dart';
 
 /// Foreground coordinator connecting platform notification streams, app
 /// lifecycle resume, persistent SMS sync settings/mappings, and [SmsSyncProcessor]
@@ -37,7 +39,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
     required this._mappingRepository,
     required this._pendingSmsRepository,
     required this._transactionRepository,
-    required AccountRepository accountRepository,
+    required this._accountRepository,
     LocalSmsTemplateMatcher? localTemplateMatcher,
     LearnedSmsTemplateRepository? learnedTemplateRepository,
     LlmSmsInterpreter? llmSmsInterpreter,
@@ -63,7 +65,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
              mappingRepository: _mappingRepository,
              pendingSmsRepository: _pendingSmsRepository,
              transactionRepository: _transactionRepository,
-             accountRepository: accountRepository,
+             accountRepository: _accountRepository,
              localTemplateMatcher: localTemplateMatcher,
              learnedTemplateRepository: learnedTemplateRepository,
              llmSmsInterpreter: llmSmsInterpreter,
@@ -76,6 +78,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final SmsAccountMappingRepository _mappingRepository;
   final PendingSmsRepository _pendingSmsRepository;
   final TransactionRepository _transactionRepository;
+  final AccountRepository _accountRepository;
   final LlmSmsApiClient? _llmApiClient;
   final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
@@ -465,9 +468,14 @@ class SmsSyncCoordinator extends ChangeNotifier {
   /// Commits a pending SMS transaction atomically through
   /// [TransactionRepository.commitPendingSmsTransaction], dismisses its system
   /// alert, and refreshes ledger views.
+  ///
+  /// When [account] is omitted (`null`), the destination is resolved from live
+  /// persisted accounts and the user's active monitored-bank configuration
+  /// (materializing the single backing bank account if needed without creating
+  /// duplicates).
   Future<bool> confirmPendingTransaction({
     required PendingSmsTransaction pending,
-    required Account account,
+    Account? account,
     required TransactionDirection transactionType,
     required int amountMinor,
     required String description,
@@ -481,29 +489,6 @@ class SmsSyncCoordinator extends ChangeNotifier {
     if (targetStatus == PendingSmsStatus.pending ||
         targetStatus == PendingSmsStatus.dismissed) {
       _errorMessage = 'Invalid confirmation status for pending transaction.';
-      _notifyIfActive();
-      return false;
-    }
-    if (account.isPhysicalCashWallet) {
-      _errorMessage =
-          'Cash on Hand wallets cannot receive bank SMS transactions.';
-      _notifyIfActive();
-      return false;
-    }
-    final Currency? pendingCurrency = Currency.tryFromToken(pending.currency);
-    if (pendingCurrency == null || pendingCurrency != account.currency) {
-      _errorMessage =
-          'Selected account uses ${account.currency.code}, which does not match SMS currency ${pending.currency}.';
-      _notifyIfActive();
-      return false;
-    }
-    if (!SmsAccountMatcher.isAccountEligibleForPending(
-      pending: pending,
-      account: account,
-    )) {
-      _errorMessage =
-          'Selected account "${account.name}" does not belong to ${pending.bankName}. '
-          'Please select a matching ${pending.bankName} account.';
       _notifyIfActive();
       return false;
     }
@@ -525,18 +510,71 @@ class SmsSyncCoordinator extends ChangeNotifier {
       return false;
     }
 
+    Account? resolvedAccount = account;
+    if (resolvedAccount != null) {
+      if (resolvedAccount.isPhysicalCashWallet) {
+        _errorMessage =
+            'Cash on Hand wallets cannot receive bank SMS transactions.';
+        _notifyIfActive();
+        return false;
+      }
+      final Currency? pendingCurrency = Currency.tryFromToken(pending.currency);
+      if (pendingCurrency == null ||
+          pendingCurrency != resolvedAccount.currency) {
+        _errorMessage =
+            'Selected account uses ${resolvedAccount.currency.code}, which does not match SMS currency ${pending.currency}.';
+        _notifyIfActive();
+        return false;
+      }
+      if (!SmsAccountMatcher.isAccountEligibleForPending(
+        pending: pending,
+        account: resolvedAccount,
+      )) {
+        _errorMessage =
+            'Selected account "${resolvedAccount.name}" does not belong to ${pending.bankName}. '
+            'Please select a matching ${pending.bankName} account.';
+        _notifyIfActive();
+        return false;
+      }
+    }
+
     _isSaving = true;
     _errorMessage = null;
     _notifyIfActive();
 
     try {
+      if (resolvedAccount == null) {
+        resolvedAccount = await _resolveOrCreateAccountForPending(pending);
+        if (_isDisposed) {
+          return false;
+        }
+        if (resolvedAccount == null) {
+          _errorMessage ??=
+              'Unable to resolve an eligible ${pending.bankName} (${pending.currency}) account.';
+          _notifyIfActive();
+          return false;
+        }
+      }
+
+      if (resolvedAccount.isPhysicalCashWallet ||
+          !SmsAccountMatcher.isAccountEligibleForPending(
+            pending: pending,
+            account: resolvedAccount,
+          )) {
+        _errorMessage =
+            'Selected account "${resolvedAccount.name}" is not eligible for '
+            '${pending.bankName} (${pending.currency}).';
+        _notifyIfActive();
+        return false;
+      }
+
       final DateTime now = _clock();
       final TransactionRecord record = TransactionRecord(
         id: 'txn_${pending.id}',
-        accountId: account.id,
+        accountId: resolvedAccount.id,
         transactionType: detectedDirection,
         amountMinor: amountMinor,
-        currency: account.currency.code,
+        currency: resolvedAccount.currency.code,
         bankName: pending.bankName,
         accountReference: pending.accountReference,
         availableBalanceMinor: pending.availableBalanceMinor,
@@ -604,6 +642,70 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _notifyIfActive();
       }
     }
+  }
+
+  /// Resolves an existing eligible account or materializes the single backing
+  /// bank account for an active monitored-bank configuration.
+  Future<Account?> _resolveOrCreateAccountForPending(
+    PendingSmsTransaction pending,
+  ) async {
+    final List<Account> liveAccounts = await _accountRepository.getAccounts();
+    final List<SmsAccountMapping> liveMappings = await _mappingRepository
+        .getMappings();
+    final SmsReviewAccountResolution resolution =
+        SmsAccountMatcher.resolveReviewAccountDestination(
+          pending: pending,
+          accounts: liveAccounts,
+          mappings: liveMappings,
+        );
+    if (resolution.status == SmsReviewAccountStatus.resolvedExistingAccount &&
+        resolution.account != null) {
+      return resolution.account;
+    }
+    if (resolution.status !=
+            SmsReviewAccountStatus.resolvedMonitoredBankDestination ||
+        resolution.bankFormat == null ||
+        resolution.targetAccountType == null ||
+        resolution.currency == null) {
+      _errorMessage = resolution.warningMessage;
+      return null;
+    }
+
+    final SmsBankFormat bankFormat = resolution.bankFormat!;
+    final String targetType = resolution.targetAccountType!;
+    final Currency currency = resolution.currency!;
+    final String deterministicId =
+        'acc_sms_${bankFormat.name}_${targetType}_${currency.name}';
+
+    // Guard against duplicate creation if the backing account already exists.
+    final Account? existingById = await _accountRepository.getAccountById(
+      deterministicId,
+    );
+    if (existingById != null &&
+        SmsAccountMatcher.isAccountEligibleForPending(
+          pending: pending,
+          account: existingById,
+        )) {
+      return existingById;
+    }
+
+    final SupportedSyncBank? supportedBank = SupportedSyncBank.tryById(
+      bankFormat.name,
+    );
+    final String typeLabel = targetType == 'current' ? 'Current' : 'Savings';
+    final Account created = Account(
+      id: deterministicId,
+      name: supportedBank?.displayName ?? bankFormat.bankName,
+      subtitle: typeLabel,
+      color: SupportedSyncBank.badgeColorForId(bankFormat.name),
+      balanceMinor: 0,
+      currency: currency,
+      type: AccountType.bank,
+      transactionCount: 0,
+      isPrimary: false,
+    );
+    await _accountRepository.addAccount(created);
+    return created;
   }
 
   /// Dismisses a pending SMS transaction without creating a ledger entry and

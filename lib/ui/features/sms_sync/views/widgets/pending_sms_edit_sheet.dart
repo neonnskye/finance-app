@@ -5,6 +5,7 @@ import '../../../../../domain/models/account.dart';
 import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/pending_sms_transaction.dart';
+import '../../../../../domain/models/sms_account_mapping.dart';
 import '../../../../../domain/models/transaction_record.dart';
 import '../../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../core/formatters/money_formatter.dart';
@@ -18,21 +19,29 @@ enum PendingSmsEditAction { confirm, dismiss }
 /// Result returned when closing [PendingSmsEditSheet].
 class PendingSmsEditResult {
   /// Creates a confirmation result preserving immutable bank, direction, and
-  /// internally assigned bank account alongside the user's edited amount,
-  /// description, date, and time.
+  /// internally assigned bank account (or monitored-bank destination) alongside
+  /// the user's edited amount, description, date, and time.
   const PendingSmsEditResult.confirm({
-    required Account this.account,
+    this.account,
+    this.useMonitoredBankDestination = false,
+    this.destinationLabel,
     required TransactionDirection this.transactionType,
     required int this.amountMinor,
     required String this.description,
     required DateTime this.occurredAt,
     TransactionCategory this.category = TransactionCategory.bills,
-  }) : action = PendingSmsEditAction.confirm;
+  }) : assert(
+         account != null || useMonitoredBankDestination,
+         'Either account or useMonitoredBankDestination must be provided.',
+       ),
+       action = PendingSmsEditAction.confirm;
 
   /// Creates a dismissal result.
   const PendingSmsEditResult.dismiss()
     : action = PendingSmsEditAction.dismiss,
       account = null,
+      useMonitoredBankDestination = false,
+      destinationLabel = null,
       transactionType = null,
       amountMinor = null,
       category = null,
@@ -42,8 +51,16 @@ class PendingSmsEditResult {
   /// Selected user action.
   final PendingSmsEditAction action;
 
-  /// Internally assigned Dhare bank account when confirming.
+  /// Internally assigned Dhare bank account when confirming against an
+  /// existing account, or `null` when [useMonitoredBankDestination] is `true`.
   final Account? account;
+
+  /// Whether confirmation resolves its destination from the active
+  /// monitored-bank configuration.
+  final bool useMonitoredBankDestination;
+
+  /// Human-readable label for the confirmed destination account.
+  final String? destinationLabel;
 
   /// Immutable debit or credit direction derived from the bank notification.
   final TransactionDirection? transactionType;
@@ -73,6 +90,7 @@ class PendingSmsEditSheet extends StatefulWidget {
     super.key,
     required this.pending,
     required this.accounts,
+    this.mappings = const [],
   });
 
   /// Pending SMS transaction under review.
@@ -80,6 +98,9 @@ class PendingSmsEditSheet extends StatefulWidget {
 
   /// Available Dhare accounts.
   final List<Account> accounts;
+
+  /// Active monitored-bank mappings configured under SMS Sync → Monitored Banks.
+  final List<SmsAccountMapping> mappings;
 
   @override
   State<PendingSmsEditSheet> createState() => _PendingSmsEditSheetState();
@@ -106,33 +127,16 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   Currency? get _pendingCurrency =>
       Currency.tryFromToken(widget.pending.currency);
 
-  Account? get _assignedAccount {
-    final List<Account> eligible = _eligibleAccounts;
-    if (eligible.isEmpty) {
-      return null;
-    }
-    final String? matchedId = widget.pending.matchedAccountId;
-    if (matchedId != null) {
-      for (final Account account in eligible) {
-        if (account.id == matchedId) {
-          return account;
-        }
-      }
-      // Never silently substitute an unrelated bank or cash wallet.
-      return null;
-    }
-    // Use the single unambiguous account for this bank & currency when present.
-    return eligible.length == 1 ? eligible.single : null;
-  }
+  SmsReviewAccountResolution get _resolution =>
+      SmsAccountMatcher.resolveReviewAccountDestination(
+        pending: widget.pending,
+        accounts: widget.accounts,
+        mappings: widget.mappings,
+      );
 
-  bool get _canConfirm {
-    final Account? account = _assignedAccount;
-    return account != null &&
-        SmsAccountMatcher.isAccountEligibleForPending(
-          pending: widget.pending,
-          account: account,
-        );
-  }
+  Account? get _assignedAccount => _resolution.account;
+
+  bool get _canConfirm => _resolution.canConfirm;
 
   @override
   void initState() {
@@ -217,13 +221,15 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
   }
 
   void _confirm() {
-    final Account? account = _assignedAccount;
+    final SmsReviewAccountResolution resolution = _resolution;
     final Currency? pendingCurrency = _pendingCurrency;
-    if (account == null ||
-        pendingCurrency == null ||
+    if (!resolution.canConfirm || pendingCurrency == null) {
+      return;
+    }
+    if (resolution.account != null &&
         !SmsAccountMatcher.isAccountEligibleForPending(
           pending: widget.pending,
-          account: account,
+          account: resolution.account!,
         )) {
       return;
     }
@@ -238,7 +244,9 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     }
     Navigator.of(context).pop(
       PendingSmsEditResult.confirm(
-        account: account,
+        account: resolution.account,
+        useMonitoredBankDestination: resolution.isMonitoredBankDestination,
+        destinationLabel: resolution.displayLabel,
         transactionType: _direction,
         amountMinor: amountMinor,
         description: _descriptionController.text.trim(),
@@ -286,7 +294,8 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final List<Account> eligibleAccounts = _eligibleAccounts;
-    final Account? assignedAccount = _assignedAccount;
+    final SmsReviewAccountResolution resolution = _resolution;
+    final Account? assignedAccount = resolution.account;
     final Currency? pendingCurrency = _pendingCurrency;
 
     return Padding(
@@ -351,12 +360,11 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                         label: 'Currency',
                         value: pendingCurrency?.code ?? widget.pending.currency,
                       ),
-                      if (assignedAccount != null) ...[
+                      if (resolution.displayLabel != null) ...[
                         const SizedBox(height: 6),
                         _ReadOnlyMetaRow(
                           label: 'Account',
-                          value:
-                              '${assignedAccount.name} (${assignedAccount.currency.code})',
+                          value: resolution.displayLabel!,
                         ),
                       ],
                       if (widget.pending.accountReference != null) ...[
@@ -395,20 +403,22 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   foregroundColor: Color(0xFFFBBF24),
                 ),
               ],
-              if (assignedAccount == null) ...[
+              if (!resolution.canConfirm) ...[
                 const SizedBox(height: AppSpacing.md),
                 _AlertBanner(
                   icon: Icons.account_balance_outlined,
                   title: eligibleAccounts.isEmpty
                       ? 'No Matching ${widget.pending.bankName} Account'
                       : 'Assigned ${widget.pending.bankName} Account Required',
-                  message: eligibleAccounts.isEmpty
-                      ? 'No ${widget.pending.bankName} (${widget.pending.currency}) '
-                            'account was found. Create a ${widget.pending.bankName} '
-                            '${widget.pending.currency} account before confirming. '
-                            'Cash on Hand and other bank accounts cannot be used.'
-                      : 'Configure a monitored bank mapping for ${widget.pending.bankName} '
-                            'so Dhare can assign the exact ${widget.pending.currency} account.',
+                  message:
+                      resolution.warningMessage ??
+                      (eligibleAccounts.isEmpty
+                          ? 'No ${widget.pending.bankName} (${widget.pending.currency}) '
+                                'account was found. Configure ${widget.pending.bankName} under '
+                                'SMS Sync → Monitored Banks before confirming. '
+                                'Cash on Hand and other bank accounts cannot be used.'
+                          : 'Configure a monitored bank mapping for ${widget.pending.bankName} '
+                                'so Dhare can assign the exact ${widget.pending.currency} account.'),
                   borderColor: AppColors.darkError,
                   backgroundColor: AppColors.darkError.withValues(alpha: 0.14),
                   foregroundColor: AppColors.darkError,

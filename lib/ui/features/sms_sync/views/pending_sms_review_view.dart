@@ -5,6 +5,7 @@ import '../../../../domain/models/account.dart';
 import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
+import '../../../../domain/models/sms_account_mapping.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
@@ -61,6 +62,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
           builder: (BuildContext context) => PendingSmsEditSheet(
             pending: item,
             accounts: widget.accountsViewModel.accounts,
+            mappings: widget.coordinator.mappings,
           ),
         );
 
@@ -79,7 +81,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     final TransactionCategory? category = result.category;
     final String? description = result.description;
     final DateTime? occurredAt = result.occurredAt;
-    if (account == null ||
+    if ((account == null && !result.useMonitoredBankDestination) ||
         direction == null ||
         amountMinor == null ||
         category == null ||
@@ -100,9 +102,11 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     if (!mounted) {
       return;
     }
+    final String destinationName =
+        account?.name ?? result.destinationLabel ?? item.bankName;
     _showOutcomeMessage(
       success: confirmed,
-      successMessage: 'Transaction recorded to ${account.name}.',
+      successMessage: 'Transaction recorded to $destinationName.',
       failureFallback:
           widget.coordinator.errorMessage ?? 'Could not confirm transaction.',
     );
@@ -110,14 +114,14 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
 
   Future<void> _quickConfirm(
     PendingSmsTransaction item,
-    Account account,
+    SmsReviewAccountResolution resolution,
   ) async {
     final TransactionDirection direction = item.transactionType == 'credit'
         ? TransactionDirection.credit
         : TransactionDirection.debit;
     final bool confirmed = await widget.coordinator.confirmPendingTransaction(
       pending: item,
-      account: account,
+      account: resolution.account,
       transactionType: direction,
       amountMinor: item.amountMinor,
       description: item.description,
@@ -127,9 +131,11 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     if (!mounted) {
       return;
     }
+    final String destinationName =
+        resolution.account?.name ?? resolution.displayLabel ?? item.bankName;
     _showOutcomeMessage(
       success: confirmed,
-      successMessage: 'Transaction recorded to ${account.name}.',
+      successMessage: 'Transaction recorded to $destinationName.',
       failureFallback:
           widget.coordinator.errorMessage ?? 'Could not confirm transaction.',
     );
@@ -412,6 +418,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                             return _PendingSmsReviewCard(
                               item: item,
                               accounts: accounts,
+                              mappings: widget.coordinator.mappings,
                               isHighlighted:
                                   widget.initialTransactionId == item.id ||
                                   widget.initialTransactionId ==
@@ -419,8 +426,9 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                               isBusy: widget.coordinator.isSaving,
                               onEdit: () => _openEditSheet(item),
                               onDismiss: () => _dismissItem(item),
-                              onQuickConfirm: (Account acc) =>
-                                  _quickConfirm(item, acc),
+                              onQuickConfirm: (
+                                SmsReviewAccountResolution resolution,
+                              ) => _quickConfirm(item, resolution),
                             );
                           },
                         ),
@@ -512,6 +520,7 @@ class _PendingSmsReviewCard extends StatelessWidget {
   const _PendingSmsReviewCard({
     required this.item,
     required this.accounts,
+    required this.mappings,
     required this.isHighlighted,
     required this.isBusy,
     required this.onEdit,
@@ -523,63 +532,37 @@ class _PendingSmsReviewCard extends StatelessWidget {
 
   final PendingSmsTransaction item;
   final List<Account> accounts;
+  final List<SmsAccountMapping> mappings;
   final bool isHighlighted;
   final bool isBusy;
   final VoidCallback onEdit;
   final VoidCallback onDismiss;
-  final void Function(Account account) onQuickConfirm;
-
-  List<Account> _eligibleBankAccounts() {
-    return SmsAccountMatcher.filterEligibleAccountsForPending(
-      bankFormatName: item.bankFormat,
-      transactionCurrency: item.currency,
-      accounts: accounts,
-    );
-  }
-
-  Account? _resolveMatchedAccount(List<Account> eligibleBankAccounts) {
-    final String? id = item.matchedAccountId;
-    if (id != null) {
-      for (final Account acc in eligibleBankAccounts) {
-        if (acc.id == id) {
-          return acc;
-        }
-      }
-      // Never silently fall back to an unrelated bank or cash wallet.
-      return null;
-    }
-    // If exactly one eligible account exists for the detected bank & currency,
-    // allow explicit manual confirmation in Review First without requiring an
-    // extra Edit round-trip.
-    return eligibleBankAccounts.length == 1
-        ? eligibleBankAccounts.single
-        : null;
-  }
+  final void Function(SmsReviewAccountResolution resolution) onQuickConfirm;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Currency? pendingCurrency = Currency.tryFromToken(item.currency);
-    final List<Account> eligibleBankAccounts = _eligibleBankAccounts();
-    final Account? matchedAccount = _resolveMatchedAccount(
-      eligibleBankAccounts,
-    );
-    final bool matchedCompatible =
-        matchedAccount != null &&
-        SmsAccountMatcher.isAccountEligibleForPending(
+    final SmsReviewAccountResolution resolution =
+        SmsAccountMatcher.resolveReviewAccountDestination(
           pending: item,
-          account: matchedAccount,
+          accounts: accounts,
+          mappings: mappings,
         );
     final bool hasCurrencyMismatchWarning =
         pendingCurrency == null ||
-        item.validationWarnings.any(
-          (String w) => w.toLowerCase().contains('currency'),
-        );
+        resolution.status == SmsReviewAccountStatus.currencyMismatch ||
+        (!resolution.canConfirm &&
+            item.validationWarnings.any(
+              (String w) => w.toLowerCase().contains('currency'),
+            ));
     final bool hasNoBankAccount =
-        pendingCurrency != null && eligibleBankAccounts.isEmpty;
+        !resolution.canConfirm &&
+        resolution.status == SmsReviewAccountStatus.noMatchingAccount;
     final bool needsManualAccountChoice =
-        !matchedCompatible && eligibleBankAccounts.length > 1;
+        !resolution.canConfirm &&
+        resolution.status == SmsReviewAccountStatus.ambiguousMultipleAccounts;
 
     final bool isCredit = item.transactionType == 'credit';
     final String amountText = pendingCurrency != null
@@ -592,10 +575,11 @@ class _PendingSmsReviewCard extends StatelessWidget {
 
     // Manual confirmation eligibility in Review First is strictly separate
     // from background Quick Accept / Auto-Sync: valid unverified candidates
-    // CAN be explicitly confirmed here once an eligible bank account is matched.
+    // CAN be explicitly confirmed here once an eligible bank account or
+    // monitored-bank destination is resolved.
     final bool canManualConfirm =
         !isBusy &&
-        matchedCompatible &&
+        resolution.canConfirm &&
         item.validationErrors.isEmpty &&
         !item.isPossibleDuplicate;
 
@@ -680,11 +664,11 @@ class _PendingSmsReviewCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              matchedAccount != null
-                  ? 'Matched account: ${matchedAccount.name} (${matchedAccount.currency.code})'
+              resolution.displayLabel != null
+                  ? 'Matched account: ${resolution.displayLabel}'
                   : 'Matched account: None selected yet',
               style: textTheme.bodySmall?.copyWith(
-                color: matchedCompatible
+                color: resolution.canConfirm
                     ? colorScheme.onSurface
                     : colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -716,9 +700,9 @@ class _PendingSmsReviewCard extends StatelessWidget {
               _InlineWarningBox(
                 icon: Icons.currency_exchange_rounded,
                 title: 'Currency Mismatch',
-                body: eligibleBankAccounts.isNotEmpty
-                    ? 'Review and choose a matching ${item.bankName} (${item.currency}) account before confirming.'
-                    : 'No ${item.bankName} (${item.currency}) account available. Create a ${item.bankName} ${item.currency} account to confirm.',
+                body:
+                    resolution.warningMessage ??
+                    'No ${item.bankName} (${item.currency}) account matches this SMS currency.',
                 color: AppColors.darkError,
               ),
             ] else if (hasNoBankAccount) ...[
@@ -727,7 +711,8 @@ class _PendingSmsReviewCard extends StatelessWidget {
                 icon: Icons.account_balance_outlined,
                 title: 'No Matching ${item.bankName} Account',
                 body:
-                    'Create a ${item.bankName} (${item.currency}) account before confirming.',
+                    resolution.warningMessage ??
+                    'Configure ${item.bankName} under SMS Sync → Monitored Banks before confirming.',
                 color: AppColors.darkError,
               ),
             ] else if (needsManualAccountChoice) ...[
@@ -736,7 +721,8 @@ class _PendingSmsReviewCard extends StatelessWidget {
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'Account Selection Required',
                 body:
-                    'Multiple ${item.bankName} (${item.currency}) accounts found. Tap Edit to select the correct account.',
+                    resolution.warningMessage ??
+                    'Multiple ${item.bankName} (${item.currency}) accounts found. Configure a monitored bank rule to resolve the destination.',
                 color: const Color(0xFFFBBF24),
               ),
             ],
@@ -793,7 +779,7 @@ class _PendingSmsReviewCard extends StatelessWidget {
                   ),
                   FilledButton(
                     onPressed: canManualConfirm
-                        ? () => onQuickConfirm(matchedAccount)
+                        ? () => onQuickConfirm(resolution)
                         : null,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.lime,

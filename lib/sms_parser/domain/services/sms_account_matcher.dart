@@ -7,6 +7,90 @@ import '../models/sms_bank_format.dart';
 /// Outcome status of matching a parsed bank SMS to a Dhare [Account].
 enum SmsAccountMatchStatus { matched, currencyMismatch, unmatched }
 
+/// Outcome status of resolving the review/confirmation destination for a
+/// [PendingSmsTransaction] against persisted [Account]s and active
+/// [SmsAccountMapping] monitored-bank rules.
+enum SmsReviewAccountStatus {
+  resolvedExistingAccount,
+  resolvedMonitoredBankDestination,
+  currencyMismatch,
+  ambiguousMultipleAccounts,
+  noMatchingAccount,
+}
+
+/// Deterministic destination resolution for Pending SMS Review and
+/// confirmation.
+class SmsReviewAccountResolution {
+  /// Creates an [SmsReviewAccountResolution].
+  const SmsReviewAccountResolution({
+    required this.status,
+    this.account,
+    this.mapping,
+    this.bankFormat,
+    this.targetAccountType,
+    this.currency,
+    this.warningMessage,
+  });
+
+  /// Resolution outcome.
+  final SmsReviewAccountStatus status;
+
+  /// Existing persisted Dhare [Account] when
+  /// [status] is [SmsReviewAccountStatus.resolvedExistingAccount].
+  final Account? account;
+
+  /// Authoritative monitored-bank [SmsAccountMapping] when applicable.
+  final SmsAccountMapping? mapping;
+
+  /// Parsed supported [SmsBankFormat] when recognized.
+  final SmsBankFormat? bankFormat;
+
+  /// Normalized target account type (`'savings'` or `'current'`) when resolved
+  /// from a monitored-bank configuration.
+  final String? targetAccountType;
+
+  /// Parsed SMS transaction [Currency] when valid.
+  final Currency? currency;
+
+  /// Optional non-destructive explanation when confirmation is blocked.
+  final String? warningMessage;
+
+  /// Whether this pending transaction has a valid, unambiguous destination
+  /// eligible for explicit manual confirmation.
+  bool get canConfirm =>
+      (status == SmsReviewAccountStatus.resolvedExistingAccount &&
+          account != null) ||
+      (status == SmsReviewAccountStatus.resolvedMonitoredBankDestination &&
+          mapping != null &&
+          bankFormat != null &&
+          targetAccountType != null &&
+          currency != null);
+
+  /// Whether confirmation will use the destination established by the user's
+  /// monitored-bank configuration (creating its single backing bank account if
+  /// not yet materialized).
+  bool get isMonitoredBankDestination =>
+      status == SmsReviewAccountStatus.resolvedMonitoredBankDestination;
+
+  /// Human-readable label for the resolved account destination, or `null` if
+  /// unresolved.
+  String? get displayLabel {
+    if (account != null) {
+      return '${account!.name} (${account!.currency.code})';
+    }
+    if (isMonitoredBankDestination &&
+        bankFormat != null &&
+        targetAccountType != null &&
+        currency != null) {
+      final String typeLabel = targetAccountType == 'current'
+          ? 'Current'
+          : 'Savings';
+      return '${bankFormat!.bankName} · $typeLabel (${currency!.code})';
+    }
+    return null;
+  }
+}
+
 /// Deterministic result of matching a bank SMS transaction against configured
 /// [SmsAccountMapping]s and existing [Account]s.
 class SmsAccountMatchResult {
@@ -144,6 +228,247 @@ class SmsAccountMatcher {
         .toList(growable: false);
   }
 
+  /// Classifies [account] into `'savings'`, `'current'`, or `null` based on
+  /// its name and subtitle tokens.
+  static String? classifyTargetAccountType(Account account) {
+    return _classifyTargetAccountType(account);
+  }
+
+  /// Returns the most specific active monitored-bank rule in [mappings] for
+  /// [bankFormat] with a configured `'savings'` or `'current'` target account
+  /// type (preferring an exact normalized [accountReference] match over a
+  /// bank-wide default).
+  static SmsAccountMapping? findActiveMonitoredBankRule({
+    required SmsBankFormat bankFormat,
+    required String? accountReference,
+    required List<SmsAccountMapping> mappings,
+  }) {
+    if (!bankFormat.isKnown) {
+      return null;
+    }
+    final List<SmsAccountMapping> activeBankMappings =
+        mappings
+            .where(
+              (SmsAccountMapping m) =>
+                  m.isActive &&
+                  m.bankFormat == bankFormat.name &&
+                  SmsAccountMapping.normalizeTargetAccountType(
+                        m.targetAccountType,
+                      ) !=
+                      null,
+            )
+            .toList(growable: false)
+          ..sort((SmsAccountMapping a, SmsAccountMapping b) {
+            final int byCreated = a.createdAt.compareTo(b.createdAt);
+            return byCreated != 0 ? byCreated : a.id.compareTo(b.id);
+          });
+
+    final String normalizedRef = SmsAccountMapping.normalizeAccountReference(
+      accountReference,
+    );
+    if (normalizedRef.isNotEmpty) {
+      for (final SmsAccountMapping mapping in activeBankMappings) {
+        if (mapping.isBankWideDefault) {
+          continue;
+        }
+        if (SmsAccountMapping.normalizeAccountReference(
+              mapping.accountReferenceNormalized,
+            ) ==
+            normalizedRef) {
+          return mapping;
+        }
+      }
+    }
+    for (final SmsAccountMapping mapping in activeBankMappings) {
+      if (mapping.isBankWideDefault) {
+        return mapping;
+      }
+    }
+    return null;
+  }
+
+  /// Resolves the authoritative review/confirmation destination for [pending]
+  /// using existing valid account associations first, then the user's active
+  /// monitored-bank [mappings], and finally a single unambiguous eligible
+  /// account for the detected bank and currency.
+  ///
+  /// Never routes to Cash on Hand or an unrelated bank, never ignores currency
+  /// mismatches, and never arbitrarily selects the first of multiple ambiguous
+  /// accounts.
+  static SmsReviewAccountResolution resolveReviewAccountDestination({
+    required PendingSmsTransaction pending,
+    required List<Account> accounts,
+    required List<SmsAccountMapping> mappings,
+  }) {
+    final SmsBankFormat? bankFormat = tryParseBankFormat(pending.bankFormat);
+    final Currency? currency = Currency.tryFromToken(pending.currency);
+    if (bankFormat == null || currency == null) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.noMatchingAccount,
+        bankFormat: bankFormat,
+        currency: currency,
+        warningMessage:
+            'Unable to verify bank format or currency (${pending.currency}) '
+            'for this notification.',
+      );
+    }
+
+    final List<Account> eligibleAccounts = filterEligibleAccountsForPending(
+      bankFormatName: pending.bankFormat,
+      transactionCurrency: pending.currency,
+      accounts: accounts,
+    );
+
+    // 1. Preserve an existing valid internal account association when present.
+    final String? matchedId = pending.matchedAccountId?.trim();
+    if (matchedId != null && matchedId.isNotEmpty) {
+      for (final Account acc in eligibleAccounts) {
+        if (acc.id == matchedId) {
+          return SmsReviewAccountResolution(
+            status: SmsReviewAccountStatus.resolvedExistingAccount,
+            account: acc,
+            bankFormat: bankFormat,
+            currency: currency,
+          );
+        }
+      }
+      // Fail closed when matchedAccountId points to a cash wallet, unrelated
+      // bank, missing account, or mismatched currency.
+      for (final Account acc in accounts) {
+        if (acc.id == matchedId &&
+            !acc.isPhysicalCashWallet &&
+            _accountMatchesBank(acc, bankFormat) &&
+            acc.currency != currency) {
+          return SmsReviewAccountResolution(
+            status: SmsReviewAccountStatus.currencyMismatch,
+            bankFormat: bankFormat,
+            currency: currency,
+            warningMessage:
+                'Matched account "${acc.name}" uses ${acc.currency.code}, '
+                'which does not match SMS currency ${currency.code}.',
+          );
+        }
+      }
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.noMatchingAccount,
+        bankFormat: bankFormat,
+        currency: currency,
+        warningMessage:
+            'The previously linked account is no longer eligible for '
+            '${pending.bankName} (${currency.code}).',
+      );
+    }
+
+    // 2. Consult authoritative monitored-bank configuration.
+    final SmsAccountMatchResult matchResult = const SmsAccountMatcher().match(
+      bankFormat: bankFormat,
+      accountReference: pending.accountReference,
+      transactionCurrency: pending.currency,
+      mappings: mappings,
+      accounts: accounts,
+    );
+    if (matchResult.isMatched &&
+        isAccountEligibleForPending(
+          pending: pending,
+          account: matchResult.matchedAccount!,
+        )) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.resolvedExistingAccount,
+        account: matchResult.matchedAccount,
+        mapping: matchResult.mapping,
+        bankFormat: bankFormat,
+        targetAccountType: SmsAccountMapping.normalizeTargetAccountType(
+          matchResult.mapping?.targetAccountType,
+        ),
+        currency: currency,
+      );
+    }
+    if (matchResult.status == SmsAccountMatchStatus.currencyMismatch) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.currencyMismatch,
+        mapping: matchResult.mapping,
+        bankFormat: bankFormat,
+        targetAccountType: SmsAccountMapping.normalizeTargetAccountType(
+          matchResult.mapping?.targetAccountType,
+        ),
+        currency: currency,
+        warningMessage: matchResult.warningMessage,
+      );
+    }
+    if (matchResult.status == SmsAccountMatchStatus.unmatched &&
+        matchResult.mapping != null) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.ambiguousMultipleAccounts,
+        mapping: matchResult.mapping,
+        bankFormat: bankFormat,
+        targetAccountType: SmsAccountMapping.normalizeTargetAccountType(
+          matchResult.mapping?.targetAccountType,
+        ),
+        currency: currency,
+        warningMessage:
+            matchResult.warningMessage ??
+            'Multiple ${pending.bankName} (${currency.code}) accounts match '
+                'your monitored-bank configuration.',
+      );
+    }
+
+    // 3. When the bank is configured under Monitored Banks with a Savings or
+    //    Current type and no conflicting/mismatched account exists yet, honor
+    //    the monitored-bank configuration directly without requiring the user
+    //    to add the same bank twice.
+    final SmsAccountMapping? activeRule = findActiveMonitoredBankRule(
+      bankFormat: bankFormat,
+      accountReference: pending.accountReference,
+      mappings: mappings,
+    );
+    if (activeRule != null) {
+      final String? targetType = SmsAccountMapping.normalizeTargetAccountType(
+        activeRule.targetAccountType,
+      );
+      if (targetType != null) {
+        return SmsReviewAccountResolution(
+          status: SmsReviewAccountStatus.resolvedMonitoredBankDestination,
+          mapping: activeRule,
+          bankFormat: bankFormat,
+          targetAccountType: targetType,
+          currency: currency,
+        );
+      }
+    }
+
+    // 4. Fallback to a single unambiguous eligible account when no monitored
+    //    bank rule overrides it.
+    if (eligibleAccounts.length == 1) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.resolvedExistingAccount,
+        account: eligibleAccounts.single,
+        bankFormat: bankFormat,
+        currency: currency,
+      );
+    }
+
+    if (eligibleAccounts.length > 1) {
+      return SmsReviewAccountResolution(
+        status: SmsReviewAccountStatus.ambiguousMultipleAccounts,
+        bankFormat: bankFormat,
+        currency: currency,
+        warningMessage:
+            'Multiple ${pending.bankName} (${currency.code}) accounts found. '
+            'Configure ${pending.bankName} under SMS Sync → Monitored Banks '
+            'to select Savings or Current.',
+      );
+    }
+
+    return SmsReviewAccountResolution(
+      status: SmsReviewAccountStatus.noMatchingAccount,
+      bankFormat: bankFormat,
+      currency: currency,
+      warningMessage:
+          'Add ${pending.bankName} under SMS Sync → Monitored Banks or create '
+          'a ${pending.bankName} (${currency.code}) account before confirming.',
+    );
+  }
+
   /// Validates that [account] is eligible to receive [pending]: non-cash,
   /// matching currency, and belonging to the detected bank format.
   static bool isAccountEligibleForPending({
@@ -256,6 +581,21 @@ class SmsAccountMatcher {
       return defaultCurrencyMismatch;
     }
 
+    // When the user has an active monitored-bank rule with an explicit
+    // Savings/Current targetAccountType for this bank, do not let heuristic
+    // trailing-digit matching silently override it with an account of a
+    // different type (e.g., routing a Current-configured bank to Savings).
+    final bool hasActiveTypedRule =
+        findActiveMonitoredBankRule(
+          bankFormat: bankFormat,
+          accountReference: accountReference,
+          mappings: activeBankMappings,
+        ) !=
+        null;
+    if (hasActiveTypedRule) {
+      return const SmsAccountMatchResult.unmatched();
+    }
+
     final Account? heuristicTarget = _findUniqueHeuristicAccount(
       bankFormat: bankFormat,
       normalizedRef: normalizedRef,
@@ -312,17 +652,35 @@ class SmsAccountMatcher {
         )
         .toList(growable: false);
 
-    if (bankAndTypeMatches.isEmpty) {
+    final List<Account> candidatePool;
+    if (bankAndTypeMatches.isNotEmpty) {
+      candidatePool = bankAndTypeMatches;
+    } else {
+      // Reuse a unique untyped bank account (such as a seeded everyday account
+      // without 'Savings'/'Current' in its subtitle) rather than forcing a
+      // duplicate account, while still keeping Savings and Current strictly
+      // separate whenever an account is explicitly typed.
+      candidatePool = accounts
+          .where(
+            (Account account) =>
+                !account.isPhysicalCashWallet &&
+                _accountMatchesBank(account, bankFormat) &&
+                _classifyTargetAccountType(account) == null,
+          )
+          .toList(growable: false);
+    }
+
+    if (candidatePool.isEmpty) {
       return null;
     }
 
-    final List<Account> eligibleMatches = bankAndTypeMatches
+    final List<Account> eligibleMatches = candidatePool
         .where((Account account) => account.currency == parsedCurrency)
         .toList(growable: false);
 
     if (eligibleMatches.isEmpty) {
-      if (bankAndTypeMatches.length == 1) {
-        final Account mismatchTarget = bankAndTypeMatches.single;
+      if (candidatePool.length == 1) {
+        final Account mismatchTarget = candidatePool.single;
         return SmsAccountMatchResult(
           status: SmsAccountMatchStatus.currencyMismatch,
           confidence: AccountMatchConfidence.none,
