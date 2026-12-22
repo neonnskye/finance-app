@@ -160,7 +160,7 @@ class TransactionsView extends StatelessWidget {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           const AtmosphericLimeGlow(height: 260, alpha: 0.24),

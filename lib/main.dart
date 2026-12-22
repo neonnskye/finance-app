@@ -19,6 +19,7 @@ import 'sms_parser/domain/services/local_sms_template_matcher.dart';
 import 'sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
+import 'ui/core/theme/theme_controller.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
 import 'ui/features/auth/view_models/auth_view_model.dart';
 import 'ui/features/auth/views/login_view.dart';
@@ -60,6 +61,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final AppDatabase _database;
+  late final ThemeController _themeController;
   late final AuthRepository _authRepository;
   late final AuthViewModel _authViewModel;
   late final AccountRepository _accountRepository;
@@ -77,13 +79,11 @@ class _MyAppState extends State<MyApp> {
   late final ProfileViewModel _profileViewModel;
   late final AppLifecycleListener _lifecycleListener;
 
-  /// Dark mode for now; a light-mode toggle can switch this later.
-  static const ThemeMode _themeMode = ThemeMode.dark;
-
   @override
   void initState() {
     super.initState();
     _database = AppDatabase();
+    _themeController = ThemeController();
     _authRepository = widget.useSupabaseAuth
         ? SupabaseAuthRepository(
             client: Supabase.instance.client,
@@ -144,6 +144,7 @@ class _MyAppState extends State<MyApp> {
     _profileViewModel = ProfileViewModel(
       smsSyncCoordinator: _smsSyncCoordinator,
       authViewModel: _authViewModel,
+      themeController: _themeController,
     );
     _lifecycleListener = AppLifecycleListener(
       onResume: () => unawaited(_smsSyncCoordinator.onAppResumed()),
@@ -169,6 +170,7 @@ class _MyAppState extends State<MyApp> {
   void dispose() {
     _lifecycleListener.dispose();
     _profileViewModel.dispose();
+    _themeController.dispose();
     _authViewModel.dispose();
     if (_authRepository is InMemoryAuthRepository) {
       _authRepository.dispose();
@@ -183,90 +185,99 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Finance App',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(
-        colorScheme: fallbackColorScheme(brightness: Brightness.light),
-      ),
-      darkTheme: buildAppTheme(
-        colorScheme: fallbackColorScheme(brightness: Brightness.dark),
-      ),
-      themeMode: _themeMode,
-      home: ListenableBuilder(
-        listenable: _authViewModel,
-        builder: (BuildContext context, Widget? child) {
-          if (_authViewModel.isInitializing) {
-            return const Scaffold(
-              backgroundColor: AppColors.darkBackground,
-              body: Center(
-                child: CircularProgressIndicator(color: AppColors.lime),
-              ),
-            );
-          }
-          if (_authViewModel.isAuthenticated) {
-            return DashboardView(
-              dashboardViewModel: _dashboardViewModel,
-              accountsViewModel: _accountsViewModel,
-              transactionsViewModel: _transactionsViewModel,
-              profileViewModel: _profileViewModel,
-              smsSyncCoordinator: _smsSyncCoordinator,
-              onSignOut: _authViewModel.signOut,
-            );
-          }
-          return Builder(
-            builder: (BuildContext authContext) {
-              return LoginView(
-                onSignIn:
-                    ({
-                      required String email,
-                      required String password,
-                      required bool rememberMe,
-                    }) async {
-                      await _authViewModel.signIn(
-                        email: email,
-                        password: password,
-                      );
-                    },
-                onGoogleSignIn: _authViewModel.signInWithGoogle,
-                onSignUpTap: () {
-                  Navigator.of(authContext).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext signUpContext) => SignUpView(
-                        onGoogleSignUp: () async {
-                          await _authViewModel.signInWithGoogle();
-                          if (signUpContext.mounted &&
-                              _authViewModel.isAuthenticated) {
-                            Navigator.of(signUpContext).pop();
-                          }
+    return ListenableBuilder(
+      listenable: _themeController,
+      builder: (BuildContext context, Widget? child) {
+        return MaterialApp(
+          title: 'Finance App',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(
+            colorScheme: fallbackColorScheme(brightness: Brightness.light),
+          ),
+          darkTheme: buildAppTheme(
+            colorScheme: fallbackColorScheme(brightness: Brightness.dark),
+          ),
+          themeMode: _themeController.themeMode,
+          home: ListenableBuilder(
+            listenable: _authViewModel,
+            builder: (BuildContext context, Widget? child) {
+              final ColorScheme colorScheme = Theme.of(context).colorScheme;
+              if (_authViewModel.isInitializing) {
+                return Scaffold(
+                  backgroundColor: colorScheme.surface,
+                  body: Center(
+                    child: CircularProgressIndicator(
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                );
+              }
+              if (_authViewModel.isAuthenticated) {
+                return DashboardView(
+                  dashboardViewModel: _dashboardViewModel,
+                  accountsViewModel: _accountsViewModel,
+                  transactionsViewModel: _transactionsViewModel,
+                  profileViewModel: _profileViewModel,
+                  smsSyncCoordinator: _smsSyncCoordinator,
+                  onSignOut: _authViewModel.signOut,
+                );
+              }
+              return Builder(
+                builder: (BuildContext authContext) {
+                  return LoginView(
+                    onSignIn:
+                        ({
+                          required String email,
+                          required String password,
+                          required bool rememberMe,
+                        }) async {
+                          await _authViewModel.signIn(
+                            email: email,
+                            password: password,
+                          );
                         },
-                        onSignUp:
-                            ({
-                              required String fullName,
-                              required String email,
-                              required String phoneNumber,
-                              required String password,
-                            }) async {
-                              await _authViewModel.signUp(
-                                fullName: fullName,
-                                email: email,
-                                phoneNumber: phoneNumber,
-                                password: password,
-                              );
-                              if (signUpContext.mounted) {
+                    onGoogleSignIn: _authViewModel.signInWithGoogle,
+                    onSignUpTap: () {
+                      Navigator.of(authContext).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext signUpContext) => SignUpView(
+                            onGoogleSignUp: () async {
+                              await _authViewModel.signInWithGoogle();
+                              if (signUpContext.mounted &&
+                                  _authViewModel.isAuthenticated) {
                                 Navigator.of(signUpContext).pop();
                               }
                             },
-                        onSignInTap: () => Navigator.of(signUpContext).pop(),
-                      ),
-                    ),
+                            onSignUp:
+                                ({
+                                  required String fullName,
+                                  required String email,
+                                  required String phoneNumber,
+                                  required String password,
+                                }) async {
+                                  await _authViewModel.signUp(
+                                    fullName: fullName,
+                                    email: email,
+                                    phoneNumber: phoneNumber,
+                                    password: password,
+                                  );
+                                  if (signUpContext.mounted) {
+                                    Navigator.of(signUpContext).pop();
+                                  }
+                                },
+                            onSignInTap: () =>
+                                Navigator.of(signUpContext).pop(),
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -63,6 +63,18 @@ abstract final class AppColors {
   static const Color darkOnSurface = Color(0xFFF4F6F5);
   static const Color darkOnSurfaceVariant = Color(0xFF8A8F8B);
   static const Color darkError = Color(0xFFFF6B6B);
+
+  static const Color darkGreen = Color(0xFF15803D);
+  static const Color onDarkGreen = Color(0xFFFFFFFF);
+  static const Color lightBackground = Color(0xFFFFFFFF);
+  static const Color lightCardSurface = Color(0xFFF5F6F8);
+  static const Color lightSurfaceElevated = Color(0xFFEBEEF2);
+  static const Color lightCardBorder = Color(0xFFE2E5EA);
+  static const Color lightHeroTileSurface = Color(0xFFECFDF3);
+  static const Color lightChipSurface = Color(0xFFD1FAE5);
+  static const Color lightOnSurface = Color(0xFF111315);
+  static const Color lightOnSurfaceVariant = Color(0xFF646A73);
+  static const Color lightError = Color(0xFFDC2626);
 }
 
 /// The app's Material 3 theme, derived from a [ColorScheme].
@@ -162,8 +174,25 @@ ColorScheme fallbackColorScheme({required Brightness brightness}) {
       outlineVariant: AppColors.darkCardBorder,
     );
   }
-  return ColorScheme.fromSeed(
-    seedColor: AppColors.lime,
+  return const ColorScheme(
     brightness: Brightness.light,
+    primary: AppColors.darkGreen,
+    onPrimary: AppColors.onDarkGreen,
+    primaryContainer: AppColors.lightHeroTileSurface,
+    onPrimaryContainer: AppColors.darkGreen,
+    secondary: AppColors.skyBlue,
+    onSecondary: AppColors.onSkyBlue,
+    secondaryContainer: AppColors.lightChipSurface,
+    onSecondaryContainer: AppColors.darkGreen,
+    error: AppColors.lightError,
+    onError: Color(0xFFFFFFFF),
+    surface: AppColors.lightBackground,
+    onSurface: AppColors.lightOnSurface,
+    onSurfaceVariant: AppColors.lightOnSurfaceVariant,
+    surfaceContainerLow: AppColors.lightBackground,
+    surfaceContainerHigh: AppColors.lightCardSurface,
+    surfaceContainerHighest: AppColors.lightSurfaceElevated,
+    outline: AppColors.lightCardBorder,
+    outlineVariant: AppColors.lightCardBorder,
   );
 }

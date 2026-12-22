@@ -155,7 +155,7 @@ class _AccountsViewState extends State<AccountsView> {
     final AccountsViewModel viewModel = widget.viewModel;
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.budget,
         onTabSelected: (AppNavTab tab) {

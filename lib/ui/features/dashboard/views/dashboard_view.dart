@@ -224,7 +224,7 @@ class _DashboardViewState extends State<DashboardView> {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.overview,
         onTabSelected: (AppNavTab tab) {

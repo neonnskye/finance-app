@@ -9,6 +9,7 @@ import 'package:finance_app/data/repositories/transaction_repository.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
+import 'package:finance_app/ui/core/theme/theme_controller.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/profile/view_models/profile_view_model.dart';
 import 'package:finance_app/ui/features/profile/views/profile_view.dart';
@@ -84,17 +85,77 @@ void main() {
     await tester.pumpWidget(_app(profile, accounts));
 
     await tester.scrollUntilVisible(
-      find.byType(Switch),
+      find.text('Budget Limit Alerts'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(profile.budgetAlertsEnabled, isTrue);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(Switch).first);
     await tester.pump();
 
     expect(profile.budgetAlertsEnabled, isFalse);
   });
+
+  testWidgets(
+    'toggles Light Theme switch to white background with orange accent',
+    (WidgetTester tester) async {
+      final ThemeController themeController = ThemeController();
+      final AccountsViewModel accounts = AccountsViewModel(
+        accountRepository: InMemoryAccountRepository(),
+      );
+      await accounts.loadAccounts();
+      final ProfileViewModel profile = ProfileViewModel(
+        themeController: themeController,
+      );
+      addTearDown(() {
+        profile.dispose();
+        accounts.dispose();
+        themeController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: themeController,
+          builder: (BuildContext context, Widget? child) {
+            return MaterialApp(
+              theme: buildAppTheme(
+                colorScheme: fallbackColorScheme(brightness: Brightness.light),
+              ),
+              darkTheme: buildAppTheme(
+                colorScheme: fallbackColorScheme(brightness: Brightness.dark),
+              ),
+              themeMode: themeController.themeMode,
+              home: ProfileView(
+                profileViewModel: profile,
+                accountsViewModel: accounts,
+              ),
+            );
+          },
+        ),
+      );
+
+      expect(themeController.isLightMode, isFalse);
+
+      await tester.scrollUntilVisible(
+        find.text('App Settings'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+
+      expect(themeController.isLightMode, isTrue);
+      final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, AppColors.lightBackground);
+      final ThemeData activeTheme = Theme.of(
+        tester.element(find.byType(ProfileView)),
+      );
+      expect(activeTheme.colorScheme.primary, AppColors.darkGreen);
+    },
+  );
 
   testWidgets('opens Bank & Cash Balances when tapping Bank Accounts', (
     WidgetTester tester,

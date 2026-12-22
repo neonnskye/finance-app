@@ -33,7 +33,7 @@ class AddExpenseSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: AppShapes.topSquircle(24),
       builder: (BuildContext context) {
         return AddExpenseSheet(
@@ -64,11 +64,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   bool _isExpenseSelected = true;
   String? _errorText;
 
-  Color get _activeAccent =>
-      _isExpenseSelected ? AppColors.lime : _incomeAccent;
+  Color _activeAccent(ColorScheme colorScheme) =>
+      _isExpenseSelected ? colorScheme.primary : _incomeAccent;
 
-  Color get _onActiveAccent =>
-      _isExpenseSelected ? AppColors.onLime : _onIncomeAccent;
+  Color _onActiveAccent(ColorScheme colorScheme) =>
+      _isExpenseSelected ? colorScheme.onPrimary : _onIncomeAccent;
 
   List<CategoryItem> get _visibleCategories {
     final TransactionType targetType = _isExpenseSelected
@@ -228,13 +228,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
     final Account? account = _selectedAccount;
     final Currency effectiveCurrency =
         _selectedCurrency ?? account?.currency ?? Currency.lkr;
     final String currencyCode = effectiveCurrency.code;
-    final Color accent = _activeAccent;
-    final Color onAccent = _onActiveAccent;
+    final Color accent = _activeAccent(colorScheme);
+    final Color onAccent = _onActiveAccent(colorScheme);
     final List<CategoryItem> categories = _visibleCategories;
 
     return Padding(
@@ -253,17 +254,17 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Row(
               children: [
                 Material(
-                  color: AppColors.darkCardSurface,
+                  color: colorScheme.surfaceContainerHigh,
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.of(context).pop(),
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 40,
                       height: 40,
                       child: Icon(
                         Icons.close_rounded,
-                        color: AppColors.darkOnSurface,
+                        color: colorScheme.onSurface,
                         size: 20,
                       ),
                     ),
@@ -274,7 +275,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     _isExpenseSelected ? 'Add Transaction' : 'Record Inflow',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.darkOnSurface,
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -287,7 +288,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: AppColors.darkCardSurface,
+                  color: colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: accent.withValues(alpha: 0.6)),
                 ),
@@ -304,7 +305,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: _isExpenseSelected
-                              ? AppColors.lime
+                              ? colorScheme.primary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -312,8 +313,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           'Expense',
                           style: TextStyle(
                             color: _isExpenseSelected
-                                ? AppColors.onLime
-                                : AppColors.darkOnSurfaceVariant,
+                                ? colorScheme.onPrimary
+                                : colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -339,7 +340,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           style: TextStyle(
                             color: !_isExpenseSelected
                                 ? _onIncomeAccent
-                                : AppColors.darkOnSurfaceVariant,
+                                : colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -374,7 +375,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             ? 'Enter Amount Spent'
                             : 'Enter Income Received',
                         style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       if (account != null)
                         _LockedCurrencyBadge(
@@ -434,7 +435,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ? 'Tap amount to enter with keypad'
                         : 'Tap to edit amount with keypad',
                     style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -443,13 +444,13 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.darkCardSurface,
+                color: colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.darkCardBorder),
+                border: Border.all(color: colorScheme.outlineVariant),
               ),
               child: TextField(
                 controller: _merchantController,
-                style: const TextStyle(color: AppColors.darkOnSurface),
+                style: TextStyle(color: colorScheme.onSurface),
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   icon: Icon(
@@ -462,8 +463,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   hintText: _isExpenseSelected
                       ? 'Merchant'
                       : 'Monthly Base Salary ',
-                  hintStyle: const TextStyle(
-                    color: AppColors.darkOnSurfaceVariant,
+                  hintStyle: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
                     fontSize: 14,
                   ),
                 ),
@@ -473,7 +474,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Text(
               _isExpenseSelected ? 'Select Category' : 'Income Category',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.darkOnSurface,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -505,8 +506,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 _errorText!,
-                style: const TextStyle(
-                  color: AppColors.darkError,
+                style: TextStyle(
+                  color: colorScheme.error,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -550,92 +551,311 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     );
   }
 
-  Widget _buildAccountSelector(Account selectedAccount) {
-    final String prefix = _isExpenseSelected ? 'Pay from' : 'Deposit into';
+  Future<void> _openAccountPicker(Account selectedAccount) async {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Account? picked = await showModalBottomSheet<Account>(
+      context: context,
+      backgroundColor: colorScheme.surface,
+      shape: AppShapes.topSquircle(24),
+      builder: (BuildContext sheetContext) {
+        return _AccountPickerSheet(
+          title: _isExpenseSelected ? 'Pay From' : 'Deposit Into',
+          accounts: widget.accounts,
+          selectedAccountId: selectedAccount.id,
+          accentColor: _activeAccent(colorScheme),
+        );
+      },
+    );
+    if (!mounted || picked == null) {
+      return;
+    }
+    setState(() {
+      _selectedAccountId = picked.id;
+      _selectedCurrency = picked.currency;
+      _errorText = null;
+    });
+  }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.darkCardSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.darkCardBorder),
+  Widget _buildAccountSelector(Account selectedAccount) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+    final String prefix = _isExpenseSelected ? 'Pay from' : 'Deposit into';
+    final bool isCash = selectedAccount.type == AccountType.cash;
+    final String balanceText = MoneyFormatter.formatWithCodeMinor(
+      selectedAccount.balanceMinor,
+      selectedAccount.currency,
+    );
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      shape: AppShapes.squircle(
+        16,
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: selectedAccount.color.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.account_balance_rounded,
-              color: selectedAccount.color,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: selectedAccount.id,
-                isExpanded: true,
-                dropdownColor: AppColors.darkSurfaceElevated,
-                icon: const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.darkOnSurfaceVariant,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openAccountPicker(selectedAccount),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: selectedAccount.color,
+                  shape: AppShapes.squircle(10),
                 ),
-                items: widget.accounts.map((Account acc) {
-                  final String code = acc.currency.name.toUpperCase();
-                  return DropdownMenuItem<String>(
-                    value: acc.id,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$prefix ${acc.name}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.darkOnSurface,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          'Current Balance: $code ${acc.balance.toStringAsFixed(2)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.darkOnSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    isCash
+                        ? Icons.account_balance_wallet_outlined
+                        : Icons.account_balance_rounded,
+                    color: Colors.white,
+                    size: 19,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$prefix ${selectedAccount.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colorScheme.onSurface,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  );
-                }).toList(),
-                onChanged: (String? newId) {
-                  if (newId == null) return;
-                  Account? matched;
-                  for (final Account acc in widget.accounts) {
-                    if (acc.id == newId) {
-                      matched = acc;
-                      break;
-                    }
-                  }
-                  setState(() {
-                    _selectedAccountId = newId;
-                    _selectedCurrency = matched?.currency;
-                    _errorText = null;
-                  });
-                },
+                    const SizedBox(height: 2),
+                    Text(
+                      'Balance: $balanceText',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountPickerSheet extends StatelessWidget {
+  const _AccountPickerSheet({
+    required this.title,
+    required this.accounts,
+    required this.selectedAccountId,
+    required this.accentColor,
+  });
+
+  final String title;
+  final List<Account> accounts;
+  final String selectedAccountId;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          12,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  borderRadius: const BorderRadius.all(Radius.circular(2)),
+                ),
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: textTheme.titleMedium?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Material(
+                  color: colorScheme.surfaceContainerHigh,
+                  shape: AppShapes.squircle(
+                    20,
+                    side: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < accounts.length; i++) ...[
+                        _AccountPickerRow(
+                          account: accounts[i],
+                          isSelected: accounts[i].id == selectedAccountId,
+                          accentColor: accentColor,
+                          onTap: () => Navigator.of(context).pop(accounts[i]),
+                        ),
+                        if (i < accounts.length - 1)
+                          Divider(
+                            height: 1,
+                            indent: 68,
+                            endIndent: AppSpacing.md,
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : colorScheme.outlineVariant,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountPickerRow extends StatelessWidget {
+  const _AccountPickerRow({
+    required this.account,
+    required this.isSelected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final Account account;
+  final bool isSelected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isCash = account.type == AccountType.cash;
+    final String balanceText = MoneyFormatter.formatWithCodeMinor(
+      account.balanceMinor,
+      account.currency,
+    );
+
+    return Material(
+      color: isSelected
+          ? accentColor.withValues(alpha: 0.10)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 14,
           ),
-        ],
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: account.color,
+                  shape: AppShapes.squircle(11),
+                ),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(
+                    isCash
+                        ? Icons.account_balance_wallet_outlined
+                        : Icons.account_balance_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      account.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      account.subtitle?.isNotEmpty == true
+                          ? account.subtitle!
+                          : (isCash ? 'Cash Wallet' : 'Bank Account'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                balanceText,
+                style: textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check_circle_rounded, color: accentColor, size: 18),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -765,6 +985,8 @@ class _TransactionCategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -773,10 +995,10 @@ class _TransactionCategoryTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.14)
-              : AppColors.darkCardSurface,
+              : colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? accentColor : AppColors.darkCardBorder,
+            color: isSelected ? accentColor : colorScheme.outlineVariant,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -815,8 +1037,8 @@ class _TransactionCategoryTile extends StatelessWidget {
                   category.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.darkOnSurface,
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -828,7 +1050,7 @@ class _TransactionCategoryTile extends StatelessWidget {
                   style: TextStyle(
                     color: isSelected
                         ? accentColor
-                        : AppColors.darkOnSurfaceVariant,
+                        : colorScheme.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),

@@ -2,18 +2,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../../sms_sync/view_models/sms_sync_coordinator.dart';
 
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel({this._smsSyncCoordinator, this._authViewModel}) {
+  ProfileViewModel({
+    this._smsSyncCoordinator,
+    this._authViewModel,
+    this._themeController,
+  }) {
     _smsSyncCoordinator?.addListener(_onDependencyChanged);
     _authViewModel?.addListener(_onDependencyChanged);
+    _themeController?.addListener(_onDependencyChanged);
   }
 
   final SmsSyncCoordinator? _smsSyncCoordinator;
   final AuthViewModel? _authViewModel;
+  final ThemeController? _themeController;
   bool _budgetAlertsEnabled = true;
+
+  bool get isLightMode => _themeController?.isLightMode ?? false;
+
+  void setLightMode(bool value) {
+    _themeController?.setLightMode(value);
+  }
 
   String get userName =>
       _authViewModel?.currentUser?.displayName ?? 'Kavinda Perera';
@@ -109,6 +122,7 @@ class ProfileViewModel extends ChangeNotifier {
   void dispose() {
     _smsSyncCoordinator?.removeListener(_onDependencyChanged);
     _authViewModel?.removeListener(_onDependencyChanged);
+    _themeController?.removeListener(_onDependencyChanged);
     super.dispose();
   }
 }

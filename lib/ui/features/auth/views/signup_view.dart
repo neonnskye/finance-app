@@ -165,10 +165,11 @@ class _SignUpViewState extends State<SignUpView> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: colorScheme.surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -196,7 +197,7 @@ class _SignUpViewState extends State<SignUpView> {
                     child: Text(
                       'Create Account',
                       style: textTheme.headlineSmall?.copyWith(
-                        color: AppColors.darkOnSurface,
+                        color: colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
                       ),
@@ -262,7 +263,7 @@ class _SignUpViewState extends State<SignUpView> {
                     _obscurePassword
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: AppColors.darkOnSurfaceVariant,
+                    color: colorScheme.onSurfaceVariant,
                     size: 20,
                   ),
                 ),
@@ -290,23 +291,23 @@ class _SignUpViewState extends State<SignUpView> {
                       child: Text.rich(
                         TextSpan(
                           style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.darkOnSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                             fontSize: 12.5,
                           ),
-                          children: const [
-                            TextSpan(text: 'I agree to the '),
+                          children: [
+                            const TextSpan(text: 'I agree to the '),
                             TextSpan(
                               text: 'Terms of Service',
                               style: TextStyle(
-                                color: AppColors.darkOnSurface,
+                                color: colorScheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            TextSpan(text: ' & '),
+                            const TextSpan(text: ' & '),
                             TextSpan(
                               text: 'Privacy Policy',
                               style: TextStyle(
-                                color: AppColors.darkOnSurface,
+                                color: colorScheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -322,7 +323,7 @@ class _SignUpViewState extends State<SignUpView> {
                 Text(
                   _errorText!,
                   style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.darkError,
+                    color: colorScheme.error,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -352,7 +353,7 @@ class _SignUpViewState extends State<SignUpView> {
                   Text(
                     'Already have an account? ',
                     style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.darkOnSurfaceVariant,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                   GestureDetector(
@@ -362,7 +363,7 @@ class _SignUpViewState extends State<SignUpView> {
                     child: Text(
                       'Sign In',
                       style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.lime,
+                        color: colorScheme.primary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -384,11 +385,12 @@ class _FieldSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     return Text(
       text,
       style: textTheme.labelSmall?.copyWith(
-        color: AppColors.darkOnSurfaceVariant,
+        color: colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.7,
         fontSize: 11,
@@ -402,14 +404,16 @@ class _CountryCodePrefix extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         DecoratedBox(
           decoration: ShapeDecoration(
-            color: AppColors.darkSurfaceElevated,
+            color: colorScheme.surfaceContainerHighest,
             shape: AppShapes.squircle(10),
           ),
           child: Padding(
@@ -417,7 +421,7 @@ class _CountryCodePrefix extends StatelessWidget {
             child: Text(
               '+94 🇱🇰',
               style: textTheme.labelLarge?.copyWith(
-                color: AppColors.darkOnSurface,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -427,7 +431,9 @@ class _CountryCodePrefix extends StatelessWidget {
         Container(
           width: 1,
           height: 22,
-          color: Colors.white.withValues(alpha: 0.12),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : colorScheme.outlineVariant,
         ),
       ],
     );
@@ -441,7 +447,9 @@ class _PasswordStrengthBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
 
     final int filledSegments = switch (strength) {
       _PasswordStrength.empty => 0,
@@ -451,10 +459,10 @@ class _PasswordStrengthBar extends StatelessWidget {
     };
 
     final Color activeColor = switch (strength) {
-      _PasswordStrength.empty => AppColors.darkCardBorder,
-      _PasswordStrength.weak => AppColors.darkError,
+      _PasswordStrength.empty => colorScheme.outlineVariant,
+      _PasswordStrength.weak => colorScheme.error,
       _PasswordStrength.medium => const Color(0xFFF59E0B),
-      _PasswordStrength.strong => AppColors.lime,
+      _PasswordStrength.strong => colorScheme.primary,
     };
 
     final String statusLabel = switch (strength) {
@@ -478,7 +486,9 @@ class _PasswordStrengthBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: i < filledSegments
                           ? activeColor
-                          : Colors.white.withValues(alpha: 0.12),
+                          : (isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : colorScheme.outlineVariant),
                       borderRadius: const BorderRadius.all(Radius.circular(2)),
                     ),
                   ),
@@ -497,7 +507,7 @@ class _PasswordStrengthBar extends StatelessWidget {
             textAlign: TextAlign.end,
             style: textTheme.labelSmall?.copyWith(
               color: strength == _PasswordStrength.empty
-                  ? AppColors.darkOnSurfaceVariant
+                  ? colorScheme.onSurfaceVariant
                   : activeColor,
               fontWeight: FontWeight.w600,
             ),

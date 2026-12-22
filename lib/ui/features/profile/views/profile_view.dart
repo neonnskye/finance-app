@@ -35,13 +35,14 @@ class ProfileView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final Listenable combined = Listenable.merge([
       profileViewModel,
       accountsViewModel,
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.profile,
         onTabSelected: (AppNavTab tab) {
@@ -124,8 +125,8 @@ class ProfileView extends StatelessWidget {
                             ),
                             _SettingsRow(
                               icon: Icons.sms_outlined,
-                              iconBackground: AppColors.lime,
-                              iconColor: AppColors.onLime,
+                              iconBackground: colorScheme.primary,
+                              iconColor: colorScheme.onPrimary,
                               title: 'Bank SMS Auto-Sync',
                               subtitle: profileViewModel.smsSyncSubtitle,
                               trailing: Row(
@@ -176,8 +177,8 @@ class ProfileView extends StatelessWidget {
                                 value: profileViewModel.budgetAlertsEnabled,
                                 onChanged:
                                     profileViewModel.setBudgetAlertsEnabled,
-                                activeThumbColor: AppColors.onLime,
-                                activeTrackColor: AppColors.lime,
+                                activeThumbColor: colorScheme.onPrimary,
+                                activeTrackColor: colorScheme.primary,
                               ),
                             ),
                           ],
@@ -194,6 +195,20 @@ class ProfileView extends StatelessWidget {
                       sliver: SliverToBoxAdapter(
                         child: _SettingsGroupCard(
                           children: [
+                            _SettingsRow(
+                              icon: Icons.light_mode_rounded,
+                              iconBackground: AppColors.darkGreen,
+                              iconColor: Colors.white,
+                              title: 'Light Theme',
+                              subtitle:
+                                  'White background with dark green accent',
+                              trailing: Switch(
+                                value: profileViewModel.isLightMode,
+                                onChanged: profileViewModel.setLightMode,
+                                activeThumbColor: colorScheme.onPrimary,
+                                activeTrackColor: colorScheme.primary,
+                              ),
+                            ),
                             _SettingsRow(
                               icon: Icons.settings_outlined,
                               iconBackground: const Color(0xFF475569),
@@ -525,12 +540,17 @@ class _SettingsGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
 
     return Material(
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         20,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -542,7 +562,9 @@ class _SettingsGroupCard extends StatelessWidget {
                 height: 1,
                 indent: 68,
                 endIndent: AppSpacing.md,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : colorScheme.outlineVariant,
               ),
           ],
         ],
@@ -648,12 +670,15 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
 
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: isActive
             ? colorScheme.primary.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: 0.06),
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : colorScheme.surfaceContainerHighest),
         shape: const StadiumBorder(),
       ),
       child: Padding(
@@ -683,9 +708,10 @@ class _LogOutButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
-      color: _logoutFill,
+      color: isDark ? _logoutFill : _logoutRed.withValues(alpha: 0.08),
       shape: AppShapes.squircle(
         AppSpacing.md,
         side: const BorderSide(color: _logoutRed, width: 1.25),

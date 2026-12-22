@@ -210,7 +210,7 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           const AtmosphericLimeGlow(height: 260, alpha: 0.24),
