@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/database/app_database.dart';
 import 'data/repositories/account_repository.dart';
+import 'data/repositories/auth_repository.dart';
 import 'data/repositories/category_repository.dart';
 import 'data/repositories/learned_sms_template_repository.dart';
 import 'data/repositories/pending_sms_repository.dart';
@@ -18,19 +20,35 @@ import 'sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
+import 'ui/features/auth/view_models/auth_view_model.dart';
+import 'ui/features/auth/views/login_view.dart';
+import 'ui/features/auth/views/signup_view.dart';
 import 'ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'ui/features/dashboard/views/dashboard_view.dart';
 import 'ui/features/profile/view_models/profile_view_model.dart';
 import 'ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 import 'ui/features/transactions/view_models/transactions_view_model.dart';
 
-void main() {
+const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyApp());
+  final bool hasSupabaseConfig =
+      _supabaseUrl.trim().isNotEmpty && _supabaseAnonKey.trim().isNotEmpty;
+  if (hasSupabaseConfig) {
+    await Supabase.initialize(
+      url: _supabaseUrl.trim(),
+      publishableKey: _supabaseAnonKey.trim(),
+    );
+  }
+  runApp(MyApp(useSupabaseAuth: hasSupabaseConfig));
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.useSupabaseAuth = false});
+
+  final bool useSupabaseAuth;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -38,6 +56,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final AppDatabase _database;
+  late final AuthRepository _authRepository;
+  late final AuthViewModel _authViewModel;
   late final AccountRepository _accountRepository;
   late final CategoryRepository _categoryRepository;
   late final TransactionRepository _transactionRepository;
@@ -60,6 +80,10 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _database = AppDatabase();
+    _authRepository = widget.useSupabaseAuth
+        ? SupabaseAuthRepository(client: Supabase.instance.client)
+        : InMemoryAuthRepository();
+    _authViewModel = AuthViewModel(authRepository: _authRepository);
     _accountRepository = DriftAccountRepository(database: _database);
     _categoryRepository = DriftCategoryRepository(database: _database);
     _transactionRepository = DriftTransactionRepository(database: _database);
@@ -112,11 +136,13 @@ class _MyAppState extends State<MyApp> {
     );
     _profileViewModel = ProfileViewModel(
       smsSyncCoordinator: _smsSyncCoordinator,
+      authViewModel: _authViewModel,
     );
     _lifecycleListener = AppLifecycleListener(
       onResume: () => unawaited(_smsSyncCoordinator.onAppResumed()),
     );
 
+    unawaited(_authViewModel.initialize());
     unawaited(_accountsViewModel.loadAccounts());
     unawaited(_dashboardViewModel.loadCategories());
     unawaited(_dashboardViewModel.loadTransactions());
@@ -136,6 +162,10 @@ class _MyAppState extends State<MyApp> {
   void dispose() {
     _lifecycleListener.dispose();
     _profileViewModel.dispose();
+    _authViewModel.dispose();
+    if (_authRepository is InMemoryAuthRepository) {
+      _authRepository.dispose();
+    }
     _smsSyncCoordinator.dispose();
     _transactionsViewModel.dispose();
     _dashboardViewModel.dispose();
@@ -156,12 +186,71 @@ class _MyAppState extends State<MyApp> {
         colorScheme: fallbackColorScheme(brightness: Brightness.dark),
       ),
       themeMode: _themeMode,
-      home: DashboardView(
-        dashboardViewModel: _dashboardViewModel,
-        accountsViewModel: _accountsViewModel,
-        transactionsViewModel: _transactionsViewModel,
-        profileViewModel: _profileViewModel,
-        smsSyncCoordinator: _smsSyncCoordinator,
+      home: ListenableBuilder(
+        listenable: _authViewModel,
+        builder: (BuildContext context, Widget? child) {
+          if (_authViewModel.isInitializing) {
+            return const Scaffold(
+              backgroundColor: AppColors.darkBackground,
+              body: Center(
+                child: CircularProgressIndicator(color: AppColors.lime),
+              ),
+            );
+          }
+          if (_authViewModel.isAuthenticated) {
+            return DashboardView(
+              dashboardViewModel: _dashboardViewModel,
+              accountsViewModel: _accountsViewModel,
+              transactionsViewModel: _transactionsViewModel,
+              profileViewModel: _profileViewModel,
+              smsSyncCoordinator: _smsSyncCoordinator,
+              onSignOut: _authViewModel.signOut,
+            );
+          }
+          return Builder(
+            builder: (BuildContext authContext) {
+              return LoginView(
+                onSignIn:
+                    ({
+                      required String email,
+                      required String password,
+                      required bool rememberMe,
+                    }) async {
+                      await _authViewModel.signIn(
+                        email: email,
+                        password: password,
+                      );
+                    },
+                onSignUpTap: () {
+                  Navigator.of(authContext).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext signUpContext) => SignUpView(
+                        onSignUp:
+                            ({
+                              required String fullName,
+                              required String email,
+                              required String phoneNumber,
+                              required String password,
+                            }) async {
+                              await _authViewModel.signUp(
+                                fullName: fullName,
+                                email: email,
+                                phoneNumber: phoneNumber,
+                                password: password,
+                              );
+                              if (signUpContext.mounted) {
+                                Navigator.of(signUpContext).pop();
+                              }
+                            },
+                        onSignInTap: () => Navigator.of(signUpContext).pop(),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
       ),
     );
   }

@@ -28,6 +28,7 @@ class DashboardView extends StatefulWidget {
     this.transactionsViewModel,
     this.profileViewModel,
     this.smsSyncCoordinator,
+    this.onSignOut,
   });
 
   final DashboardViewModel dashboardViewModel;
@@ -35,6 +36,7 @@ class DashboardView extends StatefulWidget {
   final TransactionsViewModel? transactionsViewModel;
   final ProfileViewModel? profileViewModel;
   final SmsSyncCoordinator? smsSyncCoordinator;
+  final Future<void> Function()? onSignOut;
 
   @override
   State<DashboardView> createState() => _DashboardViewState();
@@ -208,6 +210,7 @@ class _DashboardViewState extends State<DashboardView> {
           onOpenSmsSync: widget.smsSyncCoordinator == null
               ? null
               : () => _openSmsSyncSettingsScreen(profileContext),
+          onSignOut: widget.onSignOut,
         ),
       ),
     );
