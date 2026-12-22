@@ -216,7 +216,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                                 .subCategoryChartStyle,
                             points: _provider.anomalyCategoryBars,
                             hasData: _provider.hasAnomalyCategoryBars,
-                            barColor: const Color(0xFF3A4048),
+                            barColor: AnalyticsTheme.barNeutral,
                             highlightedBarColor: AnalyticsTheme.expenseRed,
                             valueLabelColor: AnalyticsTheme.textSecondary,
                             highlightedValueLabelColor:
@@ -241,6 +241,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                             selectedPeriodLabel:
                                 _provider.selectedAnomalyMonthShortLabel,
                             groupedMerchants: groupedMerchants,
+                            normalSpendMinor: _provider.anomalyNormalSpend,
                             currencyCode: currency,
                             colorForCategory: (String category) =>
                                 _provider.categoryColorFor(category),
@@ -322,10 +323,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
         ];
       },
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AnalyticsTheme.primaryLime,
-          borderRadius: BorderRadius.all(Radius.circular(999)),
-        ),
+        decoration: AnalyticsTheme.headerActionPillDecoration,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           child: Row(
@@ -337,7 +335,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: AnalyticsTheme.onLime,
+                  color: AnalyticsTheme.primaryLime,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -345,7 +343,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
               const Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 16,
-                color: AnalyticsTheme.onLime,
+                color: AnalyticsTheme.primaryLime,
               ),
             ],
           ),
@@ -364,7 +362,7 @@ class _AnomalyBarLegend extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _LegendChip(
-          color: Color(0xFF3A4048),
+          color: AnalyticsTheme.barNeutral,
           label: 'Normal',
           labelColor: AnalyticsTheme.textSecondary,
         ),
@@ -418,12 +416,14 @@ class _AnomaliesCard extends StatelessWidget {
   const _AnomaliesCard({
     required this.selectedPeriodLabel,
     required this.groupedMerchants,
+    required this.normalSpendMinor,
     required this.currencyCode,
     required this.colorForCategory,
   });
 
   final String selectedPeriodLabel;
   final List<GroupedAnomalyMerchant> groupedMerchants;
+  final int normalSpendMinor;
   final String currencyCode;
   final Color Function(String category) colorForCategory;
 
@@ -497,12 +497,46 @@ class _AnomaliesCard extends StatelessWidget {
                     height: 1,
                     color: AnalyticsTheme.dividerHairline,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  if (normalSpendMinor > 0) ...[
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Normal Spend',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AnalyticsTheme.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          AnalyticsMoneyFormatter.formatWithCode(
+                            normalSpendMinor,
+                            currencyCode,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AnalyticsTheme.textSecondary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          'Total · $totalTxCount ${totalTxCount == 1 ? 'transaction' : 'transactions'}',
+                          'Anomaly Total · $totalTxCount ${totalTxCount == 1 ? 'transaction' : 'transactions'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

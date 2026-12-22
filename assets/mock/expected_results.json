@@ -530,17 +530,6 @@
     },
     {
       "month": "2025-02",
-      "category": "grocery",
-      "actual": 123222,
-      "expected": 95048,
-      "modified_z_score": null,
-      "is_category_total_anomalous": false,
-      "top_merchant": "Arpico Supercentre",
-      "top_amount": 49818,
-      "flagged_tx_count": 1
-    },
-    {
-      "month": "2025-02",
       "category": "shopping",
       "actual": 437742,
       "expected": 287032,

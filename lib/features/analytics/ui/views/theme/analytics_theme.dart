@@ -13,6 +13,15 @@ abstract final class AnalyticsTheme {
   /// Raised inset container surface (`#151716`).
   static const Color surface = AppColors.darkCardSurface;
 
+  /// Elevated inner tile / control surface (`#1E211F`).
+  static const Color surfaceElevated = AppColors.darkSurfaceElevated;
+
+  /// Standard dark border color from the shared app palette (`#262A27`).
+  static const Color cardBorder = AppColors.darkCardBorder;
+
+  /// Neutral gray tone for non-anomalous bars and secondary legends.
+  static const Color barNeutral = Color(0xFF3A4048);
+
   /// Primary FinPulse neon-lime brand accent (`#A3F01A`).
   static const Color primaryLime = AppColors.lime;
 
@@ -34,11 +43,11 @@ abstract final class AnalyticsTheme {
   /// Dark ink rendered on top of neon-lime fills.
   static const Color onLime = AppColors.onLime;
 
-  /// Primary crisp white text color.
-  static const Color textPrimary = Color(0xFFFFFFFF);
+  /// Primary crisp off-white text color matching [AppColors.darkOnSurface].
+  static const Color textPrimary = AppColors.darkOnSurface;
 
-  /// Muted secondary text color (~56% white).
-  static const Color textSecondary = Color(0x8FFFFFFF);
+  /// Muted secondary text color matching [AppColors.darkOnSurfaceVariant].
+  static const Color textSecondary = AppColors.darkOnSurfaceVariant;
 
   /// Subtle tertiary / label / chevron color (~38% white).
   static const Color textMuted = Color(0x61FFFFFF);
@@ -64,8 +73,18 @@ abstract final class AnalyticsTheme {
   /// Subtle neon-lime wash for highlighted bar column.
   static const Color barHighlightWash = Color(0x1FA3F01A);
 
-  /// Standard inset container corner radius.
-  static const double insetRadius = 18;
+  /// Standard inset container corner radius matching the app's squircle cards.
+  static const double insetRadius = 20;
+
+  /// Apple-style continuous-curvature squircle card shape matching
+  /// [AppTheme] / [ProfileView] / [AccountsView].
+  static final ShapeBorder insetShape = AppShapes.squircle(
+    insetRadius,
+    side: const BorderSide(color: borderControl, width: 1),
+  );
+
+  /// Standard modal bottom sheet top squircle matching the app theme.
+  static final ShapeBorder bottomSheetShape = AppShapes.topSquircle(24);
 
   /// Rounded-square icon badge corner radius.
   static const double badgeRadius = 12;
@@ -99,11 +118,18 @@ abstract final class AnalyticsTheme {
     ),
   );
 
-  /// Standard inset container decoration (`#151716`, radius 18, 7% white border).
-  static const BoxDecoration insetBoxDecoration = BoxDecoration(
+  /// Standard inset container decoration (`#151716`, squircle 20, subtle 8%
+  /// white border) matching the app's unified dark theme.
+  static final ShapeDecoration insetBoxDecoration = ShapeDecoration(
     color: surface,
-    borderRadius: BorderRadius.all(Radius.circular(insetRadius)),
-    border: Border.fromBorderSide(BorderSide(color: borderSubtle, width: 1)),
+    shape: insetShape,
+  );
+
+  /// Sleek dark translucent pill decoration with a subtle neon-lime border,
+  /// used for compact header controls (period badge, Reset, Select All).
+  static const ShapeDecoration headerActionPillDecoration = ShapeDecoration(
+    color: pillFill,
+    shape: StadiumBorder(side: BorderSide(color: pillLimeBorder, width: 1)),
   );
 
   /// Header title typography.

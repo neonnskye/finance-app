@@ -382,7 +382,7 @@ class AnalyticsDotPlotChart extends StatelessWidget {
                   touchTooltipData: ScatterTouchTooltipData(
                     fitInsideHorizontally: true,
                     fitInsideVertically: true,
-                    getTooltipColor: (_) => const Color(0xFF1F2220),
+                    getTooltipColor: (_) => AnalyticsTheme.surfaceElevated,
                     getTooltipItems: (ScatterSpot touchedSpot) {
                       final int idx = spots.indexOf(touchedSpot);
                       final String amountText =

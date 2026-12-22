@@ -183,68 +183,10 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: AnalyticsTheme.controlFill,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(AnalyticsTheme.backButtonRadius),
-                          ),
-                          side: BorderSide(
-                            color: AnalyticsTheme.borderControl,
-                            width: 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).maybePop(),
-                          child: const SizedBox(
-                            width: AnalyticsTheme.backButtonSize,
-                            height: AnalyticsTheme.backButtonSize,
-                            child: Icon(
-                              Icons.chevron_left,
-                              color: AnalyticsTheme.textPrimary,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'Dashboard Layout',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AnalyticsTheme.headerTitleStyle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: AnalyticsTheme.primaryLime,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(999),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _resetLayout,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              'Reset',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AnalyticsTheme.onLime,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: AnalyticsHeader(
+                    title: 'Dashboard Layout',
+                    periodBadgeLabel: 'Reset',
+                    onPeriodBadgePressed: _resetLayout,
                   ),
                 ),
                 Expanded(
@@ -297,9 +239,9 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                         title: 'Sub-Analytics Graphs to Add',
                       ),
                       if (hidden.isEmpty)
-                        const DecoratedBox(
+                        DecoratedBox(
                           decoration: AnalyticsTheme.insetBoxDecoration,
-                          child: Padding(
+                          child: const Padding(
                             padding: EdgeInsets.all(16),
                             child: Text(
                               'All sub-analytics graphs are pinned to your main dashboard.',

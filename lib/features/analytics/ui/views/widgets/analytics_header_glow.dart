@@ -91,11 +91,14 @@ class AnalyticsHeader extends StatelessWidget {
         ] else if (badgeText != null && badgeText.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.sm),
           Material(
-            color: AnalyticsTheme.primaryLime,
-            borderRadius: const BorderRadius.all(Radius.circular(999)),
+            color: AnalyticsTheme.pillFill,
+            shape: const StadiumBorder(
+              side: BorderSide(color: AnalyticsTheme.pillLimeBorder, width: 1),
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPeriodBadgePressed,
+              splashColor: AnalyticsTheme.primaryLime.withValues(alpha: 0.14),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 13,
@@ -107,7 +110,7 @@ class AnalyticsHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AnalyticsTheme.onLime,
+                    color: AnalyticsTheme.primaryLime,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

@@ -227,10 +227,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         await showModalBottomSheet<_AccentSwatchOption>(
           context: context,
           backgroundColor: AnalyticsTheme.surface,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            side: BorderSide(color: AnalyticsTheme.borderSubtle),
-          ),
+          shape: AnalyticsTheme.bottomSheetShape,
           builder: (BuildContext sheetContext) {
             return _AccentColorPickerSheet(
               options: _allAccentSwatches,
@@ -271,7 +268,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   ThemeData _buildThemedTimePickerTheme(BuildContext context) {
     final ThemeData base = Theme.of(context);
-    const Color surfaceElevated = Color(0xFF1D201E);
+    const Color surfaceElevated = AnalyticsTheme.surfaceElevated;
 
     return base.copyWith(
       colorScheme: base.colorScheme.copyWith(
@@ -289,7 +286,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           borderRadius: BorderRadius.all(Radius.circular(24)),
           side: BorderSide(color: AnalyticsTheme.borderSubtle, width: 1),
         ),
-        dialBackgroundColor: const Color(0xFF0E100F),
+        dialBackgroundColor: AnalyticsTheme.canvas,
         dialHandColor: AnalyticsTheme.primaryLime,
         dialTextColor: WidgetStateColor.resolveWith((Set<WidgetState> states) {
           if (states.contains(WidgetState.selected)) {
@@ -796,7 +793,7 @@ class _SettingsSwitch extends StatelessWidget {
       activeThumbColor: AnalyticsTheme.onLime,
       activeTrackColor: AnalyticsTheme.primaryLime,
       inactiveThumbColor: AnalyticsTheme.textSecondary,
-      inactiveTrackColor: const Color(0xFF262927),
+      inactiveTrackColor: AnalyticsTheme.cardBorder,
       trackOutlineColor: const WidgetStatePropertyAll<Color>(
         AnalyticsTheme.borderControl,
       ),
@@ -959,7 +956,7 @@ class _AccentColorChoiceChip extends StatelessWidget {
     return Material(
       color: isSelected
           ? option.color.withValues(alpha: 0.14)
-          : const Color(0xFF1D201E),
+          : AnalyticsTheme.surfaceElevated,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(14)),
         side: BorderSide(

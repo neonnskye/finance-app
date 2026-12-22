@@ -119,68 +119,10 @@ class _SelectExportSectionsScreenState
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: AnalyticsTheme.controlFill,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(AnalyticsTheme.backButtonRadius),
-                          ),
-                          side: BorderSide(
-                            color: AnalyticsTheme.borderControl,
-                            width: 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).maybePop(),
-                          child: const SizedBox(
-                            width: AnalyticsTheme.backButtonSize,
-                            height: AnalyticsTheme.backButtonSize,
-                            child: Icon(
-                              Icons.chevron_left,
-                              color: AnalyticsTheme.textPrimary,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'Select Modules',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AnalyticsTheme.headerTitleStyle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: AnalyticsTheme.primaryLime,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(999),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _toggleAll,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              _allSelected ? 'Clear All' : 'Select All',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AnalyticsTheme.onLime,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: AnalyticsHeader(
+                    title: 'Select Modules',
+                    periodBadgeLabel: _allSelected ? 'Clear All' : 'Select All',
+                    onPeriodBadgePressed: _toggleAll,
                   ),
                 ),
                 Padding(

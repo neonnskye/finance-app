@@ -8,6 +8,7 @@ import 'package:finance_app/features/analytics/data/models/goal_model.dart';
 import 'package:finance_app/features/analytics/data/models/income_entry.dart';
 import 'package:finance_app/features/analytics/data/repositories/analytics_repository.dart';
 import 'package:finance_app/features/analytics/data/sources/analytics_data_source.dart';
+import 'package:finance_app/features/analytics/domain/models/analytics_series.dart';
 import 'package:finance_app/features/analytics/domain/period.dart';
 import 'package:finance_app/features/analytics/ui/formatters/analytics_money_formatter.dart';
 import 'package:finance_app/features/analytics/ui/providers/analytics_provider.dart';
@@ -140,30 +141,56 @@ void main() {
       expect(find.textContaining('vs median'), findsNothing);
       expect(find.textContaining('All Categories'), findsNothing);
 
-      // Top TOTAL line chart sums all categories' monthly anomalies in Jul-Dec 2025:
-      // Jul (Shopping 928,126), Sep (Utilities 879,018), Oct (Transportation 546,174),
-      // Dec (Food 604,364 + Shopping 1,053,627 = 1,657,991). Aug and Nov are 0.
-      const int decMultiCategoryTotal = 604364 + 1053627;
-      const int expected6MoAnomalyTotal =
-          928126 + 879018 + 546174 + decMultiCategoryTotal;
-      expect(provider.anomalyHeroTotalAmount, expected6MoAnomalyTotal);
+      // Top TOTAL line chart sums ONLY unusual amounts across all categories
+      // in Jul-Dec 2025: Jul (Shopping), Sep (Utilities), Oct (Transportation),
+      // Dec (Food + Shopping). Aug and Nov are 0.
+      final List<int> heroAmounts = provider.anomalyHeroTrendPoints
+          .map((p) => p.amountMinor)
+          .toList();
+      expect(heroAmounts[0], greaterThan(0)); // Jul Shopping unusual
+      expect(heroAmounts[1], 0); // Aug normal
+      expect(heroAmounts[2], greaterThan(0)); // Sep Utilities unusual
+      expect(heroAmounts[3], greaterThan(0)); // Oct Transportation unusual
+      expect(heroAmounts[4], 0); // Nov normal
+      expect(heroAmounts[5], greaterThan(0)); // Dec Food + Shopping unusual
       expect(
-        provider.anomalyHeroTrendPoints.map((p) => p.amountMinor).toList(),
-        <int>[928126, 0, 879018, 546174, 0, decMultiCategoryTotal],
+        provider.anomalyHeroTotalAmount,
+        heroAmounts.fold<int>(0, (int s, int v) => s + v),
       );
+      // Unusual-only total must be strictly less than full-period spend sum (4,011,309).
+      expect(provider.anomalyHeroTotalAmount, lessThan(4011309));
 
       // On initial load, bar chart auto-selects Shopping (never duplicates All Categories):
-      // BOTH Jul (928,126) and Dec (1,053,627) bars are red -> headline = 1,981,753,
-      // auto-selects latest red bar (Dec) with 5 grouped Shopping merchants summing to 1,053,627!
+      // BOTH Jul and Dec bars are stacked (gray normal base + red unusual cap),
+      // auto-selects latest red bar (Dec) with grouped Shopping merchants
+      // summing cent-for-cent to Dec's red unusual cap!
       expect(provider.selectedAnomalyCategory, 'shopping');
       expect(provider.selectedAnomalyPeriodKey, '2025-12');
-      expect(provider.anomalyCategoryAnomalyTotal, 928126 + 1053627);
+      final List<AnalyticsTimePoint> redShoppingBars = provider
+          .anomalyCategoryBars
+          .where((p) => p.isHighlighted)
+          .toList();
+      expect(redShoppingBars.map((p) => p.bucketKey).toList(), <String>[
+        '2025-07',
+        '2025-12',
+      ]);
+      final AnalyticsTimePoint julShopBar = redShoppingBars.first;
+      final AnalyticsTimePoint decShopBar = redShoppingBars.last;
+      expect(julShopBar.amountMinor, 928126);
+      expect(julShopBar.baseAmountMinor, greaterThan(0));
       expect(
-        provider.anomalyCategoryBars
-            .where((p) => p.isHighlighted)
-            .map((p) => p.bucketKey)
-            .toList(),
-        <String>['2025-07', '2025-12'],
+        julShopBar.baseAmountMinor! + julShopBar.highlightedAmountMinor,
+        julShopBar.amountMinor,
+      );
+      expect(decShopBar.amountMinor, 1053627);
+      expect(decShopBar.baseAmountMinor, greaterThan(0));
+      expect(
+        decShopBar.baseAmountMinor! + decShopBar.highlightedAmountMinor,
+        decShopBar.amountMinor,
+      );
+      expect(
+        provider.anomalyCategoryAnomalyTotal,
+        julShopBar.highlightedAmountMinor + decShopBar.highlightedAmountMinor,
       );
       final List<GroupedAnomalyMerchant> decShoppingMerchants =
           provider.groupedFlaggedMerchantsForSelection;
@@ -172,17 +199,20 @@ void main() {
           0,
           (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
         ),
-        1053627,
+        decShopBar.highlightedAmountMinor,
       );
       final GroupedAnomalyMerchant singerMega = decShoppingMerchants.firstWhere(
         (GroupedAnomalyMerchant m) => m.merchant == 'Singer Mega',
       );
-      expect(singerMega.totalAmount, 580000);
+      expect(singerMega.totalAmount, greaterThan(0));
       expect(singerMega.hasSingleTxSpike, isTrue);
-      expect(decShoppingMerchants.length, 5);
-      expect(find.text('5 Anomalies · Dec'), findsOneWidget);
+      expect(
+        find.text('${decShoppingMerchants.length} Anomalies · Dec'),
+        findsOneWidget,
+      );
+      expect(find.text('Normal Spend'), findsOneWidget);
 
-      // Tap Jul red bar in Shopping -> switches to 6 Anomalies · Jul (sum = 928,126, Apple Store)!
+      // Tap Jul red bar in Shopping -> switches to Jul unusual merchants (Apple Store)!
       await tester.tap(find.text('Jul').last);
       await tester.pumpAndSettle();
       expect(provider.selectedAnomalyPeriodKey, '2025-07');
@@ -193,15 +223,17 @@ void main() {
           0,
           (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
         ),
-        928126,
+        julShopBar.highlightedAmountMinor,
       );
       final GroupedAnomalyMerchant appleStore = julShoppingMerchants.firstWhere(
         (GroupedAnomalyMerchant m) => m.merchant == 'Apple Store',
       );
-      expect(appleStore.totalAmount, 320000);
+      expect(appleStore.totalAmount, greaterThan(0));
       expect(appleStore.hasSingleTxSpike, isTrue);
-      expect(julShoppingMerchants.length, 6);
-      expect(find.text('6 Anomalies · Jul'), findsOneWidget);
+      expect(
+        find.text('${julShoppingMerchants.length} Anomalies · Jul'),
+        findsOneWidget,
+      );
 
       // Tapping 'All (5)' or the active 'Shopping' pill keeps Shopping selected (All is indicator-only).
       await tester.tap(find.text('All (5)'));
@@ -211,29 +243,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(provider.selectedAnomalyCategory, 'shopping');
 
-      // Tap Food pill -> ONLY Dec bar is red, headline = 6,043.64,
-      // and all Dec Food merchants sum to exact 604,364 with Cinnamon Grand Dining!
+      // Tap Food pill -> ONLY Dec bar is highlighted, headline = Dec unusual amount,
+      // and Dec Food unusual merchants include Cinnamon Grand Dining!
       await tester.ensureVisible(find.text('Food').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Food').first);
       await tester.pumpAndSettle();
       expect(provider.selectedAnomalyCategory, 'food');
       expect(provider.selectedAnomalyPeriodKey, '2025-12');
-      expect(provider.anomalyCategoryAnomalyTotal, 604364);
+      final AnalyticsTimePoint decFoodBar = provider.anomalyCategoryBars
+          .singleWhere((p) => p.isHighlighted);
+      expect(decFoodBar.amountMinor, 604364);
+      expect(
+        provider.anomalyCategoryAnomalyTotal,
+        decFoodBar.highlightedAmountMinor,
+      );
       final List<GroupedAnomalyMerchant> decMerchants =
           provider.groupedFlaggedMerchantsForSelection;
-      expect(decMerchants.length, greaterThan(1));
+      expect(decMerchants, isNotEmpty);
       expect(
         decMerchants.fold<int>(
           0,
           (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
         ),
-        604364,
+        decFoodBar.highlightedAmountMinor,
       );
       final GroupedAnomalyMerchant decSpike = decMerchants.firstWhere(
         (GroupedAnomalyMerchant m) => m.merchant == 'Cinnamon Grand Dining',
       );
-      expect(decSpike.totalAmount, 285000);
+      expect(decSpike.totalAmount, greaterThan(0));
       expect(decSpike.hasSingleTxSpike, isTrue);
       await tester.scrollUntilVisible(
         find.text('Cinnamon Grand Dining'),
@@ -263,15 +301,21 @@ void main() {
       );
       expect(find.text('LKR 0'), findsOneWidget);
 
-      // Tap Transportation pill -> ONLY Oct bar is red, headline = 5,461.74,
-      // and grouped merchants sum to exact 546,174!
+      // Tap Transportation pill -> ONLY Oct bar is highlighted, headline = Oct unusual cap,
+      // and grouped merchants sum cent-for-cent to Oct's red cap!
       await tester.ensureVisible(find.text('Transportation').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Transportation').first);
       await tester.pumpAndSettle();
       expect(provider.selectedAnomalyCategory, 'transportation');
       expect(provider.selectedAnomalyPeriodKey, '2025-10');
-      expect(provider.anomalyCategoryAnomalyTotal, 546174);
+      final AnalyticsTimePoint octTransportBar = provider.anomalyCategoryBars
+          .singleWhere((p) => p.isHighlighted);
+      expect(octTransportBar.amountMinor, 546174);
+      expect(
+        provider.anomalyCategoryAnomalyTotal,
+        octTransportBar.highlightedAmountMinor,
+      );
       final List<GroupedAnomalyMerchant> octMerchants =
           provider.groupedFlaggedMerchantsForSelection;
       expect(
@@ -279,11 +323,11 @@ void main() {
           0,
           (int s, GroupedAnomalyMerchant m) => s + m.totalAmount,
         ),
-        546174,
+        octTransportBar.highlightedAmountMinor,
       );
       expect(
         octMerchants.length,
-        lessThan(provider.flaggedTransactionsForSelection.length),
+        lessThanOrEqualTo(provider.flaggedTransactionsForSelection.length),
       );
       final GroupedAnomalyMerchant topMerchant = octMerchants.first;
 

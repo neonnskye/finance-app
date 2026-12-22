@@ -882,55 +882,74 @@ class AnalyticsProvider extends ChangeNotifier {
     category: _selectedAnomalyCategory,
   );
 
-  /// Contributing transactions for the active selection grouped by
-  /// `(merchant, categoryName)` so identical merchants show their combined
-  /// total amount and transaction count, sorted highest total first.
+  /// Unusual merchant breakdowns for the active selection, sorted highest
+  /// unusual amount first.
   ///
   /// The sum of [GroupedAnomalyMerchant.totalAmount] across all returned rows
-  /// reconciles exactly with the selected period's anomaly total shown in the
-  /// charts above.
+  /// reconciles 100% cent-for-cent with the selected period's unusual excess
+  /// (`actual - expected`) shown in the stacked red bar cap, category card
+  /// headline, and top `TOTAL` trend chart.
   List<GroupedAnomalyMerchant> get groupedFlaggedMerchantsForSelection {
-    final Set<String> singleTxSpikeIds = <String>{};
-    for (final SpendingAnomaly anomaly in activeAnomaliesForSelection) {
-      singleTxSpikeIds.addAll(anomaly.singleTransactionOutlierIds);
-    }
-
     final Map<
       String,
       ({String merchant, String category, int total, int count, bool hasSpike})
     >
     grouped = {};
-    for (final ({SpendingAnomaly anomaly, ExpenseEntry transaction}) row
-        in flaggedTransactionsForSelection) {
-      final String key =
-          '${row.anomaly.categoryName}::${row.transaction.merchant}';
-      final bool txIsSpike = singleTxSpikeIds.contains(row.transaction.id);
-      final ({
-        String merchant,
-        String category,
-        int total,
-        int count,
-        bool hasSpike,
-      })?
-      existing = grouped[key];
-      if (existing == null) {
-        grouped[key] = (
-          merchant: row.transaction.merchant,
-          category: row.anomaly.categoryName,
-          total: row.transaction.amount,
-          count: 1,
-          hasSpike: txIsSpike,
+
+    for (final SpendingAnomaly anomaly in activeAnomaliesForSelection) {
+      if (anomaly.merchantBreakdowns.isNotEmpty) {
+        for (final AnomalyMerchantDriver driver in anomaly.merchantBreakdowns) {
+          final String key = '${anomaly.categoryName}::${driver.merchant}';
+          final existing = grouped[key];
+          if (existing == null) {
+            grouped[key] = (
+              merchant: driver.merchant,
+              category: anomaly.categoryName,
+              total: driver.unusualAmount,
+              count: driver.transactionCount,
+              hasSpike: driver.hasSingleTxSpike,
+            );
+          } else {
+            grouped[key] = (
+              merchant: existing.merchant,
+              category: existing.category,
+              total: existing.total + driver.unusualAmount,
+              count: existing.count + driver.transactionCount,
+              hasSpike: existing.hasSpike || driver.hasSingleTxSpike,
+            );
+          }
+        }
+        continue;
+      }
+
+      // Fallback for manually constructed SpendingAnomaly instances without
+      // precomputed merchantBreakdowns.
+      for (final ExpenseEntry tx in anomaly.displayTransactions) {
+        final String key = '${anomaly.categoryName}::${tx.merchant}';
+        final bool txIsSpike = anomaly.singleTransactionOutlierIds.contains(
+          tx.id,
         );
-      } else {
-        grouped[key] = (
-          merchant: existing.merchant,
-          category: existing.category,
-          total: existing.total + row.transaction.amount,
-          count: existing.count + 1,
-          hasSpike: existing.hasSpike || txIsSpike,
-        );
+        final existing = grouped[key];
+        if (existing == null) {
+          grouped[key] = (
+            merchant: tx.merchant,
+            category: anomaly.categoryName,
+            total: tx.amount,
+            count: 1,
+            hasSpike: txIsSpike,
+          );
+        } else {
+          grouped[key] = (
+            merchant: existing.merchant,
+            category: existing.category,
+            total: existing.total + tx.amount,
+            count: existing.count + 1,
+            hasSpike: existing.hasSpike || txIsSpike,
+          );
+        }
       }
     }
+
     final List<GroupedAnomalyMerchant> result = grouped.values
         .map(
           (e) => GroupedAnomalyMerchant(
@@ -1045,34 +1064,53 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Bar chart points across the 6-period anomaly window for
   /// [selectedAnomalyCategory] (or all categories).
   ///
-  /// Every highlighted (anomalous) bar plots [_anomalyAmountForPeriod]
-  /// (`displayAmount`), guaranteeing exact cent-for-cent reconciliation with
-  /// [anomalyCategoryAnomalyTotal], [anomalyHeroTrendPoints], and the sum of
-  /// [groupedFlaggedMerchantsForSelection]. Non-anomalous periods in a single
-  /// category view plot that category's normal spend in gray for comparison.
+  /// In a single-category view:
+  /// - Normal periods render as solid gray bars plotting that period's spend.
+  /// - Anomalous periods render as stacked bars with total height equal to
+  ///   actual period spend (`amountMinor`): gray bottom (`baseAmountMinor` =
+  ///   normal spend `actual - unusual`) and red top (`highlightedAmountMinor` =
+  ///   unusual transactions total matching [anomalyCategoryAnomalyTotal],
+  ///   [anomalyHeroTrendPoints], and [groupedFlaggedMerchantsForSelection]).
   List<AnalyticsTimePoint> get anomalyCategoryBars {
     final String? category = _selectedAnomalyCategory;
     return <AnalyticsTimePoint>[
       for (int i = 0; i < _anomalyPeriodSeries.length; i++)
         () {
           final PeriodGroupedSummary item = _anomalyPeriodSeries[i];
-          final bool hasAnomaly = _anomaliesForPeriod(
+          final List<SpendingAnomaly> periodAnomalies = _anomaliesForPeriod(
             _anomalyPeriod,
             item.periodKey,
             category: category,
-          ).isNotEmpty;
-          final int amountMinor = (category == null || hasAnomaly)
+          );
+          final bool hasAnomaly = periodAnomalies.isNotEmpty;
+          if (category == null) {
+            return AnalyticsTimePoint(
+              bucketKey: item.periodKey,
+              label: _axisLabelForGranularity(_anomalyPeriod, i, item),
+              amountMinor: _anomalyAmountForPeriod(
+                _anomalyPeriod,
+                item.periodKey,
+              ),
+              isHighlighted: hasAnomaly,
+            );
+          }
+          final int periodTotal = item.expensesByCategory[category] ?? 0;
+          final int unusualMinor = hasAnomaly
               ? _anomalyAmountForPeriod(
                   _anomalyPeriod,
                   item.periodKey,
                   category: category,
-                )
-              : (item.expensesByCategory[category] ?? 0);
+                ).clamp(0, periodTotal)
+              : 0;
+          final int? baseMinor = hasAnomaly
+              ? (periodTotal - unusualMinor).clamp(0, periodTotal)
+              : null;
           return AnalyticsTimePoint(
             bucketKey: item.periodKey,
             label: _axisLabelForGranularity(_anomalyPeriod, i, item),
-            amountMinor: amountMinor,
+            amountMinor: periodTotal,
             isHighlighted: hasAnomaly,
+            baseAmountMinor: baseMinor,
           );
         }(),
     ];
@@ -1101,7 +1139,7 @@ class AnalyticsProvider extends ChangeNotifier {
     if (active.isNotEmpty) {
       return active.fold<int>(
         0,
-        (int sum, SpendingAnomaly a) => sum + a.expected,
+        (int sum, SpendingAnomaly a) => sum + a.normalAmount,
       );
     }
     final String activeKey = selectedAnomalyPeriodKey;

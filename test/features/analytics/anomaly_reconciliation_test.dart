@@ -59,12 +59,15 @@ class _InMemoryDataSource implements AnalyticsDataSource {
 /// and all bars in the active 6-period anomaly window:
 /// 1. Hero `TOTAL` headline == sum of all 6 hero line-chart points.
 /// 2. For every category:
-///    - Category bar card headline == sum of that category's red bars.
-///    - For every bar (tapped):
-///      - Red bar amount == exact sum of bottom merchant rows.
-///      - Gray bar has 0 merchant rows.
+///    - Category bar card headline == sum of bottom anomaly merchant totals
+///      across all highlighted periods in that category.
+///    - Every bar plots the category's actual total spend for that period
+///      (consistent scale across gray and red bars), so a red bar's period
+///      total is always `>=` its bottom anomaly merchant sum.
+///    - Gray bar has 0 merchant rows.
 /// 3. For every period `P` in the 6-period window:
-///    - Hero line-chart point `P` == sum of red bars across ALL categories at `P`.
+///    - Hero line-chart point `P` == sum of bottom anomaly merchant totals
+///      across ALL categories at `P`.
 Future<void> _verifyAllAnomalyInvariants(
   AnalyticsProvider provider, {
   required String label,
@@ -79,7 +82,7 @@ Future<void> _verifyAllAnomalyInvariants(
     reason: '[$label] Hero TOTAL must equal sum of 6 line-chart points',
   );
 
-  final Map<String, int> redSumByPeriodAcrossCategories = <String, int>{
+  final Map<String, int> anomalySumByPeriodAcrossCategories = <String, int>{
     for (final AnalyticsTimePoint p in heroPoints) p.bucketKey: 0,
   };
 
@@ -88,16 +91,7 @@ Future<void> _verifyAllAnomalyInvariants(
     expect(provider.selectedAnomalyCategory, category);
 
     final List<AnalyticsTimePoint> bars = provider.anomalyCategoryBars;
-    final int sumOfRedBars = bars
-        .where((AnalyticsTimePoint b) => b.isHighlighted)
-        .fold<int>(0, (int sum, AnalyticsTimePoint b) => sum + b.amountMinor);
-
-    expect(
-      provider.anomalyCategoryAnomalyTotal,
-      sumOfRedBars,
-      reason:
-          '[$label][$category] Bar card headline must equal sum of red bars',
-    );
+    int categoryAnomalySumFromBottom = 0;
 
     for (final AnalyticsTimePoint bar in bars) {
       await provider.selectAnomalyPeriodKey(bar.bucketKey);
@@ -110,14 +104,22 @@ Future<void> _verifyAllAnomalyInvariants(
       if (bar.isHighlighted) {
         expect(
           bottomSum,
+          bar.highlightedAmountMinor,
+          reason:
+              '[$label][$category][${bar.bucketKey}] Bottom unusual transaction total ($bottomSum) '
+              'must equal stacked red cap (${bar.highlightedAmountMinor})',
+        );
+        expect(
+          (bar.baseAmountMinor ?? 0) + bar.highlightedAmountMinor,
           bar.amountMinor,
           reason:
-              '[$label][$category][${bar.bucketKey}] Bottom transaction total ($bottomSum) '
-              'must equal red bar amount (${bar.amountMinor})',
+              '[$label][$category][${bar.bucketKey}] Gray normal base (${bar.baseAmountMinor}) '
+              '+ red unusual cap (${bar.highlightedAmountMinor}) must equal period total (${bar.amountMinor})',
         );
-        redSumByPeriodAcrossCategories[bar.bucketKey] =
-            (redSumByPeriodAcrossCategories[bar.bucketKey] ?? 0) +
-            bar.amountMinor;
+        categoryAnomalySumFromBottom += bottomSum;
+        anomalySumByPeriodAcrossCategories[bar.bucketKey] =
+            (anomalySumByPeriodAcrossCategories[bar.bucketKey] ?? 0) +
+            bottomSum;
       } else {
         expect(
           bottomSum,
@@ -127,15 +129,23 @@ Future<void> _verifyAllAnomalyInvariants(
         );
       }
     }
+
+    expect(
+      provider.anomalyCategoryAnomalyTotal,
+      categoryAnomalySumFromBottom,
+      reason:
+          '[$label][$category] Bar card headline must equal sum of bottom '
+          'anomaly totals across the 6-period window',
+    );
   }
 
   for (final AnalyticsTimePoint hero in heroPoints) {
     expect(
-      redSumByPeriodAcrossCategories[hero.bucketKey],
+      anomalySumByPeriodAcrossCategories[hero.bucketKey],
       hero.amountMinor,
       reason:
-          '[$label][${hero.bucketKey}] Sum of all categories red bars '
-          '(${redSumByPeriodAcrossCategories[hero.bucketKey]}) must equal '
+          '[$label][${hero.bucketKey}] Sum of all categories anomaly totals '
+          '(${anomalySumByPeriodAcrossCategories[hero.bucketKey]}) must equal '
           'hero line-chart point (${hero.amountMinor})',
     );
   }
@@ -321,7 +331,12 @@ void main() {
     addTearDown(provider.dispose);
     await provider.load();
 
-    // Year 1 (2022) must have 0 anomalies; Year 4 (2025) has BOTH Food + Shopping!
+    // Year 1 (2022) must have 0 anomalies;
+    // Year 3 (2024) has normal yearly Food total (110,000) -> 0 yearly anomalies;
+    // Year 4 (2025):
+    //   Food: actual 240,000, baseline median 105,000 -> gray 105,000 + red 135,000
+    //   Shopping: actual 360,000, baseline median 130,000 -> gray 130,000 + red 230,000
+    //   Hero 2025 unusual total = 135,000 + 230,000 = 365,000!
     final AnalyticsTimePoint year2022 = provider.anomalyHeroTrendPoints
         .firstWhere((AnalyticsTimePoint p) => p.bucketKey == '2022');
     final AnalyticsTimePoint year2024 = provider.anomalyHeroTrendPoints
@@ -329,10 +344,22 @@ void main() {
     final AnalyticsTimePoint year2025 = provider.anomalyHeroTrendPoints
         .firstWhere((AnalyticsTimePoint p) => p.bucketKey == '2025');
     expect(year2022.amountMinor, 0);
-    // 2024 has ONLY the single-tx Food outlier (60,000), NOT full Food spend (110,000)!
-    expect(year2024.amountMinor, 60000);
-    // 2025 has BOTH Food (240,000) + Shopping (360,000) = 600,000!
-    expect(year2025.amountMinor, 240000 + 360000);
+    expect(year2024.amountMinor, 0);
+    expect(year2025.amountMinor, 135000 + 230000);
+
+    provider.selectAnomalyCategory('food');
+    final AnalyticsTimePoint food2024Bar = provider.anomalyCategoryBars
+        .firstWhere((AnalyticsTimePoint p) => p.bucketKey == '2024');
+    expect(food2024Bar.isHighlighted, isFalse);
+    expect(food2024Bar.amountMinor, 110000);
+    final AnalyticsTimePoint food2025Bar = provider.anomalyCategoryBars
+        .firstWhere((AnalyticsTimePoint p) => p.bucketKey == '2025');
+    expect(food2025Bar.isHighlighted, isTrue);
+    expect(food2025Bar.amountMinor, 240000);
+    expect(food2025Bar.baseAmountMinor, 105000);
+    expect(food2025Bar.highlightedAmountMinor, 135000);
+    await provider.selectAnomalyPeriodKey('2024');
+    expect(provider.groupedFlaggedMerchantsForSelection, isEmpty);
 
     await _verifyAllAnomalyInvariants(
       provider,

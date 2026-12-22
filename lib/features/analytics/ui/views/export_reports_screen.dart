@@ -107,11 +107,8 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
     final PeriodRange? chosen = await showModalBottomSheet<PeriodRange>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AnalyticsTheme.canvas,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: AnalyticsTheme.borderSubtle),
-      ),
+      backgroundColor: AnalyticsTheme.surface,
+      shape: AnalyticsTheme.bottomSheetShape,
       builder: (BuildContext sheetContext) {
         final double maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.78;
         return ConstrainedBox(
@@ -166,11 +163,8 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
         >(
           context: context,
           isScrollControlled: true,
-          backgroundColor: AnalyticsTheme.canvas,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            side: BorderSide(color: AnalyticsTheme.borderSubtle),
-          ),
+          backgroundColor: AnalyticsTheme.surface,
+          shape: AnalyticsTheme.bottomSheetShape,
           builder: (BuildContext sheetContext) {
             final double maxHeight =
                 MediaQuery.sizeOf(sheetContext).height * 0.72;
@@ -351,90 +345,70 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                             const AnalyticsSectionLabel(
                               title: 'Included Report Sections',
                             ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AnalyticsTheme.surface,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(AnalyticsTheme.insetRadius),
-                                ),
-                                border: Border.all(
-                                  color: AnalyticsTheme.primaryLime.withValues(
-                                    alpha: 0.40,
+                            Material(
+                              color: AnalyticsTheme.surface,
+                              shape: AnalyticsTheme.insetShape,
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: busy ? null : _openSelectSections,
+                                splashColor: AnalyticsTheme.primaryLime
+                                    .withValues(alpha: 0.10),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 15,
+                                    vertical: 15,
                                   ),
-                                  width: 1,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(AnalyticsTheme.insetRadius),
-                                ),
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: busy ? null : _openSelectSections,
-                                    splashColor: AnalyticsTheme.primaryLime
-                                        .withValues(alpha: 0.10),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 15,
-                                        vertical: 15,
+                                  child: Row(
+                                    children: [
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: AnalyticsTheme.primaryLime
+                                              .withValues(alpha: 0.15),
+                                          borderRadius: const BorderRadius.all(
+                                            Radius.circular(12),
+                                          ),
+                                        ),
+                                        child: const SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Icon(
+                                            Icons.tune_rounded,
+                                            color: AnalyticsTheme.primaryLime,
+                                            size: 20,
+                                          ),
+                                        ),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: AnalyticsTheme.primaryLime
-                                                  .withValues(alpha: 0.15),
-                                              borderRadius:
-                                                  const BorderRadius.all(
-                                                    Radius.circular(12),
-                                                  ),
-                                            ),
-                                            child: const SizedBox(
-                                              width: 40,
-                                              height: 40,
-                                              child: Icon(
-                                                Icons.tune_rounded,
+                                      const SizedBox(width: 13),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text(
+                                              'Select Analysis to Export',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
                                                 color:
                                                     AnalyticsTheme.primaryLime,
-                                                size: 20,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 13),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Text(
-                                                  'Select Analysis to Export',
-                                                  style: TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: AnalyticsTheme
-                                                        .primaryLime,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  _controller
-                                                      .sectionsSummaryText,
-                                                  style: AnalyticsTheme
-                                                      .rowSubtitleStyle,
-                                                ),
-                                              ],
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _controller.sectionsSummaryText,
+                                              style: AnalyticsTheme
+                                                  .rowSubtitleStyle,
                                             ),
-                                          ),
-                                          const Icon(
-                                            Icons.chevron_right_rounded,
-                                            color: AnalyticsTheme.primaryLime,
-                                            size: 22,
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AnalyticsTheme.primaryLime,
+                                        size: 22,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -637,7 +611,7 @@ class _FormatTile extends StatelessWidget {
     return Material(
       color: selected
           ? AnalyticsTheme.primaryLime.withValues(alpha: 0.08)
-          : const Color(0xFF1B1E1C),
+          : AnalyticsTheme.surfaceElevated,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(14)),
         side: BorderSide(

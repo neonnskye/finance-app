@@ -6,6 +6,7 @@ class AnalyticsTimePoint {
     required this.label,
     required this.amountMinor,
     this.isHighlighted = false,
+    this.baseAmountMinor,
   });
 
   /// Period bucket key.
@@ -14,11 +15,27 @@ class AnalyticsTimePoint {
   /// X-axis label (for example, `'May'`, `'Oct'`, or `'W1'`).
   final String label;
 
-  /// Aggregated amount in integer minor units.
+  /// Aggregated amount in integer minor units (full bar height when stacked).
   final int amountMinor;
 
   /// Whether this point should render in its highlighted/active accent style.
   final bool isHighlighted;
+
+  /// Optional lower normal-spend segment (integer minor units) rendered in the
+  /// neutral bar color underneath the highlighted unusual segment on stacked
+  /// bars (for example, gray normal spend + red unusual cap on Anomaly
+  /// Analysis). When `null`, the entire bar renders in a single color.
+  final int? baseAmountMinor;
+
+  /// Amount of the highlighted top segment (`amountMinor - baseAmountMinor`)
+  /// when stacked, or [amountMinor] when unstacked.
+  int get highlightedAmountMinor {
+    final int? base = baseAmountMinor;
+    if (base == null || base <= 0) {
+      return amountMinor;
+    }
+    return (amountMinor - base).clamp(0, amountMinor);
+  }
 }
 
 /// Paired income and expense totals for one period bucket on the dashboard chart.

@@ -168,9 +168,9 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress.clamp(0.0, 1.0),
                   minHeight: 8,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  backgroundColor: AnalyticsTheme.surfaceElevated,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    progressColor ?? colorScheme.primary,
+                    progressColor ?? AnalyticsTheme.primaryLime,
                   ),
                 ),
               ),
@@ -250,8 +250,16 @@ class _AnalyticsFlSingleBarChart extends StatelessWidget {
     final double rawMax = maxMinor > 0 ? maxMinor.toDouble() : 100.0;
     final double interval = _niceInterval(rawMax);
     final double niceTop = (rawMax / interval).ceilToDouble() * interval;
-    // Leave clean headroom above the tallest bar for its value label.
-    final double maxY = math.max(niceTop, interval) * 1.24;
+    final bool hasStackedBars = points.any(
+      (AnalyticsTimePoint p) =>
+          p.isHighlighted &&
+          p.baseAmountMinor != null &&
+          p.baseAmountMinor! > 0 &&
+          p.baseAmountMinor! < p.amountMinor,
+    );
+    // Leave clean headroom above the tallest bar for its 1-line or 2-line label.
+    final double maxY =
+        math.max(niceTop, interval) * (hasStackedBars ? 1.36 : 1.24);
 
     final bool hasMultiLineAxis = points.any(
       (AnalyticsTimePoint p) => p.label.contains('\n'),
@@ -367,12 +375,42 @@ class _AnalyticsFlSingleBarChart extends StatelessWidget {
                   if (point.amountMinor <= 0) {
                     return null;
                   }
-                  final String formatted = point.amountMinor >= 100000000
-                      ? AnalyticsMoneyFormatter.formatCompact(point.amountMinor)
-                      : AnalyticsMoneyFormatter.formatAmount(point.amountMinor);
+                  final int? baseMinor = point.baseAmountMinor;
+                  final bool isStacked =
+                      point.isHighlighted &&
+                      baseMinor != null &&
+                      baseMinor > 0 &&
+                      baseMinor < point.amountMinor;
+                  String formatVal(int minor) => minor >= 100000000
+                      ? AnalyticsMoneyFormatter.formatCompact(minor)
+                      : AnalyticsMoneyFormatter.formatAmount(minor);
+                  final TextStyle baseStyle =
+                      textTheme.labelSmall ?? const TextStyle();
+                  if (isStacked) {
+                    return BarTooltipItem(
+                      '+${formatVal(point.highlightedAmountMinor)}\n',
+                      baseStyle.copyWith(
+                        fontSize: 9.2,
+                        height: 1.15,
+                        color: highlightedValueLabelColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      children: <TextSpan>[
+                        TextSpan(
+                          text: formatVal(baseMinor),
+                          style: baseStyle.copyWith(
+                            fontSize: 8.4,
+                            height: 1.15,
+                            color: valueLabelColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
                   return BarTooltipItem(
-                    formatted,
-                    (textTheme.labelSmall ?? const TextStyle()).copyWith(
+                    formatVal(point.amountMinor),
+                    baseStyle.copyWith(
                       fontSize: 9.5,
                       color: point.isHighlighted
                           ? highlightedValueLabelColor
@@ -385,27 +423,58 @@ class _AnalyticsFlSingleBarChart extends StatelessWidget {
         ),
         barGroups: <BarChartGroupData>[
           for (int i = 0; i < points.length; i++)
-            BarChartGroupData(
-              x: i,
-              showingTooltipIndicators: points[i].amountMinor > 0
-                  ? const <int>[0]
-                  : const <int>[],
-              barRods: <BarChartRodData>[
-                BarChartRodData(
-                  toY: points[i].amountMinor.toDouble(),
-                  width: 22,
-                  color: points[i].isHighlighted
-                      ? highlightedBarColor
-                      : barColor,
-                  borderRadius: const BorderRadius.all(Radius.circular(6)),
-                  backDrawRodData: BackgroundBarChartRodData(
-                    show: true,
-                    toY: niceTop,
-                    color: colorScheme.onSurface.withValues(alpha: 0.04),
+            () {
+              final AnalyticsTimePoint point = points[i];
+              final int? baseMinor = point.baseAmountMinor;
+              final bool isStacked =
+                  point.isHighlighted &&
+                  baseMinor != null &&
+                  baseMinor > 0 &&
+                  baseMinor < point.amountMinor;
+              final double totalY = point.amountMinor.toDouble();
+              // Ensure small unusual caps (e.g. +360 on a 12,500 bill) remain
+              // visually distinct above the gray normal base while preserving
+              // exact proportions whenever the unusual cap is >= 6% of scale.
+              final double visualSplitY = isStacked
+                  ? math.min(
+                      baseMinor.toDouble(),
+                      math.max(0.0, totalY - (niceTop * 0.06)),
+                    )
+                  : totalY;
+              return BarChartGroupData(
+                x: i,
+                showingTooltipIndicators: point.amountMinor > 0
+                    ? const <int>[0]
+                    : const <int>[],
+                barRods: <BarChartRodData>[
+                  BarChartRodData(
+                    toY: totalY,
+                    width: 22,
+                    color: isStacked
+                        ? Colors.transparent
+                        : (point.isHighlighted
+                              ? highlightedBarColor
+                              : barColor),
+                    rodStackItems: isStacked
+                        ? <BarChartRodStackItem>[
+                            BarChartRodStackItem(0, visualSplitY, barColor),
+                            BarChartRodStackItem(
+                              visualSplitY,
+                              totalY,
+                              highlightedBarColor,
+                            ),
+                          ]
+                        : const <BarChartRodStackItem>[],
+                    borderRadius: const BorderRadius.all(Radius.circular(6)),
+                    backDrawRodData: BackgroundBarChartRodData(
+                      show: true,
+                      toY: niceTop,
+                      color: colorScheme.onSurface.withValues(alpha: 0.04),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            }(),
         ],
       ),
       duration: const Duration(milliseconds: 250),

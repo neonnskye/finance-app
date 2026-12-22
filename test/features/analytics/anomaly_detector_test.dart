@@ -432,6 +432,315 @@ void main() {
       expect(year4.first.periodType, PeriodType.year);
       expect(year4.first.modifiedZScore, greaterThan(3.5));
     });
+
+    test('does not falsely flag bimodal daily habits when monthly total is normal or lower', () {
+      // Simulates real student Dining habits: >50% skip-breakfast days (500-550)
+      // plus regular 3-meal days (750-850) and 2 special days (1000). Monthly
+      // totals stay consistent (~18,500) and drop in Nov (~15,600) — must emit
+      // 0 monthly anomalies (no bimodal per-transaction false positives).
+      final List<ExpenseEntry> entries = <ExpenseEntry>[];
+      int idCounter = 0;
+      for (int month = 7; month <= 11; month++) {
+        final int skipDays = month == 11 ? 12 : 14;
+        final int fullDays = month == 11 ? 9 : 11;
+        for (int i = 0; i < skipDays; i++) {
+          entries.add(
+            ExpenseEntry(
+              id: 'skip_${idCounter++}',
+              accountId: 'a1',
+              categoryId: 'c-food',
+              merchant: 'Daily Meals (No Breakfast)',
+              amount: 50000 + ((i % 6) * 1000),
+              spentAt: DateTime.utc(2026, month, 1 + i, 6, 30),
+            ),
+          );
+        }
+        for (int i = 0; i < fullDays; i++) {
+          entries.add(
+            ExpenseEntry(
+              id: 'full_${idCounter++}',
+              accountId: 'a1',
+              categoryId: 'c-food',
+              merchant: 'Daily Meals (3 meals)',
+              amount: 78000 + ((i % 4) * 2000),
+              spentAt: DateTime.utc(2026, month, 15 + i, 6, 30),
+            ),
+          );
+        }
+        entries.add(
+          ExpenseEntry(
+            id: 'spec1_${idCounter++}',
+            accountId: 'a1',
+            categoryId: 'c-food',
+            merchant: 'Special Meals (3 meals)',
+            amount: 100000,
+            spentAt: DateTime.utc(2026, month, 27, 6, 30),
+          ),
+        );
+        entries.add(
+          ExpenseEntry(
+            id: 'spec2_${idCounter++}',
+            accountId: 'a1',
+            categoryId: 'c-food',
+            merchant: 'Special Meals (3 meals)',
+            amount: 100000,
+            spentAt: DateTime.utc(2026, month, 28, 6, 30),
+          ),
+        );
+      }
+
+      expect(
+        detector.detect(
+          expenses: entries,
+          categories: categories,
+          periodType: PeriodType.month,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('evaluates Weekly, Monthly, and Yearly completely independently by period total', () {
+      // 4 normal months (Jan..Apr): 1,000/week -> 4,000/month.
+      // May: Week 1 has a 3,200 spike, Weeks 2-4 drop to 300 each ->
+      // May monthly total = 4,100 (NORMAL monthly!), while May Week 1 = 3,200 (ANOMALOUS weekly!).
+      final List<ExpenseEntry> entries = <ExpenseEntry>[];
+      int id = 0;
+      for (int month = 1; month <= 4; month++) {
+        for (int w = 0; w < 4; w++) {
+          entries.add(
+            ExpenseEntry(
+              id: 'norm_${id++}',
+              accountId: 'a1',
+              categoryId: 'c-food',
+              merchant: 'Cafe',
+              amount: 100000,
+              spentAt: DateTime.utc(2026, month, 1 + (w * 7), 6, 30),
+            ),
+          );
+        }
+      }
+      // May Week 1 (May 4, Monday): 3,200 spike; May Weeks 2-4: 300 each.
+      entries.add(
+        ExpenseEntry(
+          id: 'may_w1_spike',
+          accountId: 'a1',
+          categoryId: 'c-food',
+          merchant: 'Banquet',
+          amount: 320000,
+          spentAt: DateTime.utc(2026, 5, 4, 6, 30),
+        ),
+      );
+      for (int w = 1; w <= 3; w++) {
+        entries.add(
+          ExpenseEntry(
+            id: 'may_low_$w',
+            accountId: 'a1',
+            categoryId: 'c-food',
+            merchant: 'Cafe',
+            amount: 30000,
+            spentAt: DateTime.utc(2026, 5, 4 + (w * 7), 6, 30),
+          ),
+        );
+      }
+
+      // Monthly check: May total (4,100) vs prior [4,000, 4,000, 4,000, 4,000] -> NOT anomalous!
+      expect(
+        detector.detect(
+          expenses: entries,
+          categories: categories,
+          periodType: PeriodType.month,
+          targetPeriodKey: '2026-05',
+        ),
+        isEmpty,
+      );
+
+      // Weekly check: May 4 week (3,200) vs prior weeks (1,000) -> IS anomalous!
+      final List<SpendingAnomaly> weekly = detector.detect(
+        expenses: entries,
+        categories: categories,
+        periodType: PeriodType.week,
+        targetPeriodKey: '2026-05-04',
+      );
+      expect(weekly.length, 1);
+      expect(weekly.first.actual, 320000);
+      expect(weekly.first.isCategoryTotalAnomalous, isTrue);
+
+      // Yearly check: Year 1 (2026) -> strictly 0 anomalies!
+      expect(
+        detector.detect(
+          expenses: entries,
+          categories: categories,
+          periodType: PeriodType.year,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('isolates ONLY unusual transactions (normal gray base + red unusual cap) for recurring bills and extra trips', () {
+      const List<CategoryModel> studentCats = <CategoryModel>[
+        CategoryModel(id: 'c-bills', name: 'bills'),
+        CategoryModel(id: 'c-transport', name: 'transport'),
+      ];
+      final List<ExpenseEntry> entries = <ExpenseEntry>[
+        // Bills Jul..Oct: identical Rent 11,000 + steady Electricity + Oct Water spike (860 vs 500).
+        for (int i = 0; i < 4; i++) ...[
+          ExpenseEntry(
+            id: 'rent_$i',
+            accountId: 'a1',
+            categoryId: 'c-bills',
+            merchant: 'Boarding Rent',
+            amount: 1100000,
+            spentAt: DateTime.utc(2026, 7 + i, 2, 6, 30),
+          ),
+          ExpenseEntry(
+            id: 'elec_$i',
+            accountId: 'a1',
+            categoryId: 'c-bills',
+            merchant: 'Electricity Share',
+            amount: const <int>[57000, 65000, 64000, 64000][i],
+            spentAt: DateTime.utc(2026, 7 + i, 15, 6, 30),
+          ),
+          ExpenseEntry(
+            id: 'water_$i',
+            accountId: 'a1',
+            categoryId: 'c-bills',
+            merchant: 'Water Share',
+            amount: const <int>[48000, 52000, 50000, 86000][i],
+            spentAt: DateTime.utc(2026, 7 + i, 16, 6, 30),
+          ),
+        ],
+        // Transport Jul..Oct (1 home trip + local bus) + Nov (2 home trips + local bus).
+        for (int i = 0; i < 5; i++) ...[
+          ExpenseEntry(
+            id: 'go1_$i',
+            accountId: 'a1',
+            categoryId: 'c-transport',
+            merchant: 'Home Visit Bus (Going)',
+            amount: 75000,
+            spentAt: DateTime.utc(2026, 7 + i, 6, 6, 30),
+          ),
+          ExpenseEntry(
+            id: 'ret1_$i',
+            accountId: 'a1',
+            categoryId: 'c-transport',
+            merchant: 'Home Visit Bus (Return)',
+            amount: 130000,
+            spentAt: DateTime.utc(2026, 7 + i, 8, 6, 30),
+          ),
+          ExpenseEntry(
+            id: 'pm1_$i',
+            accountId: 'a1',
+            categoryId: 'c-transport',
+            merchant: 'PickMe to Boarding',
+            amount: 20000,
+            spentAt: DateTime.utc(2026, 7 + i, 8, 9, 30),
+          ),
+          ExpenseEntry(
+            id: 'bus_$i',
+            accountId: 'a1',
+            categoryId: 'c-transport',
+            merchant: 'Local Uni Bus Fares',
+            amount: const <int>[25000, 28000, 22000, 26000, 24000][i],
+            spentAt: DateTime.utc(2026, 7 + i, 28, 6, 30),
+          ),
+        ],
+        // Nov 2nd home trip:
+        ExpenseEntry(
+          id: 'go2_nov',
+          accountId: 'a1',
+          categoryId: 'c-transport',
+          merchant: 'Home Visit Bus (Going)',
+          amount: 75000,
+          spentAt: DateTime.utc(2026, 11, 20, 6, 30),
+        ),
+        ExpenseEntry(
+          id: 'ret2_nov',
+          accountId: 'a1',
+          categoryId: 'c-transport',
+          merchant: 'Home Visit Bus (Return)',
+          amount: 130000,
+          spentAt: DateTime.utc(2026, 11, 23, 6, 30),
+        ),
+        ExpenseEntry(
+          id: 'pm2_nov',
+          accountId: 'a1',
+          categoryId: 'c-transport',
+          merchant: 'PickMe to Boarding',
+          amount: 20000,
+          spentAt: DateTime.utc(2026, 11, 23, 9, 30),
+        ),
+      ];
+
+      // Oct Bills: actual = 12,500, expected = 12,140 -> normal gray base = 12,140,
+      // unusual red excess = 360 (100% attributed to Water Share)!
+      final List<SpendingAnomaly> octBills = detector.detect(
+        expenses: entries,
+        categories: studentCats,
+        periodType: PeriodType.month,
+        targetPeriodKey: '2026-10',
+      );
+      expect(octBills.length, 1);
+      expect(octBills.first.categoryName, 'bills');
+      expect(octBills.first.actual, 1250000);
+      expect(octBills.first.normalAmount, 1214000);
+      expect(octBills.first.displayAmount, 36000);
+      expect(octBills.first.merchantBreakdowns.length, 1);
+      expect(octBills.first.merchantBreakdowns.single.merchant, 'Water Share');
+      expect(octBills.first.merchantBreakdowns.single.unusualAmount, 36000);
+
+      // Nov Transport: actual = 4,740, expected = 2,505 -> normal gray base = 2,505,
+      // unusual red excess = 2,235 (allocated cent-for-cent across the 3 Trip #2 merchants)!
+      final List<SpendingAnomaly> novTransport = detector.detect(
+        expenses: entries,
+        categories: studentCats,
+        periodType: PeriodType.month,
+        targetPeriodKey: '2026-11',
+      );
+      expect(novTransport.length, 1);
+      expect(novTransport.first.categoryName, 'transport');
+      expect(novTransport.first.actual, 474000);
+      expect(novTransport.first.normalAmount, 250500);
+      expect(novTransport.first.displayAmount, 223500);
+      expect(novTransport.first.merchantBreakdowns.length, 3);
+      expect(
+        novTransport.first.merchantBreakdowns.fold<int>(
+          0,
+          (int s, AnomalyMerchantDriver m) => s + m.unusualAmount,
+        ),
+        223500,
+      );
+
+      // User's exact example: normal 1,000, Nov 1,600 -> 1,000 gray + 600 red!
+      final List<ExpenseEntry> simpleExample = <ExpenseEntry>[
+        for (int m = 7; m <= 10; m++)
+          ExpenseEntry(
+            id: 't_$m',
+            accountId: 'a1',
+            categoryId: 'c-transport',
+            merchant: 'Bus',
+            amount: 100000,
+            spentAt: DateTime.utc(2026, m, 10, 6, 30),
+          ),
+        ExpenseEntry(
+          id: 't_nov',
+          accountId: 'a1',
+          categoryId: 'c-transport',
+          merchant: 'Bus',
+          amount: 160000,
+          spentAt: DateTime.utc(2026, 11, 10, 6, 30),
+        ),
+      ];
+      final List<SpendingAnomaly> simpleNov = detector.detect(
+        expenses: simpleExample,
+        categories: studentCats,
+        periodType: PeriodType.month,
+        targetPeriodKey: '2026-11',
+      );
+      expect(simpleNov.length, 1);
+      expect(simpleNov.first.normalAmount, 100000);
+      expect(simpleNov.first.displayAmount, 60000);
+      expect(simpleNov.first.merchantBreakdowns.single.unusualAmount, 60000);
+    });
   });
 
   group('AnomalyDetector (Growing-History MAD) — mock dataset', () {
@@ -472,14 +781,15 @@ void main() {
         );
         expect(matched.flaggedTransactions, isNotEmpty);
         expect(
-          matched.displayTransactions.fold<int>(
+          matched.merchantBreakdowns.fold<int>(
             0,
-            (int sum, ExpenseEntry e) => sum + e.amount,
+            (int sum, AnomalyMerchantDriver m) => sum + m.unusualAmount,
           ),
           matched.displayAmount,
           reason:
-              'displayTransactions must reconcile cent-for-cent with displayAmount in $month ($category)',
+              'merchantBreakdowns must reconcile cent-for-cent with displayAmount (actual - expected) in $month ($category)',
         );
+        expect(matched.normalAmount + matched.displayAmount, matched.actual);
         if (spike['modified_z_score'] != null) {
           expect(matched.modifiedZScore, greaterThan(3.5));
         }

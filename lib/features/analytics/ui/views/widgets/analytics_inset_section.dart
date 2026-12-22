@@ -56,28 +56,25 @@ class AnalyticsInsetSection extends StatelessWidget {
       children: [
         if (title != null && title!.isNotEmpty)
           AnalyticsSectionLabel(title: title!),
-        DecoratedBox(
-          decoration: AnalyticsTheme.insetBoxDecoration,
-          child: ClipRRect(
-            borderRadius: const BorderRadius.all(
-              Radius.circular(AnalyticsTheme.insetRadius),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (int i = 0; i < children.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: dividerIndent,
-                      endIndent: 14,
-                      color: AnalyticsTheme.dividerHairline,
-                    ),
-                  children[i],
-                ],
+        Material(
+          color: AnalyticsTheme.surface,
+          shape: AnalyticsTheme.insetShape,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < children.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: dividerIndent,
+                    endIndent: 14,
+                    color: AnalyticsTheme.dividerHairline,
+                  ),
+                children[i],
               ],
-            ),
+            ],
           ),
         ),
       ],

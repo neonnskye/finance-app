@@ -65,16 +65,7 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AnalyticsTheme.surface,
-        borderRadius: const BorderRadius.all(
-          Radius.circular(AnalyticsTheme.insetRadius),
-        ),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.35),
-          width: 1,
-        ),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

@@ -446,7 +446,7 @@ class _ChartStyleTile extends StatelessWidget {
     return Material(
       color: selected
           ? AnalyticsTheme.primaryLime.withValues(alpha: 0.08)
-          : const Color(0xFF1B1E1C),
+          : AnalyticsTheme.surfaceElevated,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(14)),
         side: BorderSide(

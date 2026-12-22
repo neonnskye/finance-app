@@ -269,20 +269,20 @@ class _PredictionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color fillColor = selected ? accentColor : AnalyticsTheme.surface;
-    final Color borderColor = selected || isAllOutflows
+    final Color borderColor = selected
         ? accentColor
         : AnalyticsTheme.borderSubtle;
     final Color textColor = selected
         ? AnalyticsProvider.contrastForegroundFor(accentColor)
         : isAllOutflows
-        ? accentColor
+        ? AnalyticsTheme.textPrimary
         : AnalyticsTheme.textSecondary;
 
     return Material(
       color: fillColor,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(999)),
-        side: BorderSide(color: borderColor, width: isAllOutflows ? 1.3 : 1.0),
+        side: BorderSide(color: borderColor, width: 1.0),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -292,7 +292,7 @@ class _PredictionPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!selected && !isAllOutflows) ...[
+              if (!selected) ...[
                 Container(
                   width: 8,
                   height: 8,
@@ -313,6 +313,10 @@ class _PredictionPill extends StatelessWidget {
                       : FontWeight.w600,
                 ),
               ),
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.check_rounded, size: 15, color: textColor),
+              ],
             ],
           ),
         ),
@@ -354,16 +358,7 @@ class _ExpectedExpenseHeroCard extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AnalyticsTheme.surface,
-        borderRadius: const BorderRadius.all(
-          Radius.circular(AnalyticsTheme.insetRadius),
-        ),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.35),
-          width: 1,
-        ),
-      ),
+      decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

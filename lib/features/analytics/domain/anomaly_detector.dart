@@ -3,6 +3,35 @@ import '../data/models/category_model.dart';
 import '../data/models/expense_entry.dart';
 import 'period.dart';
 
+/// Merchant-level attribution entry inside a detected [SpendingAnomaly].
+///
+/// [unusualAmount] represents that merchant's exact share of the period's
+/// unusual overspending (`actual - expected`, integer cents) so that summing
+/// [SpendingAnomaly.merchantBreakdowns] reconciles cent-for-cent with
+/// [SpendingAnomaly.displayAmount].
+class AnomalyMerchantDriver {
+  /// Creates an immutable [AnomalyMerchantDriver].
+  const AnomalyMerchantDriver({
+    required this.merchant,
+    required this.unusualAmount,
+    required this.transactionCount,
+    required this.hasSingleTxSpike,
+  });
+
+  /// Display merchant name.
+  final String merchant;
+
+  /// Merchant's allocated unusual overspending amount (integer cents).
+  final int unusualAmount;
+
+  /// Number of unusual transactions recorded for this merchant in the period.
+  final int transactionCount;
+
+  /// Whether at least one transaction for this merchant crossed the
+  /// per-transaction spike threshold.
+  final bool hasSingleTxSpike;
+}
+
 /// Detected unusual spending for a category within a specific week, month, or
 /// year.
 ///
@@ -19,6 +48,7 @@ class SpendingAnomaly {
     required this.difference,
     required this.isCategoryTotalAnomalous,
     required this.flaggedTransactions,
+    this.merchantBreakdowns = const <AnomalyMerchantDriver>[],
     this.periodTransactions = const <ExpenseEntry>[],
     this.singleTransactionOutlierIds = const <String>{},
     this.periodType = PeriodType.month,
@@ -64,6 +94,10 @@ class SpendingAnomaly {
   /// drivers when the period total spiked without a single outlier row).
   final List<ExpenseEntry> flaggedTransactions;
 
+  /// Per-merchant unusual overspending breakdown whose [AnomalyMerchantDriver.unusualAmount]
+  /// values sum cent-for-cent to [displayAmount] (`actual - normalAmount`).
+  final List<AnomalyMerchantDriver> merchantBreakdowns;
+
   /// All transactions recorded in this category during [monthKey], sorted
   /// highest amount first. Their amounts sum to [actual].
   final List<ExpenseEntry> periodTransactions;
@@ -72,25 +106,19 @@ class SpendingAnomaly {
   /// Modified Z-Score threshold (excludes attribution-fallback rows).
   final Set<String> singleTransactionOutlierIds;
 
-  /// All transactions that account for [displayAmount]:
-  /// - When the category's period total crossed the anomaly threshold
-  ///   ([isCategoryTotalAnomalous] is `true`), returns [periodTransactions]
-  ///   so the breakdown reconciles cent-for-cent with [actual].
-  /// - When only individual outlier transactions triggered the alert, returns
-  ///   [flaggedTransactions].
-  List<ExpenseEntry> get displayTransactions =>
-      isCategoryTotalAnomalous && periodTransactions.isNotEmpty
-      ? periodTransactions
-      : flaggedTransactions;
+  /// Unusual transactions that caused this anomaly, sorted highest amount first.
+  List<ExpenseEntry> get displayTransactions => flaggedTransactions;
 
-  /// Total monetary amount represented by this anomaly (integer cents),
-  /// guaranteed to equal the sum of [displayTransactions].
-  int get displayAmount => isCategoryTotalAnomalous
-      ? actual
-      : flaggedTransactions.fold<int>(
-          0,
-          (int sum, ExpenseEntry tx) => sum + tx.amount,
-        );
+  /// Normal baseline portion of this period's spend (integer cents), rendered
+  /// in gray at the bottom of the stacked anomaly bar (`expected` clamped to
+  /// `[0, actual]`).
+  int get normalAmount => expected.clamp(0, actual);
+
+  /// Exact unusual / excess overspending amount (`actual - normalAmount`,
+  /// integer cents), rendered in red above the gray [normalAmount] base,
+  /// summed in the top `TOTAL` trend chart, and matched cent-for-cent by
+  /// [merchantBreakdowns].
+  int get displayAmount => (actual - normalAmount).clamp(0, actual);
 }
 
 /// Pure-Dart rolling-window spending anomaly detector using the **Modified
@@ -268,7 +296,12 @@ class AnomalyDetector {
           continue;
         }
 
-        // 1. Category period-total check across ALL completed prior periods.
+        // 1. Period-total check across the latest completed prior periods
+        // (independent for Weekly / Monthly / Yearly):
+        // - 0 prior periods -> skipped above (strictly 0 anomalies)
+        // - 1-2 prior periods -> early-history 1.5x median rule
+        // - 3+ prior periods -> full Modified Z-Score (MAD > 3.5, upper-tail)
+        //   with MeanAD (0.7979) and 1.5x constant-baseline fallbacks.
         final List<int> priorTotals = [
           for (final String priorKey in priorPeriodKeys)
             catTotals[priorKey] ?? 0,
@@ -279,11 +312,19 @@ class AnomalyDetector {
             ? _evaluateEarlyHistory(actualTotal, periodStats.median)
             : _evaluateMad(actualTotal, periodStats);
         final bool isPeriodAnomalous = periodEval.isAnomaly;
+        if (!isPeriodAnomalous) {
+          continue;
+        }
 
-        // 2. Single-transaction check across all prior completed periods.
+        // 2. Merchant-baseline excess attribution inside the anomalous period:
+        // isolate ONLY the specific unusual transactions that pushed spending
+        // above normal (excluding unchanged recurring items like fixed rent or
+        // normal local bus fares).
         final List<int> priorTxAmounts = [];
         final Map<String, List<ExpenseEntry>> catPeriodTxs =
             txByCatAndPeriod[categoryId]!;
+        final Map<String, Map<String, int>> priorMerchantPeriodTotals =
+            <String, Map<String, int>>{};
         for (final String priorKey in priorPeriodKeys) {
           final List<ExpenseEntry>? list = catPeriodTxs[priorKey];
           if (list == null) {
@@ -291,69 +332,197 @@ class AnomalyDetector {
           }
           for (final ExpenseEntry tx in list) {
             priorTxAmounts.add(tx.amount);
+            final String normMerchant = tx.merchant.trim().toLowerCase();
+            final Map<String, int> byPeriod = priorMerchantPeriodTotals
+                .putIfAbsent(normMerchant, () => <String, int>{});
+            byPeriod[priorKey] = (byPeriod[priorKey] ?? 0) + tx.amount;
           }
         }
 
-        final List<ExpenseEntry> flaggedTransactions = [];
-        final Set<String> singleTxOutlierIds = <String>{};
-        _MadStats? txStats;
+        final Set<String> rawSingleTxOutlierIds = <String>{};
         if (priorTxAmounts.length >= minTransactionSamples) {
-          txStats = _computeMadStats(priorTxAmounts);
+          final _MadStats txStats = _computeMadStats(priorTxAmounts);
           for (final ExpenseEntry tx in currentTxs) {
             if (_evaluateMad(tx.amount, txStats).isAnomaly) {
-              flaggedTransactions.add(tx);
-              singleTxOutlierIds.add(tx.id);
+              rawSingleTxOutlierIds.add(tx.id);
             }
           }
         }
 
-        // Attribution fallback when period total spiked without a single
-        // outlier transaction: attribute to transactions above the category's
-        // baseline transaction median (or the largest transaction).
-        if (isPeriodAnomalous &&
-            flaggedTransactions.isEmpty &&
-            currentTxs.isNotEmpty) {
+        final Map<String, List<ExpenseEntry>> currentByMerchant =
+            <String, List<ExpenseEntry>>{};
+        for (final ExpenseEntry tx in currentTxs) {
+          final String normMerchant = tx.merchant.trim().toLowerCase();
+          currentByMerchant
+              .putIfAbsent(normMerchant, () => <ExpenseEntry>[])
+              .add(tx);
+        }
+
+        final List<ExpenseEntry> flaggedTransactions = [];
+        final Set<String> singleTxOutlierIds = <String>{};
+        final List<({String merchant, int weight, int txCount, bool hasSpike})>
+        driverWeights = [];
+
+        for (final MapEntry<String, List<ExpenseEntry>> entry
+            in currentByMerchant.entries) {
+          final String normMerchant = entry.key;
+          final List<ExpenseEntry> merchantTxs = entry.value;
+          final int currMerchantTotal = merchantTxs.fold<int>(
+            0,
+            (int sum, ExpenseEntry tx) => sum + tx.amount,
+          );
+          final Map<String, int>? priorByPeriod =
+              priorMerchantPeriodTotals[normMerchant];
+          final List<int> priorSeries = <int>[
+            for (final String priorKey in priorPeriodKeys)
+              priorByPeriod?[priorKey] ?? 0,
+          ];
+          final int merchantExpected = _computeMadStats(priorSeries).median
+              .round();
+          final int merchantExcess = currMerchantTotal - merchantExpected;
+          if (merchantExcess <= 0) {
+            continue;
+          }
+
+          final List<ExpenseEntry> prioritized =
+              List<ExpenseEntry>.of(merchantTxs)
+                ..sort((ExpenseEntry a, ExpenseEntry b) {
+                  final bool aOut = rawSingleTxOutlierIds.contains(a.id);
+                  final bool bOut = rawSingleTxOutlierIds.contains(b.id);
+                  if (aOut != bOut) {
+                    return aOut ? -1 : 1;
+                  }
+                  final int amountCmp = b.amount.compareTo(a.amount);
+                  if (amountCmp != 0) {
+                    return amountCmp;
+                  }
+                  return b.spentAt.compareTo(a.spentAt);
+                });
+
+          int covered = 0;
+          int pickedCount = 0;
+          bool merchantHasSpike = false;
+          for (final ExpenseEntry tx in prioritized) {
+            flaggedTransactions.add(tx);
+            pickedCount += 1;
+            if (rawSingleTxOutlierIds.contains(tx.id)) {
+              singleTxOutlierIds.add(tx.id);
+              merchantHasSpike = true;
+            }
+            covered += tx.amount;
+            if (covered >= merchantExcess) {
+              break;
+            }
+          }
+          driverWeights.add((
+            merchant: prioritized.first.merchant,
+            weight: merchantExcess,
+            txCount: pickedCount,
+            hasSpike: merchantHasSpike,
+          ));
+        }
+
+        // Defensive fallback if merchant medians prevented any pick despite a
+        // period-total spike: pick largest transactions until covering excess.
+        final int expectedTotal = periodStats.median.round();
+        final int normalBase = expectedTotal.clamp(0, actualTotal);
+        final int totalUnusual = (actualTotal - normalBase).clamp(
+          0,
+          actualTotal,
+        );
+
+        if (flaggedTransactions.isEmpty && currentTxs.isNotEmpty) {
+          final int targetExcess = totalUnusual > 0
+              ? totalUnusual
+              : actualTotal;
           final List<ExpenseEntry> sortedByAmount =
               List<ExpenseEntry>.of(currentTxs)..sort(
                 (ExpenseEntry a, ExpenseEntry b) =>
                     b.amount.compareTo(a.amount),
               );
-          final double baselineTxMedian = txStats?.median ?? 0.0;
-          final List<ExpenseEntry> aboveMedian = sortedByAmount
-              .where((ExpenseEntry tx) => tx.amount > baselineTxMedian)
-              .toList(growable: false);
-          if (aboveMedian.isNotEmpty) {
-            flaggedTransactions.addAll(aboveMedian);
-          } else {
-            flaggedTransactions.add(sortedByAmount.first);
+          int covered = 0;
+          final Map<
+            String,
+            ({String merchant, int amount, int count, bool spike})
+          >
+          fallbackByMerchant = {};
+          for (final ExpenseEntry tx in sortedByAmount) {
+            flaggedTransactions.add(tx);
+            final bool isSpike = rawSingleTxOutlierIds.contains(tx.id);
+            if (isSpike) {
+              singleTxOutlierIds.add(tx.id);
+            }
+            final String norm = tx.merchant.trim().toLowerCase();
+            final existing = fallbackByMerchant[norm];
+            if (existing == null) {
+              fallbackByMerchant[norm] = (
+                merchant: tx.merchant,
+                amount: tx.amount,
+                count: 1,
+                spike: isSpike,
+              );
+            } else {
+              fallbackByMerchant[norm] = (
+                merchant: existing.merchant,
+                amount: existing.amount + tx.amount,
+                count: existing.count + 1,
+                spike: existing.spike || isSpike,
+              );
+            }
+            covered += tx.amount;
+            if (covered >= targetExcess) {
+              break;
+            }
+          }
+          for (final item in fallbackByMerchant.values) {
+            driverWeights.add((
+              merchant: item.merchant,
+              weight: item.amount,
+              txCount: item.count,
+              hasSpike: item.spike,
+            ));
           }
         }
 
-        if (isPeriodAnomalous || flaggedTransactions.isNotEmpty) {
-          final int expectedTotal = periodStats.median.round();
-          final List<ExpenseEntry> sortedPeriodTxs =
-              List<ExpenseEntry>.of(currentTxs)..sort(
-                (ExpenseEntry a, ExpenseEntry b) =>
-                    b.amount.compareTo(a.amount),
-              );
-          anomalies.add(
-            SpendingAnomaly(
-              id: anomalyId,
-              categoryId: categoryId,
-              categoryName: categoryName,
-              periodType: periodType,
-              monthKey: periodKey,
-              actual: actualTotal,
-              expected: expectedTotal,
-              difference: actualTotal - expectedTotal,
-              isCategoryTotalAnomalous: isPeriodAnomalous,
-              modifiedZScore: periodEval.score,
-              flaggedTransactions: List.unmodifiable(flaggedTransactions),
-              periodTransactions: List.unmodifiable(sortedPeriodTxs),
-              singleTransactionOutlierIds: Set.unmodifiable(singleTxOutlierIds),
-            ),
-          );
-        }
+        // Allocate the exact period unusual amount (actual - expected) across
+        // overspending merchants using largest-remainder integer-cent rounding
+        // so the breakdown reconciles 100% cent-for-cent with `displayAmount`.
+        final List<AnomalyMerchantDriver> merchantBreakdowns =
+            _allocateUnusualAcrossDrivers(
+              totalUnusual: totalUnusual,
+              drivers: driverWeights,
+            );
+
+        flaggedTransactions.sort((ExpenseEntry a, ExpenseEntry b) {
+          final int amountCmp = b.amount.compareTo(a.amount);
+          if (amountCmp != 0) {
+            return amountCmp;
+          }
+          return b.spentAt.compareTo(a.spentAt);
+        });
+
+        final List<ExpenseEntry> sortedPeriodTxs =
+            List<ExpenseEntry>.of(currentTxs)..sort(
+              (ExpenseEntry a, ExpenseEntry b) => b.amount.compareTo(a.amount),
+            );
+        anomalies.add(
+          SpendingAnomaly(
+            id: anomalyId,
+            categoryId: categoryId,
+            categoryName: categoryName,
+            periodType: periodType,
+            monthKey: periodKey,
+            actual: actualTotal,
+            expected: expectedTotal,
+            difference: actualTotal - expectedTotal,
+            isCategoryTotalAnomalous: true,
+            modifiedZScore: periodEval.score,
+            flaggedTransactions: List.unmodifiable(flaggedTransactions),
+            merchantBreakdowns: List.unmodifiable(merchantBreakdowns),
+            periodTransactions: List.unmodifiable(sortedPeriodTxs),
+            singleTransactionOutlierIds: Set.unmodifiable(singleTxOutlierIds),
+          ),
+        );
       }
     }
 
@@ -436,6 +605,70 @@ class AnomalyDetector {
           int.parse(parts[2]),
         );
     }
+  }
+
+  static List<AnomalyMerchantDriver> _allocateUnusualAcrossDrivers({
+    required int totalUnusual,
+    required List<({String merchant, int weight, int txCount, bool hasSpike})>
+    drivers,
+  }) {
+    if (totalUnusual <= 0 || drivers.isEmpty) {
+      return const <AnomalyMerchantDriver>[];
+    }
+    if (drivers.length == 1) {
+      final d = drivers.first;
+      return <AnomalyMerchantDriver>[
+        AnomalyMerchantDriver(
+          merchant: d.merchant,
+          unusualAmount: totalUnusual,
+          transactionCount: d.txCount,
+          hasSingleTxSpike: d.hasSpike,
+        ),
+      ];
+    }
+
+    final int weightSum = drivers.fold<int>(
+      0,
+      (int sum, d) => sum + (d.weight > 0 ? d.weight : 0),
+    );
+    if (weightSum <= 0) {
+      return const <AnomalyMerchantDriver>[];
+    }
+
+    final List<int> floors = List<int>.filled(drivers.length, 0);
+    final List<({int index, double remainder})> remainders = [];
+    int allocated = 0;
+
+    for (int i = 0; i < drivers.length; i++) {
+      final int w = drivers[i].weight > 0 ? drivers[i].weight : 0;
+      final double exact = (totalUnusual * w) / weightSum;
+      final int floorVal = exact.floor();
+      floors[i] = floorVal;
+      allocated += floorVal;
+      remainders.add((index: i, remainder: exact - floorVal));
+    }
+
+    final int leftover = totalUnusual - allocated;
+    remainders.sort((a, b) => b.remainder.compareTo(a.remainder));
+    for (int i = 0; i < leftover && i < remainders.length; i++) {
+      floors[remainders[i].index] += 1;
+    }
+
+    final List<AnomalyMerchantDriver> result = <AnomalyMerchantDriver>[
+      for (int i = 0; i < drivers.length; i++)
+        if (floors[i] > 0)
+          AnomalyMerchantDriver(
+            merchant: drivers[i].merchant,
+            unusualAmount: floors[i],
+            transactionCount: drivers[i].txCount,
+            hasSingleTxSpike: drivers[i].hasSpike,
+          ),
+    ];
+    result.sort((AnomalyMerchantDriver a, AnomalyMerchantDriver b) {
+      final int cmp = b.unusualAmount.compareTo(a.unusualAmount);
+      return cmp != 0 ? cmp : a.merchant.compareTo(b.merchant);
+    });
+    return result;
   }
 
   static _MadStats _computeMadStats(List<int> values) {
