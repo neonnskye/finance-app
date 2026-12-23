@@ -363,25 +363,13 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               child: Column(
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      Text(
-                        _isExpenseSelected
-                            ? 'Enter Amount Spent'
-                            : 'Enter Income Received',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.darkOnSurfaceVariant),
-                      ),
-                      if (account != null)
-                        _LockedCurrencyBadge(
-                          currency: effectiveCurrency,
-                          accentColor: accent,
-                        ),
-                    ],
+                  Text(
+                    _isExpenseSelected
+                        ? 'Enter Amount Spent'
+                        : 'Enter Income Received',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
@@ -407,7 +395,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             decimal: true,
                           ),
                           inputFormatters: [_CommaNumberInputFormatter()],
-                          textAlign: TextAlign.center,
+                          textAlign: TextAlign.end,
                           style: Theme.of(context).textTheme.displaySmall
                               ?.copyWith(
                                 color: accent,
@@ -427,14 +415,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    _isExpenseSelected
-                        ? 'Tap amount to enter with keypad'
-                        : 'Tap to edit amount with keypad',
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
                   ),
                 ],
               ),
@@ -633,43 +613,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   });
                 },
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LockedCurrencyBadge extends StatelessWidget {
-  const _LockedCurrencyBadge({
-    required this.currency,
-    required this.accentColor,
-  });
-
-  final Currency currency;
-  final Color accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.14),
-        borderRadius: const BorderRadius.all(Radius.circular(999)),
-        border: Border.all(color: accentColor.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.lock_outline_rounded, size: 12, color: accentColor),
-          const SizedBox(width: 4),
-          Text(
-            '${currency.code} (${currency.symbol})',
-            style: TextStyle(
-              color: accentColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],

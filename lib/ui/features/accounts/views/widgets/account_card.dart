@@ -26,6 +26,13 @@ class AccountCard extends StatelessWidget {
         return inside.split(RegExp(r'\s+')).first;
       }
     }
+    final RegExp digitsMatch = RegExp(r'\d{4,}');
+    final RegExpMatch? numMatch = digitsMatch.firstMatch(raw);
+    if (numMatch != null) {
+      final String digits = numMatch.group(0)!;
+      final String last4 = digits.substring(digits.length - 4);
+      return '•••• $last4';
+    }
     final String firstWord = raw.split(RegExp(r'[\s•·]+')).first.trim();
     return firstWord.isEmpty ? null : firstWord;
   }
