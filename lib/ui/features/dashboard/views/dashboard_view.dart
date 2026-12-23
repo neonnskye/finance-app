@@ -14,6 +14,8 @@ import '../../sms_sync/views/sms_sync_settings_view.dart';
 import '../../transactions/view_models/transactions_view_model.dart';
 import '../../transactions/views/transactions_view.dart';
 import '../view_models/dashboard_view_model.dart';
+import '../../../../domain/models/account.dart';
+import 'widgets/account_transactions_sheet.dart';
 import 'widgets/add_expense_sheet.dart';
 import 'widgets/budget_hero_card.dart';
 import 'widgets/dashboard_accounts_strip.dart';
@@ -265,8 +267,21 @@ class _DashboardViewState extends State<DashboardView> {
                               widget.dashboardViewModel.isBalanceVisible,
                           selectedAccountId:
                               widget.dashboardViewModel.selectedAccountId,
-                          onSelectAccount:
-                              widget.dashboardViewModel.selectAccount,
+                          onSelectAccount: (String? accountId) {
+                            if (accountId == null) return;
+                            final Account? account = widget
+                                .accountsViewModel
+                                .accounts
+                                .where((Account a) => a.id == accountId)
+                                .firstOrNull;
+                            if (account == null) return;
+                            AccountTransactionsSheet.show(
+                              context,
+                              account: account,
+                              transactions: widget.dashboardViewModel
+                                  .transactionsForAccount(account.id),
+                            );
+                          },
                           onAddAccountTap: () => _openAccountsScreen(
                             context,
                             openAddAccount: true,
@@ -341,9 +356,7 @@ class _DashboardViewState extends State<DashboardView> {
                               widget.dashboardViewModel.selectCategoryItem,
                           isFilteringByCategory:
                               widget.dashboardViewModel.isFilteringByCategory,
-                          isFilteringByAccount:
-                              widget.dashboardViewModel.selectedAccountId !=
-                              null,
+                          isFilteringByAccount: false,
                           onClearAccountFilter: () =>
                               widget.dashboardViewModel.selectAccount(null),
                           transactions: widget.dashboardViewModel.transactions,

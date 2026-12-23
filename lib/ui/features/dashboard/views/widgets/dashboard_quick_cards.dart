@@ -20,20 +20,22 @@ class DashboardQuickCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: _QuickAddTransactionCard(onTap: onQuickAddTap)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _TopBudgetGoalCard(
-            goalName: goalName,
-            currentLabel: goalCurrentLabel,
-            targetLabel: goalTargetLabel,
-            progress: goalProgress,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _QuickAddTransactionCard(onTap: onQuickAddTap)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _TopBudgetGoalCard(
+              goalName: goalName,
+              currentLabel: goalCurrentLabel,
+              targetLabel: goalTargetLabel,
+              progress: goalProgress,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

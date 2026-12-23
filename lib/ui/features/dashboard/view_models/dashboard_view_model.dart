@@ -71,11 +71,6 @@ class DashboardViewModel extends ChangeNotifier {
 
   List<TransactionRecord> get transactions {
     Iterable<TransactionRecord> result = _allTransactions;
-    if (_selectedAccountId != null) {
-      result = result.where(
-        (TransactionRecord tx) => tx.accountId == _selectedAccountId,
-      );
-    }
     if (_filterByCategory) {
       final String targetId =
           _selectedCategoryItem?.id ?? _selectedCategory.name;
@@ -84,6 +79,12 @@ class DashboardViewModel extends ChangeNotifier {
       );
     }
     return result.toList(growable: false);
+  }
+
+  List<TransactionRecord> transactionsForAccount(String accountId) {
+    return _allTransactions
+        .where((TransactionRecord tx) => tx.accountId == accountId)
+        .toList(growable: false);
   }
 
   /// Resolves the DB-backed [CategoryItem] for a persisted [categoryId], if
