@@ -248,11 +248,6 @@ class XlsxReportGenerator {
       ('Total Income', snapshot.windowSummary.totalIncome, _incomeGreen),
       ('Total Expenses', snapshot.windowSummary.totalExpenses, _expenseRed),
       ('Goal Savings', snapshot.windowSummary.totalGoalSavings, _goalBlue),
-      (
-        'Net Cash Flow',
-        snapshot.windowSummary.netSavings,
-        snapshot.windowSummary.netSavings >= 0 ? _incomeGreen : _expenseRed,
-      ),
     ];
 
     for (int i = 0; i < kpis.length; i++) {
@@ -286,7 +281,7 @@ class XlsxReportGenerator {
     }
 
     row++;
-    _writeSectionTitle(sheet, row++, 'Period-by-Period Cash Flow ($cur)', 5);
+    _writeSectionTitle(sheet, row++, 'Period-by-Period Breakdown ($cur)', 4);
     _writeHeaders(
       sheet,
       row++,
@@ -295,9 +290,8 @@ class XlsxReportGenerator {
         'Income ($cur)',
         'Expenses ($cur)',
         'Goal Savings ($cur)',
-        'Net Savings ($cur)',
       ],
-      rightAlignedColumns: const <int>{1, 2, 3, 4},
+      rightAlignedColumns: const <int>{1, 2, 3},
     );
 
     for (int i = 0; i < snapshot.periodSeries.length; i++) {
@@ -322,15 +316,6 @@ class XlsxReportGenerator {
         CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row),
         DoubleCellValue(p.summary.totalGoalSavings / 100.0),
         cellStyle: _currencyStyle(fontColor: _goalBlue, zebra: zebra),
-      );
-      sheet.updateCell(
-        CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row),
-        DoubleCellValue(p.summary.netSavings / 100.0),
-        cellStyle: _currencyStyle(
-          fontColor: p.summary.netSavings >= 0 ? _incomeGreen : _expenseRed,
-          bold: true,
-          zebra: zebra,
-        ),
       );
       row++;
     }

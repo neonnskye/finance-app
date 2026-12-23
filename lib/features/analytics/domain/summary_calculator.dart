@@ -11,7 +11,6 @@ class PeriodSummary {
     required this.totalIncome,
     required this.totalExpenses,
     required this.totalGoalSavings,
-    required this.netSavings,
   });
 
   /// Zeroed summary returned when no records exist.
@@ -19,7 +18,6 @@ class PeriodSummary {
     totalIncome: 0,
     totalExpenses: 0,
     totalGoalSavings: 0,
-    netSavings: 0,
   );
 
   /// Sum of all income entries in cents.
@@ -33,10 +31,6 @@ class PeriodSummary {
   /// Under FinPulse's zero-based budgeting model, there is no separate "pure
   /// savings" bucket: income is allocated across expenses and goal savings.
   final int totalGoalSavings;
-
-  /// Legacy answer-key field (`totalIncome - totalExpenses`) kept for
-  /// compatibility with `expected_results.json`.
-  final int netSavings;
 
   /// Total income allocated to expenses + goal savings (`totalExpenses +
   /// totalGoalSavings`), in integer cents.
@@ -52,17 +46,14 @@ class PeriodSummary {
         (other is PeriodSummary &&
             other.totalIncome == totalIncome &&
             other.totalExpenses == totalExpenses &&
-            other.totalGoalSavings == totalGoalSavings &&
-            other.netSavings == netSavings);
+            other.totalGoalSavings == totalGoalSavings);
   }
 
   @override
-  int get hashCode =>
-      Object.hash(totalIncome, totalExpenses, totalGoalSavings, netSavings);
+  int get hashCode => Object.hash(totalIncome, totalExpenses, totalGoalSavings);
 }
 
-/// Pure-Dart calculator for period income, expense, goal savings, and net
-/// savings totals.
+/// Pure-Dart calculator for period income, expense, and goal savings totals.
 class SummaryCalculator {
   /// Creates a [SummaryCalculator].
   const SummaryCalculator();
@@ -98,7 +89,6 @@ class SummaryCalculator {
       totalIncome: totalIncome,
       totalExpenses: totalExpenses,
       totalGoalSavings: totalGoalSavings,
-      netSavings: totalIncome - totalExpenses,
     );
   }
 

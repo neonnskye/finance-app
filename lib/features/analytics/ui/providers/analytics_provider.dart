@@ -147,7 +147,6 @@ class AnalyticsProvider extends ChangeNotifier {
   bool _isDisposed = false;
 
   PeriodSummary _summary = PeriodSummary.empty;
-  PeriodTrends? _trends;
   PredictionReport? _simulationPredictionReport;
   List<PeriodGroupedSummary> _predictionPast5Months =
       const <PeriodGroupedSummary>[];
@@ -197,17 +196,9 @@ class AnalyticsProvider extends ChangeNotifier {
   /// Selected period summary (integer cents).
   PeriodSummary get summary => _summary;
 
-  /// Period-over-period trends computed at [referenceDateUtc].
-  PeriodTrends? get trends => _trends;
-
   /// Active finalized next-month expense prediction (Phase 2 Shrunk Linear
   /// Regression + Monte Carlo 90% range).
   PredictionReport? get predictionReport => _simulationPredictionReport;
-
-  /// Next-month expense prediction (Monte Carlo simulation with 90% range)
-  /// computed at [referenceDateUtc] across all completed prior months.
-  PredictionReport? get simulationPredictionReport =>
-      _simulationPredictionReport;
 
   /// Selected category on Expenses Prediction Analysis (`null` = All Outflows).
   String? get selectedPredictionCategory => _selectedPredictionCategory;
@@ -802,12 +793,6 @@ class AnalyticsProvider extends ChangeNotifier {
     return List.unmodifiable(options);
   }
 
-  /// Keys of the nearest [seriesLength] periods in [availableAnomalyPeriodOptions],
-  /// newest first.
-  List<String> get availableAnomalyMonths => availableAnomalyPeriodOptions
-      .map((AnomalyPeriodOption o) => o.key)
-      .toList(growable: false);
-
   /// Dynamic header badge for Anomaly Analysis (for example, `'Monthly : 2026'`,
   /// `'Weekly : 2026'`, or `'Yearly : 2026'`).
   String get anomalyPeriodBadgeLabel {
@@ -838,9 +823,6 @@ class AnalyticsProvider extends ChangeNotifier {
     };
   }
 
-  /// Backwards-compatible alias for [selectedAnomalyPeriodPillLabel].
-  String get selectedAnomalyMonthPillLabel => selectedAnomalyPeriodPillLabel;
-
   /// Short label for the selected anomaly period (for example, `'Oct'`,
   /// `'Week 5 (Nov)'`, or `'2026'`).
   String get selectedAnomalyMonthShortLabel {
@@ -858,11 +840,6 @@ class AnalyticsProvider extends ChangeNotifier {
   int anomalyCountForPeriodKey(String periodKey) {
     return _flaggedTransactionsForPeriod(_anomalyPeriod, periodKey).length;
   }
-
-  /// Number of non-dismissed flagged anomaly transactions detected in
-  /// [monthKey].
-  int anomalyCountForMonth(String monthKey) =>
-      anomalyCountForPeriodKey(monthKey);
 
   /// Anomalies matching [selectedAnomalyPeriodKey], [anomalyPeriod], and
   /// optional [selectedAnomalyCategory].
@@ -1048,19 +1025,6 @@ class AnalyticsProvider extends ChangeNotifier {
     return sum;
   }
 
-  /// Total spend across the 6-period window for [selectedAnomalyCategory] (or
-  /// all categories), in integer cents.
-  int get anomalyCategoryWindowTotal {
-    final String? category = _selectedAnomalyCategory;
-    int sum = 0;
-    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
-      sum += category == null
-          ? item.summary.totalExpenses
-          : (item.expensesByCategory[category] ?? 0);
-    }
-    return sum;
-  }
-
   /// Bar chart points across the 6-period anomaly window for
   /// [selectedAnomalyCategory] (or all categories).
   ///
@@ -1116,18 +1080,6 @@ class AnalyticsProvider extends ChangeNotifier {
     ];
   }
 
-  /// Labels of other periods (different from [selectedAnomalyPeriodKey]) that
-  /// currently have non-dismissed anomalies.
-  List<String> get otherAnomalyPeriodLabels {
-    final String activeKey = selectedAnomalyPeriodKey;
-    return availableAnomalyPeriodOptions
-        .where(
-          (AnomalyPeriodOption o) => o.key != activeKey && o.anomalyCount > 0,
-        )
-        .map((AnomalyPeriodOption o) => o.dropdownLabel)
-        .toList(growable: false);
-  }
-
   /// Whether [anomalyCategoryBars] contains any non-zero bar.
   bool get hasAnomalyCategoryBars => anomalyCategoryBars.any(
     (AnalyticsTimePoint point) => point.amountMinor > 0,
@@ -1156,48 +1108,6 @@ class AnalyticsProvider extends ChangeNotifier {
       count += 1;
     }
     return count == 0 ? 0 : (sum / count).round();
-  }
-
-  /// Actual spend (integer cents) for the active anomaly selection.
-  int get anomalyActualSpend {
-    final List<SpendingAnomaly> active = activeAnomaliesForSelection;
-    if (active.isNotEmpty) {
-      return active.fold<int>(
-        0,
-        (int sum, SpendingAnomaly a) => sum + a.displayAmount,
-      );
-    }
-    final String activeKey = selectedAnomalyPeriodKey;
-    final String? category = _selectedAnomalyCategory;
-    for (final PeriodGroupedSummary item in _anomalyPeriodSeries) {
-      if (item.periodKey == activeKey) {
-        return category == null
-            ? item.summary.totalExpenses
-            : (item.expensesByCategory[category] ?? 0);
-      }
-    }
-    return 0;
-  }
-
-  /// Spike badge amount (integer cents): sum of flagged transactions if any,
-  /// otherwise sum of positive excess (`actual - expected`).
-  int get anomalySpikeAmount {
-    final List<({SpendingAnomaly anomaly, ExpenseEntry transaction})> flagged =
-        flaggedTransactionsForSelection;
-    if (flagged.isNotEmpty) {
-      return flagged.fold<int>(
-        0,
-        (int sum, ({SpendingAnomaly anomaly, ExpenseEntry transaction}) row) =>
-            sum + row.transaction.amount,
-      );
-    }
-    int excess = 0;
-    for (final SpendingAnomaly a in activeAnomaliesForSelection) {
-      if (a.difference > 0) {
-        excess += a.difference;
-      }
-    }
-    return excess;
   }
 
   // ---- Actions ----
@@ -1244,10 +1154,6 @@ class AnalyticsProvider extends ChangeNotifier {
         _selectedPeriod,
         activeRefUtc,
       );
-      final PeriodTrends nextTrends = await repository.getTrends(
-        _selectedPeriod,
-        activeRefUtc,
-      );
       final PredictionReport nextSimulationPrediction = await repository
           .getFinalizedPrediction(_windowAnchorUtc);
       final List<PeriodRange> past5Ranges = PeriodHelper.lastNMonths(
@@ -1290,7 +1196,6 @@ class AnalyticsProvider extends ChangeNotifier {
       _periodSeries = series;
       _selectedPeriodKey = activeKey;
       _summary = nextSummary;
-      _trends = nextTrends;
       _simulationPredictionReport = nextSimulationPrediction;
       _predictionPast5Months = nextPast5;
       _categoryBreakdown = nextCategories;
@@ -1490,24 +1395,6 @@ class AnalyticsProvider extends ChangeNotifier {
     _notifyIfActive();
   }
 
-  /// Selects a specific month (`'YYYY-MM'`) on Anomaly Analysis.
-  Future<void> selectAnomalyMonth(String monthKey) async {
-    if (monthKey.trim().isEmpty) {
-      return;
-    }
-    if (_anomalyPeriod != PeriodType.month) {
-      _anomalyPeriod = PeriodType.month;
-      try {
-        _allAnomalies = await repository.getAnomalies(
-          periodType: PeriodType.month,
-        );
-      } catch (_) {
-        _errorMessage = 'Unable to load monthly anomaly data.';
-      }
-    }
-    await selectAnomalyPeriodKey(monthKey);
-  }
-
   /// Filters Expenses Prediction Analysis to [categoryName], or `null` for
   /// `All Outflows` (overall total forecast).
   void selectPredictionCategory(String? categoryName) {
@@ -1586,38 +1473,6 @@ class AnalyticsProvider extends ChangeNotifier {
       'education' => const Color(0xFFFBBF24),
       _ => _fallbackPalette[index % _fallbackPalette.length],
     };
-  }
-
-  /// Distinct user-chosen category colors loaded from `category_entries`
-  /// (padded with vibrant distinct defaults so Total / Overall pie charts can
-  /// distinguish every period slice cleanly).
-  List<Color> get categoryColorPalette {
-    final List<Color> distinct = <Color>[];
-    final Set<int> seen = <int>{};
-    for (final Color color in _categoryColorByKey.values) {
-      if (seen.add(color.toARGB32())) {
-        distinct.add(color);
-      }
-    }
-    const List<Color> fallbacks = <Color>[
-      Color(0xFF95EE22),
-      Color(0xFF2563EB),
-      Color(0xFFE11D48),
-      Color(0xFFFBBF24),
-      Color(0xFF22C55E),
-      Color(0xFFA855F7),
-      Color(0xFF38BDF8),
-      Color(0xFFF97316),
-    ];
-    for (final Color color in fallbacks) {
-      if (distinct.length >= 8) {
-        break;
-      }
-      if (seen.add(color.toARGB32())) {
-        distinct.add(color);
-      }
-    }
-    return List<Color>.unmodifiable(distinct);
   }
 
   /// Resolves the user-chosen category color persisted in `category_entries`

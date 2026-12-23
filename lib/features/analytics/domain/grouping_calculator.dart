@@ -22,7 +22,7 @@ class PeriodGroupedSummary {
   /// Short display label (for example, `'Oct'`).
   final String label;
 
-  /// Income, expenses (excluding `goal_savings`), goal savings, and net savings.
+  /// Income, expenses (excluding `goal_savings`), and goal savings.
   final PeriodSummary summary;
 
   /// Expense totals keyed by category name (excluding `goal_savings`), in cents.

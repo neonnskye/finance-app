@@ -142,12 +142,8 @@ void main() {
           overview['windowTotals']! as Map<String, Object?>;
       expect(totals['incomeMinor'], isA<int>());
       expect(totals['expensesMinor'], isA<int>());
-      expect(
-        (totals['incomeMinor']! as int) -
-            (totals['expensesMinor']! as int) -
-            (totals['goalSavingsMinor']! as int),
-        equals(totals['netSavingsMinor']),
-      );
+      expect(totals['goalSavingsMinor'], isA<int>());
+      expect(totals.containsKey('netSavingsMinor'), isFalse);
 
       final Map<String, Object?> txSection =
           sections['transactions']! as Map<String, Object?>;

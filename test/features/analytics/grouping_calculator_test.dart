@@ -152,11 +152,6 @@ void main() {
             reason: '$monthKey goal',
           );
           expect(
-            act.summary.netSavings,
-            exp['savings'],
-            reason: '$monthKey sav',
-          );
-          expect(
             act.expensesByCategory,
             exp['by_category'],
             reason: '$monthKey by_category',
@@ -205,11 +200,6 @@ void main() {
             exp['goal_savings'],
             reason: '$weekKey goal',
           );
-          expect(
-            act.summary.netSavings,
-            exp['savings'],
-            reason: '$weekKey sav',
-          );
         }
       });
 
@@ -248,11 +238,6 @@ void main() {
             act.summary.totalGoalSavings,
             exp['goal_savings'],
             reason: '$yearKey goal',
-          );
-          expect(
-            act.summary.netSavings,
-            exp['savings'],
-            reason: '$yearKey sav',
           );
         }
       });

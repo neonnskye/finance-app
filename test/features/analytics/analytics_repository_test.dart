@@ -150,7 +150,6 @@ void main() {
       );
       expect(summary.totalIncome, 25000000);
       expect(summary.totalExpenses, 1000000);
-      expect(summary.netSavings, 24000000);
 
       final List<SpendingAnomaly> juneAnomalies = await driftAnalyticsRepo
           .getAnomalies(targetPeriodKey: '2026-06');
@@ -203,7 +202,6 @@ void main() {
       expect(summary.totalIncome, novExpected['income']);
       expect(summary.totalExpenses, novExpected['expenses']);
       expect(summary.totalGoalSavings, novExpected['goal_savings']);
-      expect(summary.netSavings, novExpected['savings']);
 
       final List<CategoryTotal> breakdown = await repository
           .getCategoryBreakdown(PeriodType.month, nov2025);

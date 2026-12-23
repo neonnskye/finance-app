@@ -105,7 +105,6 @@ class JsonReportGenerator {
     final int income = snapshot.windowSummary.totalIncome;
     final int expenses = snapshot.windowSummary.totalExpenses;
     final int goals = snapshot.windowSummary.totalGoalSavings;
-    final int net = snapshot.windowSummary.netSavings;
 
     return <String, Object?>{
       'windowTotals': <String, Object?>{
@@ -122,11 +121,6 @@ class JsonReportGenerator {
         'goalSavingsMinor': goals,
         'goalSavingsFormatted': AnalyticsMoneyFormatter.formatWithCode(
           goals,
-          currency,
-        ),
-        'netSavingsMinor': net,
-        'netSavingsFormatted': AnalyticsMoneyFormatter.formatWithCode(
-          net,
           currency,
         ),
       },
@@ -146,7 +140,6 @@ class JsonReportGenerator {
               currency,
             ),
             'goalSavingsMinor': p.summary.totalGoalSavings,
-            'netSavingsMinor': p.summary.netSavings,
           },
       ],
     };

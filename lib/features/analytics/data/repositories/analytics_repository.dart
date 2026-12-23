@@ -4,29 +4,11 @@ import '../../domain/grouping_calculator.dart';
 import '../../domain/period.dart';
 import '../../domain/prediction_calculator.dart';
 import '../../domain/summary_calculator.dart';
-import '../../domain/trend_calculator.dart';
 import '../models/category_model.dart';
 import '../models/expense_entry.dart';
 import '../models/goal_model.dart';
 import '../models/income_entry.dart';
 import '../sources/analytics_data_source.dart';
-
-/// Combined trend metrics comparing the current period against the previous
-/// period.
-class PeriodTrends {
-  /// Creates an immutable [PeriodTrends].
-  const PeriodTrends({
-    required this.income,
-    required this.expenses,
-    required this.goalSavings,
-    required this.netSavings,
-  });
-
-  final TrendResult income;
-  final TrendResult expenses;
-  final TrendResult goalSavings;
-  final TrendResult netSavings;
-}
 
 /// Repository coordinating [AnalyticsDataSource] queries with the pure-Dart
 /// Analytics domain calculators.
@@ -36,7 +18,6 @@ class AnalyticsRepository {
     required this._dataSource,
     this.summaryCalculator = const SummaryCalculator(),
     this.groupingCalculator = const GroupingCalculator(),
-    this.trendCalculator = const TrendCalculator(),
     this.goalSavingsCalculator = const GoalSavingsCalculator(),
     this.predictionCalculator = const PredictionCalculator(),
     this.shrunkRegressionCalculator = const ShrunkLinearRegressionCalculator(),
@@ -48,7 +29,6 @@ class AnalyticsRepository {
   final AnalyticsDataSource _dataSource;
   final SummaryCalculator summaryCalculator;
   final GroupingCalculator groupingCalculator;
-  final TrendCalculator trendCalculator;
   final GoalSavingsCalculator goalSavingsCalculator;
   final PredictionCalculator predictionCalculator;
   final ShrunkLinearRegressionCalculator shrunkRegressionCalculator;
@@ -78,53 +58,6 @@ class AnalyticsRepository {
       income: income,
       expenses: expenses,
       categories: categories,
-    );
-  }
-
-  /// Computes period-over-period trends for [periodType] at [referenceDate].
-  Future<PeriodTrends> getTrends(
-    PeriodType periodType,
-    DateTime referenceDate,
-  ) async {
-    final PeriodRange currentRange = PeriodHelper.rangeFor(
-      periodType,
-      referenceDate,
-    );
-    final PeriodRange prevRange = PeriodHelper.previousPeriod(currentRange);
-
-    final PeriodSummary current = await getSummary(periodType, referenceDate);
-    final List<IncomeEntry> prevIncome = await _dataSource.getIncome(
-      prevRange.startUtc,
-      prevRange.endUtcExclusive,
-    );
-    final List<ExpenseEntry> prevExpenses = await _dataSource.getExpenses(
-      prevRange.startUtc,
-      prevRange.endUtcExclusive,
-    );
-    final List<CategoryModel> categories = await _dataSource.getCategories();
-    final PeriodSummary previous = summaryCalculator.calculate(
-      income: prevIncome,
-      expenses: prevExpenses,
-      categories: categories,
-    );
-
-    return PeriodTrends(
-      income: trendCalculator.calculate(
-        currentAmount: current.totalIncome,
-        previousAmount: previous.totalIncome,
-      ),
-      expenses: trendCalculator.calculate(
-        currentAmount: current.totalExpenses,
-        previousAmount: previous.totalExpenses,
-      ),
-      goalSavings: trendCalculator.calculate(
-        currentAmount: current.totalGoalSavings,
-        previousAmount: previous.totalGoalSavings,
-      ),
-      netSavings: trendCalculator.calculate(
-        currentAmount: current.netSavings,
-        previousAmount: previous.netSavings,
-      ),
     );
   }
 
@@ -260,39 +193,6 @@ class AnalyticsRepository {
       categories: categories,
       referenceUtc: referenceDate,
       lookbackMonths: lookbackMonths,
-    );
-  }
-
-  /// Predicts expenses for the Colombo month of [referenceDate] using Monte
-  /// Carlo simulation across ALL completed months prior to [referenceDate]
-  /// (or up to [maxLookbackMonths] when specified).
-  Future<PredictionReport> getSimulationPrediction(
-    DateTime referenceDate, {
-    int? maxLookbackMonths,
-  }) async {
-    final DateTime toUtc = PeriodHelper.rangeFor(
-      PeriodType.month,
-      referenceDate,
-    ).startUtc;
-    final DateTime fromUtc = maxLookbackMonths != null && maxLookbackMonths > 0
-        ? PeriodHelper.lastNMonths(
-            referenceDate,
-            maxLookbackMonths,
-            includeReferenceMonth: false,
-          ).first.startUtc
-        : DateTime.utc(2000, 1, 1);
-
-    final List<ExpenseEntry> expenses = await _dataSource.getExpenses(
-      fromUtc,
-      toUtc,
-    );
-    final List<CategoryModel> categories = await _dataSource.getCategories();
-
-    return simulationPredictionCalculator.predict(
-      expenses: expenses,
-      categories: categories,
-      referenceUtc: referenceDate,
-      maxLookbackMonths: maxLookbackMonths,
     );
   }
 
