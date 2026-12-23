@@ -163,12 +163,29 @@ class AccountsViewModel extends ChangeNotifier {
       ? (cashTotalMinor / totalLiquidBalanceMinor) * 100
       : 0;
 
+  static const double _usdToLkrRate = 300.0;
+
   int _sumByTypeMinor(AccountType type) {
-    final Currency currency = primaryCurrency;
+    final Currency targetCurrency = primaryCurrency;
     int sum = 0;
     for (final Account account in _accounts) {
-      if (account.type == type && account.currency == currency) {
+      if (account.type != type) {
+        continue;
+      }
+      if (account.currency == targetCurrency) {
         sum += account.balanceMinor;
+      } else if (account.currency == Currency.usd &&
+          targetCurrency == Currency.lkr) {
+        final double majorUsd = Currency.usd.toMajorDouble(
+          account.balanceMinor,
+        );
+        sum += (majorUsd * _usdToLkrRate * 100).round();
+      } else if (account.currency == Currency.lkr &&
+          targetCurrency == Currency.usd) {
+        final double majorLkr = Currency.lkr.toMajorDouble(
+          account.balanceMinor,
+        );
+        sum += ((majorLkr / _usdToLkrRate) * 100).round();
       }
     }
     return sum;
