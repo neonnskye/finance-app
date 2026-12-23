@@ -15,6 +15,8 @@ import '../../transactions/view_models/transactions_view_model.dart';
 import '../../transactions/views/transactions_view.dart';
 import '../view_models/dashboard_view_model.dart';
 import '../../../../domain/models/account.dart';
+import '../../../../domain/models/transaction_record.dart';
+import '../../transactions/views/widgets/transaction_form_sheet.dart';
 import 'widgets/account_transactions_sheet.dart';
 import 'widgets/add_expense_sheet.dart';
 import 'widgets/budget_hero_card.dart';
@@ -142,6 +144,47 @@ class _DashboardViewState extends State<DashboardView> {
         ),
       ),
     );
+  }
+
+  Future<void> _openEditTransactionSheet(
+    BuildContext context,
+    TransactionRecord transaction,
+  ) async {
+    final TransactionsViewModel? transactionsViewModel =
+        widget.transactionsViewModel;
+    if (transactionsViewModel == null) {
+      return;
+    }
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TransactionFormResult? result =
+        await showModalBottomSheet<TransactionFormResult>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: colorScheme.surfaceContainerHigh,
+          shape: AppShapes.topSquircle(24),
+          builder: (BuildContext sheetContext) => TransactionFormSheet(
+            accounts: widget.accountsViewModel.accounts,
+            initialTransaction: transaction,
+          ),
+        );
+    if (!context.mounted || result == null) {
+      return;
+    }
+
+    final bool updated = await transactionsViewModel.editTransaction(
+      original: transaction,
+      account: result.account,
+      transactionType: result.transactionType,
+      amountMinor: result.amountMinor,
+      description: result.description,
+      category: result.category,
+      occurredAt: result.occurredAt,
+    );
+    if (!context.mounted || !updated) {
+      return;
+    }
+    await widget.dashboardViewModel.loadTransactions();
+    await widget.accountsViewModel.loadAccounts();
   }
 
   Future<void> _openTransactionsScreen(BuildContext context) async {
@@ -280,6 +323,10 @@ class _DashboardViewState extends State<DashboardView> {
                               account: account,
                               transactions: widget.dashboardViewModel
                                   .transactionsForAccount(account.id),
+                              onTransactionTap: (TransactionRecord tx) {
+                                Navigator.of(context).pop();
+                                _openEditTransactionSheet(context, tx);
+                              },
                             );
                           },
                           onAddAccountTap: () => _openAccountsScreen(
@@ -372,7 +419,8 @@ class _DashboardViewState extends State<DashboardView> {
                               : () => _openTransactionsScreen(context),
                           onTransactionTap: widget.transactionsViewModel == null
                               ? null
-                              : (_) => _openTransactionsScreen(context),
+                              : (TransactionRecord tx) =>
+                                    _openEditTransactionSheet(context, tx),
                         ),
                       ),
                     ),

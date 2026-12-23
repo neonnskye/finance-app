@@ -10,15 +10,18 @@ class AccountTransactionsSheet extends StatelessWidget {
     super.key,
     required this.account,
     required this.transactions,
+    this.onTransactionTap,
   });
 
   final Account account;
   final List<TransactionRecord> transactions;
+  final ValueChanged<TransactionRecord>? onTransactionTap;
 
   static Future<void> show(
     BuildContext context, {
     required Account account,
     required List<TransactionRecord> transactions,
+    ValueChanged<TransactionRecord>? onTransactionTap,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -30,6 +33,7 @@ class AccountTransactionsSheet extends StatelessWidget {
         return AccountTransactionsSheet(
           account: account,
           transactions: transactions,
+          onTransactionTap: onTransactionTap,
         );
       },
     );
@@ -125,67 +129,73 @@ class AccountTransactionsSheet extends StatelessWidget {
                         final String dateLabel =
                             '${tx.occurredAt.year}-${tx.occurredAt.month.toString().padLeft(2, '0')}-${tx.occurredAt.day.toString().padLeft(2, '0')}';
 
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: tx.category.accentColor,
-                                  borderRadius: const BorderRadius.all(
-                                    Radius.circular(12),
+                        return InkWell(
+                          onTap: onTransactionTap == null
+                              ? null
+                              : () => onTransactionTap!(tx),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Row(
+                              children: [
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: tx.category.accentColor,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(12),
+                                    ),
+                                  ),
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: Icon(
+                                      tx.category.icon,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
                                   ),
                                 ),
-                                child: SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: Icon(
-                                    tx.category.icon,
-                                    color: Colors.white,
-                                    size: 18,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.description.isNotEmpty
+                                            ? tx.description
+                                            : tx.category.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.bodyLarge?.copyWith(
+                                          color: AppColors.darkOnSurface,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        dateLabel,
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: AppColors.darkOnSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tx.description.isNotEmpty
-                                          ? tx.description
-                                          : tx.category.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.bodyLarge?.copyWith(
-                                        color: AppColors.darkOnSurface,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      dateLabel,
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: AppColors.darkOnSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+                                const SizedBox(width: 12),
+                                Text(
+                                  isIncome ? '+$amountLabel' : '-$amountLabel',
+                                  style: textTheme.titleSmall?.copyWith(
+                                    color: isIncome
+                                        ? colorScheme.primary
+                                        : AppColors.darkOnSurface,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                isIncome ? '+$amountLabel' : '-$amountLabel',
-                                style: textTheme.titleSmall?.copyWith(
-                                  color: isIncome
-                                      ? colorScheme.primary
-                                      : AppColors.darkOnSurface,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         );
                       },

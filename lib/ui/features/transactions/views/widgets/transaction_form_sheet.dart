@@ -5,6 +5,7 @@ import '../../../../../domain/models/account.dart';
 import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
+import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../sms_sync/views/widgets/sms_parsing_provenance_badge.dart';
 
@@ -263,6 +264,32 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     if (amountMinor == null || amountMinor <= 0) {
       return;
     }
+    final TransactionDirection effectiveDirection = _isSmsImported
+        ? widget.initialTransaction!.transactionType
+        : _direction;
+    if (effectiveDirection == TransactionDirection.debit) {
+      int availableMinor = account.balanceMinor;
+      final TransactionRecord? original = widget.initialTransaction;
+      if (original != null &&
+          original.accountId == account.id &&
+          original.transactionType == TransactionDirection.debit) {
+        availableMinor += original.amountMinor;
+      }
+      if (amountMinor > availableMinor) {
+        final String availableLabel = MoneyFormatter.formatMinor(
+          availableMinor,
+          account.currency,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Insufficient balance in ${account.name} (Available: $availableLabel)',
+            ),
+          ),
+        );
+        return;
+      }
+    }
     Navigator.of(context).pop(
       TransactionFormResult(
         account: account,
@@ -345,7 +372,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                           Expanded(
                             child: _DirectionOption(
                               label: 'Debit',
-                              icon: Icons.arrow_upward_rounded,
                               selected:
                                   _direction == TransactionDirection.debit,
                               onTap: () => setState(
@@ -357,7 +383,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                           Expanded(
                             child: _DirectionOption(
                               label: 'Credit',
-                              icon: Icons.arrow_downward_rounded,
                               selected:
                                   _direction == TransactionDirection.credit,
                               onTap: () => setState(
@@ -703,13 +728,11 @@ class _DerivedAccountMeta extends StatelessWidget {
 class _DirectionOption extends StatelessWidget {
   const _DirectionOption({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -732,30 +755,15 @@ class _DirectionOption extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected
-                    ? colorScheme.onPrimary
-                    : colorScheme.onSurfaceVariant,
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelLarge?.copyWith(
+                color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
               ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge?.copyWith(
-                    color: selected
-                        ? colorScheme.onPrimary
-                        : colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

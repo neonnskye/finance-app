@@ -189,6 +189,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       return;
     }
 
+    if (_isExpenseSelected && amountCents > account.balanceMinor) {
+      final String availableLabel = MoneyFormatter.formatMinor(
+        account.balanceMinor,
+        account.currency,
+      );
+      setState(
+        () => _errorText =
+            'Insufficient balance in ${account.name} (Available: $availableLabel)',
+      );
+      return;
+    }
+
     setState(() {
       _errorText = null;
       _isSaving = true;
