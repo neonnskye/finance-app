@@ -34,8 +34,6 @@ class BudgetHeroCard extends StatelessWidget {
     final String digitsText = isBalanceVisible
         ? MoneyFormatter.formatMinorNumber(totalBudgetMinor, currency)
         : '••••••';
-    final String spentDigits = MoneyFormatter.formatNumber(monthlySpent);
-    final String limitDigits = MoneyFormatter.formatNumber(monthlyBudgetLimit);
 
     return GestureDetector(
       onTap: onTap,
@@ -119,71 +117,6 @@ class BudgetHeroCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: colorScheme.primary.withValues(alpha: 0.28),
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 9,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Spent ',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        spentDigits,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const SizedBox(width: 4, height: 4),
-                        ),
-                      ),
-                      Text(
-                        'Budget ',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        limitDigits,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
             const SizedBox(height: 14),
