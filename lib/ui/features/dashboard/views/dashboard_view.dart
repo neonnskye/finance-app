@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../../accounts/views/accounts_view.dart';
+import '../../ocr/views/receipt_scan_view.dart';
 import '../../profile/view_models/profile_view_model.dart';
 import '../../profile/views/profile_view.dart';
 import '../../sms_sync/view_models/sms_sync_coordinator.dart';
@@ -194,6 +195,14 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
+  Future<void> _openReceiptScanScreen(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const ReceiptScanView(),
+      ),
+    );
+  }
+
   Future<void> _openProfileScreen(BuildContext context) async {
     final ProfileViewModel? profile = widget.profileViewModel;
     if (profile == null) {
@@ -326,6 +335,7 @@ class _DashboardViewState extends State<DashboardView> {
                                   ?.loadTransactions();
                             },
                           ),
+                          onScanTap: () => _openReceiptScanScreen(context),
                         ),
                       ),
                     ),

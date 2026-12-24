@@ -10,6 +10,7 @@ class DashboardQuickCards extends StatelessWidget {
     required this.goalTargetLabel,
     required this.goalProgress,
     required this.onQuickAddTap,
+    this.onScanTap,
   });
 
   final String goalName;
@@ -17,6 +18,7 @@ class DashboardQuickCards extends StatelessWidget {
   final String goalTargetLabel;
   final double goalProgress;
   final VoidCallback onQuickAddTap;
+  final VoidCallback? onScanTap;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,12 @@ class DashboardQuickCards extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _QuickAddTransactionCard(onTap: onQuickAddTap)),
+          Expanded(
+            child: _QuickAddTransactionCard(
+              onTap: onQuickAddTap,
+              onScanTap: onScanTap,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: _TopBudgetGoalCard(
@@ -41,9 +48,10 @@ class DashboardQuickCards extends StatelessWidget {
 }
 
 class _QuickAddTransactionCard extends StatelessWidget {
-  const _QuickAddTransactionCard({required this.onTap});
+  const _QuickAddTransactionCard({required this.onTap, this.onScanTap});
 
   final VoidCallback onTap;
+  final VoidCallback? onScanTap;
 
   @override
   Widget build(BuildContext context) {
@@ -56,34 +64,41 @@ class _QuickAddTransactionCard extends StatelessWidget {
         20,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: .antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const .all(AppSpacing.md),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: .start,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.30),
-                      blurRadius: 14,
+              Row(
+                mainAxisAlignment: .spaceBetween,
+                crossAxisAlignment: .start,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary,
+                      shape: .circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: colorScheme.primary.withValues(alpha: 0.30),
+                          blurRadius: 14,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(
-                    Icons.add_rounded,
-                    color: colorScheme.onPrimary,
-                    size: 22,
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        Icons.add_rounded,
+                        color: colorScheme.onPrimary,
+                        size: 22,
+                      ),
+                    ),
                   ),
-                ),
+                  if (onScanTap != null) _ScanReceiptButton(onTap: onScanTap!),
+                ],
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
@@ -102,6 +117,40 @@ class _QuickAddTransactionCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanReceiptButton extends StatelessWidget {
+  const _ScanReceiptButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: 'Scan receipt',
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.07),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        clipBehavior: .antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              Icons.camera_alt_outlined,
+              color: colorScheme.onSurface,
+              size: 20,
+            ),
           ),
         ),
       ),
