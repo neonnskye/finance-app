@@ -51,18 +51,16 @@ After `printOcrResult(recognizedText)` runs, `ReceiptScanView` awaits `saveOcrRe
 <cacheDir>/ocr_scans/scan_<timestamp>.json
 ```
 
-Where `<cacheDir>` is resolved via `path_provider`'s `getApplicationCacheDirectory()` and `<timestamp>` is a filesystem-safe ISO-8601 timestamp (e.g. `2026-04-12T10-30-45-123Z`).
+Where `<cacheDir>` is resolved via `path_provider`'s `getExternalCacheDirectories().first` on Android (with `getApplicationCacheDirectory()` fallback) and `getApplicationCacheDirectory()` on iOS/other platforms, and `<timestamp>` is a filesystem-safe ISO-8601 timestamp (e.g. `2026-04-12T10-30-45-123Z`).
 
 Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (with `text`, `boundingBox` `{left, top, right, bottom}`, and `lines` containing `text`, `confidence`, and `boundingBox`). The exact file path is also logged via `debugPrint('OCR result saved to: ${file.path}')`.
 
 ### Inspecting / Pulling Saved JSON Files
 
-- **Android (Device Explorer or `adb`)**:
-  - In Android Studio **Device Explorer**, browse to `/data/data/<applicationId>/cache/ocr_scans/`.
-  - Or pull via `adb` (for debuggable builds):
+- **Android (`/Android/data/<applicationId>/cache/ocr_scans/`)**:
+  - Directly accessible via Shizuku + ZArchiver, Android Studio **Device Explorer** (`/storage/emulated/0/Android/data/<applicationId>/cache/ocr_scans/`), or `adb pull` without needing `run-as`:
     ```sh
-    adb exec-out run-as <applicationId> ls cache/ocr_scans
-    adb exec-out run-as <applicationId> cat cache/ocr_scans/scan_<timestamp>.json > scan.json
+    adb pull /storage/emulated/0/Android/data/<applicationId>/cache/ocr_scans/ .
     ```
 - **iOS (Xcode / Simulator Container)**:
   - On a physical device, open Xcode **Devices and Simulators**, select the app, click the gear icon -> **Download Container...**, and inspect `AppData/Library/Caches/ocr_scans/` inside the `.xcappdata` bundle.

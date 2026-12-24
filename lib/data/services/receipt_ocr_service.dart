@@ -115,11 +115,22 @@ Future<File> saveOcrResultToDirectory(
   return file.writeAsString(jsonContent);
 }
 
+Future<Directory> _resolveOcrCacheDirectory() async {
+  if (Platform.isAndroid) {
+    final List<Directory>? externalCacheDirs =
+        await getExternalCacheDirectories();
+    if (externalCacheDirs != null && externalCacheDirs.isNotEmpty) {
+      return externalCacheDirs.first;
+    }
+  }
+  return getApplicationCacheDirectory();
+}
+
 Future<File> defaultOcrResultSaver(
   RecognizedText recognizedText, {
   String? imagePath,
 }) async {
-  final Directory cacheDir = await getApplicationCacheDirectory();
+  final Directory cacheDir = await _resolveOcrCacheDirectory();
   final String separator = cacheDir.path.endsWith(Platform.pathSeparator)
       ? ''
       : Platform.pathSeparator;
