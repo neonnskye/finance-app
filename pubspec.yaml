@@ -41,6 +41,8 @@ dependencies:
   drift_flutter: ^0.3.1
   google_fonts: ^9.0.0
   supabase_flutter: ^2.18.5
+  cunning_document_scanner: ^3.1.0
+  google_mlkit_text_recognition: ^1.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
