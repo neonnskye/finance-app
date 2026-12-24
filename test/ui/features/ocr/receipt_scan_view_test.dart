@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
@@ -57,6 +58,7 @@ RecognizedText _sampleRecognizedText() {
 Widget _buildLauncherApp({
   required DocumentScanner scanDocument,
   required OcrProcessor processOcr,
+  OcrResultSaver? saveOcrResult,
 }) {
   return MaterialApp(
     theme: buildAppTheme(
@@ -73,6 +75,7 @@ Widget _buildLauncherApp({
                     builder: (BuildContext context) => ReceiptScanView(
                       scanDocument: scanDocument,
                       processOcr: processOcr,
+                      saveOcrResult: saveOcrResult,
                     ),
                   ),
                 );
@@ -87,8 +90,102 @@ Widget _buildLauncherApp({
 }
 
 void main() {
+  group('recognizedTextToJson', () {
+    test('serializes metadata, text, blocks, lines, and bounding boxes', () {
+      final RecognizedText sample = _sampleRecognizedText();
+      final DateTime scannedAt = DateTime.utc(2026, 4, 12, 10, 30, 45);
+
+      final Map<String, Object?> json = recognizedTextToJson(
+        sample,
+        imagePath: '/tmp/receipt_1.jpg',
+        scannedAt: scannedAt,
+      );
+
+      expect(json['scannedAt'], '2026-04-12T10:30:45.000Z');
+      expect(json['imagePath'], '/tmp/receipt_1.jpg');
+      expect(json['text'], 'KEELLS SUPER\nTOTAL 1250.00');
+
+      final List<Object?> blocks = json['blocks']! as List<Object?>;
+      expect(blocks, hasLength(2));
+
+      final Map<String, Object?> firstBlock =
+          blocks[0]! as Map<String, Object?>;
+      expect(firstBlock['text'], 'KEELLS SUPER');
+      expect(firstBlock['boundingBox'], <String, double>{
+        'left': 0.0,
+        'top': 0.0,
+        'right': 100.0,
+        'bottom': 20.0,
+      });
+
+      final List<Object?> firstBlockLines =
+          firstBlock['lines']! as List<Object?>;
+      expect(firstBlockLines, hasLength(1));
+      final Map<String, Object?> firstLine =
+          firstBlockLines[0]! as Map<String, Object?>;
+      expect(firstLine['text'], 'KEELLS SUPER');
+      expect(firstLine['confidence'], 0.95);
+      expect(firstLine['boundingBox'], <String, double>{
+        'left': 0.0,
+        'top': 0.0,
+        'right': 100.0,
+        'bottom': 20.0,
+      });
+
+      final Map<String, Object?> secondBlock =
+          blocks[1]! as Map<String, Object?>;
+      final List<Object?> secondBlockLines =
+          secondBlock['lines']! as List<Object?>;
+      final Map<String, Object?> secondLine =
+          secondBlockLines[0]! as Map<String, Object?>;
+      expect(secondLine['text'], 'TOTAL 1250.00');
+      expect(secondLine['confidence'], isNull);
+    });
+  });
+
+  group('saveOcrResultToDirectory', () {
+    test('creates directory recursively and writes pretty-printed JSON', () async {
+      final Directory tempRoot = await Directory.systemTemp.createTemp(
+        'ocr_save_test_',
+      );
+      addTearDown(() async {
+        if (await tempRoot.exists()) {
+          await tempRoot.delete(recursive: true);
+        }
+      });
+
+      final Directory nestedDir = Directory(
+        '${tempRoot.path}${Platform.pathSeparator}nested${Platform.pathSeparator}ocr_scans',
+      );
+      final DateTime scannedAt = DateTime.utc(2026, 4, 12, 10, 30, 45, 123);
+
+      final File savedFile = await saveOcrResultToDirectory(
+        _sampleRecognizedText(),
+        nestedDir,
+        imagePath: '/tmp/receipt_1.jpg',
+        scannedAt: scannedAt,
+      );
+
+      expect(await nestedDir.exists(), isTrue);
+      expect(await savedFile.exists(), isTrue);
+      expect(
+        savedFile.uri.pathSegments.last,
+        'scan_2026-04-12T10-30-45-123Z.json',
+      );
+
+      final String rawJson = await savedFile.readAsString();
+      expect(rawJson, contains('\n  "scannedAt": "2026-04-12T10:30:45.123Z"'));
+
+      final Map<String, Object?> decoded =
+          jsonDecode(rawJson) as Map<String, Object?>;
+      expect(decoded['imagePath'], '/tmp/receipt_1.jpg');
+      expect(decoded['text'], 'KEELLS SUPER\nTOTAL 1250.00');
+      expect((decoded['blocks']! as List<Object?>), hasLength(2));
+    });
+  });
+
   testWidgets(
-    'successful scan and OCR logs output and pops back to previous route',
+    'successful scan and OCR logs output, saves JSON, and pops back to previous route',
     (WidgetTester tester) async {
       final List<String> loggedMessages = <String>[];
       final DebugPrintCallback originalDebugPrint = debugPrint;
@@ -103,6 +200,9 @@ void main() {
       final Completer<RecognizedText> ocrCompleter =
           Completer<RecognizedText>();
       File? processedFile;
+      RecognizedText? savedText;
+      String? savedImagePath;
+      int saveCallCount = 0;
 
       await tester.pumpWidget(
         _buildLauncherApp(
@@ -110,6 +210,12 @@ void main() {
           processOcr: (File imageFile) {
             processedFile = imageFile;
             return ocrCompleter.future;
+          },
+          saveOcrResult: (RecognizedText text, {String? imagePath}) async {
+            saveCallCount++;
+            savedText = text;
+            savedImagePath = imagePath;
+            return File('/tmp/ocr_scans/scan_test.json');
           },
         ),
       );
@@ -128,9 +234,13 @@ void main() {
       expect(find.text('Processing document...'), findsOneWidget);
       expect(processedFile?.path, '/tmp/receipt_1.jpg');
 
-      ocrCompleter.complete(_sampleRecognizedText());
+      final RecognizedText expectedText = _sampleRecognizedText();
+      ocrCompleter.complete(expectedText);
       await tester.pumpAndSettle();
 
+      expect(saveCallCount, 1);
+      expect(savedText, same(expectedText));
+      expect(savedImagePath, '/tmp/receipt_1.jpg');
       expect(find.byType(ReceiptScanView), findsNothing);
       expect(find.text('Launch Scanner'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
@@ -145,9 +255,10 @@ void main() {
   );
 
   testWidgets(
-    'returns to previous route without running OCR when scan is null',
+    'returns to previous route without running OCR or saving when scan is null',
     (WidgetTester tester) async {
       bool ocrCalled = false;
+      bool saveCalled = false;
 
       await tester.pumpWidget(
         _buildLauncherApp(
@@ -156,31 +267,9 @@ void main() {
             ocrCalled = true;
             return _sampleRecognizedText();
           },
-        ),
-      );
-
-      await tester.tap(find.text('Launch Scanner'));
-      await tester.pump();
-      await tester.pumpAndSettle();
-
-      expect(ocrCalled, isFalse);
-      expect(find.byType(ReceiptScanView), findsNothing);
-      expect(find.text('Launch Scanner'), findsOneWidget);
-      expect(find.byType(SnackBar), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'returns to previous route without running OCR when scan images are empty',
-    (WidgetTester tester) async {
-      bool ocrCalled = false;
-
-      await tester.pumpWidget(
-        _buildLauncherApp(
-          scanDocument: () async => const ScanResult(images: <String>[]),
-          processOcr: (File imageFile) async {
-            ocrCalled = true;
-            return _sampleRecognizedText();
+          saveOcrResult: (RecognizedText text, {String? imagePath}) async {
+            saveCalled = true;
+            return File('/tmp/ocr_scans/scan_unused.json');
           },
         ),
       );
@@ -190,6 +279,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(ocrCalled, isFalse);
+      expect(saveCalled, isFalse);
+      expect(find.byType(ReceiptScanView), findsNothing);
+      expect(find.text('Launch Scanner'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'returns to previous route without running OCR or saving when scan images are empty',
+    (WidgetTester tester) async {
+      bool ocrCalled = false;
+      bool saveCalled = false;
+
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          scanDocument: () async => const ScanResult(images: <String>[]),
+          processOcr: (File imageFile) async {
+            ocrCalled = true;
+            return _sampleRecognizedText();
+          },
+          saveOcrResult: (RecognizedText text, {String? imagePath}) async {
+            saveCalled = true;
+            return File('/tmp/ocr_scans/scan_unused.json');
+          },
+        ),
+      );
+
+      await tester.tap(find.text('Launch Scanner'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(ocrCalled, isFalse);
+      expect(saveCalled, isFalse);
       expect(find.byType(ReceiptScanView), findsNothing);
       expect(find.text('Launch Scanner'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
@@ -200,6 +322,7 @@ void main() {
     WidgetTester tester,
   ) async {
     bool ocrCalled = false;
+    bool saveCalled = false;
 
     await tester.pumpWidget(
       _buildLauncherApp(
@@ -207,6 +330,10 @@ void main() {
         processOcr: (File imageFile) async {
           ocrCalled = true;
           return _sampleRecognizedText();
+        },
+        saveOcrResult: (RecognizedText text, {String? imagePath}) async {
+          saveCalled = true;
+          return File('/tmp/ocr_scans/scan_unused.json');
         },
       ),
     );
@@ -216,6 +343,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ocrCalled, isFalse);
+    expect(saveCalled, isFalse);
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.text('Launch Scanner'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
@@ -225,12 +353,42 @@ void main() {
   testWidgets('shows SnackBar and pops back when OCR throws', (
     WidgetTester tester,
   ) async {
+    bool saveCalled = false;
+
     await tester.pumpWidget(
       _buildLauncherApp(
         scanDocument: () async =>
             const ScanResult(images: ['/tmp/receipt_2.jpg']),
         processOcr: (File imageFile) async =>
             throw StateError('Recognizer failed'),
+        saveOcrResult: (RecognizedText text, {String? imagePath}) async {
+          saveCalled = true;
+          return File('/tmp/ocr_scans/scan_unused.json');
+        },
+      ),
+    );
+
+    await tester.tap(find.text('Launch Scanner'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(saveCalled, isFalse);
+    expect(find.byType(ReceiptScanView), findsNothing);
+    expect(find.text('Launch Scanner'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('Recognizer failed'), findsOneWidget);
+  });
+
+  testWidgets('shows SnackBar and pops back when saving OCR JSON throws', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildLauncherApp(
+        scanDocument: () async =>
+            const ScanResult(images: ['/tmp/receipt_3.jpg']),
+        processOcr: (File imageFile) async => _sampleRecognizedText(),
+        saveOcrResult: (RecognizedText text, {String? imagePath}) async =>
+            throw const FileSystemException('Disk full'),
       ),
     );
 
@@ -241,6 +399,6 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.text('Launch Scanner'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
-    expect(find.textContaining('Recognizer failed'), findsOneWidget);
+    expect(find.textContaining('Disk full'), findsOneWidget);
   });
 }

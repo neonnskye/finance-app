@@ -43,6 +43,7 @@ dependencies:
   supabase_flutter: ^2.18.5
   cunning_document_scanner: ^3.1.0
   google_mlkit_text_recognition: ^1.0.3
+  path_provider: ^2.1.7
 dev_dependencies:
   flutter_test:
     sdk: flutter

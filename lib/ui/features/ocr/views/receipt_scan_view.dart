@@ -14,10 +14,16 @@ import '../../../core/widgets/squircle_inset_card.dart';
 enum _ReceiptScanStage { scanning, processing }
 
 class ReceiptScanView extends StatefulWidget {
-  const ReceiptScanView({super.key, this.scanDocument, this.processOcr});
+  const ReceiptScanView({
+    super.key,
+    this.scanDocument,
+    this.processOcr,
+    this.saveOcrResult,
+  });
 
   final DocumentScanner? scanDocument;
   final OcrProcessor? processOcr;
+  final OcrResultSaver? saveOcrResult;
 
   @override
   State<ReceiptScanView> createState() => _ReceiptScanViewState();
@@ -43,6 +49,8 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
     final DocumentScanner scanDocument =
         widget.scanDocument ?? defaultDocumentScanner;
     final OcrProcessor processOcr = widget.processOcr ?? defaultOcrProcessor;
+    final OcrResultSaver saveOcrResult =
+        widget.saveOcrResult ?? defaultOcrResultSaver;
 
     try {
       final ScanResult? scanResult = await scanDocument();
@@ -58,10 +66,10 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
         _stage = .processing;
       });
 
-      final RecognizedText recognizedText = await processOcr(
-        File(scanResult.images.first),
-      );
+      final File imageFile = File(scanResult.images.first);
+      final RecognizedText recognizedText = await processOcr(imageFile);
       printOcrResult(recognizedText);
+      await saveOcrResult(recognizedText, imagePath: imageFile.path);
 
       if (!mounted) {
         return;

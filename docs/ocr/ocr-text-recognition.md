@@ -43,6 +43,31 @@ Block 0: <block.text>
 - **`recognizedText.blocks`**: Iterated by index (`Block $i`), printing `block.text` and each child `TextLine` (`Line $j`).
 - **Android vs. iOS `confidence`**: `TextLine.confidence` (along with `angle`) is populated on Android and `null` on iOS. `printOcrResult` formats non-null values with `toStringAsFixed(2)` and falls back to `'n/a'` when `null`.
 
+## Persistent JSON Cache Output (`defaultOcrResultSaver`)
+
+After `printOcrResult(recognizedText)` runs, `ReceiptScanView` awaits `saveOcrResult` (defaulting to `defaultOcrResultSaver`), which persists pretty-printed JSON via `recognizedTextToJson` and `saveOcrResultToDirectory` to:
+
+```text
+<cacheDir>/ocr_scans/scan_<timestamp>.json
+```
+
+Where `<cacheDir>` is resolved via `path_provider`'s `getApplicationCacheDirectory()` and `<timestamp>` is a filesystem-safe ISO-8601 timestamp (e.g. `2026-04-12T10-30-45-123Z`).
+
+Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (with `text`, `boundingBox` `{left, top, right, bottom}`, and `lines` containing `text`, `confidence`, and `boundingBox`). The exact file path is also logged via `debugPrint('OCR result saved to: ${file.path}')`.
+
+### Inspecting / Pulling Saved JSON Files
+
+- **Android (Device Explorer or `adb`)**:
+  - In Android Studio **Device Explorer**, browse to `/data/data/<applicationId>/cache/ocr_scans/`.
+  - Or pull via `adb` (for debuggable builds):
+    ```sh
+    adb exec-out run-as <applicationId> ls cache/ocr_scans
+    adb exec-out run-as <applicationId> cat cache/ocr_scans/scan_<timestamp>.json > scan.json
+    ```
+- **iOS (Xcode / Simulator Container)**:
+  - On a physical device, open Xcode **Devices and Simulators**, select the app, click the gear icon -> **Download Container...**, and inspect `AppData/Library/Caches/ocr_scans/` inside the `.xcappdata` bundle.
+  - On the iOS Simulator, inspect the path printed by `OCR result saved to: ...` directly on macOS.
+
 ## Notes for Future Transaction & Bill Parsing
 
 - **Use `boundingBox` geometry over block order**: Receipts frequently place item descriptions on the left and prices on the right. ML Kit often groups left and right columns into separate `TextBlock` instances rather than reading row-by-row across the receipt. When building a structured parser to pre-fill transactions, inspect `boundingBox` (`Rect`) on `TextBlock`, `TextLine`, and `TextElement` (`line.elements`) to pair descriptions with amounts on the same horizontal band.
