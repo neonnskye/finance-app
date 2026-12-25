@@ -37,13 +37,18 @@ class SmsTemplateFingerprintGenerator {
   /// Preprocessor used to normalize whitespace and invisible characters cleanly.
   final SmsPreprocessor preprocessor;
 
+  static const String _monetaryNumberBody =
+      r'(?<![0-9,.])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.[0-9]{1,2})?(?![0-9,]|\.[0-9])';
+
   static final RegExp _balanceClausePattern = RegExp(
-    r'\b((?:Avl\.?\s*Bal|Av\.?\s*Bal|Available\s+Balance|Balance\s+available|Bal(?:ance)?)\s*[:\-]?\s*)(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?[0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
+    r'\b((?:Avl\.?\s*Bal|Av\.?\s*Bal|Avail\.?\s*Bal|Available\s+(?:Bal(?:ance)?|funds)|Balance\s+available|A/C\s*Bal(?:ance)?|New\s+Bal(?:ance)?|Bal(?:ance)?)\s*[:\-]?\s*)(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?'
+    '$_monetaryNumberBody'
+    r'(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
     caseSensitive: false,
   );
 
   static final RegExp _referencePattern = RegExp(
-    r'\b(Ref(?:erence)?(?:\s*(?:No\.?|Number|#))?\s*[:#\-]?\s*)[A-Za-z0-9][A-Za-z0-9#/_-]{2,24}\b',
+    r'\b((?:(?:Ref(?:erence)?|Txn|Transaction|Trace|Receipt|Seq)(?:\s*(?:ID|Ref|No\.?|Number|#))?|(?:Auth|Approval)\s*Code|RRN)\s*[:#\-]?\s*)[A-Za-z0-9][A-Za-z0-9#/_-]{2,24}\b',
     caseSensitive: false,
   );
 
@@ -57,12 +62,14 @@ class SmsTemplateFingerprintGenerator {
   );
 
   static final RegExp _prefixCurrencyAmountPattern = RegExp(
-    r'(?:\b(LKR|USD|EUR|GBP|Rs\.?)|(\$))\s*[0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?\b',
+    r'(?:\b(LKR|USD|EUR|GBP|Rs\.?)|(\$))\s*'
+    '$_monetaryNumberBody',
     caseSensitive: false,
   );
 
   static final RegExp _suffixCurrencyAmountPattern = RegExp(
-    r'\b[0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?\s*(LKR|USD|EUR|GBP|Rs\.?)\b',
+    '$_monetaryNumberBody'
+    r'\s*(LKR|USD|EUR|GBP|Rs\.?)\b',
     caseSensitive: false,
   );
 

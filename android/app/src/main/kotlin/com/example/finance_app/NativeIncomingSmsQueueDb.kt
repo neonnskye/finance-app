@@ -1122,7 +1122,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     val rejectedIncomingItems = mutableListOf<Map<String, Any?>>()
     db.rawQuery(
       """
-      SELECT id, sender, rejection_reason, detected_bank_format, created_at_ms, rejected_at_ms
+      SELECT id, sender, rejection_reason, detected_bank_format, created_at_ms, rejected_at_ms, body
       FROM $TABLE_INCOMING
       WHERE status = ?
       ORDER BY COALESCE(rejected_at_ms, created_at_ms) DESC, id DESC
@@ -1134,12 +1134,19 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         val (safeSender, _) = NotificationListenerBridge.sanitizeSenderForDiagnostics(
           cursor.getString(1),
         )
+        val rejectionReason = cursor.getStringOrNull(2) ?: REJECTION_UNSUPPORTED_FORMAT
+        val rawBody = if (rejectionReason == REJECTION_UNSUPPORTED_FORMAT) {
+          cursor.getStringOrNull(6)
+        } else {
+          null
+        }
         rejectedIncomingItems.add(
           mapOf(
             "queueId" to cursor.getLong(0),
             "sender" to safeSender,
-            "rejectionReason" to (cursor.getStringOrNull(2) ?: REJECTION_UNSUPPORTED_FORMAT),
+            "rejectionReason" to rejectionReason,
             "detectedBankFormat" to cursor.getStringOrNull(3),
+            "rawBody" to rawBody,
             "createdAtMs" to cursor.getLong(4),
             "rejectedAtMs" to if (cursor.isNull(5)) null else cursor.getLong(5),
           ),

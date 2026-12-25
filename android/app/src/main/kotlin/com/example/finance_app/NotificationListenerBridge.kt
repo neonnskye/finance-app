@@ -96,6 +96,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     "showTransactionConfirmationNotification"
   private const val METHOD_SHOW_ADDED_NOTIFICATION =
     "showTransactionAddedNotification"
+  private const val METHOD_SHOW_DUPLICATE_NOTIFICATION =
+    "showDuplicateTransactionNotification"
+  private const val METHOD_SHOW_UNSUPPORTED_FORMAT_NOTIFICATION =
+    "showUnsupportedFormatNotification"
   private const val METHOD_DISMISS_CONFIRMATION_NOTIFICATION =
     "dismissTransactionConfirmationNotification"
 
@@ -1282,6 +1286,24 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         }
         result.success(showAddedNotification(context, args))
       }
+      METHOD_SHOW_DUPLICATE_NOTIFICATION -> {
+        @Suppress("UNCHECKED_CAST")
+        val args = call.arguments as? Map<String, Any?>
+        if (args == null) {
+          result.error("INVALID_ARGS", "Transaction payload map is required.", null)
+          return
+        }
+        result.success(showDuplicateNotification(context, args))
+      }
+      METHOD_SHOW_UNSUPPORTED_FORMAT_NOTIFICATION -> {
+        @Suppress("UNCHECKED_CAST")
+        val args = call.arguments as? Map<String, Any?>
+        if (args == null) {
+          result.error("INVALID_ARGS", "Notification payload map is required.", null)
+          return
+        }
+        result.success(showUnsupportedFormatNotification(context, args))
+      }
       METHOD_DISMISS_CONFIRMATION_NOTIFICATION -> {
         val transactionId = call.argument<String>("transactionId")?.trim().orEmpty()
         val explicitNotificationId = call.argument<Int>("notificationId")
@@ -1292,6 +1314,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         } else if (transactionId.isNotEmpty()) {
           manager?.cancel(notificationIdFor(transactionId))
           manager?.cancel(notificationIdFor("added:$transactionId"))
+          manager?.cancel(notificationIdFor("duplicate:$transactionId"))
+          manager?.cancel(notificationIdFor("unsupported:$transactionId"))
         }
         result.success(null)
       }
@@ -2022,6 +2046,157 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     } else {
       @Suppress("DEPRECATION")
       builder.addAction(0, "View Details", viewDetailsPendingIntent)
+    }
+
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      @Suppress("DEPRECATION")
+      builder.setPriority(Notification.PRIORITY_HIGH)
+    }
+
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun showDuplicateNotification(
+    context: Context,
+    args: Map<String, Any?>,
+  ): Boolean {
+    if (!areAppNotificationsEnabled(context)) {
+      return false
+    }
+
+    val pendingTxId = args["id"]?.toString()?.trim().orEmpty()
+    if (pendingTxId.isEmpty()) {
+      return false
+    }
+
+    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
+      .ifEmpty { "Dhare – Duplicate Transaction Detected" }
+    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
+      .ifEmpty { "This transaction already exists and was not added again." }
+
+    val manager =
+      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return false
+    ensureDetectedChannel(manager)
+
+    val notificationId = notificationIdFor("duplicate:$pendingTxId")
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
+    val reviewPendingIntent = PendingIntent.getActivity(
+      context,
+      uniqueRequestCode("dup_review", pendingTxId),
+      createDetectedReviewIntent(context, pendingTxId, notificationId, null),
+      pendingIntentFlags(),
+    )
+
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(context, CHANNEL_DETECTED_ID)
+    } else {
+      @Suppress("DEPRECATION")
+      Notification.Builder(context)
+    }
+
+    builder
+      .setSmallIcon(smallIcon)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(Notification.BigTextStyle().bigText(body))
+      .setAutoCancel(true)
+      .setContentIntent(reviewPendingIntent)
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      builder.addAction(
+        Notification.Action.Builder(
+          null as Icon?,
+          "Review Details",
+          reviewPendingIntent,
+        ).build(),
+      )
+    } else {
+      @Suppress("DEPRECATION")
+      builder.addAction(0, "Review Details", reviewPendingIntent)
+    }
+
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      @Suppress("DEPRECATION")
+      builder.setPriority(Notification.PRIORITY_DEFAULT)
+    }
+
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun showUnsupportedFormatNotification(
+    context: Context,
+    args: Map<String, Any?>,
+  ): Boolean {
+    if (!areAppNotificationsEnabled(context)) {
+      return false
+    }
+
+    val itemId = args["id"]?.toString()?.trim().orEmpty()
+    if (itemId.isEmpty()) {
+      return false
+    }
+
+    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
+      .ifEmpty { "New SMS Format Needs Review" }
+    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
+      .ifEmpty {
+        "We received a bank SMS in a format Dhare doesn't recognize yet. " +
+          "Please review and confirm the format before proceeding."
+      }
+
+    val manager =
+      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return false
+    ensureDetectedChannel(manager)
+
+    val notificationId = notificationIdFor("unsupported:$itemId")
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
+    val reviewPendingIntent = PendingIntent.getActivity(
+      context,
+      uniqueRequestCode("unsupported_review", itemId),
+      createDetectedReviewIntent(context, itemId, notificationId, null),
+      pendingIntentFlags(),
+    )
+
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(context, CHANNEL_DETECTED_ID)
+    } else {
+      @Suppress("DEPRECATION")
+      Notification.Builder(context)
+    }
+
+    builder
+      .setSmallIcon(smallIcon)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(Notification.BigTextStyle().bigText(body))
+      .setAutoCancel(true)
+      .setContentIntent(reviewPendingIntent)
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      builder.addAction(
+        Notification.Action.Builder(
+          null as Icon?,
+          "Review Details",
+          reviewPendingIntent,
+        ).build(),
+      )
+    } else {
+      @Suppress("DEPRECATION")
+      builder.addAction(0, "Review Details", reviewPendingIntent)
     }
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

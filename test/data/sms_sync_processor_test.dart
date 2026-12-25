@@ -455,8 +455,14 @@ void main() {
     );
     expect(notificationSource.shownAddedNotifications, hasLength(1));
 
-    // Fuzzy duplicate and currency mismatch stayed pending with canAccept == false.
-    expect(notificationSource.shownConfirmationCanAcceptFlags, [false, false]);
+    // Fuzzy duplicate posts a Duplicate Transaction Detected alert (never
+    // Transaction Added), while currency mismatch stays pending with canAccept == false.
+    expect(notificationSource.shownDuplicateNotifications, hasLength(1));
+    expect(
+      notificationSource.shownDuplicateNotifications.single.title,
+      'Dhare – Duplicate Transaction Detected',
+    );
+    expect(notificationSource.shownConfirmationCanAcceptFlags, [false]);
     final List<PendingSmsTransaction> pendingOnly = await pendingRepository
         .getPendingTransactions(status: PendingSmsStatus.pending);
     expect(pendingOnly, hasLength(2));
@@ -640,7 +646,13 @@ void main() {
     expect(dupResult.autoRecorded, 0);
     expect(dupResult.pendingSaved, 1);
     expect(dupResult.duplicatesFlagged, 1);
-    expect(notificationSource.shownConfirmationCanAcceptFlags.single, isFalse);
+    expect(notificationSource.shownConfirmationNotifications, isEmpty);
+    expect(notificationSource.shownAddedNotifications, isEmpty);
+    expect(notificationSource.shownDuplicateNotifications, hasLength(1));
+    expect(
+      notificationSource.shownDuplicateNotifications.single.title,
+      'Dhare – Duplicate Transaction Detected',
+    );
 
     final List<PendingSmsTransaction> pending = await pendingRepository
         .getPendingTransactions();

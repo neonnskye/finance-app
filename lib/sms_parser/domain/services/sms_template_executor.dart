@@ -65,6 +65,11 @@ class SmsTemplateExecutor {
   /// Deterministic non-transaction checker rejecting OTPs/logins/promos.
   final SmsTransactionParser nonTransactionChecker;
 
+  static const String _legacyGroupedOnlyAmountRegex =
+      r'([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)';
+  static const String _canonicalMonetaryAmountRegex =
+      r'((?<![0-9,.])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.[0-9]{1,2})?(?![0-9,]|\.[0-9]))';
+
   static final RegExp _debitTokenPattern = RegExp(
     r'\b(?:debited|debit|deducted|withdrawn|withdrawal|purchase|purchased|paid|spent|charged)\b',
     caseSensitive: false,
@@ -106,9 +111,17 @@ class SmsTemplateExecutor {
       return const TemplateExecutionResult.noMatch();
     }
 
+    final String effectiveBodyPattern =
+        spec.bodyPattern.contains(_legacyGroupedOnlyAmountRegex)
+        ? spec.bodyPattern.replaceAll(
+            _legacyGroupedOnlyAmountRegex,
+            _canonicalMonetaryAmountRegex,
+          )
+        : spec.bodyPattern;
+
     final RegExp regex;
     try {
-      regex = RegExp(spec.bodyPattern, caseSensitive: false, dotAll: true);
+      regex = RegExp(effectiveBodyPattern, caseSensitive: false, dotAll: true);
     } on FormatException {
       return const TemplateExecutionResult.matchedButFailed(
         'Invalid template regex pattern.',

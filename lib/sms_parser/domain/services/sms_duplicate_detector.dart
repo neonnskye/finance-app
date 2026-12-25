@@ -224,7 +224,7 @@ class SmsDuplicateDetector {
   const SmsDuplicateDetector();
 
   static final RegExp _explicitReferencePattern = RegExp(
-    r'\b(?:Ref(?:erence)?(?:\s*(?:No\.?|ID|#))?|Txn\s*(?:ID|Ref|No\.?)|Trace(?:\s*No\.?)?|RRN)\s*[:#-]?\s*([A-Za-z0-9][A-Za-z0-9-]{3,31})\b',
+    r'\b(?:Ref(?:erence)?(?:\s*(?:No\.?|ID|#))?|(?:Txn|Transaction)\s*(?:ID|Ref|No\.?)|Trace(?:\s*No\.?)?|RRN)\s*[:#-]?\s*([A-Za-z0-9][A-Za-z0-9-]{3,31})\b',
     caseSensitive: false,
   );
   static final RegExp _dateLikeTokenPattern = RegExp(

@@ -121,7 +121,9 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
   Future<SmsSyncCycleResult?>? _activeSyncFuture;
   bool _resyncRequested = false;
+  bool _refreshLedgerOnNextSync = false;
   final Set<int> _pendingConfirmedFormatMismatchQueueIds = <int>{};
+  final Set<int> _confirmingRejectedQueueIds = <int>{};
 
   StreamSubscription<IncomingSmsNotification>? _incomingSubscription;
   StreamSubscription<SmsConfirmationNotificationAction>? _actionSubscription;
@@ -193,11 +195,11 @@ class SmsSyncCoordinator extends ChangeNotifier {
     _isInitialized = true;
 
     _incomingSubscription = _notificationSource.incomingNotifications.listen(
-      (_) => unawaited(syncPendingQueue()),
+      (_) => unawaited(syncPendingQueue(refreshLedgerOnFinish: true)),
       onError: (Object _) {},
     );
     _drainSubscription = _notificationSource.drainRequests.listen(
-      (_) => unawaited(syncPendingQueue()),
+      (_) => unawaited(syncPendingQueue(refreshLedgerOnFinish: true)),
       onError: (Object _) {},
     );
     _actionSubscription = _notificationSource.confirmationNotificationActions
@@ -276,9 +278,13 @@ class SmsSyncCoordinator extends ChangeNotifier {
   /// schedule one follow-up pass if new items arrive mid-drain.
   Future<SmsSyncCycleResult?> syncPendingQueue({
     Set<int> confirmedFormatMismatchQueueIds = const <int>{},
+    bool refreshLedgerOnFinish = false,
   }) {
     if (_isDisposed) {
       return Future<SmsSyncCycleResult?>.value(null);
+    }
+    if (refreshLedgerOnFinish) {
+      _refreshLedgerOnNextSync = true;
     }
     if (confirmedFormatMismatchQueueIds.isNotEmpty) {
       _pendingConfirmedFormatMismatchQueueIds.addAll(
@@ -927,7 +933,9 @@ class SmsSyncCoordinator extends ChangeNotifier {
   Future<bool> confirmHeldFormatMismatchItem(
     RejectedIncomingQueueItem item,
   ) async {
-    if (_isDisposed) {
+    if (_isDisposed ||
+        _isSaving ||
+        _confirmingRejectedQueueIds.contains(item.queueId)) {
       return false;
     }
     if (!item.canConfirmFormatMismatch) {
@@ -937,6 +945,10 @@ class SmsSyncCoordinator extends ChangeNotifier {
       _notifyIfActive();
       return false;
     }
+    _confirmingRejectedQueueIds.add(item.queueId);
+    // Register queueId BEFORE resetting the rejected row to 'queued' so no
+    // concurrent drain can claim the item without format-confirmation context.
+    _pendingConfirmedFormatMismatchQueueIds.add(item.queueId);
     try {
       final int resetCount = await _notificationSource.retryRejectedQueueItems(
         queueId: item.queueId,
@@ -945,6 +957,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
         return false;
       }
       if (resetCount <= 0) {
+        _pendingConfirmedFormatMismatchQueueIds.remove(item.queueId);
         await _reloadSnapshotState();
         _notifyIfActive();
         return false;
@@ -965,13 +978,24 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _notifyIfActive();
         return false;
       }
-      return (result?.pendingSaved ?? 0) > 0;
+      final bool movedToPending = (result?.pendingSaved ?? 0) > 0;
+      if (movedToPending) {
+        await _notificationSource.dismissTransactionConfirmationNotification(
+          SmsSyncProcessor.unsupportedFormatNotificationIdForQueueItem(
+            item.queueId,
+          ),
+        );
+      }
+      return movedToPending;
     } catch (_) {
+      _pendingConfirmedFormatMismatchQueueIds.remove(item.queueId);
       if (!_isDisposed) {
         _errorMessage = 'Failed to confirm held bank notification.';
         _notifyIfActive();
       }
       return false;
+    } finally {
+      _confirmingRejectedQueueIds.remove(item.queueId);
     }
   }
 
@@ -987,6 +1011,11 @@ class SmsSyncCoordinator extends ChangeNotifier {
       );
       if (_isDisposed) {
         return false;
+      }
+      if (dismissed) {
+        await _notificationSource.dismissTransactionConfirmationNotification(
+          SmsSyncProcessor.unsupportedFormatNotificationIdForQueueItem(queueId),
+        );
       }
       await _reloadSnapshotState();
       _notifyIfActive();
@@ -1086,6 +1115,8 @@ class SmsSyncCoordinator extends ChangeNotifier {
     try {
       do {
         _resyncRequested = false;
+        final bool forceLedgerRefresh = _refreshLedgerOnNextSync;
+        _refreshLedgerOnNextSync = false;
         final Set<int> confirmedIds = Set<int>.of(
           _pendingConfirmedFormatMismatchQueueIds,
         );
@@ -1102,7 +1133,9 @@ class SmsSyncCoordinator extends ChangeNotifier {
           break;
         }
         _lastCycleResult = result;
-        if (result.hasLedgerMutations) {
+        if (result.hasLedgerMutations ||
+            !result.leaseAcquired ||
+            forceLedgerRefresh) {
           await _onLedgerChanged?.call();
         }
       } while (_resyncRequested && !_isDisposed);

@@ -115,18 +115,32 @@ class SmsCandidateTemplateGenerator {
   /// Optional clock override for deterministic tests.
   final DateTime Function()? clock;
 
+  static const String _monetaryNumberBody =
+      r'(?<![0-9,.])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.[0-9]{1,2})?(?![0-9,]|\.[0-9])';
+
   static final RegExp _balanceClauseSpanPattern = RegExp(
-    r'\b(?:Avl\.?\s*Bal|Av\.?\s*Bal|Available\s+Balance|Balance\s+available|Bal(?:ance)?)\s*[:\-]?\s*(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
+    r'\b(?:Avl\.?\s*Bal|Av\.?\s*Bal|Avail\.?\s*Bal|Available\s+(?:Bal(?:ance)?|funds)|Balance\s+available|A/C\s*Bal(?:ance)?|New\s+Bal(?:ance)?|Cur(?:rent)?\s*Bal(?:ance)?|Bal(?:ance)?)\s*[:\-]?\s*(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?'
+    '($_monetaryNumberBody)'
+    r'(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
     caseSensitive: false,
   );
 
   static final RegExp _referenceSpanPattern = RegExp(
-    r'\b(?:Ref(?:erence)?(?:\s*(?:No\.?|Number|#))?\s*[:#\-]?\s*)([A-Za-z0-9][A-Za-z0-9#/_-]{2,24})\b',
+    r'\b(?:(?:Ref(?:erence)?|Txn|Transaction|Trace|Receipt|Seq)(?:\s*(?:ID|Ref|No\.?|Number|#))?|(?:Auth|Approval)\s*Code|RRN)\s*[:#\-]?\s*([A-Za-z0-9][A-Za-z0-9#/_-]{2,24})\b',
     caseSensitive: false,
   );
 
-  static const String _amountRegex =
-      r'([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)';
+  static final RegExp _fallbackDateTokenPattern = RegExp(
+    r'\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s-]\d{2,4})\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _fallbackTimeTokenPattern = RegExp(
+    r'\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?\b',
+    caseSensitive: false,
+  );
+
+  static const String _amountRegex = '($_monetaryNumberBody)';
   static const String _currencyRegex = r'(LKR|USD|EUR|GBP|Rs\.?|\$)';
 
   /// Generates, self-verifies, deduplicates, and persists a `candidate`
@@ -514,7 +528,9 @@ class SmsCandidateTemplateGenerator {
     }
 
     // 3. Locate account reference span before amount so account numbers are
-    // never chosen as amounts.
+    // never chosen as amounts. Supports both exact matches and normalized
+    // masked account suffixes (e.g. '****906' matching 'XXXXXXXXXX906' or
+    // 'ending 906').
     final String? accRef = reviewed.accountReference?.trim();
     if (accRef != null && accRef.isNotEmpty) {
       final int idx = normalizedBody.indexOf(accRef);
@@ -527,13 +543,43 @@ class SmsCandidateTemplateGenerator {
             pattern: r'([*•X#0-9A-Za-z.-]+)',
           ),
         );
+      } else {
+        final RegExpMatch? suffixDigits = RegExp(r'(\d{3,4})$')
+            .firstMatch(accRef);
+        if (suffixDigits != null) {
+          final String tail = RegExp.escape(suffixDigits.group(1)!);
+          final RegExp accountContextPattern = RegExp(
+            '(?:(?:A/C|Acc(?:ount)?|Card)(?:\\s*(?:No\\.?|Number|#))?(?:\\s+ending(?:\\s+in)?)?\\s*[:#-]?\\s*)([*•Xx#0-9-]*$tail)\\b',
+            caseSensitive: false,
+          );
+          final RegExpMatch? m = accountContextPattern.firstMatch(
+            normalizedBody,
+          );
+          if (m != null && m.group(1) != null) {
+            final String token = m.group(1)!;
+            final int tokStart = m.start + m.group(0)!.lastIndexOf(token);
+            final int tokEnd = tokStart + token.length;
+            if (!overlaps(tokStart, tokEnd)) {
+              spans.add(
+                _CapturedSpan(
+                  start: tokStart,
+                  end: tokEnd,
+                  kind: 'account',
+                  pattern: r'([*•X#0-9A-Za-z.-]+)',
+                ),
+              );
+            }
+          }
+        }
       }
     }
 
     // 4. Locate exact transaction amount + currency outside balance/ref/account.
     bool foundAmount = false;
     final RegExp amountSearchPattern = RegExp(
-      r'(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
+      r'(?:(LKR|USD|EUR|GBP|Rs\.?|\$)\s*)?'
+      '($_monetaryNumberBody)'
+      r'(?:\s*(LKR|USD|EUR|GBP|Rs\.?))?',
       caseSensitive: false,
     );
     for (final Match m in amountSearchPattern.allMatches(normalizedBody)) {
@@ -583,15 +629,21 @@ class SmsCandidateTemplateGenerator {
       return null;
     }
 
-    // 5. Locate date & time spans if occurredAt was explicitly present.
+    // 5. Locate date & time spans if occurredAt was explicitly present, and
+    // parameterize any remaining literal date/time tokens (e.g. when occurredAt
+    // came from notification delivery timestamp or an alternate date format)
+    // so subsequent messages on different dates/times still match safely.
     String? detectedDateFormat;
     String? detectedTimeFormat;
+    bool hasDateSpan = false;
+    bool hasTimeSpan = false;
     final DateTime? occ = reviewed.occurredAt;
     if (occ != null) {
       final ({int start, int end, String format, String regex})? dateMatch =
           _findDateSpan(normalizedBody, occ, overlaps);
       if (dateMatch != null) {
         detectedDateFormat = dateMatch.format;
+        hasDateSpan = true;
         spans.add(
           _CapturedSpan(
             start: dateMatch.start,
@@ -606,6 +658,7 @@ class SmsCandidateTemplateGenerator {
           _findTimeSpan(normalizedBody, occ, overlaps);
       if (timeMatch != null) {
         detectedTimeFormat = timeMatch.format;
+        hasTimeSpan = true;
         spans.add(
           _CapturedSpan(
             start: timeMatch.start,
@@ -615,6 +668,42 @@ class SmsCandidateTemplateGenerator {
             metadata: timeMatch.format,
           ),
         );
+      }
+    }
+    if (!hasDateSpan) {
+      for (final Match m in _fallbackDateTokenPattern.allMatches(
+        normalizedBody,
+      )) {
+        if (!overlaps(m.start, m.end)) {
+          spans.add(
+            _CapturedSpan(
+              start: m.start,
+              end: m.end,
+              kind: 'date_literal',
+              pattern: r'(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s-]\d{2,4})',
+              isCapturing: false,
+            ),
+          );
+          break;
+        }
+      }
+    }
+    if (!hasTimeSpan) {
+      for (final Match m in _fallbackTimeTokenPattern.allMatches(
+        normalizedBody,
+      )) {
+        if (!overlaps(m.start, m.end)) {
+          spans.add(
+            _CapturedSpan(
+              start: m.start,
+              end: m.end,
+              kind: 'time_literal',
+              pattern: r'\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?',
+              isCapturing: false,
+            ),
+          );
+          break;
+        }
       }
     }
 

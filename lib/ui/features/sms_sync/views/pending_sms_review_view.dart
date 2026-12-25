@@ -8,8 +8,10 @@ import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
+import '../../../../sms_parser/domain/models/parsed_sms_transaction.dart';
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
+import '../../../../sms_parser/domain/services/unsupported_sms_candidate_inspector.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -384,6 +386,8 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                           child: _RejectedNotificationsBanner(
                             rejectedCount: rejectedCount,
                             items: rejectedItems,
+                            accounts: widget.accountsViewModel.accounts,
+                            mappings: widget.coordinator.mappings,
                             isBusy:
                                 widget.coordinator.isSyncing ||
                                 widget.coordinator.isSaving,
@@ -965,6 +969,8 @@ class _RejectedNotificationsBanner extends StatelessWidget {
   const _RejectedNotificationsBanner({
     required this.rejectedCount,
     required this.items,
+    required this.accounts,
+    required this.mappings,
     required this.isBusy,
     required this.onRetryAll,
     required this.onRetryItem,
@@ -973,9 +979,13 @@ class _RejectedNotificationsBanner extends StatelessWidget {
   });
 
   static final DateFormat _shortDate = DateFormat('dd MMM · hh:mm a');
+  static const UnsupportedSmsCandidateInspector _inspector =
+      UnsupportedSmsCandidateInspector();
 
   final int rejectedCount;
   final List<RejectedIncomingQueueItem> items;
+  final List<Account> accounts;
+  final List<SmsAccountMapping> mappings;
   final bool isBusy;
   final VoidCallback onRetryAll;
   final ValueChanged<RejectedIncomingQueueItem> onRetryItem;
@@ -1046,69 +1056,286 @@ class _RejectedNotificationsBanner extends StatelessWidget {
               const SizedBox(height: 10),
               Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
               const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.sender.isEmpty ? 'Unknown sender' : item.sender,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelLarge?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${item.rejectionReason.userLabel} · ${_shortDate.format(item.createdAt)}',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: isBusy ? null : () => onDismissItem(item),
-                    style: TextButton.styleFrom(
-                      foregroundColor: colorScheme.onSurfaceVariant,
-                      minimumSize: const Size(0, AppSizes.tapTarget),
-                      shape: AppShapes.squircle(12),
-                    ),
-                    child: const Text('Dismiss'),
-                  ),
-                  const SizedBox(width: 4),
-                  if (item.canConfirmFormatMismatch)
-                    FilledButton(
-                      onPressed: isBusy ? null : () => onConfirmItem(item),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.lime,
-                        foregroundColor: AppColors.onLime,
-                        minimumSize: const Size(0, AppSizes.tapTarget),
-                        shape: AppShapes.squircle(12),
-                      ),
-                      child: const Text('Confirm'),
-                    )
-                  else
-                    FilledButton.tonal(
-                      onPressed: isBusy ? null : () => onRetryItem(item),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent.withValues(alpha: 0.16),
-                        foregroundColor: accent,
-                        minimumSize: const Size(0, AppSizes.tapTarget),
-                        shape: AppShapes.squircle(12),
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                ],
+              _buildRejectedItemRow(
+                context: context,
+                colorScheme: colorScheme,
+                textTheme: textTheme,
+                accent: accent,
+                item: item,
               ),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRejectedItemRow({
+    required BuildContext context,
+    required ColorScheme colorScheme,
+    required TextTheme textTheme,
+    required Color accent,
+    required RejectedIncomingQueueItem item,
+  }) {
+    final UnsupportedSmsCandidatePreview? preview =
+        item.canConfirmFormatMismatch
+        ? _inspector.inspect(item: item, accounts: accounts, mappings: mappings)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    preview?.bankName ??
+                        (item.sender.isEmpty ? 'Unknown sender' : item.sender),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${item.rejectionReason.userLabel} · ${_shortDate.format(item.createdAt)}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: isBusy ? null : () => onDismissItem(item),
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.onSurfaceVariant,
+                minimumSize: const Size(0, AppSizes.tapTarget),
+                shape: AppShapes.squircle(12),
+              ),
+              child: const Text('Dismiss'),
+            ),
+            const SizedBox(width: 4),
+            if (item.canConfirmFormatMismatch)
+              FilledButton(
+                onPressed: isBusy ? null : () => onConfirmItem(item),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.lime,
+                  foregroundColor: AppColors.onLime,
+                  minimumSize: const Size(0, AppSizes.tapTarget),
+                  shape: AppShapes.squircle(12),
+                ),
+                child: const Text('Confirm'),
+              )
+            else
+              FilledButton.tonal(
+                onPressed: isBusy ? null : () => onRetryItem(item),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent.withValues(alpha: 0.16),
+                  foregroundColor: accent,
+                  minimumSize: const Size(0, AppSizes.tapTarget),
+                  shape: AppShapes.squircle(12),
+                ),
+                child: const Text('Retry'),
+              ),
+          ],
+        ),
+        if (preview != null) ...[
+          const SizedBox(height: 10),
+          _UnsupportedCandidateDetailsCard(preview: preview),
+        ],
+      ],
+    );
+  }
+}
+
+class _UnsupportedCandidateDetailsCard extends StatelessWidget {
+  const _UnsupportedCandidateDetailsCard({required this.preview});
+
+  final UnsupportedSmsCandidatePreview preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    const Color amber = Color(0xFFFBBF24);
+    final String directionLabel = switch (preview.transactionType) {
+      SmsTransactionType.debit => 'Debit',
+      SmsTransactionType.credit => 'Credit',
+      SmsTransactionType.unknown => 'Unidentified',
+    };
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        shape: AppShapes.squircle(
+          14,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: amber.withValues(alpha: 0.16),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      'Extracted (Unverified)',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: amber,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  preview.formattedAmount ?? 'Amount unidentified',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _detailLine(textTheme, colorScheme, 'Bank', preview.bankName),
+            _detailLine(textTheme, colorScheme, 'Direction', directionLabel),
+            if (preview.maskedAccountReference != null)
+              _detailLine(
+                textTheme,
+                colorScheme,
+                'Account',
+                preview.maskedAccountReference!,
+              ),
+            if (preview.formattedAvailableBalance != null)
+              _detailLine(
+                textTheme,
+                colorScheme,
+                'Available Balance',
+                preview.formattedAvailableBalance!,
+              ),
+            if (preview.transactionReference != null)
+              _detailLine(
+                textTheme,
+                colorScheme,
+                'Reference',
+                preview.transactionReference!,
+              ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  preview.accountMatchFound
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.info_outline_rounded,
+                  size: 16,
+                  color: preview.accountMatchFound ? AppColors.lime : amber,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    preview.accountMatchExplanation,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: preview.accountMatchFound ? AppColors.lime : amber,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (preview.missingFields.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Incomplete details: ${preview.missingFields.join(' ')}',
+                style: textTheme.bodySmall?.copyWith(color: amber),
+              ),
+            ],
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Colors.black.withValues(alpha: 0.22),
+                shape: AppShapes.squircle(10),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Original SMS',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      preview.originalSms,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Reason: ${preview.parseReason}',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _detailLine(
+    TextTheme textTheme,
+    ColorScheme colorScheme,
+    String label,
+    String value,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        children: [
+          Text(
+            '$label: ',
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

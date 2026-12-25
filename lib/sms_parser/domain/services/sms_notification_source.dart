@@ -102,6 +102,25 @@ abstract interface class SmsNotificationSource {
     required String body,
   });
 
+  /// Displays a `"Duplicate Transaction Detected"` alert explaining that the
+  /// transaction already exists and was not added again.
+  Future<bool> showDuplicateTransactionNotification({
+    required String transactionId,
+    required String title,
+    required String body,
+  });
+
+  /// Displays a `"New SMS Format Needs Review"` alert for a recognized-bank
+  /// SMS held due to `unsupported_bank_format`. Tapping opens Pending SMS Review.
+  ///
+  /// Implementations deduplicate repeated calls for the same [notificationId]
+  /// so retries or reprocessing never spam duplicate alerts.
+  Future<bool> showUnsupportedFormatNotification({
+    required String notificationId,
+    required String title,
+    required String body,
+  });
+
   /// Dismisses any visible Dhare notification matching [notificationId] or
   /// [transactionId].
   Future<void> dismissTransactionConfirmationNotification(
@@ -247,6 +266,8 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
   static final Expando<Map<String, _SharedDrainChannelState>> _channelStates =
       Expando<Map<String, _SharedDrainChannelState>>('dhareSmsDrainChannels');
 
+  static final Set<String> _notifiedUnsupportedFormatIds = <String>{};
+
   /// Registers or clears a cooperative [MethodCall] handler on [channel] for
   /// methods other than `'requestQueueDrain'`, without colliding with
   /// [drainRequests].
@@ -349,6 +370,51 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
       'notificationTitle': title,
       'notificationBody': body,
     });
+  }
+
+  @override
+  Future<bool> showDuplicateTransactionNotification({
+    required String transactionId,
+    required String title,
+    required String body,
+  }) async {
+    final String trimmedId = transactionId.trim();
+    if (trimmedId.isEmpty) {
+      return false;
+    }
+    return _invokeBool(
+      'showDuplicateTransactionNotification',
+      <String, Object?>{
+        'id': trimmedId,
+        'notificationTitle': title,
+        'notificationBody': body,
+      },
+    );
+  }
+
+  @override
+  Future<bool> showUnsupportedFormatNotification({
+    required String notificationId,
+    required String title,
+    required String body,
+  }) async {
+    final String trimmedId = notificationId.trim();
+    if (trimmedId.isEmpty ||
+        _notifiedUnsupportedFormatIds.contains(trimmedId)) {
+      return false;
+    }
+    final bool shown = await _invokeBool(
+      'showUnsupportedFormatNotification',
+      <String, Object?>{
+        'id': trimmedId,
+        'notificationTitle': title,
+        'notificationBody': body,
+      },
+    );
+    if (shown) {
+      _notifiedUnsupportedFormatIds.add(trimmedId);
+    }
+    return shown;
   }
 
   static String _formatTransactionAmount(ParsedSmsTransaction transaction) {
@@ -890,6 +956,10 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   final List<ParsedSmsTransaction> _shownConfirmationNotifications = [];
   final List<bool> _shownConfirmationCanAcceptFlags = [];
   final List<FakeShownAddedNotification> _shownAddedNotifications = [];
+  final List<FakeShownAddedNotification> _shownDuplicateNotifications = [];
+  final List<FakeShownAddedNotification> _shownUnsupportedFormatNotifications =
+      [];
+  final Set<String> _notifiedUnsupportedFormatIds = <String>{};
   final List<String> _dismissedConfirmationNotificationIds = [];
 
   final List<_FakeIncomingEntry> _incomingQueue = [];
@@ -925,6 +995,16 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   /// All `"Transaction Added"` alerts posted via Auto-Sync.
   List<FakeShownAddedNotification> get shownAddedNotifications =>
       List.unmodifiable(_shownAddedNotifications);
+
+  /// All `"Duplicate Transaction Detected"` alerts posted when a duplicate SMS
+  /// is blocked from creating another transaction.
+  List<FakeShownAddedNotification> get shownDuplicateNotifications =>
+      List.unmodifiable(_shownDuplicateNotifications);
+
+  /// All `"New SMS Format Needs Review"` alerts posted for newly received
+  /// unsupported bank SMS formats.
+  List<FakeShownAddedNotification> get shownUnsupportedFormatNotifications =>
+      List.unmodifiable(_shownUnsupportedFormatNotifications);
 
   /// Transaction IDs dismissed via [dismissTransactionConfirmationNotification].
   List<String> get dismissedConfirmationNotificationIds =>
@@ -1098,6 +1178,48 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     _shownAddedNotifications.add(
       FakeShownAddedNotification(
         transactionId: transactionId,
+        title: title,
+        body: body,
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Future<bool> showDuplicateTransactionNotification({
+    required String transactionId,
+    required String title,
+    required String body,
+  }) async {
+    if (!_appNotificationsEnabled) {
+      return false;
+    }
+    _shownDuplicateNotifications.add(
+      FakeShownAddedNotification(
+        transactionId: transactionId,
+        title: title,
+        body: body,
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Future<bool> showUnsupportedFormatNotification({
+    required String notificationId,
+    required String title,
+    required String body,
+  }) async {
+    final String trimmedId = notificationId.trim();
+    if (!_appNotificationsEnabled ||
+        trimmedId.isEmpty ||
+        _notifiedUnsupportedFormatIds.contains(trimmedId)) {
+      return false;
+    }
+    _notifiedUnsupportedFormatIds.add(trimmedId);
+    _shownUnsupportedFormatNotifications.add(
+      FakeShownAddedNotification(
+        transactionId: trimmedId,
         title: title,
         body: body,
       ),
@@ -1389,21 +1511,22 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         .toList(growable: false);
     final List<RejectedIncomingQueueItem> inRejected = _incomingQueue
         .where((_FakeIncomingEntry e) => e.status == 'rejected')
-        .map(
-          (_FakeIncomingEntry e) => RejectedIncomingQueueItem(
+        .map((_FakeIncomingEntry e) {
+          final NativeIncomingRejectionReason parsedReason =
+              NativeIncomingRejectionReason.fromDbValue(e.rejectionReason);
+          return RejectedIncomingQueueItem(
             queueId: e.notification.queueId ?? 0,
             sender: _sanitizeSenderForDiagnostics(e.notification.sender),
-            rejectionReason: NativeIncomingRejectionReason.fromDbValue(
-              e.rejectionReason,
-            ),
+            rejectionReason: parsedReason,
             rawRejectionReason:
                 e.rejectionReason ??
                 NativeIncomingRejectionReason.unsupportedBankFormat.dbValue,
             detectedBankFormat: e.detectedBankFormat,
+            rawBody: parsedReason.isFormatMismatch ? e.notification.body : null,
             createdAt: e.notification.createdAt ?? e.notification.receivedAt,
             rejectedAt: e.rejectedAt,
-          ),
-        )
+          );
+        })
         .toList(growable: false);
 
     final int actQueued = _actionQueue.values

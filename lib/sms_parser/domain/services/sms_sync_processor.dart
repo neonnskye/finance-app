@@ -108,6 +108,22 @@ class SmsSyncProcessor {
       'Bank SMS format differed from the standard template – please verify '
       'the extracted details before confirming.';
 
+  /// Notification title displayed when a newly received recognized-bank SMS
+  /// is held as `unsupported_bank_format`.
+  static const String unsupportedFormatNotificationTitle =
+      'New SMS Format Needs Review';
+
+  /// Notification body displayed when a newly received recognized-bank SMS
+  /// is held as `unsupported_bank_format`.
+  static const String unsupportedFormatNotificationBody =
+      "We received a bank SMS in a format Dhare doesn't recognize yet. "
+      'Please review and confirm the format before proceeding.';
+
+  /// Deterministic notification identifier prefix for held unsupported-format
+  /// queue items.
+  static String unsupportedFormatNotificationIdForQueueItem(int queueId) =>
+      'unsupported_format_$queueId';
+
   /// Creates an [SmsSyncProcessor].
   const SmsSyncProcessor({
     required this._notificationSource,
@@ -255,12 +271,43 @@ class SmsSyncProcessor {
             }
             if (notification.queueId != null) {
               if (outcome.type == _IncomingOutcomeType.rejected) {
-                await _notificationSource.rejectIncomingNotification(
-                  queueId: notification.queueId!,
-                  ownerToken: trimmedOwner,
-                  rejectionReason: outcome.rejectionReason!,
-                  detectedBankFormat: outcome.detectedBankFormat,
-                );
+                final bool rejectedPersisted = await _notificationSource
+                    .rejectIncomingNotification(
+                      queueId: notification.queueId!,
+                      ownerToken: trimmedOwner,
+                      rejectionReason: outcome.rejectionReason!,
+                      detectedBankFormat: outcome.detectedBankFormat,
+                    );
+                final bool isConfirmableUnsupportedFormat =
+                    outcome.rejectionReason ==
+                        NativeIncomingRejectionReason
+                            .unsupportedBankFormat
+                            .dbValue &&
+                    outcome.detectedBankFormat != null &&
+                    SmsBankFormat.values.any(
+                      (SmsBankFormat f) =>
+                          f.isKnown && f.name == outcome.detectedBankFormat,
+                    );
+                if (rejectedPersisted &&
+                    isConfirmableUnsupportedFormat &&
+                    settings.showPostRecordAlerts &&
+                    notification.attemptCount == 0 &&
+                    !confirmedFormatMismatchQueueIds.contains(
+                      notification.queueId,
+                    )) {
+                  try {
+                    await _notificationSource.showUnsupportedFormatNotification(
+                      notificationId:
+                          unsupportedFormatNotificationIdForQueueItem(
+                            notification.queueId!,
+                          ),
+                      title: unsupportedFormatNotificationTitle,
+                      body: unsupportedFormatNotificationBody,
+                    );
+                  } catch (_) {
+                    // Never fail rejected-item retention if posting the alert throws.
+                  }
+                }
               } else {
                 await _notificationSource.ackIncomingNotification(
                   queueId: notification.queueId!,
@@ -976,31 +1023,60 @@ class SmsSyncProcessor {
           : const _IncomingOutcome.skipped();
     }
 
-    final bool canQuickAccept =
-        !isObservedUnverifiedCandidate &&
-        !isUserConfirmedFormatMismatch &&
-        parsedTx.parsingSource.isEligibleForQuickAccept &&
-        !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
-        validation.isValid &&
-        !isDuplicateOrUncertain &&
-        matchResult.canQuickAccept &&
-        (parsedTx.transactionType == SmsTransactionType.debit ||
-            parsedTx.transactionType == SmsTransactionType.credit);
+    if (isDuplicateOrUncertain) {
+      if (settings.showPostRecordAlerts) {
+        final bool isCredit =
+            parsedTx.transactionType == SmsTransactionType.credit;
+        final String directionLabel = isCredit ? 'Credit' : 'Debit';
+        final String signedPrefix = isCredit ? '+' : '-';
+        final Currency? resolvedCurrency = Currency.tryFromToken(
+          canonicalCurrency,
+        );
+        final String formatted = resolvedCurrency == null
+            ? '$canonicalCurrency ${(amountMinor / 100.0).toStringAsFixed(2)}'
+            : MoneyFormatter.formatWithCodeMinor(
+                amountMinor,
+                resolvedCurrency,
+                alwaysShowDecimals: true,
+              );
+        try {
+          await _notificationSource.showDuplicateTransactionNotification(
+            transactionId: effectivePending.id,
+            title: 'Dhare – Duplicate Transaction Detected',
+            body:
+                '${parsedTx.bankName} · $directionLabel · '
+                '$signedPrefix$formatted already exists and was not added again.',
+          );
+        } catch (_) {
+          // Never fail duplicate flagging if posting the alert throws.
+        }
+      }
+      return const _IncomingOutcome.savedPendingPossibleDuplicate();
+    }
 
-    final ParsedSmsTransaction notificationTx = parsedTx.copyWith(
-      id: effectivePending.id,
-      currency: canonicalCurrency,
-      amountMinor: amountMinor,
-      occurredAt: occurredAt,
-    );
-    await _notificationSource.showTransactionConfirmationNotification(
-      notificationTx,
-      canAccept: canQuickAccept,
-    );
+    if (!isUserConfirmedFormatMismatch) {
+      final bool canQuickAccept =
+          !isObservedUnverifiedCandidate &&
+          parsedTx.parsingSource.isEligibleForQuickAccept &&
+          !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
+          validation.isValid &&
+          matchResult.canQuickAccept &&
+          (parsedTx.transactionType == SmsTransactionType.debit ||
+              parsedTx.transactionType == SmsTransactionType.credit);
 
-    return isDuplicateOrUncertain
-        ? const _IncomingOutcome.savedPendingPossibleDuplicate()
-        : const _IncomingOutcome.savedPending();
+      final ParsedSmsTransaction notificationTx = parsedTx.copyWith(
+        id: effectivePending.id,
+        currency: canonicalCurrency,
+        amountMinor: amountMinor,
+        occurredAt: occurredAt,
+      );
+      await _notificationSource.showTransactionConfirmationNotification(
+        notificationTx,
+        canAccept: canQuickAccept,
+      );
+    }
+
+    return const _IncomingOutcome.savedPending();
   }
 
   Future<Account?> _ensureAutoSyncMonitoredBankAccount({

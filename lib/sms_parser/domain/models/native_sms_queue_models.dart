@@ -320,6 +320,7 @@ class RejectedIncomingQueueItem {
     required this.rejectionReason,
     required this.rawRejectionReason,
     this.detectedBankFormat,
+    this.rawBody,
     required this.createdAt,
     this.rejectedAt,
   });
@@ -338,6 +339,11 @@ class RejectedIncomingQueueItem {
 
   /// Optional recognized bank format identifier (non-PII), if known.
   final String? detectedBankFormat;
+
+  /// Optional original SMS body, populated ONLY for recognized-bank
+  /// `unsupported_bank_format` items so the user can inspect candidate details
+  /// before confirming. Always `null` for security/sender rejections.
+  final String? rawBody;
 
   /// Timestamp when the notification was originally captured.
   final DateTime createdAt;
@@ -393,13 +399,23 @@ class RejectedIncomingQueueItem {
     final DateTime? rejectedAt = rawRejectedAt is int && rawRejectedAt >= 0
         ? DateTime.fromMillisecondsSinceEpoch(rawRejectedAt)
         : null;
+    final NativeIncomingRejectionReason parsedReason =
+        NativeIncomingRejectionReason.fromDbValue(rawReason);
+    final Object? rawBodyObj = raw['rawBody'];
+    final String? rawBody =
+        parsedReason.isFormatMismatch &&
+            rawBodyObj is String &&
+            rawBodyObj.trim().isNotEmpty
+        ? rawBodyObj.trim()
+        : null;
 
     return RejectedIncomingQueueItem(
       queueId: rawQueueId,
       sender: rawSender.trim(),
-      rejectionReason: NativeIncomingRejectionReason.fromDbValue(rawReason),
+      rejectionReason: parsedReason,
       rawRejectionReason: rawReason,
       detectedBankFormat: bankFormat,
+      rawBody: rawBody,
       createdAt: DateTime.fromMillisecondsSinceEpoch(rawCreatedAt),
       rejectedAt: rejectedAt,
     );

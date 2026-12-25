@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/expense_input.dart';
@@ -106,7 +108,10 @@ class _DashboardViewState extends State<DashboardView> {
             initialTransactionId: intent.transactionId,
           );
         case SmsConfirmationActionType.viewDetails:
+          unawaited(widget.dashboardViewModel.loadTransactions());
+          unawaited(widget.accountsViewModel.loadAccounts());
           if (widget.transactionsViewModel != null) {
+            unawaited(widget.transactionsViewModel!.loadTransactions());
             await _openTransactionsScreen(context);
           } else {
             await _openPendingSmsReviewScreen(
@@ -147,6 +152,8 @@ class _DashboardViewState extends State<DashboardView> {
     if (txVm == null) {
       return;
     }
+    unawaited(txVm.loadTransactions());
+    unawaited(widget.accountsViewModel.loadAccounts());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => TransactionsView(
