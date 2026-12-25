@@ -18,6 +18,7 @@ import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
+import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/core/widgets/sheet_drag_handle.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
@@ -790,7 +791,7 @@ void main() {
         harness.coordinator.mappings.single.accountReferenceNormalized,
         'ACCT4102',
       );
-      expect(harness.coordinator.mappings.single.allowAutoSync, isFalse);
+      expect(harness.coordinator.mappings.single.allowAutoSync, isTrue);
       expect(find.text('Commercial Bank of Ceylon (COMB)'), findsOneWidget);
       expect(find.text('Ref: ACCT4102 · Savings Account'), findsNothing);
 
@@ -820,7 +821,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(harness.coordinator.mappings.single.targetAccountType, 'current');
-      expect(harness.coordinator.mappings.single.allowAutoSync, isFalse);
+      expect(harness.coordinator.mappings.single.allowAutoSync, isTrue);
 
       // Delete button preserves >= 48dp minimum tap target and removes mapping.
       await tester.ensureVisible(find.byIcon(Icons.delete_outline_rounded));
@@ -1497,7 +1498,7 @@ void main() {
       );
       await accountsVm.loadAccounts();
 
-      // Strict production processor rejects legacyUnverified BOC into 'rejected'.
+      // Explicit unverified registry holds unverified BOCSMS in 'rejected'.
       final SmsSyncCoordinator coordinator = SmsSyncCoordinator(
         notificationSource: notificationSource,
         settingsRepository: settingsRepo,
@@ -1505,6 +1506,30 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
+        processor: SmsSyncProcessor(
+          notificationSource: notificationSource,
+          settingsRepository: settingsRepo,
+          mappingRepository: mappingRepo,
+          pendingSmsRepository: pendingRepo,
+          transactionRepository: txRepo,
+          accountRepository: accountRepo,
+          parser: const SmsTransactionParser(
+            isReleaseBuild: true,
+            formatDetector: BankFormatDetector(
+              senderRegistry: TrustedBankSenderRegistry.fromEntries(
+                entries: <TrustedSenderAliasEntry>[
+                  TrustedSenderAliasEntry(
+                    bankFormat: SmsBankFormat.bankOfCeylon,
+                    alias: 'BOCSMS',
+                    verificationStatus:
+                        SenderAliasVerificationStatus.legacyUnverified,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          clock: () => now,
+        ),
         clock: () => now,
       );
       addTearDown(() async {

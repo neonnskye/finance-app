@@ -17,12 +17,10 @@ import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
-import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_account_matcher.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
-import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 import 'package:finance_app/ui/features/sms_sync/views/pending_sms_review_view.dart';
@@ -290,13 +288,16 @@ void main() {
           -270000,
         );
 
-        // Second BOC SMS reuses the same BOC Savings account (no duplicate account created).
+        // Second genuine BOC SMS (with progressed balance 5779.13 - 2700.00 = 3079.13)
+        // reuses the same BOC Savings account (no duplicate account created).
         harness.source.enqueueIncomingForSync(
           IncomingSmsNotification(
             notificationKey: 'nk_boc_sav_2',
             packageName: 'com.google.android.apps.messaging',
             sender: 'BOC',
-            body: sampleBody('sms_boc_debit'),
+            body:
+                'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+                'Balance available Rs 3079.13 - Thank you for banking with BOC',
             receivedAt: baseTime.add(const Duration(hours: 1)),
             exactFingerprint: 'fp_boc_sav_2',
           ),
@@ -649,22 +650,6 @@ void main() {
   });
 
   group('B6 Fix — Global All-Seven-Banks Monitored Bank Confirmation', () {
-    // Verified registry override only to include Seylan Bank alongside the six
-    // built-in observed candidate banks so all 7 banks are tested end-to-end.
-    final TrustedBankSenderRegistry sevenBankRegistry =
-        TrustedBankSenderRegistry.fromEntries(
-          entries: const [
-            TrustedSenderAliasEntry(
-              bankFormat: SmsBankFormat.seylanBank,
-              alias: 'SEYLANBANK',
-              verificationStatus: SenderAliasVerificationStatus.verified,
-              verificationEvidence: 'b6-regression-test',
-              verificationNote: 'Test alias for Seylan Bank verification.',
-              allowedPackageNames: {'com.google.android.apps.messaging'},
-            ),
-          ],
-        );
-
     final List<
       ({
         SmsBankFormat format,
@@ -738,14 +723,7 @@ void main() {
       testWidgets(
         '${c.format.bankName} (${c.targetType}) confirms cleanly in Review First with Drift v6 persistence and no false account error',
         (WidgetTester tester) async {
-          final _DriftHarness harness = await createDriftHarness(
-            parser: SmsTransactionParser(
-              isReleaseBuild: true,
-              formatDetector: BankFormatDetector(
-                senderRegistry: sevenBankRegistry,
-              ),
-            ),
-          );
+          final _DriftHarness harness = await createDriftHarness();
           addTearDown(harness.dispose);
 
           expect(

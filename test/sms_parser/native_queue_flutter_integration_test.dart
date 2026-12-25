@@ -1217,14 +1217,14 @@ void main() {
             'Balance available Rs 9200.00 - Thank you for banking with BOC',
         messageTimestamp: now,
       );
-      // Distinct key + slightly different timestamp, same amount within 5m -> flagged possible duplicate!
+      // Distinct key + unchanged resulting balance Rs 9200.00 -> flagged possible duplicate!
       bridge.simulateIncomingNotification(
         notificationKey: 'nk_burst_2',
         packageName: 'com.google.android.apps.messaging',
         sender: SyntheticTestSenders.boc,
         body:
             'Online Transfer Debit Rs 800.00 From A/C No XXXXXXXXXX906. '
-            'Balance available Rs 8400.00 - Thank you for banking with BOC',
+            'Balance available Rs 9200.00 - Thank you for banking with BOC',
         messageTimestamp: now.add(const Duration(seconds: 20)),
       );
       bridge.simulateIncomingNotification(
@@ -1347,26 +1347,16 @@ void main() {
       );
 
       expect(cycle.incomingClaimed, 3);
-      expect(cycle.incomingSkipped, 2);
-      expect(cycle.incomingRejected, 1);
+      expect(cycle.incomingSkipped, 3);
+      expect(cycle.incomingRejected, 0);
       expect(llmClient.requestCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
-      expect(bridge.remainingIncomingRows, hasLength(1));
-      final NativeQueueDiagnostics rejDiag = await source.getQueueDiagnostics();
-      expect(rejDiag.rejectedIncomingCount, 1);
-      expect(rejDiag.rejectedIncomingItems.single.sender, 'UNKNOWN-PROMO');
-      expect(
-        rejDiag.rejectedIncomingItems.single.rejectionReason.dbValue,
-        'unknown_sender',
-      );
-      expect(
-        await source.dismissRejectedQueueItem(
-          queueId: rejDiag.rejectedIncomingItems.single.queueId,
-        ),
-        isTrue,
-      );
+      // Non-bank sender is ignored entirely and never retained.
       expect(bridge.remainingIncomingRows, isEmpty);
+      final NativeQueueDiagnostics rejDiag = await source.getQueueDiagnostics();
+      expect(rejDiag.rejectedIncomingCount, 0);
+      expect(rejDiag.rejectedIncomingItems, isEmpty);
 
       // Verify failure diagnostic records never expose raw SMS body.
       bridge.simulateIncomingNotification(

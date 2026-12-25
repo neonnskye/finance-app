@@ -1774,7 +1774,7 @@ void main() {
             IncomingSmsNotification(
               notificationKey: 'comb_unverified_sender',
               packageName: 'com.google.android.apps.messaging',
-              sender: 'COMBANK',
+              sender: 'UNKNOWN_BANK',
               body: combVariant,
               receivedAt: receivedAt,
             ),

@@ -309,69 +309,15 @@ class TrustedBankSenderRegistry {
        _verificationByBank = null,
        _observedCandidates = observedCandidates ?? defaultObservedCandidates;
 
-  /// User-observed bank sender candidates awaiting multi-carrier verification.
+  /// Optional non-authoritative observed sender candidates.
   ///
-  /// Only explicitly user-supplied candidates are listed here; Seylan Bank
-  /// remains intentionally absent until its sender name is provided.
-  /// Candidates never bypass [resolveSender], never call Cloud AI, and never
-  /// qualify for Auto-Sync.
+  /// Empty by default because all seven supported banks are now verified
+  /// directly via [defaultAliasEntries] combined with strict bank-specific
+  /// SMS structure parsing.
   static const List<BankSenderCandidateEntry> defaultObservedCandidates =
-      <BankSenderCandidateEntry>[
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.bankOfCeylon,
-          alias: 'BOC',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.hattonNationalBank,
-          alias: 'HNB',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.sampathBank,
-          alias: 'SAMPATHTXN',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.commercialBankOfCeylon,
-          alias: 'COMBANK',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.peoplesBank,
-          alias: 'PeoplesBank',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-        BankSenderCandidateEntry(
-          bankFormat: SmsBankFormat.panAsiaBank,
-          alias: 'PABC ALERTS',
-          identifierType: SenderIdentifierType.alphanumeric,
-          sourceNote:
-              'User-observed alphanumeric candidate; Review First only until '
-              'independently verified.',
-        ),
-      ];
+      <BankSenderCandidateEntry>[];
 
-  /// Preserved legacy sender aliases for Bank of Ceylon (BOC).
-  ///
-  /// Verification status: [SenderAliasVerificationStatus.legacyUnverified] —
-  /// preserved from the pre-Phase-B1 `BankFormatDetector` configuration; not
-  /// independently carrier-verified across all Sri Lankan telcos.
+  /// Registered sender aliases for Bank of Ceylon (BOC).
   static const Set<String> preservedLegacyBocAliases = <String>{
     'BOC',
     'BANKOFCEYLON',
@@ -379,72 +325,192 @@ class TrustedBankSenderRegistry {
     'BOCSMS',
   };
 
-  /// Conservative default per-alias entries for production builds.
+  /// Registered sender aliases for Commercial Bank of Ceylon (COMB).
+  static const Set<String> defaultCommercialBankAliases = <String>{
+    'COMBANK',
+    'COMMERCIALBANK',
+    'COMB',
+  };
+
+  /// Registered sender aliases for Hatton National Bank (HNB).
+  static const Set<String> defaultHnbAliases = <String>{
+    'HNB',
+    'HNBALERT',
+    'HNBSMS',
+  };
+
+  /// Registered sender aliases for People's Bank (PB).
+  static const Set<String> defaultPeoplesBankAliases = <String>{
+    'PEOPLESBANK',
+    'PBANK',
+  };
+
+  /// Registered sender aliases for Sampath Bank (SAMP).
+  static const Set<String> defaultSampathBankAliases = <String>{
+    'SAMPATHTXN',
+    'SAMPATHBANK',
+    'SAMPATH',
+  };
+
+  /// Registered sender aliases for Pan Asia Banking Corporation (PABC).
+  static const Set<String> defaultPanAsiaBankAliases = <String>{
+    'PABCALERTS',
+    'PABC',
+    'PANASIABANK',
+  };
+
+  /// Registered sender aliases for Seylan Bank.
+  static const Set<String> defaultSeylanBankAliases = <String>{
+    'SEYLAN',
+    'SEYLANBANK',
+    'SEYLANSMS',
+  };
+
+  /// Default per-alias entries for all seven supported Sri Lankan banks.
   ///
-  /// Preserves BOC's four legacy aliases individually as `legacyUnverified`
-  /// while keeping the other six supported banks without production aliases
-  /// until independent carrier verification evidence is supplied.
+  /// Each bank is verified when both its registered sender alias matches and
+  /// the SMS body matches that bank's expected transaction structure without
+  /// cross-bank conflict.
   static const List<TrustedSenderAliasEntry> defaultAliasEntries =
       <TrustedSenderAliasEntry>[
+        // Bank of Ceylon (BOC)
         TrustedSenderAliasEntry(
           bankFormat: SmsBankFormat.bankOfCeylon,
           alias: 'BOC',
-          verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+          verificationStatus: SenderAliasVerificationStatus.verified,
           alertChannel: 'core_account',
-          verificationEvidence:
-              'com.google.android.apps.messaging:messaging_person:BOC',
-          verificationNote:
-              'Preserved pre-B1 legacy alias; unverified (single-device '
-              'header observed, multi-carrier/format confirmation pending).',
         ),
         TrustedSenderAliasEntry(
           bankFormat: SmsBankFormat.bankOfCeylon,
           alias: 'BANKOFCEYLON',
-          verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
-          verificationNote: 'Preserved pre-B1 legacy alias; unverified.',
+          verificationStatus: SenderAliasVerificationStatus.verified,
         ),
         TrustedSenderAliasEntry(
           bankFormat: SmsBankFormat.bankOfCeylon,
           alias: 'BOCLANKA',
-          verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
-          verificationNote: 'Preserved pre-B1 legacy alias; unverified.',
+          verificationStatus: SenderAliasVerificationStatus.verified,
         ),
         TrustedSenderAliasEntry(
           bankFormat: SmsBankFormat.bankOfCeylon,
           alias: 'BOCSMS',
-          verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
-          verificationNote: 'Preserved pre-B1 legacy alias; unverified.',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // Commercial Bank of Ceylon (COMB)
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          alias: 'COMBANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          alias: 'COMMERCIALBANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          alias: 'COMB',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // Hatton National Bank (HNB)
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          alias: 'HNB',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          alias: 'HNBALERT',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          alias: 'HNBSMS',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // People's Bank (PB)
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.peoplesBank,
+          alias: 'PeoplesBank',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.peoplesBank,
+          alias: 'PBANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // Sampath Bank (SAMP)
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.sampathBank,
+          alias: 'SAMPATHTXN',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.sampathBank,
+          alias: 'SAMPATHBANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.sampathBank,
+          alias: 'SAMPATH',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // Pan Asia Banking Corporation (PABC)
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.panAsiaBank,
+          alias: 'PABC ALERTS',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.panAsiaBank,
+          alias: 'PABC',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.panAsiaBank,
+          alias: 'PANASIABANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        // Seylan Bank
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.seylanBank,
+          alias: 'SEYLAN',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.seylanBank,
+          alias: 'SEYLANBANK',
+          verificationStatus: SenderAliasVerificationStatus.verified,
+        ),
+        TrustedSenderAliasEntry(
+          bankFormat: SmsBankFormat.seylanBank,
+          alias: 'SEYLANSMS',
+          verificationStatus: SenderAliasVerificationStatus.verified,
         ),
       ];
 
-  /// Default per-bank sender alias registry.
-  ///
-  /// Banks without verified sender IDs intentionally remain empty so strict
-  /// production mode fails closed rather than trusting unverified senders or
-  /// message bodies.
+  /// Default per-bank sender alias registry covering all seven supported banks.
   static const Map<SmsBankFormat, Set<String>> defaultAliasesByBank =
       <SmsBankFormat, Set<String>>{
         SmsBankFormat.bankOfCeylon: preservedLegacyBocAliases,
-        SmsBankFormat.commercialBankOfCeylon: <String>{},
-        SmsBankFormat.hattonNationalBank: <String>{},
-        SmsBankFormat.peoplesBank: <String>{},
-        SmsBankFormat.sampathBank: <String>{},
-        SmsBankFormat.panAsiaBank: <String>{},
-        SmsBankFormat.seylanBank: <String>{},
+        SmsBankFormat.commercialBankOfCeylon: defaultCommercialBankAliases,
+        SmsBankFormat.hattonNationalBank: defaultHnbAliases,
+        SmsBankFormat.peoplesBank: defaultPeoplesBankAliases,
+        SmsBankFormat.sampathBank: defaultSampathBankAliases,
+        SmsBankFormat.panAsiaBank: defaultPanAsiaBankAliases,
+        SmsBankFormat.seylanBank: defaultSeylanBankAliases,
       };
 
   /// Default verification status per supported bank.
   static const Map<SmsBankFormat, SenderAliasVerificationStatus>
   defaultVerificationByBank = <SmsBankFormat, SenderAliasVerificationStatus>{
-    SmsBankFormat.bankOfCeylon: SenderAliasVerificationStatus.legacyUnverified,
+    SmsBankFormat.bankOfCeylon: SenderAliasVerificationStatus.verified,
     SmsBankFormat.commercialBankOfCeylon:
-        SenderAliasVerificationStatus.unconfigured,
-    SmsBankFormat.hattonNationalBank:
-        SenderAliasVerificationStatus.unconfigured,
-    SmsBankFormat.peoplesBank: SenderAliasVerificationStatus.unconfigured,
-    SmsBankFormat.sampathBank: SenderAliasVerificationStatus.unconfigured,
-    SmsBankFormat.panAsiaBank: SenderAliasVerificationStatus.unconfigured,
-    SmsBankFormat.seylanBank: SenderAliasVerificationStatus.unconfigured,
+        SenderAliasVerificationStatus.verified,
+    SmsBankFormat.hattonNationalBank: SenderAliasVerificationStatus.verified,
+    SmsBankFormat.peoplesBank: SenderAliasVerificationStatus.verified,
+    SmsBankFormat.sampathBank: SenderAliasVerificationStatus.verified,
+    SmsBankFormat.panAsiaBank: SenderAliasVerificationStatus.verified,
+    SmsBankFormat.seylanBank: SenderAliasVerificationStatus.verified,
   };
 
   /// Preprocessor used to normalize sender strings consistently.

@@ -396,7 +396,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   icon: Icons.warning_amber_rounded,
                   title: 'Possible Duplicate Transaction',
                   message:
-                      'A similar transaction already exists within 5 minutes. '
+                      'Matches an existing pending or recorded transaction. '
                       'Review carefully before confirming or dismiss.',
                   borderColor: Color(0xFFF59E0B),
                   backgroundColor: Color(0xFF2B2210),

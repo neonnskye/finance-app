@@ -178,8 +178,30 @@ void main() {
       );
       final NativeQueueDiagnostics freshDiag = await source
           .getQueueDiagnostics();
-      expect(freshDiag.rejectedIncomingCount, 1);
-      expect(freshDiag.rejectedIncomingItems.single.sender, '<PHONE:****4567>');
+      // Non-bank sender (unknown phone number) is ignored and never retained.
+      expect(freshDiag.rejectedIncomingCount, 0);
+
+      // A recognised bank sender with an unsupported format is retained, with
+      // diagnostics redacted, then purged on the 7-day schedule.
+      source.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'nk_priv_rej_bank',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          body: 'Debited LKR 5,500.00 from A/C 9911 SECRET_TEXT',
+          receivedAt: now,
+          createdAt: now,
+          exactFingerprint: 'fp_priv_rej_bank',
+        ),
+      );
+      await processor.processPendingQueue(
+        engineKind: SmsEngineKind.main,
+        ownerToken: 'tok_priv_2',
+      );
+      final NativeQueueDiagnostics bankDiag = await source
+          .getQueueDiagnostics();
+      expect(bankDiag.rejectedIncomingCount, 1);
+      expect(bankDiag.rejectedIncomingItems.single.sender, 'BOC');
 
       // At 6 days: still retained.
       now = baseTime.add(const Duration(days: 6));

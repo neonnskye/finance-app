@@ -109,7 +109,8 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
       accountReference: result.accountReference,
       accountId: result.accountId,
       targetAccountType: result.targetAccountType.name,
-      allowAutoSync: result.allowAutoSync,
+      allowAutoSync:
+          widget.coordinator.settings.syncMode == SmsSyncMode.autoSync,
     );
     if (!mounted) {
       return;
@@ -388,6 +389,8 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                                             () => widget.coordinator
                                                 .setShowPostRecordAlerts(value),
                                             'Post-record alert preference saved.',
+                                            requestAppNotificationsIfDisabled:
+                                                settings.isEnabled && value,
                                           ),
                                     title: Text(
                                       'Transaction Added Alerts',

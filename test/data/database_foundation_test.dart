@@ -36,6 +36,7 @@ const Set<String> _expectedV6Tables = <String>{
 
 const Set<String> _expectedV6Indexes = <String>{
   'idx_txn_account_occurred',
+  'idx_learned_templates_owner_bank_status',
   'idx_learned_templates_bank_status',
   'idx_learned_templates_group_version',
 };
@@ -44,7 +45,7 @@ Future<void> _expectV6SchemaMetadata(AppDatabase db) async {
   final QueryRow versionRow = await db
       .customSelect('PRAGMA user_version')
       .getSingle();
-  expect(versionRow.read<int>('user_version'), 6);
+  expect(versionRow.read<int>('user_version'), 7);
 
   final List<QueryRow> tableRows = await db
       .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")

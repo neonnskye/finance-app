@@ -20,6 +20,8 @@ import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
 import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 
+import 'test_trusted_sender_registry.dart';
+
 void main() {
   final DateTime baseTime = DateTime(2026, 12, 22, 12, 0);
 
@@ -37,7 +39,35 @@ void main() {
       '-Do not Share OTP';
 
   group('B5 Task 4 — Seven-Bank Candidate Configuration & Readiness Matrix', () {
-    const TrustedBankSenderRegistry prodRegistry = TrustedBankSenderRegistry();
+    final TrustedBankSenderRegistry prodRegistry =
+        buildLegacyUnverifiedBocRegistry(
+          observedCandidates: const <BankSenderCandidateEntry>[
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.bankOfCeylon,
+              alias: 'BOC',
+            ),
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.hattonNationalBank,
+              alias: 'HNB',
+            ),
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.sampathBank,
+              alias: 'SAMPATHTXN',
+            ),
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.commercialBankOfCeylon,
+              alias: 'COMBANK',
+            ),
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.peoplesBank,
+              alias: 'PeoplesBank',
+            ),
+            BankSenderCandidateEntry(
+              bankFormat: SmsBankFormat.panAsiaBank,
+              alias: 'PABC ALERTS',
+            ),
+          ],
+        );
 
     test('registers only the three user-supplied candidates without inventing IDs for the remaining four banks or bypassing verification', () {
       expect(
@@ -115,8 +145,9 @@ void main() {
 
       // Even with allowLegacyUnverifiedSenders: true in debug, user-observed
       // candidates HNB and SAMPATHTXN must NEVER bypass verification.
-      const BankFormatDetector debugLegacyDetector = BankFormatDetector(
+      final BankFormatDetector debugLegacyDetector = BankFormatDetector(
         mode: BankFormatDetectionMode.strictProduction,
+        senderRegistry: prodRegistry,
         allowLegacyUnverifiedSenders: true,
         isReleaseBuild: false,
       );
@@ -135,8 +166,11 @@ void main() {
     });
 
     test('surfaces all seven banks transparently in readiness matrix without auto-promotion and supports adding remaining four banks later', () {
-      const SenderVerificationEvidenceCollector collector =
-          SenderVerificationEvidenceCollector(isDebugMode: true);
+      final SenderVerificationEvidenceCollector collector =
+          SenderVerificationEvidenceCollector(
+            isDebugMode: true,
+            registry: prodRegistry,
+          );
       final List<BankVerificationMatrixEntry> matrix = collector
           .buildSevenBankMatrix();
       expect(matrix, hasLength(7));
@@ -376,7 +410,28 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: buildLegacyUnverifiedBocRegistry(
+              observedCandidates: const <BankSenderCandidateEntry>[
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.hattonNationalBank,
+                  alias: 'HNB',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.sampathBank,
+                  alias: 'SAMPATHTXN',
+                ),
+              ],
+            ),
+            isReleaseBuild: true,
+          ),
+        ),
         clock: () => baseTime,
       );
 
@@ -447,29 +502,37 @@ void main() {
         ),
       );
 
-      final TrustedBankSenderRegistry
-      verifiedThreeRegistry = const TrustedBankSenderRegistry()
-          .withVerifiedAlias(
-            bankFormat: SmsBankFormat.bankOfCeylon,
-            alias: 'BOC',
-            verificationEvidence: 'com.google.android.apps.messaging:messaging_person:BOC;count=3',
-            allowedPackageNames: const {'com.google.android.apps.messaging'},
-            verificationNote: 'Test-only verified BOC.',
-          )
-          .withVerifiedAlias(
-            bankFormat: SmsBankFormat.hattonNationalBank,
-            alias: 'HNB',
-            verificationEvidence: 'com.google.android.apps.messaging:messaging_person:HNB;count=3',
-            allowedPackageNames: const {'com.google.android.apps.messaging'},
-            verificationNote: 'Test-only verified HNB.',
-          )
-          .withVerifiedAlias(
-            bankFormat: SmsBankFormat.sampathBank,
-            alias: 'SAMPATHTXN',
-            verificationEvidence: 'com.google.android.apps.messaging:messaging_person:SAMPATHTXN;count=3',
-            allowedPackageNames: const {'com.google.android.apps.messaging'},
-            verificationNote: 'Test-only verified SAMPATHTXN.',
-          );
+      final TrustedBankSenderRegistry verifiedThreeRegistry =
+          const TrustedBankSenderRegistry.fromEntries(
+                entries: <TrustedSenderAliasEntry>[],
+              )
+              .withVerifiedAlias(
+                bankFormat: SmsBankFormat.bankOfCeylon,
+                alias: 'BOC',
+                verificationEvidence: 'com.google.android.apps.messaging:messaging_person:BOC;count=3',
+                allowedPackageNames: const {
+                  'com.google.android.apps.messaging',
+                },
+                verificationNote: 'Test-only verified BOC.',
+              )
+              .withVerifiedAlias(
+                bankFormat: SmsBankFormat.hattonNationalBank,
+                alias: 'HNB',
+                verificationEvidence: 'com.google.android.apps.messaging:messaging_person:HNB;count=3',
+                allowedPackageNames: const {
+                  'com.google.android.apps.messaging',
+                },
+                verificationNote: 'Test-only verified HNB.',
+              )
+              .withVerifiedAlias(
+                bankFormat: SmsBankFormat.sampathBank,
+                alias: 'SAMPATHTXN',
+                verificationEvidence: 'com.google.android.apps.messaging:messaging_person:SAMPATHTXN;count=3',
+                allowedPackageNames: const {
+                  'com.google.android.apps.messaging',
+                },
+                verificationNote: 'Test-only verified SAMPATHTXN.',
+              );
 
       // Partial/spoofed variants must NOT match any of the verified aliases.
       for (final String nonExact in const [

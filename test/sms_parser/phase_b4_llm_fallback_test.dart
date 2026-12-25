@@ -1291,7 +1291,7 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'w_untrusted',
           );
-      expect(rUntrusted.incomingRejected, 2);
+      expect(rUntrusted.incomingRejected, 1);
       expect(rUntrusted.failedCount, 0);
       expect(harness.mockClient.requests, hasLength(llmCallsBeforeUntrusted));
       expect(await harness.pendingRepo.getPendingTransactions(), isEmpty);

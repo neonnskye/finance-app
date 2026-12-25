@@ -7,6 +7,7 @@ import '../models/learned_template_spec.dart';
 import '../models/parsed_sms_transaction.dart';
 import '../models/sms_bank_format.dart';
 import 'bank_format_detector.dart';
+import 'sms_fingerprint.dart';
 import 'sms_preprocessor.dart';
 import 'sms_template_executor.dart';
 import 'sms_template_fingerprint_generator.dart';
@@ -137,6 +138,7 @@ class SmsCandidateTemplateGenerator {
     required List<CandidateSmsExample> examples,
     String? supersedesTemplateId,
     String? explicitGroupId,
+    String? associatedAccountId,
   }) async {
     if (examples.isEmpty) {
       return const CandidateGenerationResult(
@@ -330,11 +332,22 @@ class SmsCandidateTemplateGenerator {
       nextVersion = maxVersion + 1;
     }
 
+    final String ownerUserId = _templateRepository.ownerUserId;
+    final String? normalizedAccountId =
+        associatedAccountId == null || associatedAccountId.trim().isEmpty
+        ? null
+        : associatedAccountId.trim();
+    final String ownerPrefix =
+        ownerUserId == LearnedSmsTemplate.defaultLocalOwnerUserId
+        ? ''
+        : '${SmsFingerprint.sha256Hex(ownerUserId).substring(0, 8)}_';
     final String templateId =
-        'tpl_${trustedBank.name}_v${nextVersion}_${fpResult.templateFingerprint.substring(0, 10)}';
+        'tpl_$ownerPrefix${trustedBank.name}_v${nextVersion}_${fpResult.templateFingerprint.substring(0, 10)}';
 
     final LearnedSmsTemplate candidate = LearnedSmsTemplate(
       id: templateId,
+      ownerUserId: ownerUserId,
+      associatedAccountId: normalizedAccountId,
       templateFingerprint: existingSameFp != null
           ? '${fpResult.templateFingerprint}_v$nextVersion'
           : fpResult.templateFingerprint,

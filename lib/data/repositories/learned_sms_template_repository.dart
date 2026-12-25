@@ -4,33 +4,45 @@ import '../../domain/models/learned_sms_template.dart';
 import '../../domain/models/sms_parsing_provenance.dart';
 import '../database/app_database.dart';
 
-/// Persistence contract for locally learned structural SMS templates.
+/// Persistence contract for user-owned locally learned structural SMS templates.
+///
+/// Every implementation MUST enforce [ownerUserId] ownership isolation at the
+/// storage/query boundary so one user can never read, match, or mutate another
+/// user's templates.
 abstract interface class LearnedSmsTemplateRepository {
-  /// Returns stored templates filtered by optional [bankFormat] and [status].
+  /// Authenticated owner user ID enforced on all queries and mutations.
+  String get ownerUserId;
+
+  /// Returns stored templates owned by [ownerUserId], filtered by optional
+  /// [bankFormat] and [status].
   Future<List<LearnedSmsTemplate>> getTemplates({
     String? bankFormat,
     LearnedTemplateLifecycleStatus? status,
   });
 
-  /// Returns only approved, `active` templates bound to a known trusted
-  /// [bankFormat].
+  /// Returns only approved, `active` templates owned by [ownerUserId] and
+  /// bound to a known trusted [bankFormat].
   ///
-  /// Candidate, pending-approval, suspended, retired, or `'unknown'`-bank
-  /// templates are never returned for live transaction parsing.
+  /// Candidate, pending-approval, suspended, retired, cross-user, or
+  /// `'unknown'`-bank templates are never returned for live transaction parsing.
   Future<List<LearnedSmsTemplate>> getActiveTemplatesForBank(String bankFormat);
 
-  /// Returns a template by [id], or `null` if absent.
+  /// Returns a template owned by [ownerUserId] matching [id], or `null` if
+  /// absent or owned by a different user.
   Future<LearnedSmsTemplate?> getById(String id);
 
-  /// Returns a template by unique [templateFingerprint], or `null` if absent.
+  /// Returns a template owned by [ownerUserId] matching [templateFingerprint],
+  /// or `null` if absent or owned by a different user.
   Future<LearnedSmsTemplate?> getByFingerprint(String templateFingerprint);
 
-  /// Inserts a template if its fingerprint and `(groupId, version)` do not
-  /// already exist.
+  /// Inserts a template owned by [ownerUserId] if its per-user fingerprint and
+  /// `(ownerUserId, groupId, version)` do not already exist.
   ///
-  /// Throws [ArgumentError] if [template.bankFormat] is empty/`'unknown'` or
-  /// if an unapproved template attempts to start in [LearnedTemplateLifecycleStatus.active]
-  /// without an explicit `approvedAt` timestamp.
+  /// Throws [ArgumentError] if [template.ownerUserId] is empty or does not
+  /// match [ownerUserId], if [template.bankFormat] is empty/`'unknown'`, or if
+  /// an unapproved template attempts to start in
+  /// [LearnedTemplateLifecycleStatus.active] without an explicit `approvedAt`
+  /// timestamp.
   Future<bool> insertIfAbsent(LearnedSmsTemplate template);
 
   /// Updates the lifecycle status and corresponding audit timestamps for [id].
@@ -56,13 +68,33 @@ abstract interface class LearnedSmsTemplateRepository {
   });
 }
 
-/// Drift/SQLite implementation of [LearnedSmsTemplateRepository].
+/// Drift/SQLite implementation of [LearnedSmsTemplateRepository] with
+/// database-enforced [ownerUserId] isolation.
 class DriftLearnedSmsTemplateRepository
     implements LearnedSmsTemplateRepository {
-  /// Creates a [DriftLearnedSmsTemplateRepository].
-  DriftLearnedSmsTemplateRepository({required this._database});
+  /// Creates a [DriftLearnedSmsTemplateRepository] scoped strictly to
+  /// [ownerUserId].
+  DriftLearnedSmsTemplateRepository({
+    required this._database,
+    String ownerUserId = LearnedSmsTemplate.defaultLocalOwnerUserId,
+  }) : ownerUserId = _normalizeOwnerUserId(ownerUserId);
 
   final AppDatabase _database;
+
+  @override
+  final String ownerUserId;
+
+  static String _normalizeOwnerUserId(String raw) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        raw,
+        'ownerUserId',
+        'ownerUserId must be non-empty to enforce template ownership isolation.',
+      );
+    }
+    return trimmed;
+  }
 
   @override
   Future<List<LearnedSmsTemplate>> getTemplates({
@@ -76,18 +108,16 @@ class DriftLearnedSmsTemplateRepository
     query = _database.select(_database.learnedSmsTemplates);
 
     final String trimmedBank = bankFormat?.trim() ?? '';
-    if (trimmedBank.isNotEmpty || status != null) {
-      query.where((LearnedSmsTemplates tbl) {
-        Expression<bool> predicate = const Constant(true);
-        if (trimmedBank.isNotEmpty) {
-          predicate = predicate & tbl.bankFormat.equals(trimmedBank);
-        }
-        if (status != null) {
-          predicate = predicate & tbl.lifecycleStatus.equals(status.dbValue);
-        }
-        return predicate;
-      });
-    }
+    query.where((LearnedSmsTemplates tbl) {
+      Expression<bool> predicate = tbl.ownerUserId.equals(ownerUserId);
+      if (trimmedBank.isNotEmpty) {
+        predicate = predicate & tbl.bankFormat.equals(trimmedBank);
+      }
+      if (status != null) {
+        predicate = predicate & tbl.lifecycleStatus.equals(status.dbValue);
+      }
+      return predicate;
+    });
 
     query.orderBy([
       (LearnedSmsTemplates tbl) => OrderingTerm.desc(tbl.templateVersion),
@@ -109,6 +139,7 @@ class DriftLearnedSmsTemplateRepository
         await (_database.select(_database.learnedSmsTemplates)
               ..where(
                 (LearnedSmsTemplates tbl) =>
+                    tbl.ownerUserId.equals(ownerUserId) &
                     tbl.bankFormat.equals(trimmedBank) &
                     tbl.lifecycleStatus.equals(
                       LearnedTemplateLifecycleStatus.active.dbValue,
@@ -123,15 +154,21 @@ class DriftLearnedSmsTemplateRepository
             .get();
     return rows
         .map(_fromEntry)
-        .where((LearnedSmsTemplate t) => t.isUsableForLiveParsing)
+        .where(
+          (LearnedSmsTemplate t) =>
+              t.ownerUserId == ownerUserId && t.isUsableForLiveParsing,
+        )
         .toList(growable: false);
   }
 
   @override
   Future<LearnedSmsTemplate?> getById(String id) async {
-    final LearnedSmsTemplateEntry? row = await (_database.select(
-      _database.learnedSmsTemplates,
-    )..where((LearnedSmsTemplates tbl) => tbl.id.equals(id))).getSingleOrNull();
+    final LearnedSmsTemplateEntry? row =
+        await (_database.select(_database.learnedSmsTemplates)..where(
+              (LearnedSmsTemplates tbl) =>
+                  tbl.id.equals(id) & tbl.ownerUserId.equals(ownerUserId),
+            ))
+            .getSingleOrNull();
     return row == null ? null : _fromEntry(row);
   }
 
@@ -142,6 +179,7 @@ class DriftLearnedSmsTemplateRepository
     final LearnedSmsTemplateEntry? row =
         await (_database.select(_database.learnedSmsTemplates)..where(
               (LearnedSmsTemplates tbl) =>
+                  tbl.ownerUserId.equals(ownerUserId) &
                   tbl.templateFingerprint.equals(templateFingerprint),
             ))
             .getSingleOrNull();
@@ -150,17 +188,22 @@ class DriftLearnedSmsTemplateRepository
 
   @override
   Future<bool> insertIfAbsent(LearnedSmsTemplate template) async {
-    _validateInsertContract(template);
+    _validateInsertContract(template, expectedOwnerUserId: ownerUserId);
     return _database.transaction(() async {
       final LearnedSmsTemplateEntry? existing =
           await (_database.select(_database.learnedSmsTemplates)..where(
                 (LearnedSmsTemplates tbl) =>
                     tbl.id.equals(template.id) |
-                    tbl.templateFingerprint.equals(
-                      template.templateFingerprint,
-                    ) |
-                    (tbl.templateGroupId.equals(template.templateGroupId) &
-                        tbl.templateVersion.equals(template.templateVersion)),
+                    (tbl.ownerUserId.equals(ownerUserId) &
+                        (tbl.templateFingerprint.equals(
+                              template.templateFingerprint,
+                            ) |
+                            (tbl.templateGroupId.equals(
+                                  template.templateGroupId,
+                                ) &
+                                tbl.templateVersion.equals(
+                                  template.templateVersion,
+                                )))),
               ))
               .getSingleOrNull();
       if (existing != null) {
@@ -172,6 +215,8 @@ class DriftLearnedSmsTemplateRepository
           .insert(
             LearnedSmsTemplatesCompanion.insert(
               id: template.id,
+              ownerUserId: Value(ownerUserId),
+              associatedAccountId: Value(template.associatedAccountId),
               templateFingerprint: template.templateFingerprint,
               bankFormat: template.bankFormat.trim(),
               extractionSpecJson: template.extractionSpecJson,
@@ -238,9 +283,12 @@ class DriftLearnedSmsTemplateRepository
       ),
     };
 
-    final int updated = await (_database.update(
-      _database.learnedSmsTemplates,
-    )..where((LearnedSmsTemplates tbl) => tbl.id.equals(id))).write(companion);
+    final int updated =
+        await (_database.update(_database.learnedSmsTemplates)..where(
+              (LearnedSmsTemplates tbl) =>
+                  tbl.id.equals(id) & tbl.ownerUserId.equals(ownerUserId),
+            ))
+            .write(companion);
     return updated == 1;
   }
 
@@ -252,8 +300,10 @@ class DriftLearnedSmsTemplateRepository
   }) async {
     await _database.transaction(() async {
       final LearnedSmsTemplateEntry? row =
-          await (_database.select(_database.learnedSmsTemplates)
-                ..where((LearnedSmsTemplates tbl) => tbl.id.equals(id)))
+          await (_database.select(_database.learnedSmsTemplates)..where(
+                (LearnedSmsTemplates tbl) =>
+                    tbl.id.equals(id) & tbl.ownerUserId.equals(ownerUserId),
+              ))
               .getSingleOrNull();
       if (row == null) {
         return;
@@ -269,8 +319,10 @@ class DriftLearnedSmsTemplateRepository
               consecutiveFailureCount: Value(row.consecutiveFailureCount + 1),
               updatedAt: Value(timestamp.millisecondsSinceEpoch),
             );
-      await (_database.update(_database.learnedSmsTemplates)
-            ..where((LearnedSmsTemplates tbl) => tbl.id.equals(id)))
+      await (_database.update(_database.learnedSmsTemplates)..where(
+            (LearnedSmsTemplates tbl) =>
+                tbl.id.equals(id) & tbl.ownerUserId.equals(ownerUserId),
+          ))
           .write(companion);
     });
   }
@@ -282,18 +334,39 @@ class DriftLearnedSmsTemplateRepository
     required DateTime timestamp,
   }) async {
     final int updated =
-        await (_database.update(
-          _database.learnedSmsTemplates,
-        )..where((LearnedSmsTemplates tbl) => tbl.id.equals(id))).write(
-          LearnedSmsTemplatesCompanion(
-            extractionSpecJson: Value(extractionSpecJson),
-            updatedAt: Value(timestamp.millisecondsSinceEpoch),
-          ),
-        );
+        await (_database.update(_database.learnedSmsTemplates)..where(
+              (LearnedSmsTemplates tbl) =>
+                  tbl.id.equals(id) & tbl.ownerUserId.equals(ownerUserId),
+            ))
+            .write(
+              LearnedSmsTemplatesCompanion(
+                extractionSpecJson: Value(extractionSpecJson),
+                updatedAt: Value(timestamp.millisecondsSinceEpoch),
+              ),
+            );
     return updated == 1;
   }
 
-  static void _validateInsertContract(LearnedSmsTemplate template) {
+  static void _validateInsertContract(
+    LearnedSmsTemplate template, {
+    required String expectedOwnerUserId,
+  }) {
+    final String templateOwner = template.ownerUserId.trim();
+    if (templateOwner.isEmpty) {
+      throw ArgumentError.value(
+        template.ownerUserId,
+        'template.ownerUserId',
+        'Learned templates must declare a non-empty ownerUserId.',
+      );
+    }
+    if (templateOwner != expectedOwnerUserId) {
+      throw ArgumentError.value(
+        template.ownerUserId,
+        'template.ownerUserId',
+        'Cross-user template write rejected: expected owner "$expectedOwnerUserId" '
+            'but received "$templateOwner".',
+      );
+    }
     final String bank = template.bankFormat.trim();
     if (bank.isEmpty || bank == 'unknown') {
       throw ArgumentError.value(
@@ -315,6 +388,8 @@ class DriftLearnedSmsTemplateRepository
   LearnedSmsTemplate _fromEntry(LearnedSmsTemplateEntry entry) {
     return LearnedSmsTemplate(
       id: entry.id,
+      ownerUserId: entry.ownerUserId,
+      associatedAccountId: entry.associatedAccountId,
       templateFingerprint: entry.templateFingerprint,
       bankFormat: entry.bankFormat,
       extractionSpecJson: entry.extractionSpecJson,
@@ -346,17 +421,51 @@ class DriftLearnedSmsTemplateRepository
   }
 }
 
-/// In-memory [LearnedSmsTemplateRepository] for unit tests.
-class InMemoryLearnedSmsTemplateRepository
-    implements LearnedSmsTemplateRepository {
-  /// Creates an [InMemoryLearnedSmsTemplateRepository].
-  InMemoryLearnedSmsTemplateRepository({List<LearnedSmsTemplate>? initial})
+/// Shared backing store for testing multi-user template isolation across
+/// multiple [InMemoryLearnedSmsTemplateRepository] instances.
+class SharedInMemoryTemplateStore {
+  /// Creates an empty [SharedInMemoryTemplateStore].
+  SharedInMemoryTemplateStore([List<LearnedSmsTemplate>? initial])
     : _items = List<LearnedSmsTemplate>.of(initial ?? const []);
 
   final List<LearnedSmsTemplate> _items;
 
-  /// Direct inspection helper for tests.
-  List<LearnedSmsTemplate> get rawItems => List.unmodifiable(_items);
+  /// Direct read-only inspection helper for tests.
+  List<LearnedSmsTemplate> get allItems => List.unmodifiable(_items);
+}
+
+/// In-memory [LearnedSmsTemplateRepository] for unit tests, enforcing the same
+/// [ownerUserId] ownership isolation contract as [DriftLearnedSmsTemplateRepository].
+class InMemoryLearnedSmsTemplateRepository
+    implements LearnedSmsTemplateRepository {
+  /// Creates an [InMemoryLearnedSmsTemplateRepository] scoped to [ownerUserId].
+  InMemoryLearnedSmsTemplateRepository({
+    List<LearnedSmsTemplate>? initial,
+    String ownerUserId = LearnedSmsTemplate.defaultLocalOwnerUserId,
+  }) : ownerUserId = DriftLearnedSmsTemplateRepository._normalizeOwnerUserId(
+         ownerUserId,
+       ),
+       _items = List<LearnedSmsTemplate>.of(initial ?? const []);
+
+  /// Creates an [InMemoryLearnedSmsTemplateRepository] backed by a shared
+  /// multi-user [store] while strictly enforcing [ownerUserId] isolation.
+  InMemoryLearnedSmsTemplateRepository.sharedStore({
+    required SharedInMemoryTemplateStore store,
+    required String ownerUserId,
+  }) : ownerUserId = DriftLearnedSmsTemplateRepository._normalizeOwnerUserId(
+         ownerUserId,
+       ),
+       _items = store._items;
+
+  @override
+  final String ownerUserId;
+
+  final List<LearnedSmsTemplate> _items;
+
+  /// Direct inspection helper for tests (scoped to [ownerUserId]).
+  List<LearnedSmsTemplate> get rawItems => List.unmodifiable(
+    _items.where((LearnedSmsTemplate item) => item.ownerUserId == ownerUserId),
+  );
 
   @override
   Future<List<LearnedSmsTemplate>> getTemplates({
@@ -367,6 +476,9 @@ class InMemoryLearnedSmsTemplateRepository
     final List<LearnedSmsTemplate> filtered =
         _items
             .where((LearnedSmsTemplate item) {
+              if (item.ownerUserId != ownerUserId) {
+                return false;
+              }
               if (trimmedBank.isNotEmpty && item.bankFormat != trimmedBank) {
                 return false;
               }
@@ -400,7 +512,10 @@ class InMemoryLearnedSmsTemplateRepository
       status: LearnedTemplateLifecycleStatus.active,
     ).then(
       (List<LearnedSmsTemplate> items) => items
-          .where((LearnedSmsTemplate t) => t.isUsableForLiveParsing)
+          .where(
+            (LearnedSmsTemplate t) =>
+                t.ownerUserId == ownerUserId && t.isUsableForLiveParsing,
+          )
           .toList(growable: false),
     );
   }
@@ -408,7 +523,7 @@ class InMemoryLearnedSmsTemplateRepository
   @override
   Future<LearnedSmsTemplate?> getById(String id) async {
     for (final LearnedSmsTemplate item in _items) {
-      if (item.id == id) {
+      if (item.id == id && item.ownerUserId == ownerUserId) {
         return item;
       }
     }
@@ -420,7 +535,8 @@ class InMemoryLearnedSmsTemplateRepository
     String templateFingerprint,
   ) async {
     for (final LearnedSmsTemplate item in _items) {
-      if (item.templateFingerprint == templateFingerprint) {
+      if (item.ownerUserId == ownerUserId &&
+          item.templateFingerprint == templateFingerprint) {
         return item;
       }
     }
@@ -429,13 +545,17 @@ class InMemoryLearnedSmsTemplateRepository
 
   @override
   Future<bool> insertIfAbsent(LearnedSmsTemplate template) async {
-    DriftLearnedSmsTemplateRepository._validateInsertContract(template);
+    DriftLearnedSmsTemplateRepository._validateInsertContract(
+      template,
+      expectedOwnerUserId: ownerUserId,
+    );
     final bool duplicate = _items.any(
       (LearnedSmsTemplate item) =>
           item.id == template.id ||
-          item.templateFingerprint == template.templateFingerprint ||
-          (item.templateGroupId == template.templateGroupId &&
-              item.templateVersion == template.templateVersion),
+          (item.ownerUserId == ownerUserId &&
+              (item.templateFingerprint == template.templateFingerprint ||
+                  (item.templateGroupId == template.templateGroupId &&
+                      item.templateVersion == template.templateVersion))),
     );
     if (duplicate) {
       return false;
@@ -452,7 +572,8 @@ class InMemoryLearnedSmsTemplateRepository
     String? supersededTemplateId,
   }) async {
     final int index = _items.indexWhere(
-      (LearnedSmsTemplate item) => item.id == id,
+      (LearnedSmsTemplate item) =>
+          item.id == id && item.ownerUserId == ownerUserId,
     );
     if (index < 0) {
       return false;
@@ -498,7 +619,8 @@ class InMemoryLearnedSmsTemplateRepository
     required DateTime timestamp,
   }) async {
     final int index = _items.indexWhere(
-      (LearnedSmsTemplate item) => item.id == id,
+      (LearnedSmsTemplate item) =>
+          item.id == id && item.ownerUserId == ownerUserId,
     );
     if (index < 0) {
       return;
@@ -524,7 +646,8 @@ class InMemoryLearnedSmsTemplateRepository
     required DateTime timestamp,
   }) async {
     final int index = _items.indexWhere(
-      (LearnedSmsTemplate item) => item.id == id,
+      (LearnedSmsTemplate item) =>
+          item.id == id && item.ownerUserId == ownerUserId,
     );
     if (index < 0) {
       return false;

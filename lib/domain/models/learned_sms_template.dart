@@ -30,11 +30,18 @@ enum LearnedTemplateLifecycleStatus {
 /// Locally stored structural SMS template record (`learned_sms_templates`).
 ///
 /// Stores only redacted structural extraction patterns and metadata—never raw
-/// user SMS bodies or personal account identifiers.
+/// user SMS bodies or personal account identifiers. Strictly scoped to
+/// [ownerUserId] so user-approved templates are never shared across users.
 class LearnedSmsTemplate {
+  /// Default owner scope used for single-profile local installations when no
+  /// multi-user session ID is injected.
+  static const String defaultLocalOwnerUserId = 'local_user';
+
   /// Creates an immutable [LearnedSmsTemplate].
   const LearnedSmsTemplate({
     required this.id,
+    this.ownerUserId = defaultLocalOwnerUserId,
+    this.associatedAccountId,
     required this.templateFingerprint,
     required this.bankFormat,
     required this.extractionSpecJson,
@@ -62,6 +69,16 @@ class LearnedSmsTemplate {
 
   /// Unique identifier for this template version.
   final String id;
+
+  /// Authenticated owner user ID that exclusively owns this template.
+  ///
+  /// Enforced at the persistence/repository boundary so other users can never
+  /// read, match, or mutate this template.
+  final String ownerUserId;
+
+  /// Optional Dhare account ID associated with the user's confirmed format
+  /// (e.g., the bank account to which the confirmed transaction was recorded).
+  final String? associatedAccountId;
 
   /// Deterministic SHA-256 fingerprint of the canonical structural pattern and
   /// bank format.
@@ -121,6 +138,7 @@ class LearnedSmsTemplate {
   /// approved with [approvedAt], bound to a known trusted bank, and backed by
   /// a non-empty spec).
   bool get isUsableForLiveParsing =>
+      ownerUserId.trim().isNotEmpty &&
       lifecycleStatus == LearnedTemplateLifecycleStatus.active &&
       approvedAt != null &&
       bankFormat.trim().isNotEmpty &&
@@ -130,6 +148,9 @@ class LearnedSmsTemplate {
   /// Returns a copy with updated fields.
   LearnedSmsTemplate copyWith({
     String? id,
+    String? ownerUserId,
+    String? associatedAccountId,
+    bool clearAssociatedAccountId = false,
     String? templateFingerprint,
     String? bankFormat,
     String? extractionSpecJson,
@@ -154,6 +175,10 @@ class LearnedSmsTemplate {
   }) {
     return LearnedSmsTemplate(
       id: id ?? this.id,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      associatedAccountId: clearAssociatedAccountId
+          ? null
+          : (associatedAccountId ?? this.associatedAccountId),
       templateFingerprint: templateFingerprint ?? this.templateFingerprint,
       bankFormat: bankFormat ?? this.bankFormat,
       extractionSpecJson: extractionSpecJson ?? this.extractionSpecJson,

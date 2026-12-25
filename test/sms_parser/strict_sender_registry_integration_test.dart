@@ -719,8 +719,8 @@ void main() {
         'BOC Novel Alert: Paid LKR 1,200.00 from A/C XXXXXXXXXX906 at Ceylon Roasters on 10/12/2026 14:00';
 
     test('rejects all four legacyUnverified BOC aliases by default in production across every pipeline component while preserving them as legacyUnverified', () async {
-      const TrustedBankSenderRegistry prodRegistry =
-          TrustedBankSenderRegistry();
+      final TrustedBankSenderRegistry prodRegistry =
+          buildLegacyUnverifiedBocRegistry();
       expect(
         prodRegistry.legacyUnverifiedAliasesFor(SmsBankFormat.bankOfCeylon),
         equals(legacyBocAliases.toSet()),
@@ -730,8 +730,12 @@ void main() {
         isEmpty,
       );
 
-      const BankFormatDetector defaultDetector = BankFormatDetector();
-      const SmsTransactionParser defaultParser = SmsTransactionParser();
+      final BankFormatDetector defaultDetector = BankFormatDetector(
+        senderRegistry: prodRegistry,
+      );
+      final SmsTransactionParser defaultParser = SmsTransactionParser(
+        formatDetector: defaultDetector,
+      );
       expect(defaultDetector.allowLegacyUnverifiedSenders, isFalse);
       expect(defaultDetector.effectiveAllowLegacyUnverifiedSenders, isFalse);
       expect(defaultParser.effectiveAllowLegacyUnverifiedSenders, isFalse);
@@ -776,6 +780,7 @@ void main() {
       final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
       final LlmSmsInterpreter defaultInterpreter = LlmSmsInterpreter(
         apiClient: llmClient,
+        formatDetector: defaultDetector,
       );
       const SmsAutoSyncEligibilityEvaluator autoSyncEvaluator =
           SmsAutoSyncEligibilityEvaluator();
@@ -835,6 +840,7 @@ void main() {
         accountRepository: accountRepo,
         localTemplateMatcher: defaultMatcher,
         llmSmsInterpreter: defaultInterpreter,
+        parser: defaultParser,
         clock: () => fixedNow,
       );
 
@@ -930,15 +936,13 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_prod',
           );
-      // B6 Task 1: 'BOC' is an observed candidate -> Review First only (no Auto-Sync,
-      // no Cloud AI, no learned templates); the other 3 legacy aliases remain rejected.
       expect(cycle.incomingSkipped, 0);
-      expect(cycle.incomingRejected, legacyBocAliases.length - 1);
-      expect(cycle.pendingSaved, 1);
+      expect(cycle.incomingRejected, legacyBocAliases.length);
+      expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
       expect(llmClient.callCount, 0);
-      expect(await pendingRepo.getPendingTransactions(), hasLength(1));
+      expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
       expect(
         (await accountRepo.getAccountById('acc_boc'))!.balanceMinor,
@@ -949,6 +953,8 @@ void main() {
       // 7. ReviewedLlmTemplateLearner also rejects legacyUnverified by default.
       final ReviewedLlmTemplateLearner learner = ReviewedLlmTemplateLearner(
         templateRepository: templateRepo,
+        senderRegistry: prodRegistry,
+        formatDetector: defaultDetector,
         clock: () => fixedNow,
       );
       final ReviewedTemplateLearningResult learnRes = await learner
@@ -977,13 +983,17 @@ void main() {
     });
 
     test('release builds stay fail-closed even if callers attempt to enable legacy aliases or development mode across all components', () async {
-      const BankFormatDetector releaseExplicitLegacyDetector =
+      final TrustedBankSenderRegistry legacyRegistry =
+          buildLegacyUnverifiedBocRegistry();
+      final BankFormatDetector releaseExplicitLegacyDetector =
           BankFormatDetector(
+            senderRegistry: legacyRegistry,
             allowLegacyUnverifiedSenders: true,
             isReleaseBuild: true,
           );
-      const BankFormatDetector releaseDevDetector =
+      final BankFormatDetector releaseDevDetector =
           BankFormatDetector.development(
+            senderRegistry: legacyRegistry,
             allowLegacyUnverifiedSenders: true,
             isReleaseBuild: true,
           );
@@ -999,17 +1009,21 @@ void main() {
 
       // Even injecting a non-release legacy-enabled detector into a release
       // parser MUST stay fail-closed.
-      const BankFormatDetector nonReleaseLegacyDetector = BankFormatDetector(
+      final BankFormatDetector nonReleaseLegacyDetector = BankFormatDetector(
+        senderRegistry: legacyRegistry,
         allowLegacyUnverifiedSenders: true,
         isReleaseBuild: false,
       );
-      const SmsTransactionParser releaseParserWithNonReleaseDetector =
+      final SmsTransactionParser releaseParserWithNonReleaseDetector =
           SmsTransactionParser(
             formatDetector: nonReleaseLegacyDetector,
             isReleaseBuild: true,
           );
-      const SmsTransactionParser releaseDevParser =
-          SmsTransactionParser.development(isReleaseBuild: true);
+      final SmsTransactionParser releaseDevParser =
+          SmsTransactionParser.development(
+            formatDetector: releaseDevDetector,
+            isReleaseBuild: true,
+          );
       expect(
         releaseParserWithNonReleaseDetector
             .effectiveAllowLegacyUnverifiedSenders,
@@ -1060,14 +1074,14 @@ void main() {
       final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
       final LlmSmsInterpreter releaseInterpreter = LlmSmsInterpreter(
         apiClient: llmClient,
+        senderRegistry: legacyRegistry,
         formatDetector: nonReleaseLegacyDetector,
         allowLegacyUnverifiedSenders: true,
         isReleaseBuild: true,
       );
       expect(releaseInterpreter.effectiveAllowLegacyUnverifiedSenders, isFalse);
 
-      const TrustedBankSenderRegistry prodRegistry =
-          TrustedBankSenderRegistry();
+      final TrustedBankSenderRegistry prodRegistry = legacyRegistry;
       const SmsAutoSyncEligibilityEvaluator autoSyncEvaluator =
           SmsAutoSyncEligibilityEvaluator();
 
@@ -1257,16 +1271,14 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'owner_b42e2a_rel',
           );
-      // B6 Task 1: 'BOC' observed candidate enters Review First only (never Auto-Sync,
-      // never Cloud AI, never learned template); other 3 legacy aliases stay rejected.
       expect(cycle.incomingSkipped, 0);
-      expect(cycle.incomingRejected, legacyBocAliases.length - 1);
-      expect(cycle.pendingSaved, 1);
+      expect(cycle.incomingRejected, legacyBocAliases.length);
+      expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
       expect(llmClient.callCount, 0);
       expect(await txRepo.getTransactions(), isEmpty);
-      expect(await pendingRepo.getPendingTransactions(), hasLength(1));
+      expect(await pendingRepo.getPendingTransactions(), isEmpty);
     });
 
     test('keeps verified aliases working in release builds while allowing legacy aliases only in explicitly permitted non-release configs', () async {
@@ -1463,7 +1475,7 @@ void main() {
       );
       await pendingRepo.insertIfAbsent(legacyPending);
 
-      // Default production SmsSyncProcessor blocks native Accept for legacy BOC.
+      // Production SmsSyncProcessor with legacyUnverified BOC blocks native Accept.
       final SmsSyncProcessor prodProcessor = SmsSyncProcessor(
         notificationSource: notificationSource,
         settingsRepository: settingsRepo,
@@ -1471,6 +1483,13 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
+        parser: SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: buildLegacyUnverifiedBocRegistry(),
+            isReleaseBuild: true,
+          ),
+        ),
         clock: () => fixedNow,
       );
       notificationSource.enqueueNativeActionForSync(

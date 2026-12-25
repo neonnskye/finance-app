@@ -6,6 +6,7 @@ import '../models/incoming_sms_notification.dart';
 import '../models/parsed_sms_transaction.dart';
 import '../models/sms_bank_format.dart';
 import 'bank_format_detector.dart';
+import 'sms_duplicate_detector.dart';
 import 'sms_parsing_confidence_evaluator.dart';
 import 'sms_preprocessor.dart';
 
@@ -469,6 +470,152 @@ class SmsTransactionParser {
     return result;
   }
 
+  /// Safely parses a held format-mismatch SMS from an already-verified
+  /// [verifiedBankFormat] after explicit user confirmation in Pending SMS
+  /// Review.
+  ///
+  /// Preserves all security and integrity guards:
+  /// - Rejects non-transaction messages (OTPs, promos, failed/declined notices).
+  /// - Rejects cross-bank content conflicts (`senderBodyConflict`).
+  /// - Never invents missing amounts, unsupported currencies, or unknown
+  ///   debit/credit direction.
+  /// - Caps confidence below Auto-Sync threshold so the transaction always
+  ///   proceeds through Pending SMS Review with full validation, account
+  ///   matching, and duplicate detection.
+  SmsParseResult parseConfirmedFormatMismatch({
+    required IncomingSmsNotification notification,
+    required SmsBankFormat verifiedBankFormat,
+  }) {
+    final String rawSms = notification.body.trim();
+    final PreprocessedSms preprocessed = preprocessor.preprocess(
+      sender: notification.sender,
+      body: rawSms,
+    );
+    if (rawSms.isEmpty || preprocessed.isEmpty || !verifiedBankFormat.isKnown) {
+      return const SmsParseResult.failure(
+        detection: BankFormatDetectionResult.unknown(),
+        failureReason: SmsParseFailureReason.emptyInput,
+        errorMessage: 'SMS message is empty or bank format is unknown.',
+      );
+    }
+
+    final String workingSms = preprocessed.normalizedBody;
+    final SmsBankFormat contentCandidate = effectiveFormatDetector
+        .detectPossibleBankFormatByContent(workingSms);
+    if (effectiveFormatDetector.hasConflictingBodyForBank(
+      verifiedBankFormat,
+      workingSms,
+    )) {
+      return SmsParseResult.failure(
+        detection: BankFormatDetectionResult.conflict(
+          contentCandidateFormat: contentCandidate,
+        ),
+        failureReason: SmsParseFailureReason.unsupportedBankFormat,
+        errorMessage:
+            'Sender ID and SMS body identify conflicting banks and cannot be '
+            'confirmed.',
+      );
+    }
+
+    final BankFormatDetectionResult detection = BankFormatDetectionResult(
+      format: verifiedBankFormat,
+      matchSource: contentCandidate == verifiedBankFormat
+          ? BankFormatMatchSource.senderAndContent
+          : BankFormatMatchSource.senderOnly,
+      confidence: 0.70,
+      matchedClues: List<String>.unmodifiable(<String>[
+        'sender:${preprocessed.normalizedSender}',
+        'confirmedFormatMismatch:${verifiedBankFormat.name}',
+      ]),
+      contentCandidateFormat: contentCandidate,
+    );
+
+    final String sanitizedForNonTx = workingSms
+        .replaceFirst(_sampathSecurityFooterPattern, '')
+        .trim();
+    if (_isNonTransactionMessage(sanitizedForNonTx)) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.nonTransactionMessage,
+        errorMessage:
+            'Message is an OTP, notice, failed alert, or promotion and cannot '
+            'be confirmed as a transaction.',
+      );
+    }
+
+    final String workingText = _stripNonTransactionClausesSafely(
+      sanitizedForNonTx,
+    );
+    final ({double amount, int amountMinor, String currency})? money =
+        _extractAmountAndCurrency(workingText, allowSuffix: true);
+    if (money == null) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.missingAmount,
+        errorMessage: 'Could not extract a valid transaction amount.',
+      );
+    }
+
+    final ({double major, int minor})? availableBalance =
+        _extractAvailableBalance(
+          sanitizedForNonTx,
+          fallbackCurrency: money.currency,
+        );
+
+    final SmsTransactionType transactionType = _extractTransactionType(
+      workingText,
+      allowCreditPhraseOverride: true,
+    );
+    if (transactionType == SmsTransactionType.unknown) {
+      return SmsParseResult.failure(
+        detection: detection,
+        failureReason: SmsParseFailureReason.unknownTransactionType,
+        errorMessage:
+            'Notification does not clearly indicate a debit or credit.',
+      );
+    }
+
+    final String? accountReference = _extractAccountReference(workingText);
+    final DateTime occurredAt =
+        _extractOccurredAt(workingText) ?? notification.effectiveTimestamp;
+    final String? extractedDescription = _extractDescription(
+      workingText,
+      includeForPattern: true,
+    );
+    final String description =
+        (extractedDescription != null && extractedDescription.isNotEmpty)
+        ? extractedDescription
+        : '${verifiedBankFormat.bankName} ${transactionType.label}';
+
+    final String idKey =
+        '${notification.notificationKey}|${notification.sender}';
+    return SmsParseResult.success(
+      detection: detection,
+      transaction: ParsedSmsTransaction(
+        id: (idGenerator ?? _defaultIdGenerator)(idKey, rawSms),
+        transactionType: transactionType,
+        amount: money.amount,
+        amountMinor: money.amountMinor,
+        currency: money.currency,
+        bankName: verifiedBankFormat.bankName,
+        bankFormat: verifiedBankFormat,
+        accountReference: accountReference,
+        transactionReference: SmsDuplicateDetector.extractTransactionReference(
+          rawSms: rawSms,
+          description: description,
+          bankFormat: verifiedBankFormat,
+        ),
+        availableBalance: availableBalance?.major,
+        availableBalanceMinor: availableBalance?.minor,
+        description: description,
+        occurredAt: occurredAt,
+        notificationReceivedAt: notification.effectiveTimestamp,
+        rawSms: rawSms,
+        confidence: 0.70,
+      ),
+    );
+  }
+
   /// Parses an SMS [message] with an optional [sender] ID.
   SmsParseResult parse({String? sender, required String message}) {
     final String rawSms = message.trim();
@@ -709,6 +856,11 @@ class SmsTransactionParser {
         bankName: detection.bankName,
         bankFormat: detection.format,
         accountReference: accountReference,
+        transactionReference: SmsDuplicateDetector.extractTransactionReference(
+          rawSms: rawSms,
+          description: description,
+          bankFormat: detection.format,
+        ),
         availableBalance: availableBalance?.major,
         availableBalanceMinor: availableBalance?.minor,
         description: description,
@@ -1294,6 +1446,8 @@ class SmsTransactionParser {
           bankName: detection.bankName,
           bankFormat: detection.format,
           accountReference: null,
+          transactionReference:
+              SmsDuplicateDetector.normalizeTransactionReference(reference),
           availableBalance: null,
           availableBalanceMinor: null,
           description: description,
@@ -1479,6 +1633,11 @@ class SmsTransactionParser {
         bankName: detection.bankName,
         bankFormat: detection.format,
         accountReference: accountReference,
+        transactionReference: SmsDuplicateDetector.extractTransactionReference(
+          rawSms: rawSms,
+          description: description,
+          bankFormat: detection.format,
+        ),
         availableBalance: availableBalance?.major,
         availableBalanceMinor: availableBalance?.minor,
         description: description,
@@ -1836,6 +1995,11 @@ class SmsTransactionParser {
         bankName: sourceName,
         bankFormat: detection.format,
         accountReference: accountReference,
+        transactionReference: SmsDuplicateDetector.extractTransactionReference(
+          rawSms: rawSms,
+          description: description,
+          bankFormat: detection.format,
+        ),
         availableBalance: availableBalance?.major,
         availableBalanceMinor: availableBalance?.minor,
         description: description,

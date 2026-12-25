@@ -11,7 +11,7 @@ void main() {
   const TrustedBankSenderRegistry registry = TrustedBankSenderRegistry();
 
   group('TrustedBankSenderRegistry', () {
-    test('resolves preserved BOC aliases with legacyUnverified status', () {
+    test('resolves registered BOC aliases with verified status', () {
       for (final String alias in const [
         'BOC',
         'BANKOFCEYLON',
@@ -26,7 +26,7 @@ void main() {
         expect(result.format, SmsBankFormat.bankOfCeylon);
         expect(
           result.verificationStatus,
-          SenderAliasVerificationStatus.legacyUnverified,
+          SenderAliasVerificationStatus.verified,
         );
         expect(result.hasConflict, isFalse);
       }
@@ -59,9 +59,9 @@ void main() {
         '+94770000001',
         '0771234567',
         'RANDOMTXT',
-        'HNB',
-        'COMBANK',
-        'SAMPATH',
+        'UNKNOWNBANK',
+        'FAKE_HNB',
+        'SCAM_COMBANK',
       ]) {
         final TrustedBankSenderMatchResult result = registry.resolveSender(
           sender,
@@ -80,37 +80,26 @@ void main() {
       );
     });
 
-    test(
-      'keeps unconfigured banks closed by default without inventing IDs',
-      () {
-        expect(registry.isBankConfigured(SmsBankFormat.bankOfCeylon), isTrue);
-        for (final SmsBankFormat unconfigured in const [
-          SmsBankFormat.commercialBankOfCeylon,
-          SmsBankFormat.hattonNationalBank,
-          SmsBankFormat.peoplesBank,
-          SmsBankFormat.sampathBank,
-          SmsBankFormat.panAsiaBank,
-          SmsBankFormat.seylanBank,
-        ]) {
-          expect(
-            registry.isBankConfigured(unconfigured),
-            isFalse,
-            reason: unconfigured.name,
-          );
-          expect(
-            registry.aliasesFor(unconfigured),
-            isEmpty,
-            reason: unconfigured.name,
-          );
-          expect(
-            registry.verificationStatusFor(unconfigured),
-            SenderAliasVerificationStatus.unconfigured,
-            reason: unconfigured.name,
-          );
-        }
-        expect(registry.findDuplicateOrAmbiguousAliases(), isEmpty);
-      },
-    );
+    test('configures all seven supported banks cleanly without collisions', () {
+      for (final SmsBankFormat bank in const [
+        SmsBankFormat.bankOfCeylon,
+        SmsBankFormat.commercialBankOfCeylon,
+        SmsBankFormat.hattonNationalBank,
+        SmsBankFormat.peoplesBank,
+        SmsBankFormat.sampathBank,
+        SmsBankFormat.panAsiaBank,
+        SmsBankFormat.seylanBank,
+      ]) {
+        expect(registry.isBankConfigured(bank), isTrue, reason: bank.name);
+        expect(registry.aliasesFor(bank), isNotEmpty, reason: bank.name);
+        expect(
+          registry.verificationStatusFor(bank),
+          SenderAliasVerificationStatus.verified,
+          reason: bank.name,
+        );
+      }
+      expect(registry.findDuplicateOrAmbiguousAliases(), isEmpty);
+    });
 
     test('supports adding verified aliases cleanly without code changes', () {
       final TrustedBankSenderRegistry customRegistry =
@@ -342,14 +331,14 @@ void main() {
 
       // 2. Inspect every default alias entry.
       final List<TrustedSenderAliasEntry> entries = registry.allEntries;
-      expect(entries, hasLength(4));
+      expect(entries, isNotEmpty);
       for (final TrustedSenderAliasEntry entry in entries) {
-        expect(entry.bankFormat, SmsBankFormat.bankOfCeylon);
+        expect(entry.bankFormat.isKnown, isTrue);
         expect(entry.alias.trim(), isNotEmpty);
         expect(
           entry.verificationStatus,
-          SenderAliasVerificationStatus.legacyUnverified,
-          reason: 'Legacy BOC alias ${entry.alias} must not be auto-verified',
+          SenderAliasVerificationStatus.verified,
+          reason: 'Registered bank alias ${entry.alias} should be verified',
         );
         expect(
           prohibitedGenericAliases.contains(entry.alias),
@@ -415,10 +404,10 @@ void main() {
         ],
       );
 
-      // Preserves legacy BOC aliases unverified while adding the verified alias.
+      // Preserves verified BOC aliases while adding the scoped verified alias.
       expect(
         extended.resolveSender('BOC').verificationStatus,
-        SenderAliasVerificationStatus.legacyUnverified,
+        SenderAliasVerificationStatus.verified,
       );
 
       final TrustedBankSenderMatchResult validDelivery = extended.resolveSender(

@@ -19,6 +19,7 @@ import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
 import 'package:finance_app/sms_parser/domain/models/llm_sms_interpretation.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
+import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
 import 'package:finance_app/sms_parser/domain/services/llm_sms_api_client.dart';
 import 'package:finance_app/sms_parser/domain/services/llm_sms_interpreter.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
@@ -28,6 +29,8 @@ import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_regis
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 import 'package:finance_app/ui/features/sms_sync/views/pending_sms_review_view.dart';
+
+import 'test_trusted_sender_registry.dart';
 
 class _CountingLlmClient implements LlmSmsApiClient {
   @override
@@ -126,7 +129,34 @@ void main() {
       MockSmsSamples.all.firstWhere((MockSmsSample s) => s.id == id).message;
 
   group('B6 Task 1 — Six Observed Candidates, Exact Matching & Security', () {
-    const TrustedBankSenderRegistry registry = TrustedBankSenderRegistry();
+    final TrustedBankSenderRegistry registry = buildLegacyUnverifiedBocRegistry(
+      observedCandidates: const <BankSenderCandidateEntry>[
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.bankOfCeylon,
+          alias: 'BOC',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.hattonNationalBank,
+          alias: 'HNB',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.sampathBank,
+          alias: 'SAMPATHTXN',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.commercialBankOfCeylon,
+          alias: 'COMBANK',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.peoplesBank,
+          alias: 'PeoplesBank',
+        ),
+        BankSenderCandidateEntry(
+          bankFormat: SmsBankFormat.panAsiaBank,
+          alias: 'PABC ALERTS',
+        ),
+      ],
+    );
 
     test('matches all six supplied observed candidates with safe normalization and rejects partial/prefix/suffix matches', () {
       const Map<String, SmsBankFormat> exactVariants = <String, SmsBankFormat>{
@@ -297,7 +327,13 @@ void main() {
         transactionRepository: txRepo,
         accountRepository: accountRepo,
         llmSmsInterpreter: LlmSmsInterpreter(apiClient: llmClient),
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: registry,
+            isReleaseBuild: true,
+          ),
+        ),
         clock: () => baseTime,
       );
       final SmsSyncCoordinator coordinator = SmsSyncCoordinator(
@@ -762,7 +798,7 @@ void main() {
         );
       }
 
-      // 2. Unknown senders with valid bank structures for all six banks -> NOT recognised (held as unknown_sender).
+      // 2. Unknown senders with valid bank structures for all six banks -> NOT recognised (ignored/skipped as non-bank senders).
       final List<String> validBodies = [
         sampleBody('sms_boc_debit'),
         sampleBody('sms_hnb_purchase'),
@@ -803,7 +839,8 @@ void main() {
           );
       expect(rejectCycle.autoRecorded, 0);
       expect(rejectCycle.pendingSaved, 0);
-      expect(rejectCycle.incomingRejected, 13);
+      expect(rejectCycle.incomingRejected, 7);
+      expect(rejectCycle.incomingSkipped, 6);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
     });

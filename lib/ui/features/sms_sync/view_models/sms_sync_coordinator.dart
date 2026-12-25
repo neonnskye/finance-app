@@ -26,6 +26,7 @@ import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dar
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
+import '../../../../sms_parser/domain/services/user_approved_format_learner.dart';
 import '../models/supported_sync_bank.dart';
 
 /// Foreground coordinator connecting platform notification streams, app
@@ -46,6 +47,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
     LlmSmsApiClient? llmApiClient,
     this._backendHealthChecker,
     this._reviewedTemplateLearner,
+    this._userApprovedFormatLearner,
     SmsSyncProcessor? processor,
     this._onLedgerChanged,
     DateTime Function()? clock,
@@ -66,7 +68,14 @@ class SmsSyncCoordinator extends ChangeNotifier {
              pendingSmsRepository: _pendingSmsRepository,
              transactionRepository: _transactionRepository,
              accountRepository: _accountRepository,
-             localTemplateMatcher: localTemplateMatcher,
+             localTemplateMatcher:
+                 localTemplateMatcher ??
+                 (learnedTemplateRepository == null
+                     ? null
+                     : RepositoryLocalSmsTemplateMatcher(
+                         templateRepository: learnedTemplateRepository,
+                         clock: clock,
+                       )),
              learnedTemplateRepository: learnedTemplateRepository,
              llmSmsInterpreter: llmSmsInterpreter,
              clock: clock,
@@ -83,6 +92,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
   final ReviewedLlmTemplateLearner? _reviewedTemplateLearner;
+  final UserApprovedFormatLearner? _userApprovedFormatLearner;
   final SmsSyncProcessor _processor;
   final FutureOr<void> Function()? _onLedgerChanged;
   final DateTime Function() _clock;
@@ -111,6 +121,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
 
   Future<SmsSyncCycleResult?>? _activeSyncFuture;
   bool _resyncRequested = false;
+  final Set<int> _pendingConfirmedFormatMismatchQueueIds = <int>{};
 
   StreamSubscription<IncomingSmsNotification>? _incomingSubscription;
   StreamSubscription<SmsConfirmationNotificationAction>? _actionSubscription;
@@ -199,6 +210,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
     try {
       await _refreshPermissions();
       await _reloadSnapshotState();
+      await _reconcileMappingAutoSyncWithMode(_settings.syncMode);
       await _checkPendingNavigationIntent();
       await syncPendingQueue();
     } catch (_) {
@@ -262,9 +274,16 @@ class SmsSyncCoordinator extends ChangeNotifier {
   ///
   /// Concurrent invocations in the foreground isolate coalesce cleanly and
   /// schedule one follow-up pass if new items arrive mid-drain.
-  Future<SmsSyncCycleResult?> syncPendingQueue() {
+  Future<SmsSyncCycleResult?> syncPendingQueue({
+    Set<int> confirmedFormatMismatchQueueIds = const <int>{},
+  }) {
     if (_isDisposed) {
       return Future<SmsSyncCycleResult?>.value(null);
+    }
+    if (confirmedFormatMismatchQueueIds.isNotEmpty) {
+      _pendingConfirmedFormatMismatchQueueIds.addAll(
+        confirmedFormatMismatchQueueIds,
+      );
     }
     final Future<SmsSyncCycleResult?>? inFlight = _activeSyncFuture;
     if (inFlight != null) {
@@ -303,10 +322,44 @@ class SmsSyncCoordinator extends ChangeNotifier {
   }
 
   /// Updates active SMS synchronization mode (`review` vs `autoSync`).
-  Future<bool> setSyncMode(SmsSyncMode mode) {
-    return updateSettings(
+  ///
+  /// Propagates `allowAutoSync` consistently (`true` for [SmsSyncMode.autoSync],
+  /// `false` for [SmsSyncMode.review]) across all active monitored-bank
+  /// mappings so existing, edited, and newly added mappings stay aligned with
+  /// the global Processing Mode selector while preserving all sender
+  /// verification, validation, and duplicate guards.
+  Future<bool> setSyncMode(SmsSyncMode mode) async {
+    final bool saved = await updateSettings(
       _settings.copyWith(syncMode: mode, updatedAt: _clock()),
     );
+    if (!saved || _isDisposed) {
+      return saved;
+    }
+    await _reconcileMappingAutoSyncWithMode(mode);
+    return saved;
+  }
+
+  Future<void> _reconcileMappingAutoSyncWithMode(SmsSyncMode mode) async {
+    final bool targetAllowAutoSync = mode == SmsSyncMode.autoSync;
+    try {
+      final List<SmsAccountMapping> current = await _mappingRepository
+          .getMappings();
+      bool changed = false;
+      for (final SmsAccountMapping mapping in current) {
+        if (mapping.isActive && mapping.allowAutoSync != targetAllowAutoSync) {
+          await _mappingRepository.upsertMapping(
+            mapping.copyWith(allowAutoSync: targetAllowAutoSync),
+          );
+          changed = true;
+        }
+      }
+      if (changed && !_isDisposed) {
+        _mappings = List.unmodifiable(await _mappingRepository.getMappings());
+        _notifyIfActive();
+      }
+    } catch (_) {
+      // Keep the saved global setting even if mapping propagation fails.
+    }
   }
 
   /// Updates whether post-Auto-Sync confirmation alerts are shown.
@@ -362,7 +415,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
     String? accountReference,
     String? accountId,
     String? targetAccountType,
-    bool allowAutoSync = false,
+    bool? allowAutoSync,
     bool isActive = true,
   }) async {
     if (_isDisposed || _isSaving) {
@@ -392,13 +445,15 @@ class SmsSyncCoordinator extends ChangeNotifier {
       final String normalizedRef = SmsAccountMapping.normalizeAccountReference(
         accountReference,
       );
+      final bool effectiveAllowAutoSync =
+          allowAutoSync ?? (_settings.syncMode == SmsSyncMode.autoSync);
       final SmsAccountMapping mapping = SmsAccountMapping(
         id: 'map_${now.microsecondsSinceEpoch}_${++_mappingSequence}',
         bankFormat: trimmedBank,
         accountReferenceNormalized: normalizedRef,
         accountId: normalizedAccountId,
         targetAccountType: normalizedTargetType,
-        allowAutoSync: allowAutoSync,
+        allowAutoSync: effectiveAllowAutoSync,
         isActive: isActive,
         createdAt: now,
       );
@@ -605,6 +660,33 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _notificationSource.dismissTransactionConfirmationNotification(
         pending.id,
       );
+      if (committed &&
+          pending.validationWarnings.contains(
+            SmsSyncProcessor.formatMismatchReviewWarning,
+          )) {
+        final UserApprovedFormatLearner? formatLearner =
+            _userApprovedFormatLearner ??
+            (_learnedTemplateRepository == null
+                ? null
+                : UserApprovedFormatLearner(
+                    templateRepository: _learnedTemplateRepository,
+                    senderRegistry:
+                        _processor.parser.formatDetector.senderRegistry,
+                    formatDetector: _processor.parser.formatDetector,
+                    clock: _clock,
+                  ));
+        if (formatLearner != null) {
+          try {
+            await formatLearner.learnAndActivateFromConfirmedFormatMismatch(
+              reviewedPending: pending.copyWith(status: targetStatus),
+              confirmedRecord: record,
+            );
+          } catch (_) {
+            // Format template persistence failure must never roll back or
+            // block a confirmed ledger transaction.
+          }
+        }
+      }
       if (committed && pending.parsingSource == SmsParsingSource.cloudLlm) {
         final ReviewedLlmTemplateLearner? learner =
             _reviewedTemplateLearner ??
@@ -835,6 +917,64 @@ class SmsSyncCoordinator extends ChangeNotifier {
     }
   }
 
+  /// Explicitly confirms a held bank message rejected solely due to a bank SMS
+  /// format mismatch (`unsupported_bank_format`) from a recognized bank sender,
+  /// routing it safely into Pending SMS Review with full validation, duplicate
+  /// detection, and account matching.
+  ///
+  /// Never allows confirming security or sender-validation failures
+  /// (`unverifiedSender`, `unknownSender`, `senderBodyConflict`).
+  Future<bool> confirmHeldFormatMismatchItem(
+    RejectedIncomingQueueItem item,
+  ) async {
+    if (_isDisposed) {
+      return false;
+    }
+    if (!item.canConfirmFormatMismatch) {
+      _errorMessage =
+          'This held notification cannot be confirmed because it failed '
+          'sender or security validation.';
+      _notifyIfActive();
+      return false;
+    }
+    try {
+      final int resetCount = await _notificationSource.retryRejectedQueueItems(
+        queueId: item.queueId,
+      );
+      if (_isDisposed) {
+        return false;
+      }
+      if (resetCount <= 0) {
+        await _reloadSnapshotState();
+        _notifyIfActive();
+        return false;
+      }
+      final SmsSyncCycleResult? result = await syncPendingQueue(
+        confirmedFormatMismatchQueueIds: <int>{item.queueId},
+      );
+      if (_isDisposed) {
+        return false;
+      }
+      final bool stillHeld = _queueDiagnostics.rejectedIncomingItems.any(
+        (RejectedIncomingQueueItem rejected) =>
+            rejected.queueId == item.queueId,
+      );
+      if (stillHeld) {
+        _errorMessage =
+            'Could not extract a valid transaction from this bank message.';
+        _notifyIfActive();
+        return false;
+      }
+      return (result?.pendingSaved ?? 0) > 0;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to confirm held bank notification.';
+        _notifyIfActive();
+      }
+      return false;
+    }
+  }
+
   /// Explicitly dismisses a retained `'rejected'` incoming notification row
   /// without exposing or importing its contents.
   Future<bool> dismissRejectedQueueItem(int queueId) async {
@@ -946,11 +1086,16 @@ class SmsSyncCoordinator extends ChangeNotifier {
     try {
       do {
         _resyncRequested = false;
+        final Set<int> confirmedIds = Set<int>.of(
+          _pendingConfirmedFormatMismatchQueueIds,
+        );
+        _pendingConfirmedFormatMismatchQueueIds.clear();
         final String ownerToken = _nextOwnerToken();
         final SmsSyncCycleResult result = await _processor.processPendingQueue(
           engineKind: SmsEngineKind.main,
           ownerToken: ownerToken,
           releaseLeaseOnFinish: true,
+          confirmedFormatMismatchQueueIds: confirmedIds,
         );
         latestResult = result;
         if (_isDisposed) {

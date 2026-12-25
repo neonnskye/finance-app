@@ -30,6 +30,7 @@ class ParsedSmsTransaction {
     required this.currency,
     required this.bankName,
     this.accountReference,
+    this.transactionReference,
     this.availableBalance,
     this.amountMinor,
     this.availableBalanceMinor,
@@ -66,6 +67,11 @@ class ParsedSmsTransaction {
 
   /// Optional masked account or card reference (for example, `'•••• 4821'`).
   final String? accountReference;
+
+  /// Optional bank-provided transaction/reference identifier when present in
+  /// the SMS (for example, LankaPay `Ref` or PABC CEFT transfer reference).
+  /// Always `null` when the bank SMS does not provide one.
+  final String? transactionReference;
 
   /// Optional post-transaction available balance reported by the bank SMS.
   final double? availableBalance;
@@ -152,6 +158,8 @@ class ParsedSmsTransaction {
     String? bankName,
     String? accountReference,
     bool clearAccountReference = false,
+    String? transactionReference,
+    bool clearTransactionReference = false,
     double? availableBalance,
     bool clearAvailableBalance = false,
     int? availableBalanceMinor,
@@ -201,6 +209,9 @@ class ParsedSmsTransaction {
       accountReference: clearAccountReference
           ? null
           : (accountReference ?? this.accountReference),
+      transactionReference: clearTransactionReference
+          ? null
+          : (transactionReference ?? this.transactionReference),
       availableBalance: clearAvailableBalance
           ? null
           : (availableBalance ?? this.availableBalance),
@@ -236,6 +247,7 @@ class ParsedSmsTransaction {
       'bankName': bankName,
       'bankFormat': bankFormat?.name,
       'accountReference': accountReference,
+      'transactionReference': transactionReference,
       'availableBalance': availableBalance,
       'availableBalanceMinor': resolvedAvailableBalanceMinor,
       'description': description,
@@ -299,6 +311,9 @@ class ParsedSmsTransaction {
     final String? accountReference = rawAccountRef is String
         ? (rawAccountRef.trim().isEmpty ? null : rawAccountRef.trim())
         : null;
+    final String? transactionReference = _readNonEmptyString(
+      raw['transactionReference'],
+    );
 
     final Object? rawBalanceMinor = raw['availableBalanceMinor'];
     final int? availableBalanceMinor = rawBalanceMinor is int
@@ -367,6 +382,7 @@ class ParsedSmsTransaction {
       bankName: bankName,
       bankFormat: bankFormat,
       accountReference: accountReference,
+      transactionReference: transactionReference,
       availableBalance: availableBalance,
       availableBalanceMinor: availableBalanceMinor,
       description: description,

@@ -193,8 +193,12 @@ class CategoryEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Registry of redacted locally learned structural SMS templates.
+/// Registry of redacted user-owned locally learned structural SMS templates.
 @DataClassName('LearnedSmsTemplateEntry')
+@TableIndex(
+  name: 'idx_learned_templates_owner_bank_status',
+  columns: {#ownerUserId, #bankFormat, #lifecycleStatus},
+)
 @TableIndex(
   name: 'idx_learned_templates_bank_status',
   columns: {#bankFormat, #lifecycleStatus},
@@ -205,8 +209,13 @@ class CategoryEntries extends Table {
 )
 class LearnedSmsTemplates extends Table {
   TextColumn get id => text()();
-  TextColumn get templateFingerprint =>
-      text().named('template_fingerprint').unique()();
+  TextColumn get ownerUserId =>
+      text().named('owner_user_id').withDefault(const Constant('local_user'))();
+  TextColumn get associatedAccountId => text()
+      .named('associated_account_id')
+      .nullable()
+      .references(AccountEntries, #id, onDelete: KeyAction.setNull)();
+  TextColumn get templateFingerprint => text().named('template_fingerprint')();
   TextColumn get bankFormat => text().named('bank_format')();
   TextColumn get extractionSpecJson => text().named('extraction_spec_json')();
   TextColumn get structuralPreview => text().named('structural_preview')();
@@ -238,7 +247,8 @@ class LearnedSmsTemplates extends Table {
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
-    {templateGroupId, templateVersion},
+    {ownerUserId, templateFingerprint},
+    {ownerUserId, templateGroupId, templateVersion},
   ];
 }
 
@@ -260,7 +270,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -414,6 +424,93 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'DROP TABLE IF EXISTS deferred_sms_interpretations',
         );
+      }
+      if (from < 7) {
+        final Set<String> templateColumns = await _columnNames(
+          learnedSmsTemplates.actualTableName,
+        );
+        if (!templateColumns.contains('owner_user_id') ||
+            !templateColumns.contains('associated_account_id')) {
+          await customStatement('''
+            CREATE TABLE learned_sms_templates_v7 (
+              id TEXT NOT NULL PRIMARY KEY,
+              owner_user_id TEXT NOT NULL DEFAULT 'local_user',
+              associated_account_id TEXT NULL REFERENCES account_entries (id) ON DELETE SET NULL,
+              template_fingerprint TEXT NOT NULL,
+              bank_format TEXT NOT NULL,
+              extraction_spec_json TEXT NOT NULL,
+              structural_preview TEXT NOT NULL,
+              template_version INTEGER NOT NULL DEFAULT 1,
+              template_group_id TEXT NOT NULL,
+              superseded_template_id TEXT NULL,
+              lifecycle_status TEXT NOT NULL DEFAULT 'candidate',
+              source TEXT NOT NULL DEFAULT 'learned_template',
+              success_count INTEGER NOT NULL DEFAULT 0,
+              failure_count INTEGER NOT NULL DEFAULT 0,
+              consecutive_failure_count INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL,
+              approved_at INTEGER NULL,
+              suspended_at INTEGER NULL,
+              retired_at INTEGER NULL,
+              UNIQUE (owner_user_id, template_fingerprint),
+              UNIQUE (owner_user_id, template_group_id, template_version)
+            )
+          ''');
+          await customStatement('''
+            INSERT INTO learned_sms_templates_v7 (
+              id,
+              owner_user_id,
+              associated_account_id,
+              template_fingerprint,
+              bank_format,
+              extraction_spec_json,
+              structural_preview,
+              template_version,
+              template_group_id,
+              superseded_template_id,
+              lifecycle_status,
+              source,
+              success_count,
+              failure_count,
+              consecutive_failure_count,
+              created_at,
+              updated_at,
+              approved_at,
+              suspended_at,
+              retired_at
+            )
+            SELECT
+              id,
+              'local_user',
+              NULL,
+              template_fingerprint,
+              bank_format,
+              extraction_spec_json,
+              structural_preview,
+              template_version,
+              template_group_id,
+              superseded_template_id,
+              lifecycle_status,
+              source,
+              success_count,
+              failure_count,
+              consecutive_failure_count,
+              created_at,
+              updated_at,
+              approved_at,
+              suspended_at,
+              retired_at
+            FROM learned_sms_templates
+          ''');
+          await customStatement('DROP TABLE learned_sms_templates');
+          await customStatement(
+            'ALTER TABLE learned_sms_templates_v7 RENAME TO learned_sms_templates',
+          );
+        }
+        await _ensureIndex(m, idxLearnedTemplatesOwnerBankStatus);
+        await _ensureIndex(m, idxLearnedTemplatesBankStatus);
+        await _ensureIndex(m, idxLearnedTemplatesGroupVersion);
       }
     },
   );

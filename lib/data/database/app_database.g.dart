@@ -5195,6 +5195,32 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _ownerUserIdMeta = const VerificationMeta(
+    'ownerUserId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerUserId = GeneratedColumn<String>(
+    'owner_user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local_user'),
+  );
+  static const VerificationMeta _associatedAccountIdMeta =
+      const VerificationMeta('associatedAccountId');
+  @override
+  late final GeneratedColumn<String> associatedAccountId =
+      GeneratedColumn<String>(
+        'associated_account_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES account_entries (id) ON DELETE SET NULL',
+        ),
+      );
   static const VerificationMeta _templateFingerprintMeta =
       const VerificationMeta('templateFingerprint');
   @override
@@ -5205,7 +5231,6 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
         false,
         type: DriftSqlType.string,
         requiredDuringInsert: true,
-        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
       );
   static const VerificationMeta _bankFormatMeta = const VerificationMeta(
     'bankFormat',
@@ -5391,6 +5416,8 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    ownerUserId,
+    associatedAccountId,
     templateFingerprint,
     bankFormat,
     extractionSpecJson,
@@ -5425,6 +5452,24 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('owner_user_id')) {
+      context.handle(
+        _ownerUserIdMeta,
+        ownerUserId.isAcceptableOrUnknown(
+          data['owner_user_id']!,
+          _ownerUserIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('associated_account_id')) {
+      context.handle(
+        _associatedAccountIdMeta,
+        associatedAccountId.isAcceptableOrUnknown(
+          data['associated_account_id']!,
+          _associatedAccountIdMeta,
+        ),
+      );
     }
     if (data.containsKey('template_fingerprint')) {
       context.handle(
@@ -5582,7 +5627,8 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
   List<Set<GeneratedColumn>> get uniqueKeys => [
-    {templateGroupId, templateVersion},
+    {ownerUserId, templateFingerprint},
+    {ownerUserId, templateGroupId, templateVersion},
   ];
   @override
   LearnedSmsTemplateEntry map(
@@ -5595,6 +5641,14 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      ownerUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_user_id'],
+      )!,
+      associatedAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}associated_account_id'],
+      ),
       templateFingerprint: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}template_fingerprint'],
@@ -5675,6 +5729,8 @@ class $LearnedSmsTemplatesTable extends LearnedSmsTemplates
 class LearnedSmsTemplateEntry extends DataClass
     implements Insertable<LearnedSmsTemplateEntry> {
   final String id;
+  final String ownerUserId;
+  final String? associatedAccountId;
   final String templateFingerprint;
   final String bankFormat;
   final String extractionSpecJson;
@@ -5694,6 +5750,8 @@ class LearnedSmsTemplateEntry extends DataClass
   final int? retiredAt;
   const LearnedSmsTemplateEntry({
     required this.id,
+    required this.ownerUserId,
+    this.associatedAccountId,
     required this.templateFingerprint,
     required this.bankFormat,
     required this.extractionSpecJson,
@@ -5716,6 +5774,10 @@ class LearnedSmsTemplateEntry extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['owner_user_id'] = Variable<String>(ownerUserId);
+    if (!nullToAbsent || associatedAccountId != null) {
+      map['associated_account_id'] = Variable<String>(associatedAccountId);
+    }
     map['template_fingerprint'] = Variable<String>(templateFingerprint);
     map['bank_format'] = Variable<String>(bankFormat);
     map['extraction_spec_json'] = Variable<String>(extractionSpecJson);
@@ -5747,6 +5809,10 @@ class LearnedSmsTemplateEntry extends DataClass
   LearnedSmsTemplatesCompanion toCompanion(bool nullToAbsent) {
     return LearnedSmsTemplatesCompanion(
       id: Value(id),
+      ownerUserId: Value(ownerUserId),
+      associatedAccountId: associatedAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(associatedAccountId),
       templateFingerprint: Value(templateFingerprint),
       bankFormat: Value(bankFormat),
       extractionSpecJson: Value(extractionSpecJson),
@@ -5782,6 +5848,10 @@ class LearnedSmsTemplateEntry extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return LearnedSmsTemplateEntry(
       id: serializer.fromJson<String>(json['id']),
+      ownerUserId: serializer.fromJson<String>(json['ownerUserId']),
+      associatedAccountId: serializer.fromJson<String?>(
+        json['associatedAccountId'],
+      ),
       templateFingerprint: serializer.fromJson<String>(
         json['templateFingerprint'],
       ),
@@ -5814,6 +5884,8 @@ class LearnedSmsTemplateEntry extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'ownerUserId': serializer.toJson<String>(ownerUserId),
+      'associatedAccountId': serializer.toJson<String?>(associatedAccountId),
       'templateFingerprint': serializer.toJson<String>(templateFingerprint),
       'bankFormat': serializer.toJson<String>(bankFormat),
       'extractionSpecJson': serializer.toJson<String>(extractionSpecJson),
@@ -5838,6 +5910,8 @@ class LearnedSmsTemplateEntry extends DataClass
 
   LearnedSmsTemplateEntry copyWith({
     String? id,
+    String? ownerUserId,
+    Value<String?> associatedAccountId = const Value.absent(),
     String? templateFingerprint,
     String? bankFormat,
     String? extractionSpecJson,
@@ -5857,6 +5931,10 @@ class LearnedSmsTemplateEntry extends DataClass
     Value<int?> retiredAt = const Value.absent(),
   }) => LearnedSmsTemplateEntry(
     id: id ?? this.id,
+    ownerUserId: ownerUserId ?? this.ownerUserId,
+    associatedAccountId: associatedAccountId.present
+        ? associatedAccountId.value
+        : this.associatedAccountId,
     templateFingerprint: templateFingerprint ?? this.templateFingerprint,
     bankFormat: bankFormat ?? this.bankFormat,
     extractionSpecJson: extractionSpecJson ?? this.extractionSpecJson,
@@ -5881,6 +5959,12 @@ class LearnedSmsTemplateEntry extends DataClass
   LearnedSmsTemplateEntry copyWithCompanion(LearnedSmsTemplatesCompanion data) {
     return LearnedSmsTemplateEntry(
       id: data.id.present ? data.id.value : this.id,
+      ownerUserId: data.ownerUserId.present
+          ? data.ownerUserId.value
+          : this.ownerUserId,
+      associatedAccountId: data.associatedAccountId.present
+          ? data.associatedAccountId.value
+          : this.associatedAccountId,
       templateFingerprint: data.templateFingerprint.present
           ? data.templateFingerprint.value
           : this.templateFingerprint,
@@ -5931,6 +6015,8 @@ class LearnedSmsTemplateEntry extends DataClass
   String toString() {
     return (StringBuffer('LearnedSmsTemplateEntry(')
           ..write('id: $id, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('associatedAccountId: $associatedAccountId, ')
           ..write('templateFingerprint: $templateFingerprint, ')
           ..write('bankFormat: $bankFormat, ')
           ..write('extractionSpecJson: $extractionSpecJson, ')
@@ -5955,6 +6041,8 @@ class LearnedSmsTemplateEntry extends DataClass
   @override
   int get hashCode => Object.hash(
     id,
+    ownerUserId,
+    associatedAccountId,
     templateFingerprint,
     bankFormat,
     extractionSpecJson,
@@ -5978,6 +6066,8 @@ class LearnedSmsTemplateEntry extends DataClass
       identical(this, other) ||
       (other is LearnedSmsTemplateEntry &&
           other.id == this.id &&
+          other.ownerUserId == this.ownerUserId &&
+          other.associatedAccountId == this.associatedAccountId &&
           other.templateFingerprint == this.templateFingerprint &&
           other.bankFormat == this.bankFormat &&
           other.extractionSpecJson == this.extractionSpecJson &&
@@ -6000,6 +6090,8 @@ class LearnedSmsTemplateEntry extends DataClass
 class LearnedSmsTemplatesCompanion
     extends UpdateCompanion<LearnedSmsTemplateEntry> {
   final Value<String> id;
+  final Value<String> ownerUserId;
+  final Value<String?> associatedAccountId;
   final Value<String> templateFingerprint;
   final Value<String> bankFormat;
   final Value<String> extractionSpecJson;
@@ -6020,6 +6112,8 @@ class LearnedSmsTemplatesCompanion
   final Value<int> rowid;
   const LearnedSmsTemplatesCompanion({
     this.id = const Value.absent(),
+    this.ownerUserId = const Value.absent(),
+    this.associatedAccountId = const Value.absent(),
     this.templateFingerprint = const Value.absent(),
     this.bankFormat = const Value.absent(),
     this.extractionSpecJson = const Value.absent(),
@@ -6041,6 +6135,8 @@ class LearnedSmsTemplatesCompanion
   });
   LearnedSmsTemplatesCompanion.insert({
     required String id,
+    this.ownerUserId = const Value.absent(),
+    this.associatedAccountId = const Value.absent(),
     required String templateFingerprint,
     required String bankFormat,
     required String extractionSpecJson,
@@ -6069,6 +6165,8 @@ class LearnedSmsTemplatesCompanion
        updatedAt = Value(updatedAt);
   static Insertable<LearnedSmsTemplateEntry> custom({
     Expression<String>? id,
+    Expression<String>? ownerUserId,
+    Expression<String>? associatedAccountId,
     Expression<String>? templateFingerprint,
     Expression<String>? bankFormat,
     Expression<String>? extractionSpecJson,
@@ -6090,6 +6188,9 @@ class LearnedSmsTemplatesCompanion
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (ownerUserId != null) 'owner_user_id': ownerUserId,
+      if (associatedAccountId != null)
+        'associated_account_id': associatedAccountId,
       if (templateFingerprint != null)
         'template_fingerprint': templateFingerprint,
       if (bankFormat != null) 'bank_format': bankFormat,
@@ -6117,6 +6218,8 @@ class LearnedSmsTemplatesCompanion
 
   LearnedSmsTemplatesCompanion copyWith({
     Value<String>? id,
+    Value<String>? ownerUserId,
+    Value<String?>? associatedAccountId,
     Value<String>? templateFingerprint,
     Value<String>? bankFormat,
     Value<String>? extractionSpecJson,
@@ -6138,6 +6241,8 @@ class LearnedSmsTemplatesCompanion
   }) {
     return LearnedSmsTemplatesCompanion(
       id: id ?? this.id,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      associatedAccountId: associatedAccountId ?? this.associatedAccountId,
       templateFingerprint: templateFingerprint ?? this.templateFingerprint,
       bankFormat: bankFormat ?? this.bankFormat,
       extractionSpecJson: extractionSpecJson ?? this.extractionSpecJson,
@@ -6165,6 +6270,14 @@ class LearnedSmsTemplatesCompanion
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (ownerUserId.present) {
+      map['owner_user_id'] = Variable<String>(ownerUserId.value);
+    }
+    if (associatedAccountId.present) {
+      map['associated_account_id'] = Variable<String>(
+        associatedAccountId.value,
+      );
     }
     if (templateFingerprint.present) {
       map['template_fingerprint'] = Variable<String>(templateFingerprint.value);
@@ -6231,6 +6344,8 @@ class LearnedSmsTemplatesCompanion
   String toString() {
     return (StringBuffer('LearnedSmsTemplatesCompanion(')
           ..write('id: $id, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('associatedAccountId: $associatedAccountId, ')
           ..write('templateFingerprint: $templateFingerprint, ')
           ..write('bankFormat: $bankFormat, ')
           ..write('extractionSpecJson: $extractionSpecJson, ')
@@ -6275,6 +6390,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_txn_account_occurred',
     'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
   );
+  late final Index idxLearnedTemplatesOwnerBankStatus = Index(
+    'idx_learned_templates_owner_bank_status',
+    'CREATE INDEX idx_learned_templates_owner_bank_status ON learned_sms_templates (owner_user_id, bank_format, lifecycle_status)',
+  );
   late final Index idxLearnedTemplatesBankStatus = Index(
     'idx_learned_templates_bank_status',
     'CREATE INDEX idx_learned_templates_bank_status ON learned_sms_templates (bank_format, lifecycle_status)',
@@ -6296,6 +6415,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categoryEntries,
     learnedSmsTemplates,
     idxTxnAccountOccurred,
+    idxLearnedTemplatesOwnerBankStatus,
     idxLearnedTemplatesBankStatus,
     idxLearnedTemplatesGroupVersion,
   ];
@@ -6323,6 +6443,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('transaction_entries', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'account_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('learned_sms_templates', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -9628,6 +9755,8 @@ typedef $$CategoryEntriesTableProcessedTableManager =
 typedef $$LearnedSmsTemplatesTableCreateCompanionBuilder =
     LearnedSmsTemplatesCompanion Function({
       required String id,
+      Value<String> ownerUserId,
+      Value<String?> associatedAccountId,
       required String templateFingerprint,
       required String bankFormat,
       required String extractionSpecJson,
@@ -9650,6 +9779,8 @@ typedef $$LearnedSmsTemplatesTableCreateCompanionBuilder =
 typedef $$LearnedSmsTemplatesTableUpdateCompanionBuilder =
     LearnedSmsTemplatesCompanion Function({
       Value<String> id,
+      Value<String> ownerUserId,
+      Value<String?> associatedAccountId,
       Value<String> templateFingerprint,
       Value<String> bankFormat,
       Value<String> extractionSpecJson,
@@ -9681,6 +9812,16 @@ class $$LearnedSmsTemplatesTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get associatedAccountId => $composableBuilder(
+    column: $table.associatedAccountId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9784,6 +9925,16 @@ class $$LearnedSmsTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get associatedAccountId => $composableBuilder(
+    column: $table.associatedAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get templateFingerprint => $composableBuilder(
     column: $table.templateFingerprint,
     builder: (column) => ColumnOrderings(column),
@@ -9881,6 +10032,16 @@ class $$LearnedSmsTemplatesTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get associatedAccountId => $composableBuilder(
+    column: $table.associatedAccountId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get templateFingerprint => $composableBuilder(
     column: $table.templateFingerprint,
@@ -10004,6 +10165,8 @@ class $$LearnedSmsTemplatesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> ownerUserId = const Value.absent(),
+                Value<String?> associatedAccountId = const Value.absent(),
                 Value<String> templateFingerprint = const Value.absent(),
                 Value<String> bankFormat = const Value.absent(),
                 Value<String> extractionSpecJson = const Value.absent(),
@@ -10024,6 +10187,8 @@ class $$LearnedSmsTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => LearnedSmsTemplatesCompanion(
                 id: id,
+                ownerUserId: ownerUserId,
+                associatedAccountId: associatedAccountId,
                 templateFingerprint: templateFingerprint,
                 bankFormat: bankFormat,
                 extractionSpecJson: extractionSpecJson,
@@ -10046,6 +10211,8 @@ class $$LearnedSmsTemplatesTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> ownerUserId = const Value.absent(),
+                Value<String?> associatedAccountId = const Value.absent(),
                 required String templateFingerprint,
                 required String bankFormat,
                 required String extractionSpecJson,
@@ -10066,6 +10233,8 @@ class $$LearnedSmsTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => LearnedSmsTemplatesCompanion.insert(
                 id: id,
+                ownerUserId: ownerUserId,
+                associatedAccountId: associatedAccountId,
                 templateFingerprint: templateFingerprint,
                 bankFormat: bankFormat,
                 extractionSpecJson: extractionSpecJson,

@@ -73,10 +73,11 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   const val CHANNEL_DETECTED_DESCRIPTION =
     "Alerts requiring review or confirmation for detected SMS transactions."
 
-  const val CHANNEL_ADDED_ID = "dhare_sms_auto_added"
+  private const val LEGACY_CHANNEL_ADDED_ID = "dhare_sms_auto_added"
+  const val CHANNEL_ADDED_ID = "dhare_sms_auto_added_v2"
   const val CHANNEL_ADDED_NAME = "Transaction Added"
   const val CHANNEL_ADDED_DESCRIPTION =
-    "Informational confirmations when Auto-Sync records a transaction."
+    "User-visible confirmations when Auto-Sync records a transaction."
 
   const val UNIQUE_SYNC_WORK_NAME = "dhare_sms_sync_work"
   const val UNIQUE_RECOVERY_WORK_NAME = "dhare_sms_sync_recovery"
@@ -2025,7 +2026,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       @Suppress("DEPRECATION")
-      builder.setPriority(Notification.PRIORITY_LOW)
+      builder.setPriority(Notification.PRIORITY_HIGH)
     }
 
     return try {
@@ -2085,13 +2086,16 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       return
     }
+    if (manager.getNotificationChannel(LEGACY_CHANNEL_ADDED_ID) != null) {
+      manager.deleteNotificationChannel(LEGACY_CHANNEL_ADDED_ID)
+    }
     if (manager.getNotificationChannel(CHANNEL_ADDED_ID) != null) {
       return
     }
     val channel = NotificationChannel(
       CHANNEL_ADDED_ID,
       CHANNEL_ADDED_NAME,
-      NotificationManager.IMPORTANCE_LOW,
+      NotificationManager.IMPORTANCE_HIGH,
     ).apply {
       description = CHANNEL_ADDED_DESCRIPTION
     }

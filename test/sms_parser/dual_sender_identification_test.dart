@@ -24,6 +24,8 @@ import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.da
 import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 
+import 'test_trusted_sender_registry.dart';
+
 void main() {
   final DateTime baseTime = DateTime(2026, 12, 22, 10, 0);
 
@@ -278,8 +280,10 @@ void main() {
     });
 
     test('safe BOC registration supersedes legacyUnverified BOC only while keeping other BOC aliases unverified and enforcing package restrictions', () {
+      final TrustedBankSenderRegistry legacyBase =
+          buildLegacyUnverifiedBocRegistry();
       final TrustedBankSenderRegistry
-      bocVerifiedRegistry = const TrustedBankSenderRegistry().withVerifiedAlias(
+      bocVerifiedRegistry = legacyBase.withVerifiedAlias(
         bankFormat: SmsBankFormat.bankOfCeylon,
         alias: 'BOC',
         verificationEvidence:
@@ -650,7 +654,9 @@ void main() {
           );
       addTearDown(notificationSource.dispose);
 
-      // Step A: Default production registry holds unverified BOC in B4.8 rejected.
+      // Step A: Unverified BOC registry holds unverified BOC in B4.8 rejected.
+      final TrustedBankSenderRegistry legacyBocRegistry =
+          buildLegacyUnverifiedBocRegistry();
       final SmsSyncProcessor prodProcessor = SmsSyncProcessor(
         notificationSource: notificationSource,
         settingsRepository: settingsRepo,
@@ -658,7 +664,13 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: SmsTransactionParser(
+          formatDetector: BankFormatDetector(
+            senderRegistry: legacyBocRegistry,
+            isReleaseBuild: true,
+          ),
+          isReleaseBuild: true,
+        ),
         clock: () => baseTime,
       );
 
@@ -672,7 +684,7 @@ void main() {
           exactFingerprint: 'fp_unver_boc',
         ),
       );
-      // Unknown personal mobile number with valid BOC body -> unknown_sender.
+      // Unknown personal mobile number with valid BOC body -> ignored (skipped).
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
           notificationKey: 'nk_personal_num',
@@ -683,7 +695,7 @@ void main() {
           exactFingerprint: 'fp_personal_num',
         ),
       );
-      // Spoofed bank name -> unknown_sender.
+      // Spoofed unknown bank name -> ignored (skipped).
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
           notificationKey: 'nk_spoof_name',
@@ -713,8 +725,8 @@ void main() {
           );
       expect(initialCycle.autoRecorded, 0);
       expect(initialCycle.pendingSaved, 0);
-      expect(initialCycle.incomingRejected, 3);
-      expect(initialCycle.incomingSkipped, 1);
+      expect(initialCycle.incomingRejected, 1);
+      expect(initialCycle.incomingSkipped, 3);
 
       final NativeQueueDiagnostics diag = await notificationSource
           .getQueueDiagnostics();

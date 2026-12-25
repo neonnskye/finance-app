@@ -129,3 +129,37 @@ TrustedBankSenderRegistry buildSyntheticSevenBankRegistry({
 
   return TrustedBankSenderRegistry.fromEntries(entries: entries);
 }
+
+/// Builds a legacy-unverified-BOC-only registry (with optional observed
+/// candidates) for tests that explicitly verify legacy-unverified or
+/// unconfigured-bank fail-closed mechanisms.
+TrustedBankSenderRegistry buildLegacyUnverifiedBocRegistry({
+  List<BankSenderCandidateEntry> observedCandidates =
+      const <BankSenderCandidateEntry>[],
+}) {
+  return TrustedBankSenderRegistry.fromEntries(
+    entries: const <TrustedSenderAliasEntry>[
+      TrustedSenderAliasEntry(
+        bankFormat: SmsBankFormat.bankOfCeylon,
+        alias: 'BOC',
+        verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+      ),
+      TrustedSenderAliasEntry(
+        bankFormat: SmsBankFormat.bankOfCeylon,
+        alias: 'BANKOFCEYLON',
+        verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+      ),
+      TrustedSenderAliasEntry(
+        bankFormat: SmsBankFormat.bankOfCeylon,
+        alias: 'BOCLANKA',
+        verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+      ),
+      TrustedSenderAliasEntry(
+        bankFormat: SmsBankFormat.bankOfCeylon,
+        alias: 'BOCSMS',
+        verificationStatus: SenderAliasVerificationStatus.legacyUnverified,
+      ),
+    ],
+    observedCandidates: observedCandidates,
+  );
+}

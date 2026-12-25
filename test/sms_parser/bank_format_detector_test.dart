@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
+import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
+
+import 'test_trusted_sender_registry.dart';
 
 MockSmsSample _sampleById(String id) {
   return MockSmsSamples.all.firstWhere(
@@ -363,21 +366,28 @@ void main() {
 
   group('BankFormatDetector strict production mode', () {
     const BankFormatDetector strictDetector = BankFormatDetector();
-    const BankFormatDetector explicitLegacyDetector = BankFormatDetector(
+    final TrustedBankSenderRegistry legacyRegistry =
+        buildLegacyUnverifiedBocRegistry();
+    final BankFormatDetector strictLegacyRegistryDetector = BankFormatDetector(
+      senderRegistry: legacyRegistry,
+    );
+    final BankFormatDetector explicitLegacyDetector = BankFormatDetector(
+      senderRegistry: legacyRegistry,
       allowLegacyUnverifiedSenders: true,
     );
 
-    test('rejects legacyUnverified BOC aliases by default in strict production mode', () {
+    test('rejects legacyUnverified aliases by default in strict production mode when registry marks them legacyUnverified', () {
       for (final String alias in const [
         'BOC',
         'BANKOFCEYLON',
         'BOCLANKA',
         'BOCSMS',
       ]) {
-        final BankFormatDetectionResult result = strictDetector.detect(
-          sender: alias,
-          message: 'Your A/C 1234567890 Debited LKR 500.00 on 15/02/2026 at 10:30:00 Bal LKR 1,000.00',
-        );
+        final BankFormatDetectionResult result = strictLegacyRegistryDetector
+            .detect(
+              sender: alias,
+              message: 'Your A/C 1234567890 Debited LKR 500.00 on 15/02/2026 at 10:30:00 Bal LKR 1,000.00',
+            );
         expect(result.format, SmsBankFormat.unknown, reason: alias);
         expect(result.isRecognized, isFalse, reason: alias);
       }
@@ -443,7 +453,8 @@ void main() {
       );
       expect(result.format, SmsBankFormat.unknown);
 
-      const BankFormatDetector releaseLegacyAttempt = BankFormatDetector(
+      final BankFormatDetector releaseLegacyAttempt = BankFormatDetector(
+        senderRegistry: legacyRegistry,
         allowLegacyUnverifiedSenders: true,
         isReleaseBuild: true,
       );
@@ -461,7 +472,7 @@ void main() {
       expect(blockedBoc.isRecognized, isFalse);
     });
 
-    test('fails closed across all six unconfigured banks even with realistic sender headers and bodies', () {
+    test('fails closed across all six unconfigured banks when registry leaves them unconfigured', () {
       const List<({String sender, String body})> unconfiguredSamples = [
         (
           sender: 'COMB',
@@ -490,22 +501,21 @@ void main() {
       ];
 
       for (final sample in unconfiguredSamples) {
-        final BankFormatDetectionResult result = strictDetector.detect(
-          sender: sample.sender,
-          message: sample.body,
-        );
+        final BankFormatDetectionResult result = strictLegacyRegistryDetector
+            .detect(sender: sample.sender, message: sample.body);
         expect(result.format, SmsBankFormat.unknown, reason: sample.sender);
         expect(result.isRecognized, isFalse, reason: sample.sender);
       }
     });
 
     test('enforces explicit legacyUnverified policy and records verification provenance', () {
-      final BankFormatDetectionResult defaultBlocked = strictDetector.detect(
-        sender: 'BOC',
-        message:
-            'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
-            'Balance available Rs 5779.13 - Thank you for banking with BOC',
-      );
+      final BankFormatDetectionResult defaultBlocked =
+          strictLegacyRegistryDetector.detect(
+            sender: 'BOC',
+            message:
+                'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+                'Balance available Rs 5779.13 - Thank you for banking with BOC',
+          );
       expect(defaultBlocked.format, SmsBankFormat.unknown);
       expect(defaultBlocked.isRecognized, isFalse);
 

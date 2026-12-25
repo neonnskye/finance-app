@@ -25,6 +25,8 @@ import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.da
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_validator.dart';
 import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_registry.dart';
 
+import '../sms_parser/test_trusted_sender_registry.dart';
+
 class _FailingPendingRepository implements PendingSmsRepository {
   _FailingPendingRepository(this._delegate);
 
@@ -650,11 +652,14 @@ void main() {
       1000000 - 270000,
     );
 
-    // Non-matching SMS outside the 5-minute window still auto-records normally.
+    // Genuine subsequent SMS with progressed resulting balance auto-records normally.
     notificationSource.enqueueIncomingForSync(
       bocNotification(
         key: 'k_outside_window',
         exactFingerprint: 'fp_outside_window',
+        body:
+            'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 3079.13 - Thank you for banking with BOC',
         timestamp: baseTime.add(const Duration(minutes: 10)),
       ),
     );
@@ -1140,6 +1145,9 @@ void main() {
       bocNotification(
         key: 'k_auto_only_2',
         exactFingerprint: 'fp_auto_only_2',
+        body:
+            'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906. '
+            'Balance available Rs 3079.13 - Thank you for banking with BOC',
         timestamp: baseTime.add(const Duration(minutes: 15)),
       ),
     );
@@ -1193,9 +1201,10 @@ void main() {
       engineKind: SmsEngineKind.main,
       ownerToken: 'main_strict_reject',
     );
+    // Non-bank senders never enter the bank SMS pipeline: skipped, not held.
     expect(result.incomingClaimed, 2);
-    expect(result.incomingSkipped, 0);
-    expect(result.incomingRejected, 2);
+    expect(result.incomingSkipped, 2);
+    expect(result.incomingRejected, 0);
     expect(result.pendingSaved, 0);
     expect(result.autoRecorded, 0);
     expect(await pendingRepository.getPendingTransactions(), isEmpty);
@@ -1232,8 +1241,8 @@ void main() {
           engineKind: SmsEngineKind.main,
           ownerToken: 'main_open_guard',
         );
-    expect(guarded.incomingSkipped, 0);
-    expect(guarded.incomingRejected, 1);
+    expect(guarded.incomingSkipped, 1);
+    expect(guarded.incomingRejected, 0);
     expect(guarded.pendingSaved, 0);
     expect(guarded.autoRecorded, 0);
   });
@@ -1295,13 +1304,31 @@ void main() {
       );
     }
 
-    final SmsSyncCycleResult result = await processor.processPendingQueue(
-      engineKind: SmsEngineKind.main,
-      ownerToken: 'main_unconf_6',
+    final SmsSyncProcessor strictUnconfiguredProcessor = SmsSyncProcessor(
+      notificationSource: notificationSource,
+      settingsRepository: settingsRepository,
+      mappingRepository: mappingRepository,
+      pendingSmsRepository: pendingRepository,
+      transactionRepository: transactionRepository,
+      accountRepository: accountRepository,
+      parser: SmsTransactionParser(
+        isReleaseBuild: true,
+        formatDetector: BankFormatDetector(
+          senderRegistry: buildLegacyUnverifiedBocRegistry(),
+          isReleaseBuild: true,
+        ),
+      ),
+      clock: () => baseTime,
     );
+
+    final SmsSyncCycleResult result = await strictUnconfiguredProcessor
+        .processPendingQueue(
+          engineKind: SmsEngineKind.main,
+          ownerToken: 'main_unconf_6',
+        );
     expect(result.incomingClaimed, 6);
-    expect(result.incomingSkipped, 0);
-    expect(result.incomingRejected, 6);
+    expect(result.incomingSkipped, 6);
+    expect(result.incomingRejected, 0);
     expect(result.pendingSaved, 0);
     expect(result.autoRecorded, 0);
     expect(await pendingRepository.getPendingTransactions(), isEmpty);
@@ -1334,7 +1361,7 @@ void main() {
       );
       addTearDown(dedupSource.dispose);
 
-      // Strict production processor (allowLegacyUnverifiedSenders = false).
+      // Strict production processor with explicit legacyUnverified BOC registry.
       final SmsSyncProcessor strictProcessor = SmsSyncProcessor(
         notificationSource: dedupSource,
         settingsRepository: settingsRepository,
@@ -1342,6 +1369,13 @@ void main() {
         pendingSmsRepository: pendingRepository,
         transactionRepository: transactionRepository,
         accountRepository: accountRepository,
+        parser: SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: buildLegacyUnverifiedBocRegistry(),
+            isReleaseBuild: true,
+          ),
+        ),
         clock: () => baseTime,
       );
 
@@ -1579,8 +1613,10 @@ void main() {
             ownerToken: 'b48_mixed',
           );
       expect(cycle.incomingClaimed, 4);
-      expect(cycle.incomingRejected, 2);
-      expect(cycle.incomingSkipped, 2);
+      // Only the recognised-bank format mismatch is held; non-bank senders
+      // (unknown phone numbers) are ignored entirely.
+      expect(cycle.incomingRejected, 1);
+      expect(cycle.incomingSkipped, 3);
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(await pendingRepository.getPendingTransactions(), isEmpty);
@@ -1588,16 +1624,11 @@ void main() {
 
       final NativeQueueDiagnostics diag = await notificationSource
           .getQueueDiagnostics();
-      expect(diag.rejectedIncomingCount, 2);
+      expect(diag.rejectedIncomingCount, 1);
       expect(diag.rejectedIncomingItems[0].sender, 'BOC');
       expect(
         diag.rejectedIncomingItems[0].rejectionReason,
         NativeIncomingRejectionReason.unsupportedBankFormat,
-      );
-      expect(diag.rejectedIncomingItems[1].sender, '<PHONE:****4567>');
-      expect(
-        diag.rejectedIncomingItems[1].rejectionReason,
-        NativeIncomingRejectionReason.unknownSender,
       );
     });
 
@@ -1847,7 +1878,7 @@ void main() {
       addTearDown(dedupSource.dispose);
 
       final TrustedBankSenderRegistry strictCustomRegistry =
-          const TrustedBankSenderRegistry().withAdditionalEntries([
+          buildLegacyUnverifiedBocRegistry().withAdditionalEntries([
             const TrustedSenderAliasEntry(
               bankFormat: SmsBankFormat.commercialBankOfCeylon,
               alias: 'TEST-COMB-VERIFIED',
@@ -1960,13 +1991,13 @@ void main() {
             ownerToken: 'b49_t2_cycle1',
           );
       expect(firstCycle.autoRecorded, 1);
-      expect(firstCycle.incomingRejected, 4);
-      expect(firstCycle.incomingSkipped, 1);
+      expect(firstCycle.incomingRejected, 3);
+      expect(firstCycle.incomingSkipped, 2);
       expect(await transactionRepository.getTransactions(), hasLength(1));
 
       final NativeQueueDiagnostics diag = await dedupSource
           .getQueueDiagnostics();
-      expect(diag.rejectedIncomingCount, 4);
+      expect(diag.rejectedIncomingCount, 3);
       expect(
         diag.rejectedIncomingItems.any(
           (RejectedIncomingQueueItem item) =>
@@ -1977,25 +2008,24 @@ void main() {
         ),
         isTrue,
       );
+      // Spoofed body from a non-bank sender is ignored, never held.
       expect(
         diag.rejectedIncomingItems.any(
           (RejectedIncomingQueueItem item) =>
               item.rejectionReason ==
-                  NativeIncomingRejectionReason.unknownSender &&
-              item.detectedBankFormat ==
-                  SmsBankFormat.commercialBankOfCeylon.name,
+              NativeIncomingRejectionReason.unknownSender,
         ),
-        isTrue,
+        isFalse,
       );
 
       // Explicit retry keeps still-unverified items rejected; dismiss removes and blocks redelivery.
-      expect(await dedupSource.retryRejectedQueueItems(), 4);
+      expect(await dedupSource.retryRejectedQueueItems(), 3);
       final SmsSyncCycleResult retryCycle = await task2Processor
           .processPendingQueue(
             engineKind: SmsEngineKind.main,
             ownerToken: 'b49_t2_retry',
           );
-      expect(retryCycle.incomingRejected, 4);
+      expect(retryCycle.incomingRejected, 3);
       expect(retryCycle.autoRecorded, 0);
 
       final RejectedIncomingQueueItem firstRejected =
@@ -2008,7 +2038,7 @@ void main() {
       );
       expect(
         (await dedupSource.getQueueDiagnostics()).rejectedIncomingCount,
-        3,
+        2,
       );
       // Repeated notification callback after dismiss stays blocked.
       dedupSource.enqueueIncomingForSync(

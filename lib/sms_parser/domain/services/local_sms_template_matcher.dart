@@ -148,7 +148,8 @@ class RepositoryLocalSmsTemplateMatcher implements LocalSmsTemplateMatcher {
     }
 
     for (final LearnedSmsTemplate template in activeTemplates) {
-      if (!template.isUsableForLiveParsing ||
+      if (template.ownerUserId != _templateRepository.ownerUserId ||
+          !template.isUsableForLiveParsing ||
           template.bankFormat != trustedBank.name) {
         continue;
       }

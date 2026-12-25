@@ -302,6 +302,11 @@ enum NativeIncomingRejectionReason {
     NativeIncomingRejectionReason.missingDescription =>
       'Missing transaction description',
   };
+
+  /// Whether this rejection represents a bank SMS format mismatch from a
+  /// recognized bank sender (distinct from security/sender failures).
+  bool get isFormatMismatch =>
+      this == NativeIncomingRejectionReason.unsupportedBankFormat;
 }
 
 /// Summary of an incoming SMS entry parked in `'rejected'` status in
@@ -339,6 +344,25 @@ class RejectedIncomingQueueItem {
 
   /// Timestamp when the notification was marked `'rejected'`, if recorded.
   final DateTime? rejectedAt;
+
+  /// Whether this held message is a bank SMS format mismatch from a recognized
+  /// bank that the user may explicitly confirm into Pending SMS Review.
+  ///
+  /// Strictly excludes security/sender failures (`unverifiedSender`,
+  /// `unknownSender`, `senderBodyConflict`) and items without a recognized
+  /// [detectedBankFormat].
+  bool get canConfirmFormatMismatch {
+    if (!rejectionReason.isFormatMismatch) {
+      return false;
+    }
+    final String? formatName = detectedBankFormat?.trim();
+    if (formatName == null || formatName.isEmpty) {
+      return false;
+    }
+    return SmsBankFormat.values.any(
+      (SmsBankFormat format) => format.isKnown && format.name == formatName,
+    );
+  }
 
   /// Parses an untyped platform map, returning `null` if invalid.
   static RejectedIncomingQueueItem? tryFromMap(Object? raw) {

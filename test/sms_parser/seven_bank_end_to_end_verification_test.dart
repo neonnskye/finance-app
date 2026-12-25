@@ -527,7 +527,7 @@ void main() {
         ),
       );
 
-      // Spoofed unknown sender with Sampath body -> B4.8 rejected (unknownSender).
+      // Spoofed unknown sender with Sampath body -> ignored as non-bank sender (skipped, never held or recorded).
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
           notificationKey: 'rej_spoof_sampath',
@@ -579,7 +579,8 @@ void main() {
           );
       expect(autoCycle.autoRecorded, 7);
       expect(autoCycle.pendingSaved, 1);
-      expect(autoCycle.incomingRejected, 4);
+      expect(autoCycle.incomingRejected, 3);
+      expect(autoCycle.incomingSkipped, 1);
       expect(await transactionRepository.getTransactions(), hasLength(7));
       expect(
         (await accountRepository.getAccountById('acc_boc_sav'))!.balanceMinor,
@@ -654,7 +655,47 @@ void main() {
         pendingSmsRepository: pendingRepository,
         transactionRepository: transactionRepository,
         accountRepository: accountRepository,
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: const SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: TrustedBankSenderRegistry.fromEntries(
+              entries: <TrustedSenderAliasEntry>[
+                TrustedSenderAliasEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                  verificationStatus:
+                      SenderAliasVerificationStatus.legacyUnverified,
+                ),
+              ],
+              observedCandidates: <BankSenderCandidateEntry>[
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.commercialBankOfCeylon,
+                  alias: 'COMBANK',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.hattonNationalBank,
+                  alias: 'HNB',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.peoplesBank,
+                  alias: 'PeoplesBank',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.sampathBank,
+                  alias: 'SAMPATHTXN',
+                ),
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.panAsiaBank,
+                  alias: 'PABC ALERTS',
+                ),
+              ],
+            ),
+          ),
+        ),
         clock: () => baseTime,
       );
 
@@ -734,12 +775,13 @@ void main() {
             engineKind: SmsEngineKind.main,
             ownerToken: 'b5_prod_hold_all',
           );
-      // B6 Task 1: Exact observed candidates (BOC, COMBANK, HNB, PEOPLESBANK)
-      // enter Review First with unverified-sender warning (never Auto-Synced);
-      // unknown non-candidates (SAMPATH, PABC, SEYLAN) stay held in B4.8 rejected.
+      // B6 Task 1 + Issue 3: Exact observed candidates (BOC, COMBANK, HNB,
+      // PEOPLESBANK) enter Review First (never Auto-Synced); unknown
+      // non-candidates (SAMPATH, PABC, SEYLAN) are ignored (skipped, never held).
       expect(prodCycle.autoRecorded, 0);
       expect(prodCycle.pendingSaved, 4);
-      expect(prodCycle.incomingRejected, 3);
+      expect(prodCycle.incomingRejected, 0);
+      expect(prodCycle.incomingSkipped, 3);
       expect(await transactionRepository.getTransactions(), isEmpty);
       final List<PendingSmsTransaction> reviewItems = await pendingRepository
           .getPendingTransactions();
@@ -755,14 +797,7 @@ void main() {
 
       final NativeQueueDiagnostics diag = await notificationSource
           .getQueueDiagnostics();
-      expect(diag.rejectedIncomingCount, 3);
-      expect(
-        diag.rejectedIncomingItems.every(
-          (RejectedIncomingQueueItem i) =>
-              i.rejectionReason == NativeIncomingRejectionReason.unknownSender,
-        ),
-        isTrue,
-      );
+      expect(diag.rejectedIncomingCount, 0);
     });
   });
 
@@ -1177,8 +1212,8 @@ void main() {
         hasLength(1),
       );
 
-      // B4.8 rejected recovery & dismissal: spoofed personal mobile number is held
-      // in rejected, dismissing it prevents redelivery resurrection.
+      // Non-bank / spoofed personal mobile number with a valid BOC body is
+      // ignored completely (skipped — never recorded, queued, or held).
       driftSource.enqueueIncomingForSync(
         IncomingSmsNotification(
           notificationKey: 'd_spoof_mobile',
@@ -1191,30 +1226,59 @@ void main() {
         ),
       );
       await coordinator.syncPendingQueue();
+      expect(await driftTransactions.getTransactions(), hasLength(7));
+      expect(
+        (await baseDriftPending.getPendingTransactions(
+          status: PendingSmsStatus.pending,
+        )),
+        hasLength(1),
+      );
+      expect(
+        (await driftSource.getQueueDiagnostics()).rejectedIncomingCount,
+        0,
+      );
+
+      // B4.8 rejected recovery & dismissal: a recognised bank sender with a
+      // cross-bank body conflict is held in rejected, and dismissing it
+      // prevents redelivery resurrection.
+      driftSource.enqueueIncomingForSync(
+        IncomingSmsNotification(
+          notificationKey: 'd_boc_conflict',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'BOC',
+          senderSource: null,
+          body: sampleBody('sms_seylan_debit'),
+          receivedAt: baseTime.add(const Duration(hours: 3, minutes: 5)),
+          exactFingerprint: 'fp_d_boc_conflict',
+        ),
+      );
+      await coordinator.syncPendingQueue();
       final NativeQueueDiagnostics rejectedDiag = await driftSource
           .getQueueDiagnostics();
       expect(rejectedDiag.rejectedIncomingCount, 1);
-      final RejectedIncomingQueueItem spoofItem =
+      final RejectedIncomingQueueItem conflictItem =
           rejectedDiag.rejectedIncomingItems.single;
       expect(
-        spoofItem.rejectionReason,
-        NativeIncomingRejectionReason.unknownSender,
+        conflictItem.rejectionReason,
+        NativeIncomingRejectionReason.senderBodyConflict,
       );
 
       expect(
-        await driftSource.dismissRejectedQueueItem(queueId: spoofItem.queueId),
+        await driftSource.dismissRejectedQueueItem(
+          queueId: conflictItem.queueId,
+        ),
         isTrue,
       );
       // Redelivery after dismiss does not resurrect.
       driftSource.enqueueIncomingForSync(
         IncomingSmsNotification(
-          notificationKey: 'd_spoof_mobile',
+          notificationKey: 'd_boc_conflict',
           packageName: 'com.google.android.apps.messaging',
-          sender: '+94771234567',
+          sender: 'BOC',
           senderSource: null,
-          body: sampleBody('sms_boc_debit'),
-          receivedAt: baseTime.add(const Duration(hours: 3)),
-          exactFingerprint: 'fp_d_spoof_mobile',
+          body: sampleBody('sms_seylan_debit'),
+          receivedAt: baseTime.add(const Duration(hours: 3, minutes: 5)),
+          exactFingerprint: 'fp_d_boc_conflict',
         ),
       );
       await coordinator.syncPendingQueue();

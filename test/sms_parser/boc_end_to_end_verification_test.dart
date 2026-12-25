@@ -437,7 +437,33 @@ void main() {
         pendingSmsRepository: pendingRepository,
         transactionRepository: transactionRepository,
         accountRepository: accountRepository,
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: const SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: TrustedBankSenderRegistry.fromEntries(
+              entries: <TrustedSenderAliasEntry>[
+                TrustedSenderAliasEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                  verificationStatus:
+                      SenderAliasVerificationStatus.legacyUnverified,
+                ),
+                TrustedSenderAliasEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOCSMS',
+                  verificationStatus:
+                      SenderAliasVerificationStatus.legacyUnverified,
+                ),
+              ],
+              observedCandidates: <BankSenderCandidateEntry>[
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                ),
+              ],
+            ),
+          ),
+        ),
         clock: () => baseTime,
       );
       expect(productionProcessor.parser.effectiveIsReleaseBuild, isTrue);
@@ -508,8 +534,8 @@ void main() {
           );
       expect(prodCycle.autoRecorded, 0);
       expect(prodCycle.pendingSaved, 1);
-      expect(prodCycle.incomingRejected, 3);
-      expect(prodCycle.incomingSkipped, 1);
+      expect(prodCycle.incomingRejected, 1);
+      expect(prodCycle.incomingSkipped, 3);
       expect(await transactionRepository.getTransactions(), isEmpty);
       final List<PendingSmsTransaction> reviewPending = await pendingRepository
           .getPendingTransactions();
@@ -521,7 +547,7 @@ void main() {
 
       final NativeQueueDiagnostics prodDiag = await notificationSource
           .getQueueDiagnostics();
-      expect(prodDiag.rejectedIncomingCount, 3);
+      expect(prodDiag.rejectedIncomingCount, 1);
       expect(
         prodDiag.rejectedIncomingItems.any(
           (RejectedIncomingQueueItem item) =>
@@ -531,19 +557,18 @@ void main() {
         ),
         isTrue,
       );
+      // Non-bank senders (unknown phone / empty sender) are ignored, never held.
       expect(
         prodDiag.rejectedIncomingItems.any(
           (RejectedIncomingQueueItem item) =>
-              item.sender == '<PHONE:****4567>' &&
               item.rejectionReason ==
-                  NativeIncomingRejectionReason.unknownSender &&
-              item.detectedBankFormat == SmsBankFormat.bankOfCeylon.name,
+              NativeIncomingRejectionReason.unknownSender,
         ),
-        isTrue,
+        isFalse,
       );
 
       // 5. Explicit Retry must NOT bypass sender verification.
-      expect(await notificationSource.retryRejectedQueueItems(), 3);
+      expect(await notificationSource.retryRejectedQueueItems(), 1);
       final SmsSyncCycleResult retryCycle = await productionProcessor
           .processPendingQueue(
             engineKind: SmsEngineKind.main,
@@ -551,7 +576,7 @@ void main() {
           );
       expect(retryCycle.autoRecorded, 0);
       expect(retryCycle.pendingSaved, 0);
-      expect(retryCycle.incomingRejected, 3);
+      expect(retryCycle.incomingRejected, 1);
 
       // 6. Dismissed notification must not reappear even on redelivery.
       final RejectedIncomingQueueItem bocHeld =
@@ -567,7 +592,7 @@ void main() {
       );
       expect(
         (await notificationSource.getQueueDiagnostics()).rejectedIncomingCount,
-        2,
+        0,
       );
       notificationSource.enqueueIncomingForSync(
         IncomingSmsNotification(
@@ -588,7 +613,7 @@ void main() {
       expect(redeliveryCycle.incomingClaimed, 0);
       expect(
         (await notificationSource.getQueueDiagnostics()).rejectedIncomingCount,
-        2,
+        0,
       );
     });
 
@@ -810,7 +835,33 @@ void main() {
         pendingSmsRepository: pendingRepository,
         transactionRepository: transactionRepository,
         accountRepository: accountRepository,
-        parser: const SmsTransactionParser(isReleaseBuild: true),
+        parser: const SmsTransactionParser(
+          isReleaseBuild: true,
+          formatDetector: BankFormatDetector(
+            senderRegistry: TrustedBankSenderRegistry.fromEntries(
+              entries: <TrustedSenderAliasEntry>[
+                TrustedSenderAliasEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                  verificationStatus:
+                      SenderAliasVerificationStatus.legacyUnverified,
+                ),
+                TrustedSenderAliasEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOCSMS',
+                  verificationStatus:
+                      SenderAliasVerificationStatus.legacyUnverified,
+                ),
+              ],
+              observedCandidates: <BankSenderCandidateEntry>[
+                BankSenderCandidateEntry(
+                  bankFormat: SmsBankFormat.bankOfCeylon,
+                  alias: 'BOC',
+                ),
+              ],
+            ),
+          ),
+        ),
         clock: () => baseTime,
       );
       for (final f in syntheticUnsupported) {

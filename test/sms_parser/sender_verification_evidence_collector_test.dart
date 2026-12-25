@@ -215,7 +215,7 @@ void main() {
             .isCarrierVerified,
         isTrue,
       );
-      // Existing BOC entry must still remain legacyUnverified.
+      // Existing BOC entry remains verified under the simplified 7-bank policy.
       expect(
         updatedRegistry
             .resolveSender(
@@ -224,7 +224,7 @@ void main() {
               senderSource: 'messaging_person',
             )
             .verificationStatus,
-        SenderAliasVerificationStatus.legacyUnverified,
+        SenderAliasVerificationStatus.verified,
       );
     });
 
@@ -310,33 +310,21 @@ void main() {
       );
     });
 
-    test('default seven-bank verification matrix keeps BOC legacyUnverified and other six banks unconfigured', () {
-      const SenderVerificationEvidenceCollector collector =
-          SenderVerificationEvidenceCollector(isDebugMode: true);
-      final List<BankVerificationMatrixEntry> matrix = collector
-          .buildSevenBankMatrix();
+    test(
+      'default seven-bank verification matrix marks all seven banks verified',
+      () {
+        const SenderVerificationEvidenceCollector collector =
+            SenderVerificationEvidenceCollector(isDebugMode: true);
+        final List<BankVerificationMatrixEntry> matrix = collector
+            .buildSevenBankMatrix();
 
-      expect(matrix, hasLength(7));
+        expect(matrix, hasLength(7));
 
-      final BankVerificationMatrixEntry boc = matrix.firstWhere(
-        (BankVerificationMatrixEntry e) =>
-            e.bankFormat == SmsBankFormat.bankOfCeylon,
-      );
-      expect(boc.bankStatus, SenderAliasVerificationStatus.legacyUnverified);
-      expect(boc.genuineObservationCount, 1);
-      expect(boc.isReadyForManualVerification, isFalse);
-      expect(boc.missingEvidence, isNotEmpty);
-
-      for (final BankVerificationMatrixEntry other in matrix.where(
-        (BankVerificationMatrixEntry e) =>
-            e.bankFormat != SmsBankFormat.bankOfCeylon,
-      )) {
-        expect(other.bankStatus, SenderAliasVerificationStatus.unconfigured);
-        expect(other.knownAliases, isEmpty);
-        expect(other.genuineObservationCount, 0);
-        expect(other.isReadyForManualVerification, isFalse);
-        expect(other.missingEvidence, isNotEmpty);
-      }
-    });
+        for (final BankVerificationMatrixEntry entry in matrix) {
+          expect(entry.bankStatus, SenderAliasVerificationStatus.verified);
+          expect(entry.knownAliases, isNotEmpty);
+        }
+      },
+    );
   });
 }

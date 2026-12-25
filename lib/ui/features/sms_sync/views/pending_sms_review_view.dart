@@ -192,6 +192,21 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     }
   }
 
+  Future<void> _confirmRejectedItem(RejectedIncomingQueueItem item) async {
+    final bool confirmed = await widget.coordinator
+        .confirmHeldFormatMismatchItem(item);
+    if (!mounted) {
+      return;
+    }
+    _showOutcomeMessage(
+      success: confirmed,
+      successMessage: 'Bank message confirmed and moved to Pending SMS Review.',
+      failureFallback:
+          widget.coordinator.errorMessage ??
+          'Could not confirm held bank notification.',
+    );
+  }
+
   Future<void> _dismissRejectedItem(RejectedIncomingQueueItem item) async {
     final bool dismissed = await widget.coordinator.dismissRejectedQueueItem(
       item.queueId,
@@ -263,12 +278,13 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
 
                 final Widget topBar = FrostedSubpageTopBar(
                   title: 'Pending SMS Review',
-                  trailing: _TopBarActions(
-                    onOpenSettings: widget.onOpenSettings,
-                    onRefresh: widget.coordinator.isSyncing
-                        ? null
-                        : () => widget.coordinator.refresh(),
-                  ),
+                  trailing: widget.onOpenSettings != null
+                      ? _FrostedIconButton(
+                          icon: Icons.tune_rounded,
+                          tooltip: 'SMS Sync Settings',
+                          onPressed: widget.onOpenSettings,
+                        )
+                      : null,
                 );
 
                 if (widget.coordinator.isLoading && pending.isEmpty) {
@@ -374,6 +390,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                             onRetryAll: () => _retryRejectedQueue(),
                             onRetryItem: (RejectedIncomingQueueItem item) =>
                                 _retryRejectedQueue(queueId: item.queueId),
+                            onConfirmItem: _confirmRejectedItem,
                             onDismissItem: _dismissRejectedItem,
                           ),
                         ),
@@ -382,7 +399,6 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: _EmptyReviewState(
-                          onSyncNow: widget.coordinator.refresh,
                           onOpenSettings: widget.onOpenSettings,
                           textTheme: textTheme,
                           colorScheme: colorScheme,
@@ -441,35 +457,6 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TopBarActions extends StatelessWidget {
-  const _TopBarActions({required this.onOpenSettings, required this.onRefresh});
-
-  final VoidCallback? onOpenSettings;
-  final VoidCallback? onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (onOpenSettings != null) ...[
-          _FrostedIconButton(
-            icon: Icons.tune_rounded,
-            tooltip: 'SMS Sync Settings',
-            onPressed: onOpenSettings,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-        ],
-        _FrostedIconButton(
-          icon: Icons.refresh_rounded,
-          tooltip: 'Sync Pending Queue',
-          onPressed: onRefresh,
-        ),
-      ],
     );
   }
 }
@@ -538,6 +525,19 @@ class _PendingSmsReviewCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDismiss;
   final void Function(SmsReviewAccountResolution resolution) onQuickConfirm;
+
+  static String _duplicateWarningBody(PendingSmsTransaction item) {
+    for (final String warning in item.validationWarnings) {
+      final String lower = warning.toLowerCase();
+      if (lower.contains('duplicate') ||
+          lower.contains('unchanged') ||
+          lower.contains('matches') ||
+          lower.contains('overlaps')) {
+        return warning;
+      }
+    }
+    return 'Matches an existing pending or recorded transaction. Review carefully before confirming or dismiss.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -688,11 +688,11 @@ class _PendingSmsReviewCard extends StatelessWidget {
             ],
             if (item.isPossibleDuplicate) ...[
               const SizedBox(height: AppSpacing.sm),
-              const _InlineWarningBox(
+              _InlineWarningBox(
                 icon: Icons.warning_amber_rounded,
                 title: 'Possible Duplicate',
-                body: 'Matches a recent pending or recorded transaction within 5 minutes.',
-                color: Color(0xFFFBBF24),
+                body: _duplicateWarningBody(item),
+                color: const Color(0xFFFBBF24),
               ),
             ],
             if (hasCurrencyMismatchWarning) ...[
@@ -968,6 +968,7 @@ class _RejectedNotificationsBanner extends StatelessWidget {
     required this.isBusy,
     required this.onRetryAll,
     required this.onRetryItem,
+    required this.onConfirmItem,
     required this.onDismissItem,
   });
 
@@ -978,6 +979,7 @@ class _RejectedNotificationsBanner extends StatelessWidget {
   final bool isBusy;
   final VoidCallback onRetryAll;
   final ValueChanged<RejectedIncomingQueueItem> onRetryItem;
+  final ValueChanged<RejectedIncomingQueueItem> onConfirmItem;
   final ValueChanged<RejectedIncomingQueueItem> onDismissItem;
 
   @override
@@ -985,6 +987,11 @@ class _RejectedNotificationsBanner extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     const Color accent = AppColors.skyBlue;
+    final int retryableCount = items
+        .where(
+          (RejectedIncomingQueueItem item) => !item.canConfirmFormatMismatch,
+        )
+        .length;
 
     return SquircleInsetCard(
       radius: 16,
@@ -1020,7 +1027,7 @@ class _RejectedNotificationsBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (items.length > 1) ...[
+                if (retryableCount > 1) ...[
                   const SizedBox(width: AppSpacing.sm),
                   FilledButton.tonal(
                     onPressed: isBusy ? null : onRetryAll,
@@ -1075,16 +1082,28 @@ class _RejectedNotificationsBanner extends StatelessWidget {
                     child: const Text('Dismiss'),
                   ),
                   const SizedBox(width: 4),
-                  FilledButton.tonal(
-                    onPressed: isBusy ? null : () => onRetryItem(item),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent.withValues(alpha: 0.16),
-                      foregroundColor: accent,
-                      minimumSize: const Size(0, AppSizes.tapTarget),
-                      shape: AppShapes.squircle(12),
+                  if (item.canConfirmFormatMismatch)
+                    FilledButton(
+                      onPressed: isBusy ? null : () => onConfirmItem(item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.lime,
+                        foregroundColor: AppColors.onLime,
+                        minimumSize: const Size(0, AppSizes.tapTarget),
+                        shape: AppShapes.squircle(12),
+                      ),
+                      child: const Text('Confirm'),
+                    )
+                  else
+                    FilledButton.tonal(
+                      onPressed: isBusy ? null : () => onRetryItem(item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent.withValues(alpha: 0.16),
+                        foregroundColor: accent,
+                        minimumSize: const Size(0, AppSizes.tapTarget),
+                        shape: AppShapes.squircle(12),
+                      ),
+                      child: const Text('Retry'),
                     ),
-                    child: const Text('Retry'),
-                  ),
                 ],
               ),
             ],
@@ -1097,13 +1116,11 @@ class _RejectedNotificationsBanner extends StatelessWidget {
 
 class _EmptyReviewState extends StatelessWidget {
   const _EmptyReviewState({
-    required this.onSyncNow,
     this.onOpenSettings,
     required this.textTheme,
     required this.colorScheme,
   });
 
-  final VoidCallback onSyncNow;
   final VoidCallback? onOpenSettings;
   final TextTheme textTheme;
   final ColorScheme colorScheme;
@@ -1152,39 +1169,22 @@ class _EmptyReviewState extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: onSyncNow,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.lime,
-                        foregroundColor: AppColors.onLime,
-                        minimumSize: const Size(0, AppSizes.tapTarget),
-                        shape: AppShapes.squircle(14),
+                if (onOpenSettings != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  OutlinedButton.icon(
+                    onPressed: onOpenSettings,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colorScheme.onSurface,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.14),
                       ),
-                      icon: const Icon(Icons.sync_rounded, size: 18),
-                      label: const Text('Sync Now'),
+                      minimumSize: const Size(0, AppSizes.tapTarget),
+                      shape: AppShapes.squircle(14),
                     ),
-                    if (onOpenSettings != null)
-                      OutlinedButton.icon(
-                        onPressed: onOpenSettings,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colorScheme.onSurface,
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                          minimumSize: const Size(0, AppSizes.tapTarget),
-                          shape: AppShapes.squircle(14),
-                        ),
-                        icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: const Text('SMS Sync Settings'),
-                      ),
-                  ],
-                ),
+                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: const Text('SMS Sync Settings'),
+                  ),
+                ],
               ],
             ),
           ),

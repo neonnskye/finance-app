@@ -134,10 +134,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Bank of Ceylon (BOC)'), findsOneWidget);
-        expect(
-          find.textContaining('Legacy aliases (unverified)'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Verified'), findsWidgets);
         expect(find.textContaining('Validation incomplete'), findsOneWidget);
         expect(find.textContaining('Approval blocked'), findsNWidgets(2));
         expect(find.text(candidate.structuralPreview), findsOneWidget);

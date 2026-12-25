@@ -477,8 +477,8 @@ void main() {
       );
 
       expect(result.incomingClaimed, 5);
-      expect(result.incomingSkipped, 4);
-      expect(result.incomingRejected, 1);
+      expect(result.incomingSkipped, 5);
+      expect(result.incomingRejected, 0);
       expect(result.pendingSaved, 0);
       expect(result.autoRecorded, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
@@ -490,11 +490,8 @@ void main() {
       final NativeQueueDiagnostics diag = await notificationSource
           .getQueueDiagnostics();
       expect(diag.queuedIncomingCount, 0);
-      expect(diag.rejectedIncomingCount, 1);
-      expect(
-        diag.rejectedIncomingItems.single.rejectionReason,
-        NativeIncomingRejectionReason.unknownSender,
-      );
+      expect(diag.rejectedIncomingCount, 0);
+      expect(diag.rejectedIncomingItems, isEmpty);
     });
   });
 }

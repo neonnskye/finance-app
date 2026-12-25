@@ -710,8 +710,8 @@ void main() {
       }
       final SmsSyncCycleResult blockedCycle = (await harness.coordinator
           .syncPendingQueue())!;
-      expect(blockedCycle.incomingSkipped, 3);
-      expect(blockedCycle.incomingRejected, 3);
+      expect(blockedCycle.incomingSkipped, 4);
+      expect(blockedCycle.incomingRejected, 2);
       expect(backend.interpretHitCount, 0);
       expect(await harness.pendingRepo.getPendingTransactions(), isEmpty);
       expect(
