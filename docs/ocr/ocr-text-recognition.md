@@ -36,12 +36,15 @@ Block count: <recognizedText.blocks.length>
 Block 0: <block.text>
   Line 0 (confidence: 0.95): <line.text>
   Line 1 (confidence: n/a): <line.text>
+Pre-processed:
+r01 | <seg1> | <seg2>
 ==========================
 ```
 
 - **`recognizedText.text`**: Full recognized text string.
 - **`recognizedText.blocks`**: Iterated by index (`Block $i`), printing `block.text` and each child `TextLine` (`Line $j`).
 - **Android vs. iOS `confidence`**: `TextLine.confidence` (along with `angle`) is populated on Android and `null` on iOS. `printOcrResult` formats non-null values with `toStringAsFixed(2)` and falls back to `'n/a'` when `null`.
+- **`Pre-processed:`**: Logs the row-ordered output returned by `preprocessRecognizedText(recognizedText)`. See [ocr-preprocessing.md](ocr-preprocessing.md).
 
 ## Persistent JSON Cache Output (`defaultOcrResultSaver`)
 
@@ -53,7 +56,15 @@ After `printOcrResult(recognizedText)` runs, `ReceiptScanView` awaits `saveOcrRe
 
 Where `<cacheDir>` is resolved via `path_provider`'s `getExternalCacheDirectories().first` on Android (with `getApplicationCacheDirectory()` fallback) and `getApplicationCacheDirectory()` on iOS/other platforms, and `<timestamp>` is a filesystem-safe ISO-8601 timestamp (e.g. `2026-04-12T10-30-45-123Z`).
 
-Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (with `text`, `boundingBox` `{left, top, right, bottom}`, and `lines` containing `text`, `confidence`, and `boundingBox`). The exact file path is also logged via `debugPrint('OCR result saved to: ${file.path}')`.
+Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (with `text`, `boundingBox` `{left, top, right, bottom}`, and `lines`). Each serialized `TextLine` contains:
+
+- `text` (`String`)
+- `confidence` (`double?`)
+- `angle` (`double?` — degrees on Android, `null` on iOS)
+- `boundingBox` (`{left, top, right, bottom}`)
+- `cornerPoints` (`List<{x: int, y: int}>`, serialized via `_pointToJson`; may be empty when absent)
+
+The exact file path is also logged via `debugPrint('OCR result saved to: ${file.path}')`.
 
 ### Inspecting / Pulling Saved JSON Files
 
@@ -68,5 +79,5 @@ Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (wi
 
 ## Notes for Future Transaction & Bill Parsing
 
-- **Use `boundingBox` geometry over block order**: Receipts frequently place item descriptions on the left and prices on the right. ML Kit often groups left and right columns into separate `TextBlock` instances rather than reading row-by-row across the receipt. When building a structured parser to pre-fill transactions, inspect `boundingBox` (`Rect`) on `TextBlock`, `TextLine`, and `TextElement` (`line.elements`) to pair descriptions with amounts on the same horizontal band.
+- **Use `boundingBox` / line geometry over block order**: Receipts frequently place item descriptions on the left and prices on the right. ML Kit often groups left and right columns into separate `TextBlock` instances rather than reading row-by-row across the receipt. `preprocessRecognizedText` addresses this by deskewing with `angle` / `cornerPoints` and grouping lines by horizontal band (see [ocr-preprocessing.md](ocr-preprocessing.md)); downstream structured parsing should consume that row-ordered output or `TextLine`/`TextElement` geometry directly.
 - **Performance**: On-device ML Kit recognition takes a few seconds on mobile hardware, which is why `ReceiptScanView` switches `_ScanStatusCard` to `'Processing document...'` while `processOcr` runs. If batch or multi-receipt scanning is introduced later, consider holding a single `TextRecognizer` instance in state and closing it in `dispose()` rather than creating and closing one per image.

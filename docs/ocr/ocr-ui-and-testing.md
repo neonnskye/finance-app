@@ -46,15 +46,19 @@ Platform plugins (`cunning_document_scanner` and `google_mlkit_text_recognition`
 - `scanDocument` (`DocumentScanner = Future<ScanResult?> Function()`) — defaults to `defaultDocumentScanner`.
 - `processOcr` (`OcrProcessor = Future<RecognizedText> Function(File imageFile)`) — defaults to `defaultOcrProcessor`.
 
-### Widget Test Coverage (9 Tests)
+### Test & Fixture Coverage (30 Tests)
 
-1. **`test/ui/features/ocr/receipt_scan_view_test.dart` (5 tests)**:
-   - Uses `Completer`s for `scanDocument` and `processOcr` plus a captured `debugPrint` callback to verify `.scanning` (`'Scanning document...'`) -> `.processing` (`'Processing document...'`) transitions, `File` path forwarding, `printOcrResult` log output (including `confidence` formatting and `'n/a'` fallback), route pop, and absence of `SnackBar`.
-   - Verifies `scanDocument` returning `null` pops without invoking `processOcr` or showing a `SnackBar`.
-   - Verifies `scanDocument` returning an empty `images` list pops without invoking `processOcr` or showing a `SnackBar`.
-   - Verifies exceptions thrown by `scanDocument` skip `processOcr`, show a `SnackBar` containing the error message, and pop back.
-   - Verifies exceptions thrown by `processOcr` show a `SnackBar` containing the error message and pop back.
-2. **`test/ui/features/dashboard/views/widgets/dashboard_quick_cards_test.dart` (4 tests)**:
+1. **`test/data/services/ocr_preprocessor_test.dart` (18 unit tests)**:
+   - Covers empty/whitespace inputs, block-independent row rebuilding, deskewing via `line.angle` (degrees) and `cornerPoints` fallback, `0.0` tilt fallback when geometry is absent, fixed-anchor row chaining prevention, money-token OCR cleanup and non-money exclusions, confidence `?` markers, and row ID zero-padding (`>= 100` rows).
+   - Runs 7 acceptance checks against the sample scan JSON fixtures in `test/fixtures/ocr_scans/`, including verifying that `15-51-53` splits `Net Amount` and `9,574.40` without geometry (legacy JSON fallback) and joins them onto one row when `angleOverride: -3.0` is supplied.
+2. **`test/fixtures/ocr_scans/` (15 JSON fixtures)**:
+   - Legacy saved receipt scans captured before `angle` and `cornerPoints` were added to `recognizedTextToJson`.
+3. **`test/ui/features/ocr/receipt_scan_view_test.dart` (8 tests: 2 unit + 6 widget)**:
+   - Unit-tests `recognizedTextToJson` (metadata, blocks, lines, `boundingBox`, `angle`, and `cornerPoints` including `null`/empty cases) and `saveOcrResultToDirectory` (recursive directory creation and pretty-printed JSON output).
+   - Uses `Completer`s for `scanDocument` and `processOcr` plus a captured `debugPrint` callback to verify `.scanning` (`'Scanning document...'`) -> `.processing` (`'Processing document...'`) transitions, `File` path forwarding, `printOcrResult` log output (including `confidence` formatting, `'n/a'` fallback, and `Pre-processed:` rows), JSON saving, route pop, and absence of `SnackBar`.
+   - Verifies `scanDocument` returning `null` or an empty `images` list pops without invoking `processOcr`, saving JSON, or showing a `SnackBar`.
+   - Verifies exceptions thrown by `scanDocument`, `processOcr`, or `saveOcrResult` skip downstream steps, show a `SnackBar` containing the error message, and pop back.
+4. **`test/ui/features/dashboard/views/widgets/dashboard_quick_cards_test.dart` (4 widget tests)**:
    - Tapping the `'Scan receipt'` camera button invokes `onScanTap` and does not invoke `onQuickAddTap`.
    - Tapping `'Quick Add Transaction'` invokes `onQuickAddTap` and does not invoke `onScanTap`.
    - Omitting `onScanTap` hides the camera button while keeping `onQuickAddTap` functional.
