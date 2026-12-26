@@ -252,6 +252,79 @@ class LearnedSmsTemplates extends Table {
   ];
 }
 
+/// Persisted per-month budget plan metadata (planned monthly income and currency),
+/// keyed by canonical `'YYYY-MM'` month identifier so each calendar month stays
+/// strictly isolated.
+@DataClassName('MonthlyBudgetPlanEntry')
+class MonthlyBudgetPlans extends Table {
+  TextColumn get monthKey => text().named('month_key')();
+  IntColumn get year => integer()();
+  IntColumn get month => integer()();
+  TextColumn get currencyCode =>
+      text().named('currency_code').withDefault(const Constant('LKR'))();
+  IntColumn get monthlyIncomeMinor =>
+      integer().named('monthly_income_minor').nullable()();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {monthKey};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {year, month},
+  ];
+}
+
+/// Persisted per-month variable category allocations (including needs, wants,
+/// bills, savings, investments, and debt repayments) referencing [CategoryEntries].
+@DataClassName('MonthlyCategoryAllocationEntry')
+@TableIndex(name: 'idx_budget_allocations_month', columns: {#monthKey})
+class MonthlyCategoryAllocations extends Table {
+  TextColumn get monthKey => text()
+      .named('month_key')
+      .references(MonthlyBudgetPlans, #monthKey, onDelete: KeyAction.cascade)();
+  TextColumn get categoryId => text()
+      .named('category_id')
+      .references(CategoryEntries, #id, onDelete: KeyAction.cascade)();
+  IntColumn get assignedMinor =>
+      integer().named('assigned_minor').withDefault(const Constant(0))();
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {monthKey, categoryId};
+}
+
+/// Persisted per-month fixed monthly bills referencing [MonthlyBudgetPlans].
+@DataClassName('MonthlyFixedBillEntry')
+@TableIndex(name: 'idx_budget_fixed_bills_month', columns: {#monthKey})
+class MonthlyFixedBills extends Table {
+  TextColumn get monthKey => text()
+      .named('month_key')
+      .references(MonthlyBudgetPlans, #monthKey, onDelete: KeyAction.cascade)();
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get billerName =>
+      text().named('biller_name').withDefault(const Constant(''))();
+  IntColumn get dueDayOfMonth =>
+      integer().named('due_day_of_month').withDefault(const Constant(1))();
+  TextColumn get categoryLabel =>
+      text().named('category_label').withDefault(const Constant('Other'))();
+  TextColumn get iconName => text().named('icon_name')();
+  TextColumn get colorHex => text().named('color_hex')();
+  TextColumn get badgeBackgroundHex => text().named('badge_background_hex')();
+  TextColumn get iconColorHex => text().named('icon_color_hex')();
+  IntColumn get amountMinor =>
+      integer().named('amount_minor').withDefault(const Constant(0))();
+  IntColumn get sortOrder =>
+      integer().named('sort_order').withDefault(const Constant(0))();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {monthKey, id};
+}
+
 @DriftDatabase(
   tables: [
     AccountEntries,
@@ -261,6 +334,9 @@ class LearnedSmsTemplates extends Table {
     TransactionEntries,
     CategoryEntries,
     LearnedSmsTemplates,
+    MonthlyBudgetPlans,
+    MonthlyCategoryAllocations,
+    MonthlyFixedBills,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -270,7 +346,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -511,6 +587,19 @@ class AppDatabase extends _$AppDatabase {
         await _ensureIndex(m, idxLearnedTemplatesOwnerBankStatus);
         await _ensureIndex(m, idxLearnedTemplatesBankStatus);
         await _ensureIndex(m, idxLearnedTemplatesGroupVersion);
+      }
+      if (from < 8) {
+        if (!await _tableExists(monthlyBudgetPlans.actualTableName)) {
+          await m.createTable(monthlyBudgetPlans);
+        }
+        if (!await _tableExists(monthlyCategoryAllocations.actualTableName)) {
+          await m.createTable(monthlyCategoryAllocations);
+        }
+        if (!await _tableExists(monthlyFixedBills.actualTableName)) {
+          await m.createTable(monthlyFixedBills);
+        }
+        await _ensureIndex(m, idxBudgetAllocationsMonth);
+        await _ensureIndex(m, idxBudgetFixedBillsMonth);
       }
     },
   );

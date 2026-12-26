@@ -1,8 +1,68 @@
 import 'category.dart';
 import 'currency.dart';
 
-/// Default monthly category budget allocations (in minor units) used until
-/// persistent user-configured budget caps are introduced in a later milestone.
+/// Formats a calendar `(year, month)` pair into the canonical sortable month
+/// identifier (`YYYY-MM`, e.g., `'2026-12'`).
+///
+/// Throws a [RangeError] if [year] is non-positive or [month] is outside
+/// `1..12`.
+String formatBudgetMonthKey(int year, int month) {
+  RangeError.checkValueInInterval(month, 1, 12, 'month');
+  if (year < 1 || year > 9999) {
+    throw RangeError.range(year, 1, 9999, 'year');
+  }
+  return '${year.toString().padLeft(4, '0')}-'
+      '${month.toString().padLeft(2, '0')}';
+}
+
+/// Formats [date] into its canonical `'YYYY-MM'` budget month key.
+String budgetMonthKeyFromDate(DateTime date) =>
+    formatBudgetMonthKey(date.year, date.month);
+
+/// Persisted snapshot of one calendar month's zero-based budget plan:
+/// planned monthly income, per-category variable allocations, and fixed
+/// monthly bills.
+class MonthlyBudgetPlanSnapshot {
+  /// Creates a [MonthlyBudgetPlanSnapshot].
+  MonthlyBudgetPlanSnapshot({
+    required this.year,
+    required this.month,
+    required this.currency,
+    this.monthlyIncomeMinor,
+    Map<String, int> categoryAllocationsMinor = const <String, int>{},
+    List<FixedBillBudgetItem> fixedBills = const <FixedBillBudgetItem>[],
+  }) : assert(month >= 1 && month <= 12, 'month must be in 1..12'),
+       assert(
+         monthlyIncomeMinor == null || monthlyIncomeMinor >= 0,
+         'monthlyIncomeMinor must be non-negative',
+       ),
+       categoryAllocationsMinor = Map<String, int>.unmodifiable(
+         categoryAllocationsMinor,
+       ),
+       fixedBills = List<FixedBillBudgetItem>.unmodifiable(fixedBills);
+
+  /// Canonical `'YYYY-MM'` identifier for this monthly budget plan.
+  String get monthKey => formatBudgetMonthKey(year, month);
+
+  final int year;
+  final int month;
+  final Currency currency;
+
+  /// Explicitly saved monthly income in integer minor units, or `null` when
+  /// not yet set for this month.
+  final int? monthlyIncomeMinor;
+
+  /// Saved per-category variable allocation caps in integer minor units keyed
+  /// by `CategoryItem.id`.
+  final Map<String, int> categoryAllocationsMinor;
+
+  /// Saved fixed monthly bills for this calendar month.
+  final List<FixedBillBudgetItem> fixedBills;
+}
+
+/// Fallback default monthly category budget allocations and fixed bills
+/// (in integer minor units) used in legacy in-memory ViewModel configurations
+/// when no `BudgetRepository` is attached.
 abstract final class BudgetAllocationDefaults {
   /// Default per-category monthly limits in integer minor units (LKR cents).
   static const Map<String, int> defaultMonthlyCategoryLimitsMinor =
@@ -26,8 +86,8 @@ abstract final class BudgetAllocationDefaults {
     return raw < 0 ? 0 : raw;
   }
 
-  /// Default fixed monthly bill entries displayed on the Budget Setup screen
-  /// until persistent fixed-bill management is added in a later milestone.
+  /// Fallback default fixed monthly bill entries used in legacy in-memory
+  /// configurations when no `BudgetRepository` is attached.
   static const List<FixedBillBudgetItem> defaultFixedBills =
       <FixedBillBudgetItem>[
         FixedBillBudgetItem(

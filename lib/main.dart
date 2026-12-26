@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/database/app_database.dart';
 import 'data/repositories/account_repository.dart';
+import 'data/repositories/budget_repository.dart';
 import 'data/repositories/category_repository.dart';
 import 'data/repositories/learned_sms_template_repository.dart';
 import 'data/repositories/pending_sms_repository.dart';
@@ -40,6 +41,7 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final AppDatabase _database;
   late final AccountRepository _accountRepository;
+  late final BudgetRepository _budgetRepository;
   late final CategoryRepository _categoryRepository;
   late final TransactionRepository _transactionRepository;
   late final PendingSmsRepository _pendingSmsRepository;
@@ -63,6 +65,7 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _database = AppDatabase();
     _accountRepository = DriftAccountRepository(database: _database);
+    _budgetRepository = DriftBudgetRepository(database: _database);
     _categoryRepository = DriftCategoryRepository(database: _database);
     _transactionRepository = DriftTransactionRepository(database: _database);
     _pendingSmsRepository = DriftPendingSmsRepository(database: _database);
@@ -85,6 +88,7 @@ class _MyAppState extends State<MyApp> {
       transactionRepository: _transactionRepository,
       categoryRepository: _categoryRepository,
       accountRepository: _accountRepository,
+      budgetRepository: _budgetRepository,
     );
     _transactionsViewModel = TransactionsViewModel(
       transactionRepository: _transactionRepository,

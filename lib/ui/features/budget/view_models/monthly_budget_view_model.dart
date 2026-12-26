@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/database/default_categories.dart';
 import '../../../../data/repositories/account_repository.dart';
+import '../../../../data/repositories/budget_repository.dart';
 import '../../../../data/repositories/category_repository.dart';
 import '../../../../data/repositories/transaction_repository.dart';
 import '../../../../domain/models/account.dart';
@@ -14,26 +15,41 @@ import '../../../../domain/models/monthly_budget_summary.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../core/formatters/money_formatter.dart';
 
-/// State holder for Dhare's Monthly Budget View.
+/// State holder for Dhare's Monthly Budget Setup and Progress views.
 ///
-/// Aggregates real persisted income and expense transactions from
-/// [TransactionRepository] alongside database-backed expense categories from
-/// [CategoryRepository] for the currently selected calendar month.
+/// Aggregates persisted income/expense transactions from
+/// [TransactionRepository], database-backed categories from
+/// [CategoryRepository], and per-month budget plans (monthly income, variable
+/// category allocations, and fixed monthly bills) from [BudgetRepository] for
+/// the currently selected calendar month (`YYYY-MM`).
 class MonthlyBudgetViewModel extends ChangeNotifier {
   /// Creates a [MonthlyBudgetViewModel].
+  ///
+  /// When [budgetRepository] is provided, monthly income, category
+  /// allocations, and fixed monthly bills are persisted per `'YYYY-MM'` month
+  /// in Drift/SQLite and new unconfigured months start cleanly empty.
+  /// When [budgetRepository] is omitted (legacy in-memory tests), falls back
+  /// to [BudgetAllocationDefaults].
   MonthlyBudgetViewModel({
     required this._transactionRepository,
     this._categoryRepository,
     this._accountRepository,
+    BudgetRepository? budgetRepository,
     Map<String, int>? categoryAllocationsMinor,
     List<FixedBillBudgetItem>? initialFixedBills,
     DateTime Function()? clock,
-  }) : _categoryAllocationsMinor = Map<String, int>.of(
+  }) : _budgetRepository = budgetRepository,
+       _categoryAllocationsMinor = Map<String, int>.of(
          categoryAllocationsMinor ??
-             BudgetAllocationDefaults.defaultMonthlyCategoryLimitsMinor,
+             (budgetRepository != null
+                 ? const <String, int>{}
+                 : BudgetAllocationDefaults.defaultMonthlyCategoryLimitsMinor),
        ),
        _fixedBills = List<FixedBillBudgetItem>.of(
-         initialFixedBills ?? BudgetAllocationDefaults.defaultFixedBills,
+         initialFixedBills ??
+             (budgetRepository != null
+                 ? const <FixedBillBudgetItem>[]
+                 : BudgetAllocationDefaults.defaultFixedBills),
        ),
        _clock = clock ?? DateTime.now,
        _selectedMonth = _normalizeMonth((clock ?? DateTime.now)()),
@@ -42,6 +58,7 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
   final TransactionRepository _transactionRepository;
   final CategoryRepository? _categoryRepository;
   final AccountRepository? _accountRepository;
+  final BudgetRepository? _budgetRepository;
   final Map<String, int> _categoryAllocationsMinor;
   final List<FixedBillBudgetItem> _fixedBills;
   final DateTime Function() _clock;
@@ -55,11 +72,23 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
   List<TransactionRecord> _allTransactions = const [];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _persistenceErrorMessage;
   bool _isDisposed = false;
   int _loadEpoch = 0;
+  int _monthLoadEpoch = 0;
+  Future<void> _pendingWrite = Future<void>.value();
 
   /// First day of the currently selected calendar month.
   DateTime get selectedMonth => _selectedMonth;
+
+  /// Canonical `'YYYY-MM'` identifier for [selectedMonth].
+  String get selectedMonthKey => budgetMonthKeyFromDate(_selectedMonth);
+
+  /// Latest persistence error message from an async save, or `null` when clean.
+  String? get persistenceErrorMessage => _persistenceErrorMessage;
+
+  /// Awaits all queued asynchronous persistence writes for the current session.
+  Future<void> waitForPendingSaves() => _pendingWrite;
 
   /// Whether initial or refresh loading is currently in progress.
   bool get isLoading => _isLoading;
@@ -203,6 +232,17 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     if (_plannedMonthlyIncomeMinor != parsed) {
       _plannedMonthlyIncomeMinor = parsed;
       _notifyIfActive();
+      final int year = _selectedMonth.year;
+      final int month = _selectedMonth.month;
+      final Currency currency = _currency;
+      _enqueuePersistence((BudgetRepository repo) {
+        return repo.saveMonthlyIncome(
+          year: year,
+          month: month,
+          currency: currency,
+          incomeMinor: parsed,
+        );
+      });
     }
     return null;
   }
@@ -215,10 +255,7 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     if (parsed == null) {
       return 'Enter a valid non-negative amount.';
     }
-    final int currentAssigned = BudgetAllocationDefaults.limitForCategory(
-      categoryId,
-      overrides: _categoryAllocationsMinor,
-    );
+    final int currentAssigned = _assignedLimitForCategory(categoryId);
     if (parsed > currentAssigned) {
       if (!hasValidMonthlyIncome) {
         return missingMonthlyIncomeMessage;
@@ -231,6 +268,18 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     if (_categoryAllocationsMinor[categoryId] != parsed) {
       _categoryAllocationsMinor[categoryId] = parsed;
       _notifyIfActive();
+      final int year = _selectedMonth.year;
+      final int month = _selectedMonth.month;
+      final Currency currency = _currency;
+      _enqueuePersistence((BudgetRepository repo) {
+        return repo.upsertCategoryAllocation(
+          year: year,
+          month: month,
+          currency: currency,
+          categoryId: categoryId,
+          assignedMinor: parsed,
+        );
+      });
     }
     return null;
   }
@@ -265,7 +314,57 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       }
     }
     if (currentAmount != parsed) {
-      _fixedBills[index] = _fixedBills[index].copyWith(amountMinor: parsed);
+      final FixedBillBudgetItem updated = _fixedBills[index].copyWith(
+        amountMinor: parsed,
+      );
+      _fixedBills[index] = updated;
+      _notifyIfActive();
+      final int year = _selectedMonth.year;
+      final int month = _selectedMonth.month;
+      final Currency currency = _currency;
+      _enqueuePersistence((BudgetRepository repo) {
+        return repo.upsertFixedBill(
+          year: year,
+          month: month,
+          currency: currency,
+          bill: updated,
+          sortOrder: index,
+        );
+      });
+    }
+    return null;
+  }
+
+  /// Deletes a fixed monthly bill for the currently selected month and removes
+  /// it from [BudgetRepository] when configured.
+  ///
+  /// Returns `null` on success, or an error message if not found or failed.
+  Future<String?> deleteFixedBill(String billId) async {
+    final int index = _fixedBills.indexWhere(
+      (FixedBillBudgetItem item) => item.id == billId,
+    );
+    if (index < 0) {
+      return 'Fixed bill not found.';
+    }
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    try {
+      await _pendingWrite;
+      if (_budgetRepository != null) {
+        await _budgetRepository.deleteFixedBill(
+          year: year,
+          month: month,
+          billId: billId,
+        );
+      }
+    } catch (_) {
+      return 'Could not delete fixed bill. Please try again.';
+    }
+    if (_isDisposed) {
+      return null;
+    }
+    if (_selectedMonth.year == year && _selectedMonth.month == month) {
+      _fixedBills.removeWhere((FixedBillBudgetItem item) => item.id == billId);
       _notifyIfActive();
     }
     return null;
@@ -327,11 +426,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Adds a new fixed monthly bill to the active budget session state and
-  /// updates [totalFixedBillsMinor] and [remainingToAllocateMinor] immediately.
-  ///
-  /// Note: Fixed bills are currently stored in session memory inside
-  /// [MonthlyBudgetViewModel] because no fixed-bills database table exists yet.
+  /// Adds a new fixed monthly bill for the selected month, updates
+  /// [totalFixedBillsMinor] and [remainingToAllocateMinor] immediately, and
+  /// persists the entry via [BudgetRepository] when configured.
   AddFixedBillResult addFixedBill({
     required String name,
     String billerName = '',
@@ -374,6 +471,19 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     );
 
     _fixedBills.add(newBill);
+    final int sortOrder = _fixedBills.length - 1;
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    final Currency currency = _currency;
+    _enqueuePersistence((BudgetRepository repo) {
+      return repo.upsertFixedBill(
+        year: year,
+        month: month,
+        currency: currency,
+        bill: newBill,
+        sortOrder: sortOrder,
+      );
+    });
     _notifyIfActive();
     return AddFixedBillResult.success(newBill);
   }
@@ -444,10 +554,7 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     if (!hasValidMonthlyIncome) {
       return 0;
     }
-    final int currentAssigned = BudgetAllocationDefaults.limitForCategory(
-      categoryId,
-      overrides: _categoryAllocationsMinor,
-    );
+    final int currentAssigned = _assignedLimitForCategory(categoryId);
     return remainingToAllocateMinor + currentAssigned;
   }
 
@@ -468,10 +575,7 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return formatError;
     }
     final int parsed = parseRequiredNonNegativeMinor(rawAmount)!;
-    final int currentAssigned = BudgetAllocationDefaults.limitForCategory(
-      categoryId,
-      overrides: _categoryAllocationsMinor,
-    );
+    final int currentAssigned = _assignedLimitForCategory(categoryId);
     if (parsed > currentAssigned) {
       if (!hasValidMonthlyIncome) {
         return missingMonthlyIncomeMessage;
@@ -533,9 +637,22 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       sortOrder: existing.sortOrder,
     );
 
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    final Currency currency = _currency;
     try {
+      await _pendingWrite;
       if (_categoryRepository != null) {
         await _categoryRepository.addCategory(updated);
+      }
+      if (_budgetRepository != null) {
+        await _budgetRepository.upsertCategoryAllocation(
+          year: year,
+          month: month,
+          currency: currency,
+          categoryId: updated.id,
+          assignedMinor: assignedMinor,
+        );
       }
     } catch (_) {
       return const CreateBudgetCategoryResult.failure(
@@ -547,7 +664,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return CreateBudgetCategoryResult.success(updated);
     }
 
-    _categoryAllocationsMinor[updated.id] = assignedMinor;
+    if (_selectedMonth.year == year && _selectedMonth.month == month) {
+      _categoryAllocationsMinor[updated.id] = assignedMinor;
+    }
     final List<CategoryItem> nextCategories = List<CategoryItem>.of(
       _categories,
     );
@@ -572,9 +691,19 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     if (!exists) {
       return 'Budget category not found.';
     }
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
     try {
+      await _pendingWrite;
       if (_categoryRepository != null) {
         await _categoryRepository.deleteCategory(categoryId);
+      }
+      if (_budgetRepository != null) {
+        await _budgetRepository.deleteCategoryAllocation(
+          year: year,
+          month: month,
+          categoryId: categoryId,
+        );
       }
     } catch (_) {
       return 'Could not delete category. Please try again.';
@@ -584,7 +713,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return null;
     }
 
-    _categoryAllocationsMinor.remove(categoryId);
+    if (_selectedMonth.year == year && _selectedMonth.month == month) {
+      _categoryAllocationsMinor.remove(categoryId);
+    }
     _categories = List<CategoryItem>.unmodifiable(
       _categories.where((CategoryItem c) => c.id != categoryId),
     );
@@ -640,10 +771,25 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
         tplCat.toCategoryItem(sortOrder: nextSortOrder++),
     ];
 
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    final Currency currency = _currency;
     try {
+      await _pendingWrite;
       if (_categoryRepository != null) {
         for (final CategoryItem created in newExpenseCategories) {
           await _categoryRepository.addCategory(created);
+        }
+      }
+      if (_budgetRepository != null) {
+        for (final CategoryItem created in newExpenseCategories) {
+          await _budgetRepository.upsertCategoryAllocation(
+            year: year,
+            month: month,
+            currency: currency,
+            categoryId: created.id,
+            assignedMinor: 0,
+          );
         }
       }
     } catch (_) {
@@ -654,8 +800,10 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return null;
     }
 
-    for (final CategoryItem created in newExpenseCategories) {
-      _categoryAllocationsMinor[created.id] = 0;
+    if (_selectedMonth.year == year && _selectedMonth.month == month) {
+      for (final CategoryItem created in newExpenseCategories) {
+        _categoryAllocationsMinor[created.id] = 0;
+      }
     }
     if (newExpenseCategories.isNotEmpty) {
       final Set<String> currentIds = _categories
@@ -782,9 +930,22 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       sortOrder: nextSortOrder,
     );
 
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    final Currency currency = _currency;
     try {
+      await _pendingWrite;
       if (_categoryRepository != null) {
         await _categoryRepository.addCategory(newCategory);
+      }
+      if (_budgetRepository != null) {
+        await _budgetRepository.upsertCategoryAllocation(
+          year: year,
+          month: month,
+          currency: currency,
+          categoryId: newCategory.id,
+          assignedMinor: assignedMinor,
+        );
       }
     } catch (_) {
       return const CreateBudgetCategoryResult.failure(
@@ -796,7 +957,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return CreateBudgetCategoryResult.success(newCategory);
     }
 
-    _categoryAllocationsMinor[newCategory.id] = assignedMinor;
+    if (_selectedMonth.year == year && _selectedMonth.month == month) {
+      _categoryAllocationsMinor[newCategory.id] = assignedMinor;
+    }
     if (!_categories.any((CategoryItem c) => c.id == newCategory.id)) {
       _categories = List<CategoryItem>.unmodifiable(<CategoryItem>[
         ..._categories,
@@ -832,8 +995,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     return candidate;
   }
 
-  /// Loads persisted accounts, categories, and transactions, and subscribes to
-  /// live category updates.
+  /// Loads persisted accounts, categories, transactions, and the selected
+  /// month's persisted budget plan (when [BudgetRepository] is configured),
+  /// and subscribes to live category updates.
   Future<void> loadBudget() async {
     final int requestEpoch = ++_loadEpoch;
     _isLoading = true;
@@ -841,6 +1005,10 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     _notifyIfActive();
 
     try {
+      await _pendingWrite;
+      final int targetYear = _selectedMonth.year;
+      final int targetMonth = _selectedMonth.month;
+
       final Future<List<TransactionRecord>> txFuture = _transactionRepository
           .getTransactions();
       final Future<List<CategoryItem>?> catFuture = _categoryRepository == null
@@ -849,10 +1017,18 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       final Future<List<Account>?> accFuture = _accountRepository == null
           ? Future<List<Account>?>.value(null)
           : _accountRepository.getAccounts();
+      final Future<MonthlyBudgetPlanSnapshot?> planFuture =
+          _budgetRepository == null
+          ? Future<MonthlyBudgetPlanSnapshot?>.value(null)
+          : _budgetRepository.getMonthlyBudgetPlan(
+              year: targetYear,
+              month: targetMonth,
+            );
 
       final List<TransactionRecord> loadedTx = await txFuture;
       final List<CategoryItem>? loadedCats = await catFuture;
       final List<Account>? loadedAccounts = await accFuture;
+      final MonthlyBudgetPlanSnapshot? loadedPlan = await planFuture;
 
       if (_isDisposed || requestEpoch != _loadEpoch) {
         return;
@@ -869,6 +1045,9 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
           orElse: () => loadedAccounts.first,
         );
         _currency = primary.currency;
+      }
+      if (_budgetRepository != null) {
+        _applyPersistedPlan(loadedPlan);
       }
 
       _isLoading = false;
@@ -893,7 +1072,8 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     selectMonth(DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1));
   }
 
-  /// Selects the calendar month containing [month].
+  /// Selects the calendar month containing [month] and loads its persisted
+  /// budget plan when [BudgetRepository] is configured.
   void selectMonth(DateTime month) {
     final DateTime normalized = _normalizeMonth(month);
     if (normalized.year == _selectedMonth.year &&
@@ -901,12 +1081,107 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
       return;
     }
     _selectedMonth = normalized;
+    if (_budgetRepository != null) {
+      // Immediately clear previous month's in-memory allocations before async
+      // load completes so another month's numbers never bleed into this month.
+      _applyPersistedPlan(null);
+      _notifyIfActive();
+      unawaited(_loadPersistedPlanForCurrentMonth());
+      return;
+    }
     _notifyIfActive();
+  }
+
+  /// Selects [month] and awaits restoration of its persisted budget plan.
+  Future<void> selectMonthAndLoad(DateTime month) async {
+    final DateTime normalized = _normalizeMonth(month);
+    if (normalized.year != _selectedMonth.year ||
+        normalized.month != _selectedMonth.month) {
+      _selectedMonth = normalized;
+      if (_budgetRepository != null) {
+        _applyPersistedPlan(null);
+        _notifyIfActive();
+      }
+    }
+    if (_budgetRepository != null) {
+      await _loadPersistedPlanForCurrentMonth();
+    } else {
+      _notifyIfActive();
+    }
   }
 
   /// Resets selection to the current calendar month.
   void selectCurrentMonth() {
     selectMonth(_clock());
+  }
+
+  Future<void> _loadPersistedPlanForCurrentMonth() async {
+    final BudgetRepository? repo = _budgetRepository;
+    if (repo == null) {
+      return;
+    }
+    final int monthEpoch = ++_monthLoadEpoch;
+    final int year = _selectedMonth.year;
+    final int month = _selectedMonth.month;
+    try {
+      await _pendingWrite;
+      final MonthlyBudgetPlanSnapshot? plan = await repo.getMonthlyBudgetPlan(
+        year: year,
+        month: month,
+      );
+      if (_isDisposed ||
+          monthEpoch != _monthLoadEpoch ||
+          _selectedMonth.year != year ||
+          _selectedMonth.month != month) {
+        return;
+      }
+      _applyPersistedPlan(plan);
+      _persistenceErrorMessage = null;
+      _notifyIfActive();
+    } catch (_) {
+      if (_isDisposed || monthEpoch != _monthLoadEpoch) {
+        return;
+      }
+      _persistenceErrorMessage = 'Could not load saved budget for this month.';
+      _notifyIfActive();
+    }
+  }
+
+  void _applyPersistedPlan(MonthlyBudgetPlanSnapshot? plan) {
+    _plannedMonthlyIncomeMinor = plan?.monthlyIncomeMinor;
+    _categoryAllocationsMinor
+      ..clear()
+      ..addAll(plan?.categoryAllocationsMinor ?? const <String, int>{});
+    _fixedBills
+      ..clear()
+      ..addAll(plan?.fixedBills ?? const <FixedBillBudgetItem>[]);
+  }
+
+  void _enqueuePersistence(Future<void> Function(BudgetRepository repo) task) {
+    final BudgetRepository? repo = _budgetRepository;
+    if (repo == null) {
+      return;
+    }
+    _pendingWrite = _pendingWrite.then((_) async {
+      try {
+        await task(repo);
+        if (!_isDisposed && _persistenceErrorMessage != null) {
+          _persistenceErrorMessage = null;
+          _notifyIfActive();
+        }
+      } catch (_) {
+        if (!_isDisposed) {
+          _persistenceErrorMessage =
+              'Could not save budget changes. Please try again.';
+          _notifyIfActive();
+        }
+      }
+    });
+  }
+
+  int _assignedLimitForCategory(String categoryId) {
+    final int raw = _categoryAllocationsMinor[categoryId] ?? 0;
+    return raw < 0 ? 0 : raw;
   }
 
   Future<void> _subscribeToCategories() async {
@@ -959,10 +1234,7 @@ class MonthlyBudgetViewModel extends ChangeNotifier {
     final List<CategoryBudgetProgress> progressList =
         <CategoryBudgetProgress>[];
     for (final CategoryItem category in expenseCategories) {
-      final int assigned = BudgetAllocationDefaults.limitForCategory(
-        category.id,
-        overrides: _categoryAllocationsMinor,
-      );
+      final int assigned = _assignedLimitForCategory(category.id);
       variableAssignedMinor += assigned;
       progressList.add(
         CategoryBudgetProgress(

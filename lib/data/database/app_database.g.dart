@@ -6369,6 +6369,1654 @@ class LearnedSmsTemplatesCompanion
   }
 }
 
+class $MonthlyBudgetPlansTable extends MonthlyBudgetPlans
+    with TableInfo<$MonthlyBudgetPlansTable, MonthlyBudgetPlanEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MonthlyBudgetPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _monthKeyMeta = const VerificationMeta(
+    'monthKey',
+  );
+  @override
+  late final GeneratedColumn<String> monthKey = GeneratedColumn<String>(
+    'month_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<int> month = GeneratedColumn<int>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('LKR'),
+  );
+  static const VerificationMeta _monthlyIncomeMinorMeta =
+      const VerificationMeta('monthlyIncomeMinor');
+  @override
+  late final GeneratedColumn<int> monthlyIncomeMinor = GeneratedColumn<int>(
+    'monthly_income_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    monthKey,
+    year,
+    month,
+    currencyCode,
+    monthlyIncomeMinor,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'monthly_budget_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MonthlyBudgetPlanEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('month_key')) {
+      context.handle(
+        _monthKeyMeta,
+        monthKey.isAcceptableOrUnknown(data['month_key']!, _monthKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthKeyMeta);
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_yearMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('monthly_income_minor')) {
+      context.handle(
+        _monthlyIncomeMinorMeta,
+        monthlyIncomeMinor.isAcceptableOrUnknown(
+          data['monthly_income_minor']!,
+          _monthlyIncomeMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {monthKey};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {year, month},
+  ];
+  @override
+  MonthlyBudgetPlanEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MonthlyBudgetPlanEntry(
+      monthKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month_key'],
+      )!,
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}month'],
+      )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      monthlyIncomeMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}monthly_income_minor'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MonthlyBudgetPlansTable createAlias(String alias) {
+    return $MonthlyBudgetPlansTable(attachedDatabase, alias);
+  }
+}
+
+class MonthlyBudgetPlanEntry extends DataClass
+    implements Insertable<MonthlyBudgetPlanEntry> {
+  final String monthKey;
+  final int year;
+  final int month;
+  final String currencyCode;
+  final int? monthlyIncomeMinor;
+  final int createdAt;
+  final int updatedAt;
+  const MonthlyBudgetPlanEntry({
+    required this.monthKey,
+    required this.year,
+    required this.month,
+    required this.currencyCode,
+    this.monthlyIncomeMinor,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['month_key'] = Variable<String>(monthKey);
+    map['year'] = Variable<int>(year);
+    map['month'] = Variable<int>(month);
+    map['currency_code'] = Variable<String>(currencyCode);
+    if (!nullToAbsent || monthlyIncomeMinor != null) {
+      map['monthly_income_minor'] = Variable<int>(monthlyIncomeMinor);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MonthlyBudgetPlansCompanion toCompanion(bool nullToAbsent) {
+    return MonthlyBudgetPlansCompanion(
+      monthKey: Value(monthKey),
+      year: Value(year),
+      month: Value(month),
+      currencyCode: Value(currencyCode),
+      monthlyIncomeMinor: monthlyIncomeMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(monthlyIncomeMinor),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MonthlyBudgetPlanEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MonthlyBudgetPlanEntry(
+      monthKey: serializer.fromJson<String>(json['monthKey']),
+      year: serializer.fromJson<int>(json['year']),
+      month: serializer.fromJson<int>(json['month']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      monthlyIncomeMinor: serializer.fromJson<int?>(json['monthlyIncomeMinor']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'monthKey': serializer.toJson<String>(monthKey),
+      'year': serializer.toJson<int>(year),
+      'month': serializer.toJson<int>(month),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'monthlyIncomeMinor': serializer.toJson<int?>(monthlyIncomeMinor),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MonthlyBudgetPlanEntry copyWith({
+    String? monthKey,
+    int? year,
+    int? month,
+    String? currencyCode,
+    Value<int?> monthlyIncomeMinor = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+  }) => MonthlyBudgetPlanEntry(
+    monthKey: monthKey ?? this.monthKey,
+    year: year ?? this.year,
+    month: month ?? this.month,
+    currencyCode: currencyCode ?? this.currencyCode,
+    monthlyIncomeMinor: monthlyIncomeMinor.present
+        ? monthlyIncomeMinor.value
+        : this.monthlyIncomeMinor,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MonthlyBudgetPlanEntry copyWithCompanion(MonthlyBudgetPlansCompanion data) {
+    return MonthlyBudgetPlanEntry(
+      monthKey: data.monthKey.present ? data.monthKey.value : this.monthKey,
+      year: data.year.present ? data.year.value : this.year,
+      month: data.month.present ? data.month.value : this.month,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      monthlyIncomeMinor: data.monthlyIncomeMinor.present
+          ? data.monthlyIncomeMinor.value
+          : this.monthlyIncomeMinor,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyBudgetPlanEntry(')
+          ..write('monthKey: $monthKey, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('monthlyIncomeMinor: $monthlyIncomeMinor, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    monthKey,
+    year,
+    month,
+    currencyCode,
+    monthlyIncomeMinor,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MonthlyBudgetPlanEntry &&
+          other.monthKey == this.monthKey &&
+          other.year == this.year &&
+          other.month == this.month &&
+          other.currencyCode == this.currencyCode &&
+          other.monthlyIncomeMinor == this.monthlyIncomeMinor &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MonthlyBudgetPlansCompanion
+    extends UpdateCompanion<MonthlyBudgetPlanEntry> {
+  final Value<String> monthKey;
+  final Value<int> year;
+  final Value<int> month;
+  final Value<String> currencyCode;
+  final Value<int?> monthlyIncomeMinor;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MonthlyBudgetPlansCompanion({
+    this.monthKey = const Value.absent(),
+    this.year = const Value.absent(),
+    this.month = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.monthlyIncomeMinor = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MonthlyBudgetPlansCompanion.insert({
+    required String monthKey,
+    required int year,
+    required int month,
+    this.currencyCode = const Value.absent(),
+    this.monthlyIncomeMinor = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : monthKey = Value(monthKey),
+       year = Value(year),
+       month = Value(month),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MonthlyBudgetPlanEntry> custom({
+    Expression<String>? monthKey,
+    Expression<int>? year,
+    Expression<int>? month,
+    Expression<String>? currencyCode,
+    Expression<int>? monthlyIncomeMinor,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (monthKey != null) 'month_key': monthKey,
+      if (year != null) 'year': year,
+      if (month != null) 'month': month,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (monthlyIncomeMinor != null)
+        'monthly_income_minor': monthlyIncomeMinor,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MonthlyBudgetPlansCompanion copyWith({
+    Value<String>? monthKey,
+    Value<int>? year,
+    Value<int>? month,
+    Value<String>? currencyCode,
+    Value<int?>? monthlyIncomeMinor,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MonthlyBudgetPlansCompanion(
+      monthKey: monthKey ?? this.monthKey,
+      year: year ?? this.year,
+      month: month ?? this.month,
+      currencyCode: currencyCode ?? this.currencyCode,
+      monthlyIncomeMinor: monthlyIncomeMinor ?? this.monthlyIncomeMinor,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (monthKey.present) {
+      map['month_key'] = Variable<String>(monthKey.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<int>(month.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (monthlyIncomeMinor.present) {
+      map['monthly_income_minor'] = Variable<int>(monthlyIncomeMinor.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyBudgetPlansCompanion(')
+          ..write('monthKey: $monthKey, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('monthlyIncomeMinor: $monthlyIncomeMinor, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MonthlyCategoryAllocationsTable extends MonthlyCategoryAllocations
+    with
+        TableInfo<
+          $MonthlyCategoryAllocationsTable,
+          MonthlyCategoryAllocationEntry
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MonthlyCategoryAllocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _monthKeyMeta = const VerificationMeta(
+    'monthKey',
+  );
+  @override
+  late final GeneratedColumn<String> monthKey = GeneratedColumn<String>(
+    'month_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES monthly_budget_plans (month_key) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES category_entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _assignedMinorMeta = const VerificationMeta(
+    'assignedMinor',
+  );
+  @override
+  late final GeneratedColumn<int> assignedMinor = GeneratedColumn<int>(
+    'assigned_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    monthKey,
+    categoryId,
+    assignedMinor,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'monthly_category_allocations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MonthlyCategoryAllocationEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('month_key')) {
+      context.handle(
+        _monthKeyMeta,
+        monthKey.isAcceptableOrUnknown(data['month_key']!, _monthKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthKeyMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('assigned_minor')) {
+      context.handle(
+        _assignedMinorMeta,
+        assignedMinor.isAcceptableOrUnknown(
+          data['assigned_minor']!,
+          _assignedMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {monthKey, categoryId};
+  @override
+  MonthlyCategoryAllocationEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MonthlyCategoryAllocationEntry(
+      monthKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month_key'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      assignedMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}assigned_minor'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MonthlyCategoryAllocationsTable createAlias(String alias) {
+    return $MonthlyCategoryAllocationsTable(attachedDatabase, alias);
+  }
+}
+
+class MonthlyCategoryAllocationEntry extends DataClass
+    implements Insertable<MonthlyCategoryAllocationEntry> {
+  final String monthKey;
+  final String categoryId;
+  final int assignedMinor;
+  final int updatedAt;
+  const MonthlyCategoryAllocationEntry({
+    required this.monthKey,
+    required this.categoryId,
+    required this.assignedMinor,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['month_key'] = Variable<String>(monthKey);
+    map['category_id'] = Variable<String>(categoryId);
+    map['assigned_minor'] = Variable<int>(assignedMinor);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MonthlyCategoryAllocationsCompanion toCompanion(bool nullToAbsent) {
+    return MonthlyCategoryAllocationsCompanion(
+      monthKey: Value(monthKey),
+      categoryId: Value(categoryId),
+      assignedMinor: Value(assignedMinor),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MonthlyCategoryAllocationEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MonthlyCategoryAllocationEntry(
+      monthKey: serializer.fromJson<String>(json['monthKey']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      assignedMinor: serializer.fromJson<int>(json['assignedMinor']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'monthKey': serializer.toJson<String>(monthKey),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'assignedMinor': serializer.toJson<int>(assignedMinor),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MonthlyCategoryAllocationEntry copyWith({
+    String? monthKey,
+    String? categoryId,
+    int? assignedMinor,
+    int? updatedAt,
+  }) => MonthlyCategoryAllocationEntry(
+    monthKey: monthKey ?? this.monthKey,
+    categoryId: categoryId ?? this.categoryId,
+    assignedMinor: assignedMinor ?? this.assignedMinor,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MonthlyCategoryAllocationEntry copyWithCompanion(
+    MonthlyCategoryAllocationsCompanion data,
+  ) {
+    return MonthlyCategoryAllocationEntry(
+      monthKey: data.monthKey.present ? data.monthKey.value : this.monthKey,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      assignedMinor: data.assignedMinor.present
+          ? data.assignedMinor.value
+          : this.assignedMinor,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyCategoryAllocationEntry(')
+          ..write('monthKey: $monthKey, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('assignedMinor: $assignedMinor, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(monthKey, categoryId, assignedMinor, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MonthlyCategoryAllocationEntry &&
+          other.monthKey == this.monthKey &&
+          other.categoryId == this.categoryId &&
+          other.assignedMinor == this.assignedMinor &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MonthlyCategoryAllocationsCompanion
+    extends UpdateCompanion<MonthlyCategoryAllocationEntry> {
+  final Value<String> monthKey;
+  final Value<String> categoryId;
+  final Value<int> assignedMinor;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MonthlyCategoryAllocationsCompanion({
+    this.monthKey = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.assignedMinor = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MonthlyCategoryAllocationsCompanion.insert({
+    required String monthKey,
+    required String categoryId,
+    this.assignedMinor = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : monthKey = Value(monthKey),
+       categoryId = Value(categoryId),
+       updatedAt = Value(updatedAt);
+  static Insertable<MonthlyCategoryAllocationEntry> custom({
+    Expression<String>? monthKey,
+    Expression<String>? categoryId,
+    Expression<int>? assignedMinor,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (monthKey != null) 'month_key': monthKey,
+      if (categoryId != null) 'category_id': categoryId,
+      if (assignedMinor != null) 'assigned_minor': assignedMinor,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MonthlyCategoryAllocationsCompanion copyWith({
+    Value<String>? monthKey,
+    Value<String>? categoryId,
+    Value<int>? assignedMinor,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MonthlyCategoryAllocationsCompanion(
+      monthKey: monthKey ?? this.monthKey,
+      categoryId: categoryId ?? this.categoryId,
+      assignedMinor: assignedMinor ?? this.assignedMinor,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (monthKey.present) {
+      map['month_key'] = Variable<String>(monthKey.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (assignedMinor.present) {
+      map['assigned_minor'] = Variable<int>(assignedMinor.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyCategoryAllocationsCompanion(')
+          ..write('monthKey: $monthKey, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('assignedMinor: $assignedMinor, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MonthlyFixedBillsTable extends MonthlyFixedBills
+    with TableInfo<$MonthlyFixedBillsTable, MonthlyFixedBillEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MonthlyFixedBillsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _monthKeyMeta = const VerificationMeta(
+    'monthKey',
+  );
+  @override
+  late final GeneratedColumn<String> monthKey = GeneratedColumn<String>(
+    'month_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES monthly_budget_plans (month_key) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _billerNameMeta = const VerificationMeta(
+    'billerName',
+  );
+  @override
+  late final GeneratedColumn<String> billerName = GeneratedColumn<String>(
+    'biller_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _dueDayOfMonthMeta = const VerificationMeta(
+    'dueDayOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> dueDayOfMonth = GeneratedColumn<int>(
+    'due_day_of_month',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _categoryLabelMeta = const VerificationMeta(
+    'categoryLabel',
+  );
+  @override
+  late final GeneratedColumn<String> categoryLabel = GeneratedColumn<String>(
+    'category_label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Other'),
+  );
+  static const VerificationMeta _iconNameMeta = const VerificationMeta(
+    'iconName',
+  );
+  @override
+  late final GeneratedColumn<String> iconName = GeneratedColumn<String>(
+    'icon_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorHexMeta = const VerificationMeta(
+    'colorHex',
+  );
+  @override
+  late final GeneratedColumn<String> colorHex = GeneratedColumn<String>(
+    'color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _badgeBackgroundHexMeta =
+      const VerificationMeta('badgeBackgroundHex');
+  @override
+  late final GeneratedColumn<String> badgeBackgroundHex =
+      GeneratedColumn<String>(
+        'badge_background_hex',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _iconColorHexMeta = const VerificationMeta(
+    'iconColorHex',
+  );
+  @override
+  late final GeneratedColumn<String> iconColorHex = GeneratedColumn<String>(
+    'icon_color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    monthKey,
+    id,
+    name,
+    billerName,
+    dueDayOfMonth,
+    categoryLabel,
+    iconName,
+    colorHex,
+    badgeBackgroundHex,
+    iconColorHex,
+    amountMinor,
+    sortOrder,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'monthly_fixed_bills';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MonthlyFixedBillEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('month_key')) {
+      context.handle(
+        _monthKeyMeta,
+        monthKey.isAcceptableOrUnknown(data['month_key']!, _monthKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthKeyMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('biller_name')) {
+      context.handle(
+        _billerNameMeta,
+        billerName.isAcceptableOrUnknown(data['biller_name']!, _billerNameMeta),
+      );
+    }
+    if (data.containsKey('due_day_of_month')) {
+      context.handle(
+        _dueDayOfMonthMeta,
+        dueDayOfMonth.isAcceptableOrUnknown(
+          data['due_day_of_month']!,
+          _dueDayOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('category_label')) {
+      context.handle(
+        _categoryLabelMeta,
+        categoryLabel.isAcceptableOrUnknown(
+          data['category_label']!,
+          _categoryLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('icon_name')) {
+      context.handle(
+        _iconNameMeta,
+        iconName.isAcceptableOrUnknown(data['icon_name']!, _iconNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_iconNameMeta);
+    }
+    if (data.containsKey('color_hex')) {
+      context.handle(
+        _colorHexMeta,
+        colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorHexMeta);
+    }
+    if (data.containsKey('badge_background_hex')) {
+      context.handle(
+        _badgeBackgroundHexMeta,
+        badgeBackgroundHex.isAcceptableOrUnknown(
+          data['badge_background_hex']!,
+          _badgeBackgroundHexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_badgeBackgroundHexMeta);
+    }
+    if (data.containsKey('icon_color_hex')) {
+      context.handle(
+        _iconColorHexMeta,
+        iconColorHex.isAcceptableOrUnknown(
+          data['icon_color_hex']!,
+          _iconColorHexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_iconColorHexMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {monthKey, id};
+  @override
+  MonthlyFixedBillEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MonthlyFixedBillEntry(
+      monthKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month_key'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      billerName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}biller_name'],
+      )!,
+      dueDayOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_day_of_month'],
+      )!,
+      categoryLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_label'],
+      )!,
+      iconName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_name'],
+      )!,
+      colorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}color_hex'],
+      )!,
+      badgeBackgroundHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}badge_background_hex'],
+      )!,
+      iconColorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_color_hex'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MonthlyFixedBillsTable createAlias(String alias) {
+    return $MonthlyFixedBillsTable(attachedDatabase, alias);
+  }
+}
+
+class MonthlyFixedBillEntry extends DataClass
+    implements Insertable<MonthlyFixedBillEntry> {
+  final String monthKey;
+  final String id;
+  final String name;
+  final String billerName;
+  final int dueDayOfMonth;
+  final String categoryLabel;
+  final String iconName;
+  final String colorHex;
+  final String badgeBackgroundHex;
+  final String iconColorHex;
+  final int amountMinor;
+  final int sortOrder;
+  final int createdAt;
+  final int updatedAt;
+  const MonthlyFixedBillEntry({
+    required this.monthKey,
+    required this.id,
+    required this.name,
+    required this.billerName,
+    required this.dueDayOfMonth,
+    required this.categoryLabel,
+    required this.iconName,
+    required this.colorHex,
+    required this.badgeBackgroundHex,
+    required this.iconColorHex,
+    required this.amountMinor,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['month_key'] = Variable<String>(monthKey);
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['biller_name'] = Variable<String>(billerName);
+    map['due_day_of_month'] = Variable<int>(dueDayOfMonth);
+    map['category_label'] = Variable<String>(categoryLabel);
+    map['icon_name'] = Variable<String>(iconName);
+    map['color_hex'] = Variable<String>(colorHex);
+    map['badge_background_hex'] = Variable<String>(badgeBackgroundHex);
+    map['icon_color_hex'] = Variable<String>(iconColorHex);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MonthlyFixedBillsCompanion toCompanion(bool nullToAbsent) {
+    return MonthlyFixedBillsCompanion(
+      monthKey: Value(monthKey),
+      id: Value(id),
+      name: Value(name),
+      billerName: Value(billerName),
+      dueDayOfMonth: Value(dueDayOfMonth),
+      categoryLabel: Value(categoryLabel),
+      iconName: Value(iconName),
+      colorHex: Value(colorHex),
+      badgeBackgroundHex: Value(badgeBackgroundHex),
+      iconColorHex: Value(iconColorHex),
+      amountMinor: Value(amountMinor),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MonthlyFixedBillEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MonthlyFixedBillEntry(
+      monthKey: serializer.fromJson<String>(json['monthKey']),
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      billerName: serializer.fromJson<String>(json['billerName']),
+      dueDayOfMonth: serializer.fromJson<int>(json['dueDayOfMonth']),
+      categoryLabel: serializer.fromJson<String>(json['categoryLabel']),
+      iconName: serializer.fromJson<String>(json['iconName']),
+      colorHex: serializer.fromJson<String>(json['colorHex']),
+      badgeBackgroundHex: serializer.fromJson<String>(
+        json['badgeBackgroundHex'],
+      ),
+      iconColorHex: serializer.fromJson<String>(json['iconColorHex']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'monthKey': serializer.toJson<String>(monthKey),
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'billerName': serializer.toJson<String>(billerName),
+      'dueDayOfMonth': serializer.toJson<int>(dueDayOfMonth),
+      'categoryLabel': serializer.toJson<String>(categoryLabel),
+      'iconName': serializer.toJson<String>(iconName),
+      'colorHex': serializer.toJson<String>(colorHex),
+      'badgeBackgroundHex': serializer.toJson<String>(badgeBackgroundHex),
+      'iconColorHex': serializer.toJson<String>(iconColorHex),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MonthlyFixedBillEntry copyWith({
+    String? monthKey,
+    String? id,
+    String? name,
+    String? billerName,
+    int? dueDayOfMonth,
+    String? categoryLabel,
+    String? iconName,
+    String? colorHex,
+    String? badgeBackgroundHex,
+    String? iconColorHex,
+    int? amountMinor,
+    int? sortOrder,
+    int? createdAt,
+    int? updatedAt,
+  }) => MonthlyFixedBillEntry(
+    monthKey: monthKey ?? this.monthKey,
+    id: id ?? this.id,
+    name: name ?? this.name,
+    billerName: billerName ?? this.billerName,
+    dueDayOfMonth: dueDayOfMonth ?? this.dueDayOfMonth,
+    categoryLabel: categoryLabel ?? this.categoryLabel,
+    iconName: iconName ?? this.iconName,
+    colorHex: colorHex ?? this.colorHex,
+    badgeBackgroundHex: badgeBackgroundHex ?? this.badgeBackgroundHex,
+    iconColorHex: iconColorHex ?? this.iconColorHex,
+    amountMinor: amountMinor ?? this.amountMinor,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MonthlyFixedBillEntry copyWithCompanion(MonthlyFixedBillsCompanion data) {
+    return MonthlyFixedBillEntry(
+      monthKey: data.monthKey.present ? data.monthKey.value : this.monthKey,
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      billerName: data.billerName.present
+          ? data.billerName.value
+          : this.billerName,
+      dueDayOfMonth: data.dueDayOfMonth.present
+          ? data.dueDayOfMonth.value
+          : this.dueDayOfMonth,
+      categoryLabel: data.categoryLabel.present
+          ? data.categoryLabel.value
+          : this.categoryLabel,
+      iconName: data.iconName.present ? data.iconName.value : this.iconName,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
+      badgeBackgroundHex: data.badgeBackgroundHex.present
+          ? data.badgeBackgroundHex.value
+          : this.badgeBackgroundHex,
+      iconColorHex: data.iconColorHex.present
+          ? data.iconColorHex.value
+          : this.iconColorHex,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyFixedBillEntry(')
+          ..write('monthKey: $monthKey, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('billerName: $billerName, ')
+          ..write('dueDayOfMonth: $dueDayOfMonth, ')
+          ..write('categoryLabel: $categoryLabel, ')
+          ..write('iconName: $iconName, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('badgeBackgroundHex: $badgeBackgroundHex, ')
+          ..write('iconColorHex: $iconColorHex, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    monthKey,
+    id,
+    name,
+    billerName,
+    dueDayOfMonth,
+    categoryLabel,
+    iconName,
+    colorHex,
+    badgeBackgroundHex,
+    iconColorHex,
+    amountMinor,
+    sortOrder,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MonthlyFixedBillEntry &&
+          other.monthKey == this.monthKey &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.billerName == this.billerName &&
+          other.dueDayOfMonth == this.dueDayOfMonth &&
+          other.categoryLabel == this.categoryLabel &&
+          other.iconName == this.iconName &&
+          other.colorHex == this.colorHex &&
+          other.badgeBackgroundHex == this.badgeBackgroundHex &&
+          other.iconColorHex == this.iconColorHex &&
+          other.amountMinor == this.amountMinor &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MonthlyFixedBillsCompanion
+    extends UpdateCompanion<MonthlyFixedBillEntry> {
+  final Value<String> monthKey;
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> billerName;
+  final Value<int> dueDayOfMonth;
+  final Value<String> categoryLabel;
+  final Value<String> iconName;
+  final Value<String> colorHex;
+  final Value<String> badgeBackgroundHex;
+  final Value<String> iconColorHex;
+  final Value<int> amountMinor;
+  final Value<int> sortOrder;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MonthlyFixedBillsCompanion({
+    this.monthKey = const Value.absent(),
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.billerName = const Value.absent(),
+    this.dueDayOfMonth = const Value.absent(),
+    this.categoryLabel = const Value.absent(),
+    this.iconName = const Value.absent(),
+    this.colorHex = const Value.absent(),
+    this.badgeBackgroundHex = const Value.absent(),
+    this.iconColorHex = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MonthlyFixedBillsCompanion.insert({
+    required String monthKey,
+    required String id,
+    required String name,
+    this.billerName = const Value.absent(),
+    this.dueDayOfMonth = const Value.absent(),
+    this.categoryLabel = const Value.absent(),
+    required String iconName,
+    required String colorHex,
+    required String badgeBackgroundHex,
+    required String iconColorHex,
+    this.amountMinor = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : monthKey = Value(monthKey),
+       id = Value(id),
+       name = Value(name),
+       iconName = Value(iconName),
+       colorHex = Value(colorHex),
+       badgeBackgroundHex = Value(badgeBackgroundHex),
+       iconColorHex = Value(iconColorHex),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MonthlyFixedBillEntry> custom({
+    Expression<String>? monthKey,
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? billerName,
+    Expression<int>? dueDayOfMonth,
+    Expression<String>? categoryLabel,
+    Expression<String>? iconName,
+    Expression<String>? colorHex,
+    Expression<String>? badgeBackgroundHex,
+    Expression<String>? iconColorHex,
+    Expression<int>? amountMinor,
+    Expression<int>? sortOrder,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (monthKey != null) 'month_key': monthKey,
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (billerName != null) 'biller_name': billerName,
+      if (dueDayOfMonth != null) 'due_day_of_month': dueDayOfMonth,
+      if (categoryLabel != null) 'category_label': categoryLabel,
+      if (iconName != null) 'icon_name': iconName,
+      if (colorHex != null) 'color_hex': colorHex,
+      if (badgeBackgroundHex != null)
+        'badge_background_hex': badgeBackgroundHex,
+      if (iconColorHex != null) 'icon_color_hex': iconColorHex,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MonthlyFixedBillsCompanion copyWith({
+    Value<String>? monthKey,
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? billerName,
+    Value<int>? dueDayOfMonth,
+    Value<String>? categoryLabel,
+    Value<String>? iconName,
+    Value<String>? colorHex,
+    Value<String>? badgeBackgroundHex,
+    Value<String>? iconColorHex,
+    Value<int>? amountMinor,
+    Value<int>? sortOrder,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MonthlyFixedBillsCompanion(
+      monthKey: monthKey ?? this.monthKey,
+      id: id ?? this.id,
+      name: name ?? this.name,
+      billerName: billerName ?? this.billerName,
+      dueDayOfMonth: dueDayOfMonth ?? this.dueDayOfMonth,
+      categoryLabel: categoryLabel ?? this.categoryLabel,
+      iconName: iconName ?? this.iconName,
+      colorHex: colorHex ?? this.colorHex,
+      badgeBackgroundHex: badgeBackgroundHex ?? this.badgeBackgroundHex,
+      iconColorHex: iconColorHex ?? this.iconColorHex,
+      amountMinor: amountMinor ?? this.amountMinor,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (monthKey.present) {
+      map['month_key'] = Variable<String>(monthKey.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (billerName.present) {
+      map['biller_name'] = Variable<String>(billerName.value);
+    }
+    if (dueDayOfMonth.present) {
+      map['due_day_of_month'] = Variable<int>(dueDayOfMonth.value);
+    }
+    if (categoryLabel.present) {
+      map['category_label'] = Variable<String>(categoryLabel.value);
+    }
+    if (iconName.present) {
+      map['icon_name'] = Variable<String>(iconName.value);
+    }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<String>(colorHex.value);
+    }
+    if (badgeBackgroundHex.present) {
+      map['badge_background_hex'] = Variable<String>(badgeBackgroundHex.value);
+    }
+    if (iconColorHex.present) {
+      map['icon_color_hex'] = Variable<String>(iconColorHex.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MonthlyFixedBillsCompanion(')
+          ..write('monthKey: $monthKey, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('billerName: $billerName, ')
+          ..write('dueDayOfMonth: $dueDayOfMonth, ')
+          ..write('categoryLabel: $categoryLabel, ')
+          ..write('iconName: $iconName, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('badgeBackgroundHex: $badgeBackgroundHex, ')
+          ..write('iconColorHex: $iconColorHex, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6386,6 +8034,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $LearnedSmsTemplatesTable learnedSmsTemplates =
       $LearnedSmsTemplatesTable(this);
+  late final $MonthlyBudgetPlansTable monthlyBudgetPlans =
+      $MonthlyBudgetPlansTable(this);
+  late final $MonthlyCategoryAllocationsTable monthlyCategoryAllocations =
+      $MonthlyCategoryAllocationsTable(this);
+  late final $MonthlyFixedBillsTable monthlyFixedBills =
+      $MonthlyFixedBillsTable(this);
   late final Index idxTxnAccountOccurred = Index(
     'idx_txn_account_occurred',
     'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
@@ -6402,6 +8056,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_learned_templates_group_version',
     'CREATE INDEX idx_learned_templates_group_version ON learned_sms_templates (template_group_id, template_version)',
   );
+  late final Index idxBudgetAllocationsMonth = Index(
+    'idx_budget_allocations_month',
+    'CREATE INDEX idx_budget_allocations_month ON monthly_category_allocations (month_key)',
+  );
+  late final Index idxBudgetFixedBillsMonth = Index(
+    'idx_budget_fixed_bills_month',
+    'CREATE INDEX idx_budget_fixed_bills_month ON monthly_fixed_bills (month_key)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6414,10 +8076,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     transactionEntries,
     categoryEntries,
     learnedSmsTemplates,
+    monthlyBudgetPlans,
+    monthlyCategoryAllocations,
+    monthlyFixedBills,
     idxTxnAccountOccurred,
     idxLearnedTemplatesOwnerBankStatus,
     idxLearnedTemplatesBankStatus,
     idxLearnedTemplatesGroupVersion,
+    idxBudgetAllocationsMonth,
+    idxBudgetFixedBillsMonth,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -6450,6 +8117,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('learned_sms_templates', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'monthly_budget_plans',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('monthly_category_allocations', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'category_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('monthly_category_allocations', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'monthly_budget_plans',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('monthly_fixed_bills', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -6561,6 +8253,35 @@ final class $$AccountEntriesTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _transactionEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $LearnedSmsTemplatesTable,
+    List<LearnedSmsTemplateEntry>
+  >
+  _learnedSmsTemplatesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.learnedSmsTemplates,
+        aliasName:
+            'account_entries__id__learned_sms_templates__associated_account_id',
+      );
+
+  $$LearnedSmsTemplatesTableProcessedTableManager get learnedSmsTemplatesRefs {
+    final manager =
+        $$LearnedSmsTemplatesTableTableManager(
+          $_db,
+          $_db.learnedSmsTemplates,
+        ).filter(
+          (f) =>
+              f.associatedAccountId.id.sqlEquals($_itemColumn<String>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _learnedSmsTemplatesRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -6699,6 +8420,31 @@ class $$AccountEntriesTableFilterComposer
           }) => $$TransactionEntriesTableFilterComposer(
             $db: $db,
             $table: $db.transactionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> learnedSmsTemplatesRefs(
+    Expression<bool> Function($$LearnedSmsTemplatesTableFilterComposer f) f,
+  ) {
+    final $$LearnedSmsTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.learnedSmsTemplates,
+      getReferencedColumn: (t) => t.associatedAccountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LearnedSmsTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.learnedSmsTemplates,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6897,6 +8643,32 @@ class $$AccountEntriesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> learnedSmsTemplatesRefs<T extends Object>(
+    Expression<T> Function($$LearnedSmsTemplatesTableAnnotationComposer a) f,
+  ) {
+    final $$LearnedSmsTemplatesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.learnedSmsTemplates,
+          getReferencedColumn: (t) => t.associatedAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$LearnedSmsTemplatesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.learnedSmsTemplates,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$AccountEntriesTableTableManager
@@ -6916,6 +8688,7 @@ class $$AccountEntriesTableTableManager
             bool smsAccountMappingsRefs,
             bool pendingSmsTransactionsRefs,
             bool transactionEntriesRefs,
+            bool learnedSmsTemplatesRefs,
           })
         > {
   $$AccountEntriesTableTableManager(
@@ -7000,6 +8773,7 @@ class $$AccountEntriesTableTableManager
                 smsAccountMappingsRefs = false,
                 pendingSmsTransactionsRefs = false,
                 transactionEntriesRefs = false,
+                learnedSmsTemplatesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7007,6 +8781,7 @@ class $$AccountEntriesTableTableManager
                     if (smsAccountMappingsRefs) db.smsAccountMappings,
                     if (pendingSmsTransactionsRefs) db.pendingSmsTransactions,
                     if (transactionEntriesRefs) db.transactionEntries,
+                    if (learnedSmsTemplatesRefs) db.learnedSmsTemplates,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -7071,6 +8846,26 @@ class $$AccountEntriesTableTableManager
                           referencedColumn: 'account_id',
                           typedResults: items,
                         ),
+                      if (learnedSmsTemplatesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountEntry,
+                          $AccountEntriesTable,
+                          LearnedSmsTemplateEntry,
+                          $LearnedSmsTemplatesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountEntriesTableReferences
+                              ._learnedSmsTemplatesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).learnedSmsTemplatesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'associated_account_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7095,6 +8890,7 @@ typedef $$AccountEntriesTableProcessedTableManager =
         bool smsAccountMappingsRefs,
         bool pendingSmsTransactionsRefs,
         bool transactionEntriesRefs,
+        bool learnedSmsTemplatesRefs,
       })
     >;
 typedef $$SmsSyncSettingEntriesTableCreateCompanionBuilder =
@@ -9488,6 +11284,42 @@ typedef $$CategoryEntriesTableUpdateCompanionBuilder =
       Value<int> rowid,
     });
 
+final class $$CategoryEntriesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry> {
+  $$CategoryEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<
+    $MonthlyCategoryAllocationsTable,
+    List<MonthlyCategoryAllocationEntry>
+  >
+  _monthlyCategoryAllocationsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.monthlyCategoryAllocations,
+        aliasName:
+            'category_entries__id__monthly_category_allocations__category_id',
+      );
+
+  $$MonthlyCategoryAllocationsTableProcessedTableManager
+  get monthlyCategoryAllocationsRefs {
+    final manager = $$MonthlyCategoryAllocationsTableTableManager(
+      $_db,
+      $_db.monthlyCategoryAllocations,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _monthlyCategoryAllocationsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
 class $$CategoryEntriesTableFilterComposer
     extends Composer<_$AppDatabase, $CategoryEntriesTable> {
   $$CategoryEntriesTableFilterComposer({
@@ -9541,6 +11373,33 @@ class $$CategoryEntriesTableFilterComposer
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> monthlyCategoryAllocationsRefs(
+    Expression<bool> Function($$MonthlyCategoryAllocationsTableFilterComposer f)
+    f,
+  ) {
+    final $$MonthlyCategoryAllocationsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.monthlyCategoryAllocations,
+          getReferencedColumn: (t) => t.categoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyCategoryAllocationsTableFilterComposer(
+                $db: $db,
+                $table: $db.monthlyCategoryAllocations,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CategoryEntriesTableOrderingComposer
@@ -9637,6 +11496,35 @@ class $$CategoryEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  Expression<T> monthlyCategoryAllocationsRefs<T extends Object>(
+    Expression<T> Function(
+      $$MonthlyCategoryAllocationsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$MonthlyCategoryAllocationsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.monthlyCategoryAllocations,
+          getReferencedColumn: (t) => t.categoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyCategoryAllocationsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.monthlyCategoryAllocations,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CategoryEntriesTableTableManager
@@ -9650,12 +11538,9 @@ class $$CategoryEntriesTableTableManager
           $$CategoryEntriesTableAnnotationComposer,
           $$CategoryEntriesTableCreateCompanionBuilder,
           $$CategoryEntriesTableUpdateCompanionBuilder,
-          (
-            CategoryEntry,
-            BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry>,
-          ),
+          (CategoryEntry, $$CategoryEntriesTableReferences),
           CategoryEntry,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool monthlyCategoryAllocationsRefs})
         > {
   $$CategoryEntriesTableTableManager(
     _$AppDatabase db,
@@ -9722,15 +11607,44 @@ class $$CategoryEntriesTableTableManager
               .map(
                 (e) => (
                   e.readTable<$CategoryEntriesTable, CategoryEntry>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $CategoryEntriesTable,
-                    CategoryEntry
-                  >(db, table, e),
+                  $$CategoryEntriesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({monthlyCategoryAllocationsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (monthlyCategoryAllocationsRefs)
+                  db.monthlyCategoryAllocations,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (monthlyCategoryAllocationsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      CategoryEntry,
+                      $CategoryEntriesTable,
+                      MonthlyCategoryAllocationEntry,
+                      $MonthlyCategoryAllocationsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$CategoryEntriesTableReferences
+                          ._monthlyCategoryAllocationsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$CategoryEntriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).monthlyCategoryAllocationsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'category_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -9745,12 +11659,9 @@ typedef $$CategoryEntriesTableProcessedTableManager =
       $$CategoryEntriesTableAnnotationComposer,
       $$CategoryEntriesTableCreateCompanionBuilder,
       $$CategoryEntriesTableUpdateCompanionBuilder,
-      (
-        CategoryEntry,
-        BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry>,
-      ),
+      (CategoryEntry, $$CategoryEntriesTableReferences),
       CategoryEntry,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool monthlyCategoryAllocationsRefs})
     >;
 typedef $$LearnedSmsTemplatesTableCreateCompanionBuilder =
     LearnedSmsTemplatesCompanion Function({
@@ -9801,6 +11712,39 @@ typedef $$LearnedSmsTemplatesTableUpdateCompanionBuilder =
       Value<int> rowid,
     });
 
+final class $$LearnedSmsTemplatesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $LearnedSmsTemplatesTable,
+          LearnedSmsTemplateEntry
+        > {
+  $$LearnedSmsTemplatesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountEntriesTable _associatedAccountIdTable(_$AppDatabase db) =>
+      db.accountEntries.createAlias(
+        'learned_sms_templates__associated_account_id__account_entries__id',
+      );
+
+  $$AccountEntriesTableProcessedTableManager? get associatedAccountId {
+    final $_column = $_itemColumn<String>('associated_account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountEntriesTableTableManager(
+      $_db,
+      $_db.accountEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_associatedAccountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
 class $$LearnedSmsTemplatesTableFilterComposer
     extends Composer<_$AppDatabase, $LearnedSmsTemplatesTable> {
   $$LearnedSmsTemplatesTableFilterComposer({
@@ -9817,11 +11761,6 @@ class $$LearnedSmsTemplatesTableFilterComposer
 
   ColumnFilters<String> get ownerUserId => $composableBuilder(
     column: $table.ownerUserId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get associatedAccountId => $composableBuilder(
-    column: $table.associatedAccountId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9909,6 +11848,29 @@ class $$LearnedSmsTemplatesTableFilterComposer
     column: $table.retiredAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$AccountEntriesTableFilterComposer get associatedAccountId {
+    final $$AccountEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.associatedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$LearnedSmsTemplatesTableOrderingComposer
@@ -9927,11 +11889,6 @@ class $$LearnedSmsTemplatesTableOrderingComposer
 
   ColumnOrderings<String> get ownerUserId => $composableBuilder(
     column: $table.ownerUserId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get associatedAccountId => $composableBuilder(
-    column: $table.associatedAccountId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -10019,6 +11976,29 @@ class $$LearnedSmsTemplatesTableOrderingComposer
     column: $table.retiredAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$AccountEntriesTableOrderingComposer get associatedAccountId {
+    final $$AccountEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.associatedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$LearnedSmsTemplatesTableAnnotationComposer
@@ -10035,11 +12015,6 @@ class $$LearnedSmsTemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get ownerUserId => $composableBuilder(
     column: $table.ownerUserId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get associatedAccountId => $composableBuilder(
-    column: $table.associatedAccountId,
     builder: (column) => column,
   );
 
@@ -10119,6 +12094,29 @@ class $$LearnedSmsTemplatesTableAnnotationComposer
 
   GeneratedColumn<int> get retiredAt =>
       $composableBuilder(column: $table.retiredAt, builder: (column) => column);
+
+  $$AccountEntriesTableAnnotationComposer get associatedAccountId {
+    final $$AccountEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.associatedAccountId,
+      referencedTable: $db.accountEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$LearnedSmsTemplatesTableTableManager
@@ -10132,16 +12130,9 @@ class $$LearnedSmsTemplatesTableTableManager
           $$LearnedSmsTemplatesTableAnnotationComposer,
           $$LearnedSmsTemplatesTableCreateCompanionBuilder,
           $$LearnedSmsTemplatesTableUpdateCompanionBuilder,
-          (
-            LearnedSmsTemplateEntry,
-            BaseReferences<
-              _$AppDatabase,
-              $LearnedSmsTemplatesTable,
-              LearnedSmsTemplateEntry
-            >,
-          ),
+          (LearnedSmsTemplateEntry, $$LearnedSmsTemplatesTableReferences),
           LearnedSmsTemplateEntry,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool associatedAccountId})
         > {
   $$LearnedSmsTemplatesTableTableManager(
     _$AppDatabase db,
@@ -10261,15 +12252,49 @@ class $$LearnedSmsTemplatesTableTableManager
                     $LearnedSmsTemplatesTable,
                     LearnedSmsTemplateEntry
                   >(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $LearnedSmsTemplatesTable,
-                    LearnedSmsTemplateEntry
-                  >(db, table, e),
+                  $$LearnedSmsTemplatesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({associatedAccountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (associatedAccountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.associatedAccountId,
+                        referencedTable: $$LearnedSmsTemplatesTableReferences
+                            ._associatedAccountIdTable(db),
+                        referencedColumn: $$LearnedSmsTemplatesTableReferences
+                            ._associatedAccountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -10284,16 +12309,1438 @@ typedef $$LearnedSmsTemplatesTableProcessedTableManager =
       $$LearnedSmsTemplatesTableAnnotationComposer,
       $$LearnedSmsTemplatesTableCreateCompanionBuilder,
       $$LearnedSmsTemplatesTableUpdateCompanionBuilder,
-      (
-        LearnedSmsTemplateEntry,
+      (LearnedSmsTemplateEntry, $$LearnedSmsTemplatesTableReferences),
+      LearnedSmsTemplateEntry,
+      PrefetchHooks Function({bool associatedAccountId})
+    >;
+typedef $$MonthlyBudgetPlansTableCreateCompanionBuilder =
+    MonthlyBudgetPlansCompanion Function({
+      required String monthKey,
+      required int year,
+      required int month,
+      Value<String> currencyCode,
+      Value<int?> monthlyIncomeMinor,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MonthlyBudgetPlansTableUpdateCompanionBuilder =
+    MonthlyBudgetPlansCompanion Function({
+      Value<String> monthKey,
+      Value<int> year,
+      Value<int> month,
+      Value<String> currencyCode,
+      Value<int?> monthlyIncomeMinor,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$MonthlyBudgetPlansTableReferences
+    extends
         BaseReferences<
           _$AppDatabase,
-          $LearnedSmsTemplatesTable,
-          LearnedSmsTemplateEntry
-        >,
+          $MonthlyBudgetPlansTable,
+          MonthlyBudgetPlanEntry
+        > {
+  $$MonthlyBudgetPlansTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<
+    $MonthlyCategoryAllocationsTable,
+    List<MonthlyCategoryAllocationEntry>
+  >
+  _monthlyCategoryAllocationsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.monthlyCategoryAllocations,
+        aliasName: 'monthly_budget_plans__month_key__monthly_category_allocations__month_key',
+      );
+
+  $$MonthlyCategoryAllocationsTableProcessedTableManager
+  get monthlyCategoryAllocationsRefs {
+    final manager =
+        $$MonthlyCategoryAllocationsTableTableManager(
+          $_db,
+          $_db.monthlyCategoryAllocations,
+        ).filter(
+          (f) =>
+              f.monthKey.monthKey.sqlEquals($_itemColumn<String>('month_key')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _monthlyCategoryAllocationsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $MonthlyFixedBillsTable,
+    List<MonthlyFixedBillEntry>
+  >
+  _monthlyFixedBillsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.monthlyFixedBills,
+        aliasName:
+            'monthly_budget_plans__month_key__monthly_fixed_bills__month_key',
+      );
+
+  $$MonthlyFixedBillsTableProcessedTableManager get monthlyFixedBillsRefs {
+    final manager =
+        $$MonthlyFixedBillsTableTableManager(
+          $_db,
+          $_db.monthlyFixedBills,
+        ).filter(
+          (f) =>
+              f.monthKey.monthKey.sqlEquals($_itemColumn<String>('month_key')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _monthlyFixedBillsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$MonthlyBudgetPlansTableFilterComposer
+    extends Composer<_$AppDatabase, $MonthlyBudgetPlansTable> {
+  $$MonthlyBudgetPlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get monthKey => $composableBuilder(
+    column: $table.monthKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthlyIncomeMinor => $composableBuilder(
+    column: $table.monthlyIncomeMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> monthlyCategoryAllocationsRefs(
+    Expression<bool> Function($$MonthlyCategoryAllocationsTableFilterComposer f)
+    f,
+  ) {
+    final $$MonthlyCategoryAllocationsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.monthKey,
+          referencedTable: $db.monthlyCategoryAllocations,
+          getReferencedColumn: (t) => t.monthKey,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyCategoryAllocationsTableFilterComposer(
+                $db: $db,
+                $table: $db.monthlyCategoryAllocations,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> monthlyFixedBillsRefs(
+    Expression<bool> Function($$MonthlyFixedBillsTableFilterComposer f) f,
+  ) {
+    final $$MonthlyFixedBillsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.monthKey,
+      referencedTable: $db.monthlyFixedBills,
+      getReferencedColumn: (t) => t.monthKey,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MonthlyFixedBillsTableFilterComposer(
+            $db: $db,
+            $table: $db.monthlyFixedBills,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$MonthlyBudgetPlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $MonthlyBudgetPlansTable> {
+  $$MonthlyBudgetPlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get monthKey => $composableBuilder(
+    column: $table.monthKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get monthlyIncomeMinor => $composableBuilder(
+    column: $table.monthlyIncomeMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MonthlyBudgetPlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MonthlyBudgetPlansTable> {
+  $$MonthlyBudgetPlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get monthKey =>
+      $composableBuilder(column: $table.monthKey, builder: (column) => column);
+
+  GeneratedColumn<int> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<int> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get monthlyIncomeMinor => $composableBuilder(
+    column: $table.monthlyIncomeMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  Expression<T> monthlyCategoryAllocationsRefs<T extends Object>(
+    Expression<T> Function(
+      $$MonthlyCategoryAllocationsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$MonthlyCategoryAllocationsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.monthKey,
+          referencedTable: $db.monthlyCategoryAllocations,
+          getReferencedColumn: (t) => t.monthKey,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyCategoryAllocationsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.monthlyCategoryAllocations,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> monthlyFixedBillsRefs<T extends Object>(
+    Expression<T> Function($$MonthlyFixedBillsTableAnnotationComposer a) f,
+  ) {
+    final $$MonthlyFixedBillsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.monthKey,
+          referencedTable: $db.monthlyFixedBills,
+          getReferencedColumn: (t) => t.monthKey,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyFixedBillsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.monthlyFixedBills,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$MonthlyBudgetPlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MonthlyBudgetPlansTable,
+          MonthlyBudgetPlanEntry,
+          $$MonthlyBudgetPlansTableFilterComposer,
+          $$MonthlyBudgetPlansTableOrderingComposer,
+          $$MonthlyBudgetPlansTableAnnotationComposer,
+          $$MonthlyBudgetPlansTableCreateCompanionBuilder,
+          $$MonthlyBudgetPlansTableUpdateCompanionBuilder,
+          (MonthlyBudgetPlanEntry, $$MonthlyBudgetPlansTableReferences),
+          MonthlyBudgetPlanEntry,
+          PrefetchHooks Function({
+            bool monthlyCategoryAllocationsRefs,
+            bool monthlyFixedBillsRefs,
+          })
+        > {
+  $$MonthlyBudgetPlansTableTableManager(
+    _$AppDatabase db,
+    $MonthlyBudgetPlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MonthlyBudgetPlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MonthlyBudgetPlansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MonthlyBudgetPlansTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> monthKey = const Value.absent(),
+                Value<int> year = const Value.absent(),
+                Value<int> month = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<int?> monthlyIncomeMinor = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyBudgetPlansCompanion(
+                monthKey: monthKey,
+                year: year,
+                month: month,
+                currencyCode: currencyCode,
+                monthlyIncomeMinor: monthlyIncomeMinor,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String monthKey,
+                required int year,
+                required int month,
+                Value<String> currencyCode = const Value.absent(),
+                Value<int?> monthlyIncomeMinor = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyBudgetPlansCompanion.insert(
+                monthKey: monthKey,
+                year: year,
+                month: month,
+                currencyCode: currencyCode,
+                monthlyIncomeMinor: monthlyIncomeMinor,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MonthlyBudgetPlansTable, MonthlyBudgetPlanEntry>(
+                    table,
+                  ),
+                  $$MonthlyBudgetPlansTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                monthlyCategoryAllocationsRefs = false,
+                monthlyFixedBillsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (monthlyCategoryAllocationsRefs)
+                      db.monthlyCategoryAllocations,
+                    if (monthlyFixedBillsRefs) db.monthlyFixedBills,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (monthlyCategoryAllocationsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MonthlyBudgetPlanEntry,
+                          $MonthlyBudgetPlansTable,
+                          MonthlyCategoryAllocationEntry,
+                          $MonthlyCategoryAllocationsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MonthlyBudgetPlansTableReferences
+                              ._monthlyCategoryAllocationsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MonthlyBudgetPlansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).monthlyCategoryAllocationsRefs,
+                          currentColumn: 'month_key',
+                          referencedColumn: 'month_key',
+                          typedResults: items,
+                        ),
+                      if (monthlyFixedBillsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MonthlyBudgetPlanEntry,
+                          $MonthlyBudgetPlansTable,
+                          MonthlyFixedBillEntry,
+                          $MonthlyFixedBillsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MonthlyBudgetPlansTableReferences
+                              ._monthlyFixedBillsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MonthlyBudgetPlansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).monthlyFixedBillsRefs,
+                          currentColumn: 'month_key',
+                          referencedColumn: 'month_key',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$MonthlyBudgetPlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MonthlyBudgetPlansTable,
+      MonthlyBudgetPlanEntry,
+      $$MonthlyBudgetPlansTableFilterComposer,
+      $$MonthlyBudgetPlansTableOrderingComposer,
+      $$MonthlyBudgetPlansTableAnnotationComposer,
+      $$MonthlyBudgetPlansTableCreateCompanionBuilder,
+      $$MonthlyBudgetPlansTableUpdateCompanionBuilder,
+      (MonthlyBudgetPlanEntry, $$MonthlyBudgetPlansTableReferences),
+      MonthlyBudgetPlanEntry,
+      PrefetchHooks Function({
+        bool monthlyCategoryAllocationsRefs,
+        bool monthlyFixedBillsRefs,
+      })
+    >;
+typedef $$MonthlyCategoryAllocationsTableCreateCompanionBuilder =
+    MonthlyCategoryAllocationsCompanion Function({
+      required String monthKey,
+      required String categoryId,
+      Value<int> assignedMinor,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MonthlyCategoryAllocationsTableUpdateCompanionBuilder =
+    MonthlyCategoryAllocationsCompanion Function({
+      Value<String> monthKey,
+      Value<String> categoryId,
+      Value<int> assignedMinor,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$MonthlyCategoryAllocationsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $MonthlyCategoryAllocationsTable,
+          MonthlyCategoryAllocationEntry
+        > {
+  $$MonthlyCategoryAllocationsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MonthlyBudgetPlansTable _monthKeyTable(
+    _$AppDatabase db,
+  ) => db.monthlyBudgetPlans.createAlias(
+    'monthly_category_allocations__month_key__monthly_budget_plans__month_key',
+  );
+
+  $$MonthlyBudgetPlansTableProcessedTableManager get monthKey {
+    final $_column = $_itemColumn<String>('month_key')!;
+
+    final manager = $$MonthlyBudgetPlansTableTableManager(
+      $_db,
+      $_db.monthlyBudgetPlans,
+    ).filter((f) => f.monthKey.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_monthKeyTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CategoryEntriesTable _categoryIdTable(_$AppDatabase db) =>
+      db.categoryEntries.createAlias(
+        'monthly_category_allocations__category_id__category_entries__id',
+      );
+
+  $$CategoryEntriesTableProcessedTableManager get categoryId {
+    final $_column = $_itemColumn<String>('category_id')!;
+
+    final manager = $$CategoryEntriesTableTableManager(
+      $_db,
+      $_db.categoryEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MonthlyCategoryAllocationsTableFilterComposer
+    extends Composer<_$AppDatabase, $MonthlyCategoryAllocationsTable> {
+  $$MonthlyCategoryAllocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get assignedMinor => $composableBuilder(
+    column: $table.assignedMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MonthlyBudgetPlansTableFilterComposer get monthKey {
+    final $$MonthlyBudgetPlansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.monthKey,
+      referencedTable: $db.monthlyBudgetPlans,
+      getReferencedColumn: (t) => t.monthKey,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MonthlyBudgetPlansTableFilterComposer(
+            $db: $db,
+            $table: $db.monthlyBudgetPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoryEntriesTableFilterComposer get categoryId {
+    final $$CategoryEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categoryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MonthlyCategoryAllocationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MonthlyCategoryAllocationsTable> {
+  $$MonthlyCategoryAllocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get assignedMinor => $composableBuilder(
+    column: $table.assignedMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MonthlyBudgetPlansTableOrderingComposer get monthKey {
+    final $$MonthlyBudgetPlansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.monthKey,
+      referencedTable: $db.monthlyBudgetPlans,
+      getReferencedColumn: (t) => t.monthKey,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MonthlyBudgetPlansTableOrderingComposer(
+            $db: $db,
+            $table: $db.monthlyBudgetPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoryEntriesTableOrderingComposer get categoryId {
+    final $$CategoryEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categoryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MonthlyCategoryAllocationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MonthlyCategoryAllocationsTable> {
+  $$MonthlyCategoryAllocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get assignedMinor => $composableBuilder(
+    column: $table.assignedMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$MonthlyBudgetPlansTableAnnotationComposer get monthKey {
+    final $$MonthlyBudgetPlansTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.monthKey,
+          referencedTable: $db.monthlyBudgetPlans,
+          getReferencedColumn: (t) => t.monthKey,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyBudgetPlansTableAnnotationComposer(
+                $db: $db,
+                $table: $db.monthlyBudgetPlans,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CategoryEntriesTableAnnotationComposer get categoryId {
+    final $$CategoryEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categoryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MonthlyCategoryAllocationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MonthlyCategoryAllocationsTable,
+          MonthlyCategoryAllocationEntry,
+          $$MonthlyCategoryAllocationsTableFilterComposer,
+          $$MonthlyCategoryAllocationsTableOrderingComposer,
+          $$MonthlyCategoryAllocationsTableAnnotationComposer,
+          $$MonthlyCategoryAllocationsTableCreateCompanionBuilder,
+          $$MonthlyCategoryAllocationsTableUpdateCompanionBuilder,
+          (
+            MonthlyCategoryAllocationEntry,
+            $$MonthlyCategoryAllocationsTableReferences,
+          ),
+          MonthlyCategoryAllocationEntry,
+          PrefetchHooks Function({bool monthKey, bool categoryId})
+        > {
+  $$MonthlyCategoryAllocationsTableTableManager(
+    _$AppDatabase db,
+    $MonthlyCategoryAllocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MonthlyCategoryAllocationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$MonthlyCategoryAllocationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MonthlyCategoryAllocationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> monthKey = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<int> assignedMinor = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyCategoryAllocationsCompanion(
+                monthKey: monthKey,
+                categoryId: categoryId,
+                assignedMinor: assignedMinor,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String monthKey,
+                required String categoryId,
+                Value<int> assignedMinor = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyCategoryAllocationsCompanion.insert(
+                monthKey: monthKey,
+                categoryId: categoryId,
+                assignedMinor: assignedMinor,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $MonthlyCategoryAllocationsTable,
+                    MonthlyCategoryAllocationEntry
+                  >(table),
+                  $$MonthlyCategoryAllocationsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({monthKey = false, categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (monthKey) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.monthKey,
+                        referencedTable:
+                            $$MonthlyCategoryAllocationsTableReferences
+                                ._monthKeyTable(db),
+                        referencedColumn:
+                            $$MonthlyCategoryAllocationsTableReferences
+                                ._monthKeyTable(db)
+                                .monthKey,
+                      ) as T;
+                    }
+                    if (categoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.categoryId,
+                        referencedTable:
+                            $$MonthlyCategoryAllocationsTableReferences
+                                ._categoryIdTable(db),
+                        referencedColumn:
+                            $$MonthlyCategoryAllocationsTableReferences
+                                ._categoryIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MonthlyCategoryAllocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MonthlyCategoryAllocationsTable,
+      MonthlyCategoryAllocationEntry,
+      $$MonthlyCategoryAllocationsTableFilterComposer,
+      $$MonthlyCategoryAllocationsTableOrderingComposer,
+      $$MonthlyCategoryAllocationsTableAnnotationComposer,
+      $$MonthlyCategoryAllocationsTableCreateCompanionBuilder,
+      $$MonthlyCategoryAllocationsTableUpdateCompanionBuilder,
+      (
+        MonthlyCategoryAllocationEntry,
+        $$MonthlyCategoryAllocationsTableReferences,
       ),
-      LearnedSmsTemplateEntry,
-      PrefetchHooks Function()
+      MonthlyCategoryAllocationEntry,
+      PrefetchHooks Function({bool monthKey, bool categoryId})
+    >;
+typedef $$MonthlyFixedBillsTableCreateCompanionBuilder =
+    MonthlyFixedBillsCompanion Function({
+      required String monthKey,
+      required String id,
+      required String name,
+      Value<String> billerName,
+      Value<int> dueDayOfMonth,
+      Value<String> categoryLabel,
+      required String iconName,
+      required String colorHex,
+      required String badgeBackgroundHex,
+      required String iconColorHex,
+      Value<int> amountMinor,
+      Value<int> sortOrder,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MonthlyFixedBillsTableUpdateCompanionBuilder =
+    MonthlyFixedBillsCompanion Function({
+      Value<String> monthKey,
+      Value<String> id,
+      Value<String> name,
+      Value<String> billerName,
+      Value<int> dueDayOfMonth,
+      Value<String> categoryLabel,
+      Value<String> iconName,
+      Value<String> colorHex,
+      Value<String> badgeBackgroundHex,
+      Value<String> iconColorHex,
+      Value<int> amountMinor,
+      Value<int> sortOrder,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$MonthlyFixedBillsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $MonthlyFixedBillsTable,
+          MonthlyFixedBillEntry
+        > {
+  $$MonthlyFixedBillsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MonthlyBudgetPlansTable _monthKeyTable(_$AppDatabase db) =>
+      db.monthlyBudgetPlans.createAlias(
+        'monthly_fixed_bills__month_key__monthly_budget_plans__month_key',
+      );
+
+  $$MonthlyBudgetPlansTableProcessedTableManager get monthKey {
+    final $_column = $_itemColumn<String>('month_key')!;
+
+    final manager = $$MonthlyBudgetPlansTableTableManager(
+      $_db,
+      $_db.monthlyBudgetPlans,
+    ).filter((f) => f.monthKey.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_monthKeyTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MonthlyFixedBillsTableFilterComposer
+    extends Composer<_$AppDatabase, $MonthlyFixedBillsTable> {
+  $$MonthlyFixedBillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get billerName => $composableBuilder(
+    column: $table.billerName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueDayOfMonth => $composableBuilder(
+    column: $table.dueDayOfMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryLabel => $composableBuilder(
+    column: $table.categoryLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconName => $composableBuilder(
+    column: $table.iconName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MonthlyBudgetPlansTableFilterComposer get monthKey {
+    final $$MonthlyBudgetPlansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.monthKey,
+      referencedTable: $db.monthlyBudgetPlans,
+      getReferencedColumn: (t) => t.monthKey,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MonthlyBudgetPlansTableFilterComposer(
+            $db: $db,
+            $table: $db.monthlyBudgetPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MonthlyFixedBillsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MonthlyFixedBillsTable> {
+  $$MonthlyFixedBillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get billerName => $composableBuilder(
+    column: $table.billerName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dueDayOfMonth => $composableBuilder(
+    column: $table.dueDayOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryLabel => $composableBuilder(
+    column: $table.categoryLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconName => $composableBuilder(
+    column: $table.iconName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MonthlyBudgetPlansTableOrderingComposer get monthKey {
+    final $$MonthlyBudgetPlansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.monthKey,
+      referencedTable: $db.monthlyBudgetPlans,
+      getReferencedColumn: (t) => t.monthKey,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MonthlyBudgetPlansTableOrderingComposer(
+            $db: $db,
+            $table: $db.monthlyBudgetPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MonthlyFixedBillsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MonthlyFixedBillsTable> {
+  $$MonthlyFixedBillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get billerName => $composableBuilder(
+    column: $table.billerName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dueDayOfMonth => $composableBuilder(
+    column: $table.dueDayOfMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryLabel => $composableBuilder(
+    column: $table.categoryLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get iconName =>
+      $composableBuilder(column: $table.iconName, builder: (column) => column);
+
+  GeneratedColumn<String> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
+
+  GeneratedColumn<String> get badgeBackgroundHex => $composableBuilder(
+    column: $table.badgeBackgroundHex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get iconColorHex => $composableBuilder(
+    column: $table.iconColorHex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$MonthlyBudgetPlansTableAnnotationComposer get monthKey {
+    final $$MonthlyBudgetPlansTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.monthKey,
+          referencedTable: $db.monthlyBudgetPlans,
+          getReferencedColumn: (t) => t.monthKey,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MonthlyBudgetPlansTableAnnotationComposer(
+                $db: $db,
+                $table: $db.monthlyBudgetPlans,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$MonthlyFixedBillsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MonthlyFixedBillsTable,
+          MonthlyFixedBillEntry,
+          $$MonthlyFixedBillsTableFilterComposer,
+          $$MonthlyFixedBillsTableOrderingComposer,
+          $$MonthlyFixedBillsTableAnnotationComposer,
+          $$MonthlyFixedBillsTableCreateCompanionBuilder,
+          $$MonthlyFixedBillsTableUpdateCompanionBuilder,
+          (MonthlyFixedBillEntry, $$MonthlyFixedBillsTableReferences),
+          MonthlyFixedBillEntry,
+          PrefetchHooks Function({bool monthKey})
+        > {
+  $$MonthlyFixedBillsTableTableManager(
+    _$AppDatabase db,
+    $MonthlyFixedBillsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MonthlyFixedBillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MonthlyFixedBillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MonthlyFixedBillsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> monthKey = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> billerName = const Value.absent(),
+                Value<int> dueDayOfMonth = const Value.absent(),
+                Value<String> categoryLabel = const Value.absent(),
+                Value<String> iconName = const Value.absent(),
+                Value<String> colorHex = const Value.absent(),
+                Value<String> badgeBackgroundHex = const Value.absent(),
+                Value<String> iconColorHex = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyFixedBillsCompanion(
+                monthKey: monthKey,
+                id: id,
+                name: name,
+                billerName: billerName,
+                dueDayOfMonth: dueDayOfMonth,
+                categoryLabel: categoryLabel,
+                iconName: iconName,
+                colorHex: colorHex,
+                badgeBackgroundHex: badgeBackgroundHex,
+                iconColorHex: iconColorHex,
+                amountMinor: amountMinor,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String monthKey,
+                required String id,
+                required String name,
+                Value<String> billerName = const Value.absent(),
+                Value<int> dueDayOfMonth = const Value.absent(),
+                Value<String> categoryLabel = const Value.absent(),
+                required String iconName,
+                required String colorHex,
+                required String badgeBackgroundHex,
+                required String iconColorHex,
+                Value<int> amountMinor = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MonthlyFixedBillsCompanion.insert(
+                monthKey: monthKey,
+                id: id,
+                name: name,
+                billerName: billerName,
+                dueDayOfMonth: dueDayOfMonth,
+                categoryLabel: categoryLabel,
+                iconName: iconName,
+                colorHex: colorHex,
+                badgeBackgroundHex: badgeBackgroundHex,
+                iconColorHex: iconColorHex,
+                amountMinor: amountMinor,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MonthlyFixedBillsTable, MonthlyFixedBillEntry>(
+                    table,
+                  ),
+                  $$MonthlyFixedBillsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({monthKey = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (monthKey) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.monthKey,
+                        referencedTable: $$MonthlyFixedBillsTableReferences
+                            ._monthKeyTable(db),
+                        referencedColumn: $$MonthlyFixedBillsTableReferences
+                            ._monthKeyTable(db)
+                            .monthKey,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MonthlyFixedBillsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MonthlyFixedBillsTable,
+      MonthlyFixedBillEntry,
+      $$MonthlyFixedBillsTableFilterComposer,
+      $$MonthlyFixedBillsTableOrderingComposer,
+      $$MonthlyFixedBillsTableAnnotationComposer,
+      $$MonthlyFixedBillsTableCreateCompanionBuilder,
+      $$MonthlyFixedBillsTableUpdateCompanionBuilder,
+      (MonthlyFixedBillEntry, $$MonthlyFixedBillsTableReferences),
+      MonthlyFixedBillEntry,
+      PrefetchHooks Function({bool monthKey})
     >;
 
 class $AppDatabaseManager {
@@ -10316,4 +13763,14 @@ class $AppDatabaseManager {
       $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
   $$LearnedSmsTemplatesTableTableManager get learnedSmsTemplates =>
       $$LearnedSmsTemplatesTableTableManager(_db, _db.learnedSmsTemplates);
+  $$MonthlyBudgetPlansTableTableManager get monthlyBudgetPlans =>
+      $$MonthlyBudgetPlansTableTableManager(_db, _db.monthlyBudgetPlans);
+  $$MonthlyCategoryAllocationsTableTableManager
+  get monthlyCategoryAllocations =>
+      $$MonthlyCategoryAllocationsTableTableManager(
+        _db,
+        _db.monthlyCategoryAllocations,
+      );
+  $$MonthlyFixedBillsTableTableManager get monthlyFixedBills =>
+      $$MonthlyFixedBillsTableTableManager(_db, _db.monthlyFixedBills);
 }

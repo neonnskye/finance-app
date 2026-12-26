@@ -32,6 +32,9 @@ const Set<String> _expectedV6Tables = <String>{
   'transaction_entries',
   'category_entries',
   'learned_sms_templates',
+  'monthly_budget_plans',
+  'monthly_category_allocations',
+  'monthly_fixed_bills',
 };
 
 const Set<String> _expectedV6Indexes = <String>{
@@ -39,13 +42,15 @@ const Set<String> _expectedV6Indexes = <String>{
   'idx_learned_templates_owner_bank_status',
   'idx_learned_templates_bank_status',
   'idx_learned_templates_group_version',
+  'idx_budget_allocations_month',
+  'idx_budget_fixed_bills_month',
 };
 
 Future<void> _expectV6SchemaMetadata(AppDatabase db) async {
   final QueryRow versionRow = await db
       .customSelect('PRAGMA user_version')
       .getSingle();
-  expect(versionRow.read<int>('user_version'), 7);
+  expect(versionRow.read<int>('user_version'), 8);
 
   final List<QueryRow> tableRows = await db
       .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")

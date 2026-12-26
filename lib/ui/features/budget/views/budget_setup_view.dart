@@ -60,11 +60,13 @@ class BudgetSetupView extends StatefulWidget {
 class _BudgetSetupViewState extends State<BudgetSetupView> {
   late final TextEditingController _incomeController;
   late final FocusNode _incomeFocusNode;
+  late String _lastMonthKey;
   String? _incomeError;
 
   @override
   void initState() {
     super.initState();
+    _lastMonthKey = widget.viewModel.selectedMonthKey;
     _incomeController = TextEditingController(text: _formatIncome());
     _incomeFocusNode = FocusNode();
     widget.viewModel.addListener(_syncIncomeIfUnfocused);
@@ -96,7 +98,26 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
   }
 
   void _syncIncomeIfUnfocused() {
-    if (!mounted || _incomeFocusNode.hasFocus) {
+    if (!mounted) {
+      return;
+    }
+    final String currentMonthKey = widget.viewModel.selectedMonthKey;
+    final bool monthChanged = currentMonthKey != _lastMonthKey;
+    if (monthChanged) {
+      _lastMonthKey = currentMonthKey;
+      if (_incomeFocusNode.hasFocus) {
+        _incomeFocusNode.unfocus();
+      }
+      if (_incomeError != null) {
+        setState(() => _incomeError = null);
+      }
+      final String formatted = _formatIncome();
+      if (_incomeController.text != formatted) {
+        _incomeController.text = formatted;
+      }
+      return;
+    }
+    if (_incomeFocusNode.hasFocus) {
       return;
     }
     final String formatted = _formatIncome();
@@ -216,6 +237,20 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
                         hasScrollBody: false,
                         child: Center(child: CircularProgressIndicator()),
                       )
+                    else if (vm.hasError)
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _BudgetSetupErrorCard(
+                            message:
+                                vm.errorMessage ??
+                                'Failed to load monthly budget data.',
+                            onRetry: vm.loadBudget,
+                          ),
+                        ),
+                      )
                     else
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(
@@ -226,6 +261,13 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
                         ),
                         sliver: SliverList.list(
                           children: [
+                            if (vm.persistenceErrorMessage != null) ...[
+                              _BudgetPersistenceErrorBanner(
+                                message: vm.persistenceErrorMessage!,
+                                onRetry: vm.loadBudget,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
                             // 3. Unified Overview Card: Remaining to Allocate + Compact Monthly Income
                             _BudgetOverviewCard(
                               currencyCode: vm.currency.code,
@@ -255,6 +297,23 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
+                                  if (vm.variableExpenseBudgets.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        AppSpacing.md,
+                                        AppSpacing.md,
+                                        AppSpacing.md,
+                                        4,
+                                      ),
+                                      child: Text(
+                                        'No variable budget categories yet.',
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
                                   for (
                                     int i = 0;
                                     i < vm.variableExpenseBudgets.length;
@@ -348,6 +407,23 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
+                                  if (vm.fixedBills.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        AppSpacing.md,
+                                        AppSpacing.md,
+                                        AppSpacing.md,
+                                        4,
+                                      ),
+                                      child: Text(
+                                        'No fixed monthly bills added for this month yet.',
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
                                   for (
                                     int i = 0;
                                     i < vm.fixedBills.length;
@@ -439,6 +515,96 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BudgetSetupErrorCard extends StatelessWidget {
+  const _BudgetSetupErrorCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return SquircleInsetCard(
+      radius: 18,
+      color: AppColors.darkError.withValues(alpha: 0.12),
+      borderColor: AppColors.darkError.withValues(alpha: 0.55),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: AppColors.darkError),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                message,
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.darkError,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            FilledButton.tonal(
+              onPressed: onRetry,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.darkError.withValues(alpha: 0.18),
+                foregroundColor: AppColors.darkError,
+                minimumSize: const Size(0, AppSizes.tapTarget),
+                shape: AppShapes.squircle(12),
+              ),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetPersistenceErrorBanner extends StatelessWidget {
+  const _BudgetPersistenceErrorBanner({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return SquircleInsetCard(
+      radius: 14,
+      color: AppColors.darkError.withValues(alpha: 0.12),
+      borderColor: AppColors.darkError.withValues(alpha: 0.45),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 18,
+              color: AppColors.darkError,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                message,
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.darkError,
+                ),
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Reload')),
+          ],
+        ),
       ),
     );
   }
