@@ -56,3 +56,6 @@ Design Images/
 # Local Supabase environment keys
 supabase.env.json
 
+# Local OpenRouter environment keys
+openrouter.env.json
+

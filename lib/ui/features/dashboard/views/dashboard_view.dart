@@ -29,6 +29,7 @@ class DashboardView extends StatefulWidget {
     this.transactionsViewModel,
     this.profileViewModel,
     this.smsSyncCoordinator,
+    this.receiptParser,
     this.onSignOut,
   });
 
@@ -37,6 +38,7 @@ class DashboardView extends StatefulWidget {
   final TransactionsViewModel? transactionsViewModel;
   final ProfileViewModel? profileViewModel;
   final SmsSyncCoordinator? smsSyncCoordinator;
+  final ReceiptParser? receiptParser;
   final Future<void> Function()? onSignOut;
 
   @override
@@ -198,7 +200,8 @@ class _DashboardViewState extends State<DashboardView> {
   Future<void> _openReceiptScanScreen(BuildContext context) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => const ReceiptScanView(),
+        builder: (BuildContext context) =>
+            ReceiptScanView(parseReceipt: widget.receiptParser),
       ),
     );
   }

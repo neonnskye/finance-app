@@ -12,6 +12,8 @@ import 'data/repositories/pending_sms_repository.dart';
 import 'data/repositories/sms_account_mapping_repository.dart';
 import 'data/repositories/sms_sync_settings_repository.dart';
 import 'data/repositories/transaction_repository.dart';
+import 'data/services/openrouter_config.dart';
+import 'data/services/receipt_llm_parser.dart';
 import 'sms_parser/domain/models/llm_sms_interpretation.dart';
 import 'sms_parser/domain/services/llm_sms_api_client.dart';
 import 'sms_parser/domain/services/llm_sms_interpreter.dart';
@@ -75,6 +77,7 @@ class _MyAppState extends State<MyApp> {
   late final TransactionsViewModel _transactionsViewModel;
   late final SmsSyncCoordinator _smsSyncCoordinator;
   late final ProfileViewModel _profileViewModel;
+  late final ReceiptLlmParser _receiptLlmParser;
   late final AppLifecycleListener _lifecycleListener;
 
   /// Dark mode for now; a light-mode toggle can switch this later.
@@ -145,6 +148,11 @@ class _MyAppState extends State<MyApp> {
       smsSyncCoordinator: _smsSyncCoordinator,
       authViewModel: _authViewModel,
     );
+    final OpenRouterConfig openRouterConfig =
+        OpenRouterConfig.fromEnvironment();
+    _receiptLlmParser = openRouterConfig.isConfigured
+        ? OpenRouterReceiptParser(openRouterConfig)
+        : const DisabledReceiptLlmParser();
     _lifecycleListener = AppLifecycleListener(
       onResume: () => unawaited(_smsSyncCoordinator.onAppResumed()),
     );
@@ -168,6 +176,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     _lifecycleListener.dispose();
+    _receiptLlmParser.close();
     _profileViewModel.dispose();
     _authViewModel.dispose();
     if (_authRepository is InMemoryAuthRepository) {
@@ -211,6 +220,7 @@ class _MyAppState extends State<MyApp> {
               transactionsViewModel: _transactionsViewModel,
               profileViewModel: _profileViewModel,
               smsSyncCoordinator: _smsSyncCoordinator,
+              receiptParser: _receiptLlmParser.parseReceipt,
               onSignOut: _authViewModel.signOut,
             );
           }

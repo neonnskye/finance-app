@@ -1,15 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/services/receipt_llm_parser.dart';
 import '../../../../data/services/receipt_ocr_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../../core/widgets/frosted_subpage_top_bar.dart';
 import '../../../core/widgets/squircle_inset_card.dart';
+
+typedef ReceiptParser = Future<ParsedReceiptResult> Function(
+  String preprocessedText,
+);
 
 enum _ReceiptScanStage { scanning, processing }
 
@@ -19,11 +25,13 @@ class ReceiptScanView extends StatefulWidget {
     this.scanDocument,
     this.processOcr,
     this.saveOcrResult,
+    this.parseReceipt,
   });
 
   final DocumentScanner? scanDocument;
   final OcrProcessor? processOcr;
   final OcrResultSaver? saveOcrResult;
+  final ReceiptParser? parseReceipt;
 
   @override
   State<ReceiptScanView> createState() => _ReceiptScanViewState();
@@ -51,6 +59,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
     final OcrProcessor processOcr = widget.processOcr ?? defaultOcrProcessor;
     final OcrResultSaver saveOcrResult =
         widget.saveOcrResult ?? defaultOcrResultSaver;
+    final ReceiptParser? parseReceipt = widget.parseReceipt;
 
     try {
       final ScanResult? scanResult = await scanDocument();
@@ -68,12 +77,28 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
 
       final File imageFile = File(scanResult.images.first);
       final RecognizedText recognizedText = await processOcr(imageFile);
-      printOcrResult(recognizedText);
+      final String preprocessedText = printOcrResult(recognizedText);
       await saveOcrResult(recognizedText, imagePath: imageFile.path);
 
       if (!mounted) {
         return;
       }
+
+      if (parseReceipt != null && preprocessedText.trim().isNotEmpty) {
+        final ParsedReceiptResult parseResult = await parseReceipt(
+          preprocessedText,
+        );
+        _logParsedReceiptResult(parseResult);
+        if (!mounted) {
+          return;
+        }
+        if (!parseResult.isSuccess) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_failureSnackBarMessage(parseResult))),
+          );
+        }
+      }
+
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) {
@@ -84,6 +109,40 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
       ).showSnackBar(SnackBar(content: Text('Failed to scan receipt: $error')));
       Navigator.of(context).pop();
     }
+  }
+
+  void _logParsedReceiptResult(ParsedReceiptResult result) {
+    debugPrint('=== Parsed Receipt Result ===');
+    if (result.isSuccess) {
+      if (result.provider != null) {
+        debugPrint('Provider: ${result.provider}');
+      }
+      debugPrint(
+        const JsonEncoder.withIndent('  ').convert(result.receipt!.toJson()),
+      );
+    } else {
+      final String kind = result.failureKind?.name ?? 'unknown';
+      final String statusPart = result.statusCode != null
+          ? ', statusCode: ${result.statusCode}'
+          : '';
+      final String message = result.errorMessage ?? 'Unknown error';
+      debugPrint('Parse failed (kind: $kind$statusPart): $message');
+    }
+    debugPrint('=============================');
+  }
+
+  String _failureSnackBarMessage(ParsedReceiptResult result) {
+    return switch (result.failureKind) {
+      .missingApiKey => 'Receipt saved. OpenRouter API key is not configured.',
+      .authentication =>
+        'Receipt saved, but receipt parsing authentication failed.',
+      .insufficientCredits =>
+        'Receipt saved, but OpenRouter credits are insufficient.',
+      .rateLimited => 'Receipt saved, but receipt parsing is rate limited.',
+      .timeout => 'Receipt saved, but receipt parsing timed out.',
+      .connection => 'Receipt saved, but could not connect to parse receipt.',
+      _ => 'Receipt saved, but failed to parse receipt.',
+    };
   }
 
   @override

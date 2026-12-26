@@ -34,7 +34,8 @@ Future<RecognizedText> defaultOcrProcessor(File imageFile) async {
   }
 }
 
-void printOcrResult(RecognizedText recognizedText) {
+String printOcrResult(RecognizedText recognizedText) {
+  final String preprocessedText = preprocessRecognizedText(recognizedText);
   debugPrint('=== Receipt OCR Result ===');
   debugPrint('Full text:\n${recognizedText.text}');
   debugPrint('Block count: ${recognizedText.blocks.length}');
@@ -47,8 +48,9 @@ void printOcrResult(RecognizedText recognizedText) {
       debugPrint('  Line $j (confidence: $confidence): ${line.text}');
     }
   }
-  debugPrint('Pre-processed:\n${preprocessRecognizedText(recognizedText)}');
+  debugPrint('Pre-processed:\n$preprocessedText');
   debugPrint('==========================');
+  return preprocessedText;
 }
 
 Map<String, Object?> recognizedTextToJson(

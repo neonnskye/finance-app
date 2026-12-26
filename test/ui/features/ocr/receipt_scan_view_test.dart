@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:finance_app/data/services/receipt_llm_parser.dart';
 import 'package:finance_app/data/services/receipt_ocr_service.dart';
+import 'package:finance_app/domain/models/parsed_receipt.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:finance_app/ui/features/ocr/views/receipt_scan_view.dart';
 
@@ -65,6 +67,7 @@ Widget _buildLauncherApp({
   required DocumentScanner scanDocument,
   required OcrProcessor processOcr,
   OcrResultSaver? saveOcrResult,
+  ReceiptParser? parseReceipt,
 }) {
   return MaterialApp(
     theme: buildAppTheme(
@@ -82,6 +85,7 @@ Widget _buildLauncherApp({
                       scanDocument: scanDocument,
                       processOcr: processOcr,
                       saveOcrResult: saveOcrResult,
+                      parseReceipt: parseReceipt,
                     ),
                   ),
                 );
@@ -417,5 +421,114 @@ void main() {
     expect(find.text('Launch Scanner'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.textContaining('Disk full'), findsOneWidget);
+  });
+
+  testWidgets(
+    'calls parseReceipt with preprocessed OCR text and pops cleanly on success',
+    (WidgetTester tester) async {
+      String? receivedPreprocessedText;
+      int parseCallCount = 0;
+
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          scanDocument: () async =>
+              const ScanResult(images: ['/tmp/receipt_4.jpg']),
+          processOcr: (File imageFile) async => _sampleRecognizedText(),
+          saveOcrResult: (RecognizedText text, {String? imagePath}) async =>
+              File('/tmp/ocr_scans/scan_4.json'),
+          parseReceipt: (String preprocessedText) async {
+            parseCallCount++;
+            receivedPreprocessedText = preprocessedText;
+            return const ParsedReceiptResult.success(
+              ParsedReceipt(
+                descriptionRow: 'r01',
+                description: 'Groceries at Keells Super',
+                amountRow: 'r01',
+                amount: '1250.00',
+              ),
+              provider: 'DeepSeek',
+            );
+          },
+        ),
+      );
+
+      await tester.tap(find.text('Launch Scanner'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(parseCallCount, 1);
+      expect(receivedPreprocessedText, 'r01 | KEELLS SUPER | TOTAL 1250.00');
+      expect(find.byType(ReceiptScanView), findsNothing);
+      expect(find.text('Launch Scanner'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'skips parseReceipt when preprocessed OCR text is empty or whitespace',
+    (WidgetTester tester) async {
+      int parseCallCount = 0;
+
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          scanDocument: () async =>
+              const ScanResult(images: ['/tmp/receipt_5.jpg']),
+          processOcr: (File imageFile) async =>
+              RecognizedText(text: '   \n\t  ', blocks: const []),
+          saveOcrResult: (RecognizedText text, {String? imagePath}) async =>
+              File('/tmp/ocr_scans/scan_5.json'),
+          parseReceipt: (String preprocessedText) async {
+            parseCallCount++;
+            return const ParsedReceiptResult.success(ParsedReceipt());
+          },
+        ),
+      );
+
+      await tester.tap(find.text('Launch Scanner'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(parseCallCount, 0);
+      expect(find.byType(ReceiptScanView), findsNothing);
+      expect(find.text('Launch Scanner'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  testWidgets('shows SnackBar and pops cleanly when parseReceipt fails', (
+    WidgetTester tester,
+  ) async {
+    int parseCallCount = 0;
+
+    await tester.pumpWidget(
+      _buildLauncherApp(
+        scanDocument: () async =>
+            const ScanResult(images: ['/tmp/receipt_6.jpg']),
+        processOcr: (File imageFile) async => _sampleRecognizedText(),
+        saveOcrResult: (RecognizedText text, {String? imagePath}) async =>
+            File('/tmp/ocr_scans/scan_6.json'),
+        parseReceipt: (String preprocessedText) async {
+          parseCallCount++;
+          return const ParsedReceiptResult.failure(
+            kind: .rateLimited,
+            message: 'Too many requests',
+            statusCode: 429,
+          );
+        },
+      ),
+    );
+
+    await tester.tap(find.text('Launch Scanner'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(parseCallCount, 1);
+    expect(find.byType(ReceiptScanView), findsNothing);
+    expect(find.text('Launch Scanner'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      find.text('Receipt saved, but receipt parsing is rate limited.'),
+      findsOneWidget,
+    );
   });
 }
