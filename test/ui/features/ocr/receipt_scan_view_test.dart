@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Point;
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:flutter/foundation.dart';
@@ -25,9 +26,14 @@ RecognizedText _sampleRecognizedText() {
             elements: const [],
             boundingBox: rect,
             recognizedLanguages: const ['en'],
-            cornerPoints: const [],
+            cornerPoints: const [
+              Point<int>(0, 0),
+              Point<int>(100, 0),
+              Point<int>(100, 20),
+              Point<int>(0, 20),
+            ],
             confidence: 0.95,
-            angle: 0,
+            angle: 1.5,
           ),
         ],
         boundingBox: rect,
@@ -125,12 +131,19 @@ void main() {
           firstBlockLines[0]! as Map<String, Object?>;
       expect(firstLine['text'], 'KEELLS SUPER');
       expect(firstLine['confidence'], 0.95);
+      expect(firstLine['angle'], 1.5);
       expect(firstLine['boundingBox'], <String, double>{
         'left': 0.0,
         'top': 0.0,
         'right': 100.0,
         'bottom': 20.0,
       });
+      expect(firstLine['cornerPoints'], <Map<String, int>>[
+        <String, int>{'x': 0, 'y': 0},
+        <String, int>{'x': 100, 'y': 0},
+        <String, int>{'x': 100, 'y': 20},
+        <String, int>{'x': 0, 'y': 20},
+      ]);
 
       final Map<String, Object?> secondBlock =
           blocks[1]! as Map<String, Object?>;
@@ -140,6 +153,8 @@ void main() {
           secondBlockLines[0]! as Map<String, Object?>;
       expect(secondLine['text'], 'TOTAL 1250.00');
       expect(secondLine['confidence'], isNull);
+      expect(secondLine['angle'], isNull);
+      expect(secondLine['cornerPoints'], isEmpty);
     });
   });
 
@@ -251,6 +266,8 @@ void main() {
       expect(combinedLog, contains('Block count: 2'));
       expect(combinedLog, contains('0.95'));
       expect(combinedLog, contains('n/a'));
+      expect(combinedLog, contains('Pre-processed:'));
+      expect(combinedLog, contains('r01 | KEELLS SUPER | TOTAL 1250.00'));
     },
   );
 

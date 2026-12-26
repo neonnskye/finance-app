@@ -1,0 +1,415 @@
+{
+  "scannedAt": "2026-12-24T15:46:19.085399",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1546173136388048109145628.jpg",
+  "text": "Jana Crab Pittu Kotthu\nMasala Chal\nNandu (Crab) Rasam\nWater Bottle\ntems: 4\nRete\n1650.0\n400.08\n450.00\n150.00\nQTY\n1.00 1650.0\nAmt\n1.00 400.o8\n1.00 4S0.00\n1.00 1S0.00\nSub, Total\nService Charge (10.00%) 265.00\n2650.00\nhank you for visiting Eurolanka\nGrand Total 2915.00",
+  "blocks": [
+    {
+      "text": "Jana Crab Pittu Kotthu",
+      "boundingBox": {
+        "left": 50.0,
+        "top": 0.0,
+        "right": 421.0,
+        "bottom": 66.0
+      },
+      "lines": [
+        {
+          "text": "Jana Crab Pittu Kotthu",
+          "confidence": 0.6961348652839661,
+          "boundingBox": {
+            "left": 50.0,
+            "top": 0.0,
+            "right": 421.0,
+            "bottom": 66.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Masala Chal",
+      "boundingBox": {
+        "left": 40.0,
+        "top": 39.0,
+        "right": 230.0,
+        "bottom": 85.0
+      },
+      "lines": [
+        {
+          "text": "Masala Chal",
+          "confidence": 0.8128906488418579,
+          "boundingBox": {
+            "left": 40.0,
+            "top": 39.0,
+            "right": 230.0,
+            "bottom": 85.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Nandu (Crab) Rasam\nWater Bottle",
+      "boundingBox": {
+        "left": 3.0,
+        "top": 80.0,
+        "right": 345.0,
+        "bottom": 194.0
+      },
+      "lines": [
+        {
+          "text": "Nandu (Crab) Rasam",
+          "confidence": 0.812744140625,
+          "boundingBox": {
+            "left": 20.0,
+            "top": 81.0,
+            "right": 345.0,
+            "bottom": 150.0
+          }
+        },
+        {
+          "text": "Water Bottle",
+          "confidence": 0.86328125,
+          "boundingBox": {
+            "left": 3.0,
+            "top": 126.0,
+            "right": 217.0,
+            "bottom": 179.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "tems: 4",
+      "boundingBox": {
+        "left": -1.0,
+        "top": 221.0,
+        "right": 135.0,
+        "bottom": 263.0
+      },
+      "lines": [
+        {
+          "text": "tems: 4",
+          "confidence": 0.8151041865348816,
+          "boundingBox": {
+            "left": -1.0,
+            "top": 221.0,
+            "right": 135.0,
+            "bottom": 263.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Rete",
+      "boundingBox": {
+        "left": 463.0,
+        "top": 6.0,
+        "right": 523.0,
+        "bottom": 33.0
+      },
+      "lines": [
+        {
+          "text": "Rete",
+          "confidence": 0.65234375,
+          "boundingBox": {
+            "left": 463.0,
+            "top": 6.0,
+            "right": 523.0,
+            "bottom": 33.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1650.0",
+      "boundingBox": {
+        "left": 469.0,
+        "top": 49.0,
+        "right": 544.0,
+        "bottom": 72.0
+      },
+      "lines": [
+        {
+          "text": "1650.0",
+          "confidence": 0.6875,
+          "boundingBox": {
+            "left": 469.0,
+            "top": 49.0,
+            "right": 544.0,
+            "bottom": 72.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "400.08",
+      "boundingBox": {
+        "left": 460.0,
+        "top": 83.0,
+        "right": 540.0,
+        "bottom": 112.0
+      },
+      "lines": [
+        {
+          "text": "400.08",
+          "confidence": 0.5514323115348816,
+          "boundingBox": {
+            "left": 460.0,
+            "top": 83.0,
+            "right": 540.0,
+            "bottom": 112.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "450.00",
+      "boundingBox": {
+        "left": 450.0,
+        "top": 128.0,
+        "right": 532.0,
+        "bottom": 155.0
+      },
+      "lines": [
+        {
+          "text": "450.00",
+          "confidence": 0.7311198115348816,
+          "boundingBox": {
+            "left": 450.0,
+            "top": 128.0,
+            "right": 532.0,
+            "bottom": 155.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "150.00",
+      "boundingBox": {
+        "left": 443.0,
+        "top": 170.0,
+        "right": 524.0,
+        "bottom": 200.0
+      },
+      "lines": [
+        {
+          "text": "150.00",
+          "confidence": 0.6881510615348816,
+          "boundingBox": {
+            "left": 443.0,
+            "top": 170.0,
+            "right": 524.0,
+            "bottom": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "QTY\n1.00 1650.0",
+      "boundingBox": {
+        "left": 577.0,
+        "top": 20.0,
+        "right": 749.0,
+        "bottom": 97.0
+      },
+      "lines": [
+        {
+          "text": "QTY",
+          "confidence": 0.4453125,
+          "boundingBox": {
+            "left": 580.0,
+            "top": 22.0,
+            "right": 628.0,
+            "bottom": 44.0
+          }
+        },
+        {
+          "text": "1.00 1650.0",
+          "confidence": 0.7164062261581421,
+          "boundingBox": {
+            "left": 599.0,
+            "top": 61.0,
+            "right": 748.0,
+            "bottom": 97.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Amt",
+      "boundingBox": {
+        "left": 670.0,
+        "top": 29.0,
+        "right": 725.0,
+        "bottom": 57.0
+      },
+      "lines": [
+        {
+          "text": "Amt",
+          "confidence": 0.7994791865348816,
+          "boundingBox": {
+            "left": 670.0,
+            "top": 29.0,
+            "right": 725.0,
+            "bottom": 57.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.00 400.o8",
+      "boundingBox": {
+        "left": 594.0,
+        "top": 97.0,
+        "right": 749.0,
+        "bottom": 135.0
+      },
+      "lines": [
+        {
+          "text": "1.00 400.o8",
+          "confidence": 0.6390625238418579,
+          "boundingBox": {
+            "left": 594.0,
+            "top": 97.0,
+            "right": 749.0,
+            "bottom": 135.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.00 4S0.00",
+      "boundingBox": {
+        "left": 589.0,
+        "top": 141.0,
+        "right": 747.0,
+        "bottom": 180.0
+      },
+      "lines": [
+        {
+          "text": "1.00 4S0.00",
+          "confidence": 0.673828125,
+          "boundingBox": {
+            "left": 589.0,
+            "top": 141.0,
+            "right": 747.0,
+            "bottom": 180.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.00 1S0.00",
+      "boundingBox": {
+        "left": 584.0,
+        "top": 184.0,
+        "right": 747.0,
+        "bottom": 223.0
+      },
+      "lines": [
+        {
+          "text": "1.00 1S0.00",
+          "confidence": 0.69921875,
+          "boundingBox": {
+            "left": 584.0,
+            "top": 184.0,
+            "right": 747.0,
+            "bottom": 223.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Sub, Total\nService Charge (10.00%) 265.00",
+      "boundingBox": {
+        "left": 145.0,
+        "top": 234.0,
+        "right": 697.0,
+        "bottom": 363.0
+      },
+      "lines": [
+        {
+          "text": "Sub, Total",
+          "confidence": 0.68359375,
+          "boundingBox": {
+            "left": 319.0,
+            "top": 248.0,
+            "right": 446.0,
+            "bottom": 287.0
+          }
+        },
+        {
+          "text": "Service Charge (10.00%) 265.00",
+          "confidence": 0.8417245149612427,
+          "boundingBox": {
+            "left": 145.0,
+            "top": 276.0,
+            "right": 693.0,
+            "bottom": 362.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2650.00",
+      "boundingBox": {
+        "left": 580.0,
+        "top": 271.0,
+        "right": 683.0,
+        "bottom": 303.0
+      },
+      "lines": [
+        {
+          "text": "2650.00",
+          "confidence": 0.8030133843421936,
+          "boundingBox": {
+            "left": 580.0,
+            "top": 271.0,
+            "right": 683.0,
+            "bottom": 303.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "hank you for visiting Eurolanka",
+      "boundingBox": {
+        "left": -2.0,
+        "top": 589.0,
+        "right": 590.0,
+        "bottom": 701.0
+      },
+      "lines": [
+        {
+          "text": "hank you for visiting Eurolanka",
+          "confidence": 0.8521412014961243,
+          "boundingBox": {
+            "left": -2.0,
+            "top": 589.0,
+            "right": 590.0,
+            "bottom": 701.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Grand Total 2915.00",
+      "boundingBox": {
+        "left": 243.0,
+        "top": 433.0,
+        "right": 688.0,
+        "bottom": 515.0
+      },
+      "lines": [
+        {
+          "text": "Grand Total 2915.00",
+          "confidence": 0.88671875,
+          "boundingBox": {
+            "left": 243.0,
+            "top": 433.0,
+            "right": 688.0,
+            "bottom": 515.0
+          }
+        }
+      ]
+    }
+  ]
+}

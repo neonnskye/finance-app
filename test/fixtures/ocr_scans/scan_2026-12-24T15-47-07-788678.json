@@ -1,0 +1,1571 @@
+{
+  "scannedAt": "2026-12-24T15:47:07.788678",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1547016020077460411807271.jpg",
+  "text": "BHT No\nName\nNIC\nAddress\nWard\nHospital\nResidential Fees\nAdministrat\nAdmissior\nCriticale\nNursino\nMedical Atention\nRoom\nConsumables\nConsumables\nDrug Charges\nExtra Diet\nIstration\nInjection\nOxygen\nLaundry inen\nSurgical Items\nProcedures\nAlfa Bed\nCT Scan\nSre Anaesthetist Cover\nECG (In Ward)\nEchocardiogram (In Ward)\nFilm Cost\nLab\nLaboratory\nMRI\nMonitoring & Equipment Charges\nPhysiotherapy (In Ward) - Resident\nProcedure\nX-Ray\nSyringe Infusion Pump\nProfessional\nConsultanT\nDURDANS HOSPITAL\n3 Afred Macs Colormb 03 St Larka\nT1344or s04(01\ncontacheo oo0\nW www.durdang corm\nPage 1 of 2\nCEYLON HOSPIYALS PLC\nAge\nfnterim Bil\nBegistratian\nAdmit Dste On\nTotal Hospital Bil\n6,000.00\n12,000.00\n7,500.00\n27,000.00\n22,500.00\n66,000.00\n12,623.00\n2,746.00\n800.00\n24,973.00\n1,900.00\n125,550.00\n76,309.00\n9.800.00\n68,600.00\nS.280.00\n6,940.00\n650.00\n97,250.00\n8,000.00\n21,600.00\n38,900.00\n11,400.00\n2,000.00\n6,950.00\n10,640.00\n673,911.00\n20,000.00\n21,260.00\nS,000.00\n250.00\n500.00\n8,000.00h\n250.00\n2,000.0",
+  "blocks": [
+    {
+      "text": "BHT No\nName",
+      "boundingBox": {
+        "left": 73.0,
+        "top": 121.0,
+        "right": 122.0,
+        "bottom": 154.0
+      },
+      "lines": [
+        {
+          "text": "BHT No",
+          "confidence": 0.6640625,
+          "boundingBox": {
+            "left": 74.0,
+            "top": 121.0,
+            "right": 122.0,
+            "bottom": 136.0
+          }
+        },
+        {
+          "text": "Name",
+          "confidence": 0.828125,
+          "boundingBox": {
+            "left": 75.0,
+            "top": 141.0,
+            "right": 113.0,
+            "bottom": 153.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "NIC",
+      "boundingBox": {
+        "left": 75.0,
+        "top": 160.0,
+        "right": 99.0,
+        "bottom": 169.0
+      },
+      "lines": [
+        {
+          "text": "NIC",
+          "confidence": 0.5533854365348816,
+          "boundingBox": {
+            "left": 75.0,
+            "top": 160.0,
+            "right": 99.0,
+            "bottom": 169.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Address",
+      "boundingBox": {
+        "left": 73.0,
+        "top": 178.0,
+        "right": 126.0,
+        "bottom": 191.0
+      },
+      "lines": [
+        {
+          "text": "Address",
+          "confidence": 0.7455357313156128,
+          "boundingBox": {
+            "left": 73.0,
+            "top": 178.0,
+            "right": 126.0,
+            "bottom": 191.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Ward",
+      "boundingBox": {
+        "left": 72.0,
+        "top": 228.0,
+        "right": 106.0,
+        "bottom": 240.0
+      },
+      "lines": [
+        {
+          "text": "Ward",
+          "confidence": 0.8896484375,
+          "boundingBox": {
+            "left": 72.0,
+            "top": 228.0,
+            "right": 106.0,
+            "bottom": 240.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Hospital",
+      "boundingBox": {
+        "left": 70.0,
+        "top": 253.0,
+        "right": 130.0,
+        "bottom": 268.0
+      },
+      "lines": [
+        {
+          "text": "Hospital",
+          "confidence": 0.82373046875,
+          "boundingBox": {
+            "left": 70.0,
+            "top": 253.0,
+            "right": 130.0,
+            "bottom": 268.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Residential Fees\nAdministrat\nAdmissior\nCriticale",
+      "boundingBox": {
+        "left": 81.0,
+        "top": 273.0,
+        "right": 199.0,
+        "bottom": 341.0
+      },
+      "lines": [
+        {
+          "text": "Residential Fees",
+          "confidence": 0.8721354007720947,
+          "boundingBox": {
+            "left": 81.0,
+            "top": 275.0,
+            "right": 199.0,
+            "bottom": 294.0
+          }
+        },
+        {
+          "text": "Administrat",
+          "confidence": 0.7329545617103577,
+          "boundingBox": {
+            "left": 91.0,
+            "top": 296.0,
+            "right": 164.0,
+            "bottom": 309.0
+          }
+        },
+        {
+          "text": "Admissior",
+          "confidence": 0.6931423544883728,
+          "boundingBox": {
+            "left": 91.0,
+            "top": 312.0,
+            "right": 154.0,
+            "bottom": 324.0
+          }
+        },
+        {
+          "text": "Criticale",
+          "confidence": 0.5855034589767456,
+          "boundingBox": {
+            "left": 89.0,
+            "top": 316.0,
+            "right": 183.0,
+            "bottom": 341.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Nursino",
+      "boundingBox": {
+        "left": 87.0,
+        "top": 361.0,
+        "right": 135.0,
+        "bottom": 372.0
+      },
+      "lines": [
+        {
+          "text": "Nursino",
+          "confidence": 0.5574776530265808,
+          "boundingBox": {
+            "left": 87.0,
+            "top": 361.0,
+            "right": 135.0,
+            "bottom": 372.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Medical Atention",
+      "boundingBox": {
+        "left": 89.0,
+        "top": 343.0,
+        "right": 201.0,
+        "bottom": 360.0
+      },
+      "lines": [
+        {
+          "text": "Medical Atention",
+          "confidence": 0.8179687261581421,
+          "boundingBox": {
+            "left": 89.0,
+            "top": 343.0,
+            "right": 201.0,
+            "bottom": 360.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Room",
+      "boundingBox": {
+        "left": 88.0,
+        "top": 378.0,
+        "right": 126.0,
+        "bottom": 389.0
+      },
+      "lines": [
+        {
+          "text": "Room",
+          "confidence": 0.7880859375,
+          "boundingBox": {
+            "left": 88.0,
+            "top": 378.0,
+            "right": 126.0,
+            "bottom": 389.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Consumables",
+      "boundingBox": {
+        "left": 74.0,
+        "top": 435.0,
+        "right": 170.0,
+        "bottom": 447.0
+      },
+      "lines": [
+        {
+          "text": "Consumables",
+          "confidence": 0.8515625,
+          "boundingBox": {
+            "left": 74.0,
+            "top": 435.0,
+            "right": 170.0,
+            "bottom": 447.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Consumables",
+      "boundingBox": {
+        "left": 84.0,
+        "top": 453.0,
+        "right": 171.0,
+        "bottom": 467.0
+      },
+      "lines": [
+        {
+          "text": "Consumables",
+          "confidence": 0.8249289989471436,
+          "boundingBox": {
+            "left": 84.0,
+            "top": 453.0,
+            "right": 171.0,
+            "bottom": 467.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Drug Charges",
+      "boundingBox": {
+        "left": 85.0,
+        "top": 471.0,
+        "right": 174.0,
+        "bottom": 485.0
+      },
+      "lines": [
+        {
+          "text": "Drug Charges",
+          "confidence": 0.8803266882896423,
+          "boundingBox": {
+            "left": 85.0,
+            "top": 471.0,
+            "right": 174.0,
+            "bottom": 485.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Extra Diet",
+      "boundingBox": {
+        "left": 84.0,
+        "top": 488.0,
+        "right": 149.0,
+        "bottom": 499.0
+      },
+      "lines": [
+        {
+          "text": "Extra Diet",
+          "confidence": 0.7690972089767456,
+          "boundingBox": {
+            "left": 84.0,
+            "top": 488.0,
+            "right": 149.0,
+            "bottom": 499.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Istration",
+      "boundingBox": {
+        "left": 136.0,
+        "top": 300.0,
+        "right": 186.0,
+        "bottom": 313.0
+      },
+      "lines": [
+        {
+          "text": "Istration",
+          "confidence": 0.7152777910232544,
+          "boundingBox": {
+            "left": 136.0,
+            "top": 300.0,
+            "right": 186.0,
+            "bottom": 313.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Injection",
+      "boundingBox": {
+        "left": 83.0,
+        "top": 504.0,
+        "right": 141.0,
+        "bottom": 516.0
+      },
+      "lines": [
+        {
+          "text": "Injection",
+          "confidence": 0.671875,
+          "boundingBox": {
+            "left": 83.0,
+            "top": 504.0,
+            "right": 141.0,
+            "bottom": 516.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Oxygen",
+      "boundingBox": {
+        "left": 82.0,
+        "top": 537.0,
+        "right": 131.0,
+        "bottom": 550.0
+      },
+      "lines": [
+        {
+          "text": "Oxygen",
+          "confidence": 0.759765625,
+          "boundingBox": {
+            "left": 82.0,
+            "top": 537.0,
+            "right": 131.0,
+            "bottom": 550.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Laundry inen",
+      "boundingBox": {
+        "left": 82.0,
+        "top": 517.0,
+        "right": 179.0,
+        "bottom": 532.0
+      },
+      "lines": [
+        {
+          "text": "Laundry inen",
+          "confidence": 0.8110795617103577,
+          "boundingBox": {
+            "left": 82.0,
+            "top": 517.0,
+            "right": 179.0,
+            "bottom": 532.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Surgical Items",
+      "boundingBox": {
+        "left": 81.0,
+        "top": 550.0,
+        "right": 174.0,
+        "bottom": 565.0
+      },
+      "lines": [
+        {
+          "text": "Surgical Items",
+          "confidence": 0.8088942170143127,
+          "boundingBox": {
+            "left": 81.0,
+            "top": 550.0,
+            "right": 174.0,
+            "bottom": 565.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Procedures",
+      "boundingBox": {
+        "left": 69.0,
+        "top": 573.0,
+        "right": 147.0,
+        "bottom": 587.0
+      },
+      "lines": [
+        {
+          "text": "Procedures",
+          "confidence": 0.892578125,
+          "boundingBox": {
+            "left": 69.0,
+            "top": 573.0,
+            "right": 147.0,
+            "bottom": 587.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Alfa Bed",
+      "boundingBox": {
+        "left": 79.0,
+        "top": 594.0,
+        "right": 132.0,
+        "bottom": 605.0
+      },
+      "lines": [
+        {
+          "text": "Alfa Bed",
+          "confidence": 0.6958705186843872,
+          "boundingBox": {
+            "left": 79.0,
+            "top": 594.0,
+            "right": 132.0,
+            "bottom": 605.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "CT Scan",
+      "boundingBox": {
+        "left": 78.0,
+        "top": 611.0,
+        "right": 131.0,
+        "bottom": 623.0
+      },
+      "lines": [
+        {
+          "text": "CT Scan",
+          "confidence": 0.7845051884651184,
+          "boundingBox": {
+            "left": 78.0,
+            "top": 611.0,
+            "right": 131.0,
+            "bottom": 623.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Sre Anaesthetist Cover",
+      "boundingBox": {
+        "left": 153.0,
+        "top": 329.0,
+        "right": 293.0,
+        "bottom": 346.0
+      },
+      "lines": [
+        {
+          "text": "Sre Anaesthetist Cover",
+          "confidence": 0.782031238079071,
+          "boundingBox": {
+            "left": 153.0,
+            "top": 329.0,
+            "right": 293.0,
+            "bottom": 346.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "ECG (In Ward)",
+      "boundingBox": {
+        "left": 77.0,
+        "top": 626.0,
+        "right": 172.0,
+        "bottom": 641.0
+      },
+      "lines": [
+        {
+          "text": "ECG (In Ward)",
+          "confidence": 0.7645596861839294,
+          "boundingBox": {
+            "left": 77.0,
+            "top": 626.0,
+            "right": 172.0,
+            "bottom": 641.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Echocardiogram (In Ward)",
+      "boundingBox": {
+        "left": 76.0,
+        "top": 638.0,
+        "right": 247.0,
+        "bottom": 658.0
+      },
+      "lines": [
+        {
+          "text": "Echocardiogram (In Ward)",
+          "confidence": 0.8013139367103577,
+          "boundingBox": {
+            "left": 76.0,
+            "top": 638.0,
+            "right": 247.0,
+            "bottom": 658.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Film Cost",
+      "boundingBox": {
+        "left": 76.0,
+        "top": 661.0,
+        "right": 136.0,
+        "bottom": 673.0
+      },
+      "lines": [
+        {
+          "text": "Film Cost",
+          "confidence": 0.73388671875,
+          "boundingBox": {
+            "left": 76.0,
+            "top": 661.0,
+            "right": 136.0,
+            "bottom": 673.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Lab",
+      "boundingBox": {
+        "left": 74.0,
+        "top": 679.0,
+        "right": 97.0,
+        "bottom": 689.0
+      },
+      "lines": [
+        {
+          "text": "Lab",
+          "confidence": 0.7018229365348816,
+          "boundingBox": {
+            "left": 74.0,
+            "top": 679.0,
+            "right": 97.0,
+            "bottom": 689.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Laboratory",
+      "boundingBox": {
+        "left": 72.0,
+        "top": 692.0,
+        "right": 140.0,
+        "bottom": 709.0
+      },
+      "lines": [
+        {
+          "text": "Laboratory",
+          "confidence": 0.835156261920929,
+          "boundingBox": {
+            "left": 72.0,
+            "top": 692.0,
+            "right": 140.0,
+            "bottom": 709.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "MRI",
+      "boundingBox": {
+        "left": 71.0,
+        "top": 731.0,
+        "right": 96.0,
+        "bottom": 742.0
+      },
+      "lines": [
+        {
+          "text": "MRI",
+          "confidence": 0.7604166865348816,
+          "boundingBox": {
+            "left": 71.0,
+            "top": 731.0,
+            "right": 96.0,
+            "bottom": 742.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Monitoring & Equipment Charges",
+      "boundingBox": {
+        "left": 72.0,
+        "top": 705.0,
+        "right": 289.0,
+        "bottom": 728.0
+      },
+      "lines": [
+        {
+          "text": "Monitoring & Equipment Charges",
+          "confidence": 0.8600983619689941,
+          "boundingBox": {
+            "left": 72.0,
+            "top": 705.0,
+            "right": 289.0,
+            "bottom": 728.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Physiotherapy (In Ward) - Resident\nProcedure",
+      "boundingBox": {
+        "left": 68.0,
+        "top": 739.0,
+        "right": 300.0,
+        "bottom": 778.0
+      },
+      "lines": [
+        {
+          "text": "Physiotherapy (In Ward) - Resident",
+          "confidence": 0.8481770753860474,
+          "boundingBox": {
+            "left": 68.0,
+            "top": 739.0,
+            "right": 300.0,
+            "bottom": 761.0
+          }
+        },
+        {
+          "text": "Procedure",
+          "confidence": 0.8993055820465088,
+          "boundingBox": {
+            "left": 68.0,
+            "top": 765.0,
+            "right": 133.0,
+            "bottom": 778.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "X-Ray",
+      "boundingBox": {
+        "left": 64.0,
+        "top": 801.0,
+        "right": 103.0,
+        "bottom": 815.0
+      },
+      "lines": [
+        {
+          "text": "X-Ray",
+          "confidence": 0.737500011920929,
+          "boundingBox": {
+            "left": 64.0,
+            "top": 801.0,
+            "right": 103.0,
+            "bottom": 815.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Syringe Infusion Pump",
+      "boundingBox": {
+        "left": 65.0,
+        "top": 776.0,
+        "right": 213.0,
+        "bottom": 798.0
+      },
+      "lines": [
+        {
+          "text": "Syringe Infusion Pump",
+          "confidence": 0.8127055764198303,
+          "boundingBox": {
+            "left": 65.0,
+            "top": 776.0,
+            "right": 213.0,
+            "bottom": 798.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Professional\nConsultanT",
+      "boundingBox": {
+        "left": 37.0,
+        "top": 860.0,
+        "right": 176.0,
+        "bottom": 897.0
+      },
+      "lines": [
+        {
+          "text": "Professional",
+          "confidence": 0.8951823115348816,
+          "boundingBox": {
+            "left": 37.0,
+            "top": 864.0,
+            "right": 127.0,
+            "bottom": 877.0
+          }
+        },
+        {
+          "text": "ConsultanT",
+          "confidence": 0.7816406488418579,
+          "boundingBox": {
+            "left": 53.0,
+            "top": 874.0,
+            "right": 176.0,
+            "bottom": 897.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "DURDANS HOSPITAL",
+      "boundingBox": {
+        "left": 347.0,
+        "top": 17.0,
+        "right": 495.0,
+        "bottom": 40.0
+      },
+      "lines": [
+        {
+          "text": "DURDANS HOSPITAL",
+          "confidence": 0.76953125,
+          "boundingBox": {
+            "left": 347.0,
+            "top": 17.0,
+            "right": 495.0,
+            "bottom": 40.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "3 Afred Macs Colormb 03 St Larka\nT1344or s04(01",
+      "boundingBox": {
+        "left": 324.0,
+        "top": 52.0,
+        "right": 517.0,
+        "bottom": 86.0
+      },
+      "lines": [
+        {
+          "text": "3 Afred Macs Colormb 03 St Larka",
+          "confidence": 0.4702523946762085,
+          "boundingBox": {
+            "left": 325.0,
+            "top": 52.0,
+            "right": 517.0,
+            "bottom": 75.0
+          }
+        },
+        {
+          "text": "T1344or s04(01",
+          "confidence": 0.3861177861690521,
+          "boundingBox": {
+            "left": 338.0,
+            "top": 66.0,
+            "right": 435.0,
+            "bottom": 81.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "contacheo oo0\nW www.durdang corm",
+      "boundingBox": {
+        "left": 366.0,
+        "top": 75.0,
+        "right": 506.0,
+        "bottom": 116.0
+      },
+      "lines": [
+        {
+          "text": "contacheo oo0",
+          "confidence": 0.4427083432674408,
+          "boundingBox": {
+            "left": 368.0,
+            "top": 75.0,
+            "right": 506.0,
+            "bottom": 97.0
+          }
+        },
+        {
+          "text": "W www.durdang corm",
+          "confidence": 0.514892578125,
+          "boundingBox": {
+            "left": 366.0,
+            "top": 97.0,
+            "right": 480.0,
+            "bottom": 113.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Page 1 of 2",
+      "boundingBox": {
+        "left": 367.0,
+        "top": 1060.0,
+        "right": 441.0,
+        "bottom": 1075.0
+      },
+      "lines": [
+        {
+          "text": "Page 1 of 2",
+          "confidence": 0.865234375,
+          "boundingBox": {
+            "left": 367.0,
+            "top": 1060.0,
+            "right": 441.0,
+            "bottom": 1075.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "CEYLON HOSPIYALS PLC",
+      "boundingBox": {
+        "left": 511.0,
+        "top": 139.0,
+        "right": 657.0,
+        "bottom": 159.0
+      },
+      "lines": [
+        {
+          "text": "CEYLON HOSPIYALS PLC",
+          "confidence": 0.6317274570465088,
+          "boundingBox": {
+            "left": 511.0,
+            "top": 139.0,
+            "right": 657.0,
+            "bottom": 159.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Age\nfnterim Bil\nBegistratian\nAdmit Dste On",
+      "boundingBox": {
+        "left": 513.0,
+        "top": 179.0,
+        "right": 603.0,
+        "bottom": 229.0
+      },
+      "lines": [
+        {
+          "text": "Age",
+          "confidence": 0.5859375,
+          "boundingBox": {
+            "left": 514.0,
+            "top": 180.0,
+            "right": 536.0,
+            "bottom": 189.0
+          }
+        },
+        {
+          "text": "fnterim Bil",
+          "confidence": 0.49492186307907104,
+          "boundingBox": {
+            "left": 513.0,
+            "top": 188.0,
+            "right": 580.0,
+            "bottom": 203.0
+          }
+        },
+        {
+          "text": "Begistratian",
+          "confidence": 0.5498046875,
+          "boundingBox": {
+            "left": 513.0,
+            "top": 203.0,
+            "right": 588.0,
+            "bottom": 219.0
+          }
+        },
+        {
+          "text": "Admit Dste On",
+          "confidence": 0.5262784361839294,
+          "boundingBox": {
+            "left": 513.0,
+            "top": 219.0,
+            "right": 604.0,
+            "bottom": 230.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Total Hospital Bil",
+      "boundingBox": {
+        "left": 532.0,
+        "top": 815.0,
+        "right": 653.0,
+        "bottom": 833.0
+      },
+      "lines": [
+        {
+          "text": "Total Hospital Bil",
+          "confidence": 0.86328125,
+          "boundingBox": {
+            "left": 532.0,
+            "top": 815.0,
+            "right": 653.0,
+            "bottom": 833.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "6,000.00\n12,000.00",
+      "boundingBox": {
+        "left": 709.0,
+        "top": 281.0,
+        "right": 774.0,
+        "bottom": 308.0
+      },
+      "lines": [
+        {
+          "text": "6,000.00",
+          "confidence": 0.73095703125,
+          "boundingBox": {
+            "left": 717.0,
+            "top": 281.0,
+            "right": 773.0,
+            "bottom": 293.0
+          }
+        },
+        {
+          "text": "12,000.00",
+          "confidence": 0.7725694179534912,
+          "boundingBox": {
+            "left": 709.0,
+            "top": 295.0,
+            "right": 774.0,
+            "bottom": 308.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "7,500.00\n27,000.00\n22,500.00",
+      "boundingBox": {
+        "left": 710.0,
+        "top": 309.0,
+        "right": 775.0,
+        "bottom": 353.0
+      },
+      "lines": [
+        {
+          "text": "7,500.00",
+          "confidence": 0.640625,
+          "boundingBox": {
+            "left": 717.0,
+            "top": 310.0,
+            "right": 774.0,
+            "bottom": 323.0
+          }
+        },
+        {
+          "text": "27,000.00",
+          "confidence": 0.8033854365348816,
+          "boundingBox": {
+            "left": 710.0,
+            "top": 325.0,
+            "right": 776.0,
+            "bottom": 338.0
+          }
+        },
+        {
+          "text": "22,500.00",
+          "confidence": 0.6966145634651184,
+          "boundingBox": {
+            "left": 711.0,
+            "top": 337.0,
+            "right": 774.0,
+            "bottom": 353.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "66,000.00",
+      "boundingBox": {
+        "left": 712.0,
+        "top": 356.0,
+        "right": 779.0,
+        "bottom": 368.0
+      },
+      "lines": [
+        {
+          "text": "66,000.00",
+          "confidence": 0.6996527910232544,
+          "boundingBox": {
+            "left": 712.0,
+            "top": 356.0,
+            "right": 779.0,
+            "bottom": 368.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "12,623.00\n2,746.00",
+      "boundingBox": {
+        "left": 719.0,
+        "top": 430.0,
+        "right": 787.0,
+        "bottom": 458.0
+      },
+      "lines": [
+        {
+          "text": "12,623.00",
+          "confidence": 0.8415798544883728,
+          "boundingBox": {
+            "left": 719.0,
+            "top": 430.0,
+            "right": 785.0,
+            "bottom": 443.0
+          }
+        },
+        {
+          "text": "2,746.00",
+          "confidence": 0.7333984375,
+          "boundingBox": {
+            "left": 727.0,
+            "top": 445.0,
+            "right": 787.0,
+            "bottom": 458.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "800.00",
+      "boundingBox": {
+        "left": 741.0,
+        "top": 461.0,
+        "right": 788.0,
+        "bottom": 473.0
+      },
+      "lines": [
+        {
+          "text": "800.00",
+          "confidence": 0.748046875,
+          "boundingBox": {
+            "left": 741.0,
+            "top": 461.0,
+            "right": 788.0,
+            "bottom": 473.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "24,973.00\n1,900.00\n125,550.00\n76,309.00",
+      "boundingBox": {
+        "left": 716.0,
+        "top": 477.0,
+        "right": 792.0,
+        "bottom": 540.0
+      },
+      "lines": [
+        {
+          "text": "24,973.00",
+          "confidence": 0.8237847089767456,
+          "boundingBox": {
+            "left": 721.0,
+            "top": 478.0,
+            "right": 790.0,
+            "bottom": 491.0
+          }
+        },
+        {
+          "text": "1,900.00",
+          "confidence": 0.70751953125,
+          "boundingBox": {
+            "left": 732.0,
+            "top": 493.0,
+            "right": 792.0,
+            "bottom": 506.0
+          }
+        },
+        {
+          "text": "125,550.00",
+          "confidence": 0.823437511920929,
+          "boundingBox": {
+            "left": 716.0,
+            "top": 510.0,
+            "right": 793.0,
+            "bottom": 523.0
+          }
+        },
+        {
+          "text": "76,309.00",
+          "confidence": 0.76953125,
+          "boundingBox": {
+            "left": 725.0,
+            "top": 523.0,
+            "right": 792.0,
+            "bottom": 540.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "9.800.00",
+      "boundingBox": {
+        "left": 736.0,
+        "top": 568.0,
+        "right": 798.0,
+        "bottom": 580.0
+      },
+      "lines": [
+        {
+          "text": "9.800.00",
+          "confidence": 0.76025390625,
+          "boundingBox": {
+            "left": 736.0,
+            "top": 568.0,
+            "right": 798.0,
+            "bottom": 580.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "68,600.00\nS.280.00",
+      "boundingBox": {
+        "left": 729.0,
+        "top": 582.0,
+        "right": 800.0,
+        "bottom": 616.0
+      },
+      "lines": [
+        {
+          "text": "68,600.00",
+          "confidence": 0.8376736044883728,
+          "boundingBox": {
+            "left": 729.0,
+            "top": 582.0,
+            "right": 796.0,
+            "bottom": 598.0
+          }
+        },
+        {
+          "text": "S.280.00",
+          "confidence": 0.7060546875,
+          "boundingBox": {
+            "left": 738.0,
+            "top": 601.0,
+            "right": 800.0,
+            "bottom": 615.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "6,940.00",
+      "boundingBox": {
+        "left": 740.0,
+        "top": 620.0,
+        "right": 802.0,
+        "bottom": 634.0
+      },
+      "lines": [
+        {
+          "text": "6,940.00",
+          "confidence": 0.8017578125,
+          "boundingBox": {
+            "left": 740.0,
+            "top": 620.0,
+            "right": 802.0,
+            "bottom": 634.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "650.00",
+      "boundingBox": {
+        "left": 755.0,
+        "top": 638.0,
+        "right": 803.0,
+        "bottom": 649.0
+      },
+      "lines": [
+        {
+          "text": "650.00",
+          "confidence": 0.833984375,
+          "boundingBox": {
+            "left": 755.0,
+            "top": 638.0,
+            "right": 803.0,
+            "bottom": 649.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "97,250.00",
+      "boundingBox": {
+        "left": 733.0,
+        "top": 655.0,
+        "right": 805.0,
+        "bottom": 669.0
+      },
+      "lines": [
+        {
+          "text": "97,250.00",
+          "confidence": 0.8220486044883728,
+          "boundingBox": {
+            "left": 733.0,
+            "top": 655.0,
+            "right": 805.0,
+            "bottom": 669.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "8,000.00",
+      "boundingBox": {
+        "left": 744.0,
+        "top": 673.0,
+        "right": 806.0,
+        "bottom": 688.0
+      },
+      "lines": [
+        {
+          "text": "8,000.00",
+          "confidence": 0.798828125,
+          "boundingBox": {
+            "left": 744.0,
+            "top": 673.0,
+            "right": 806.0,
+            "bottom": 688.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "21,600.00",
+      "boundingBox": {
+        "left": 737.0,
+        "top": 688.0,
+        "right": 806.0,
+        "bottom": 704.0
+      },
+      "lines": [
+        {
+          "text": "21,600.00",
+          "confidence": 0.8498263955116272,
+          "boundingBox": {
+            "left": 737.0,
+            "top": 688.0,
+            "right": 806.0,
+            "bottom": 704.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "38,900.00",
+      "boundingBox": {
+        "left": 738.0,
+        "top": 705.0,
+        "right": 807.0,
+        "bottom": 723.0
+      },
+      "lines": [
+        {
+          "text": "38,900.00",
+          "confidence": 0.8463541865348816,
+          "boundingBox": {
+            "left": 738.0,
+            "top": 705.0,
+            "right": 807.0,
+            "bottom": 723.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "11,400.00",
+      "boundingBox": {
+        "left": 740.0,
+        "top": 723.0,
+        "right": 809.0,
+        "bottom": 742.0
+      },
+      "lines": [
+        {
+          "text": "11,400.00",
+          "confidence": 0.7560763955116272,
+          "boundingBox": {
+            "left": 740.0,
+            "top": 723.0,
+            "right": 809.0,
+            "bottom": 742.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2,000.00",
+      "boundingBox": {
+        "left": 749.0,
+        "top": 743.0,
+        "right": 812.0,
+        "bottom": 760.0
+      },
+      "lines": [
+        {
+          "text": "2,000.00",
+          "confidence": 0.7685546875,
+          "boundingBox": {
+            "left": 749.0,
+            "top": 743.0,
+            "right": 812.0,
+            "bottom": 760.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "6,950.00",
+      "boundingBox": {
+        "left": 751.0,
+        "top": 765.0,
+        "right": 814.0,
+        "bottom": 780.0
+      },
+      "lines": [
+        {
+          "text": "6,950.00",
+          "confidence": 0.78271484375,
+          "boundingBox": {
+            "left": 751.0,
+            "top": 765.0,
+            "right": 814.0,
+            "bottom": 780.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "10,640.00",
+      "boundingBox": {
+        "left": 745.0,
+        "top": 781.0,
+        "right": 813.0,
+        "bottom": 799.0
+      },
+      "lines": [
+        {
+          "text": "10,640.00",
+          "confidence": 0.7881944179534912,
+          "boundingBox": {
+            "left": 745.0,
+            "top": 781.0,
+            "right": 813.0,
+            "bottom": 799.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "673,911.00",
+      "boundingBox": {
+        "left": 728.0,
+        "top": 811.0,
+        "right": 815.0,
+        "bottom": 830.0
+      },
+      "lines": [
+        {
+          "text": "673,911.00",
+          "confidence": 0.8863281011581421,
+          "boundingBox": {
+            "left": 728.0,
+            "top": 811.0,
+            "right": 815.0,
+            "bottom": 830.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "20,000.00\n21,260.00\nS,000.00",
+      "boundingBox": {
+        "left": 750.0,
+        "top": 866.0,
+        "right": 826.0,
+        "bottom": 925.0
+      },
+      "lines": [
+        {
+          "text": "20,000.00",
+          "confidence": 0.7990451455116272,
+          "boundingBox": {
+            "left": 750.0,
+            "top": 866.0,
+            "right": 821.0,
+            "bottom": 885.0
+          }
+        },
+        {
+          "text": "21,260.00",
+          "confidence": 0.8263888955116272,
+          "boundingBox": {
+            "left": 751.0,
+            "top": 889.0,
+            "right": 825.0,
+            "bottom": 906.0
+          }
+        },
+        {
+          "text": "S,000.00",
+          "confidence": 0.701171875,
+          "boundingBox": {
+            "left": 761.0,
+            "top": 907.0,
+            "right": 826.0,
+            "bottom": 925.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "250.00",
+      "boundingBox": {
+        "left": 778.0,
+        "top": 930.0,
+        "right": 827.0,
+        "bottom": 944.0
+      },
+      "lines": [
+        {
+          "text": "250.00",
+          "confidence": 0.8821614384651184,
+          "boundingBox": {
+            "left": 778.0,
+            "top": 930.0,
+            "right": 827.0,
+            "bottom": 944.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "500.00",
+      "boundingBox": {
+        "left": 780.0,
+        "top": 951.0,
+        "right": 827.0,
+        "bottom": 965.0
+      },
+      "lines": [
+        {
+          "text": "500.00",
+          "confidence": 0.7526041865348816,
+          "boundingBox": {
+            "left": 780.0,
+            "top": 951.0,
+            "right": 827.0,
+            "bottom": 965.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "8,000.00h",
+      "boundingBox": {
+        "left": 766.0,
+        "top": 967.0,
+        "right": 832.0,
+        "bottom": 989.0
+      },
+      "lines": [
+        {
+          "text": "8,000.00h",
+          "confidence": 0.6753472089767456,
+          "boundingBox": {
+            "left": 766.0,
+            "top": 967.0,
+            "right": 832.0,
+            "bottom": 989.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "250.00\n2,000.0",
+      "boundingBox": {
+        "left": 769.0,
+        "top": 992.0,
+        "right": 829.0,
+        "bottom": 1031.0
+      },
+      "lines": [
+        {
+          "text": "250.00",
+          "confidence": 0.80078125,
+          "boundingBox": {
+            "left": 783.0,
+            "top": 992.0,
+            "right": 829.0,
+            "bottom": 1007.0
+          }
+        },
+        {
+          "text": "2,000.0",
+          "confidence": 0.7332589030265808,
+          "boundingBox": {
+            "left": 769.0,
+            "top": 1014.0,
+            "right": 827.0,
+            "bottom": 1031.0
+          }
+        }
+      ]
+    }
+  ]
+}

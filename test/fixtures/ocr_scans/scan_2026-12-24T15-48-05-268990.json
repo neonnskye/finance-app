@@ -1,0 +1,447 @@
+{
+  "scannedAt": "2026-12-24T15:48:05.268990",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1548037894917811837730780.jpg",
+  "text": "36, Supun Arcade Residency.\nBILL - No. 25910/ TRN26529\nPOO3 25/07/2026-23:25 TBL 27.1 27\nCs:MORNING SHIF Vt:THIVANKA\nPrice\nWater Bottle (500nl)\nSub Total\nService Charge 103\nVAT\nTOTAL\n1\nChs...\nPax: 1\nCC.. Roon.\nVAT REG : 114463434-7000\n-Description\n150.00\n150.00\n15.00\n29.70\n194.70\nQty",
+  "blocks": [
+    {
+      "text": "36, Supun Arcade Residency.",
+      "boundingBox": {
+        "left": 67.0,
+        "top": 96.0,
+        "right": 266.0,
+        "bottom": 165.0
+      },
+      "lines": [
+        {
+          "text": "36, Supun Arcade Residency.",
+          "confidence": 0.69287109375,
+          "boundingBox": {
+            "left": 67.0,
+            "top": 96.0,
+            "right": 266.0,
+            "bottom": 165.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "BILL - No. 25910/ TRN26529",
+      "boundingBox": {
+        "left": 33.0,
+        "top": 166.0,
+        "right": 223.0,
+        "bottom": 222.0
+      },
+      "lines": [
+        {
+          "text": "BILL - No. 25910/ TRN26529",
+          "confidence": 0.6795099377632141,
+          "boundingBox": {
+            "left": 33.0,
+            "top": 166.0,
+            "right": 223.0,
+            "bottom": 222.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "POO3 25/07/2026-23:25 TBL 27.1 27\nCs:MORNING SHIF Vt:THIVANKA",
+      "boundingBox": {
+        "left": 31.0,
+        "top": 211.0,
+        "right": 294.0,
+        "bottom": 303.0
+      },
+      "lines": [
+        {
+          "text": "POO3 25/07/2026-23:25 TBL 27.1 27",
+          "confidence": 0.7458243370056152,
+          "boundingBox": {
+            "left": 34.0,
+            "top": 211.0,
+            "right": 289.0,
+            "bottom": 276.0
+          }
+        },
+        {
+          "text": "Cs:MORNING SHIF Vt:THIVANKA",
+          "confidence": 0.6737499833106995,
+          "boundingBox": {
+            "left": 35.0,
+            "top": 248.0,
+            "right": 246.0,
+            "bottom": 299.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Price",
+      "boundingBox": {
+        "left": 86.0,
+        "top": 328.0,
+        "right": 126.0,
+        "bottom": 345.0
+      },
+      "lines": [
+        {
+          "text": "Price",
+          "confidence": 0.569531261920929,
+          "boundingBox": {
+            "left": 86.0,
+            "top": 328.0,
+            "right": 126.0,
+            "bottom": 345.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Water Bottle (500nl)",
+      "boundingBox": {
+        "left": 39.0,
+        "top": 368.0,
+        "right": 197.0,
+        "bottom": 404.0
+      },
+      "lines": [
+        {
+          "text": "Water Bottle (500nl)",
+          "confidence": 0.7651909589767456,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 368.0,
+            "right": 197.0,
+            "bottom": 404.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Sub Total",
+      "boundingBox": {
+        "left": 49.0,
+        "top": 431.0,
+        "right": 120.0,
+        "bottom": 456.0
+      },
+      "lines": [
+        {
+          "text": "Sub Total",
+          "confidence": 0.759765625,
+          "boundingBox": {
+            "left": 49.0,
+            "top": 431.0,
+            "right": 120.0,
+            "bottom": 456.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Service Charge 103",
+      "boundingBox": {
+        "left": 50.0,
+        "top": 452.0,
+        "right": 195.0,
+        "bottom": 484.0
+      },
+      "lines": [
+        {
+          "text": "Service Charge 103",
+          "confidence": 0.758056640625,
+          "boundingBox": {
+            "left": 50.0,
+            "top": 452.0,
+            "right": 195.0,
+            "bottom": 484.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VAT",
+      "boundingBox": {
+        "left": 52.0,
+        "top": 493.0,
+        "right": 75.0,
+        "bottom": 509.0
+      },
+      "lines": [
+        {
+          "text": "VAT",
+          "confidence": 0.546875,
+          "boundingBox": {
+            "left": 52.0,
+            "top": 493.0,
+            "right": 75.0,
+            "bottom": 509.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "TOTAL",
+      "boundingBox": {
+        "left": 46.0,
+        "top": 539.0,
+        "right": 116.0,
+        "bottom": 563.0
+      },
+      "lines": [
+        {
+          "text": "TOTAL",
+          "confidence": 0.5546875,
+          "boundingBox": {
+            "left": 46.0,
+            "top": 539.0,
+            "right": 116.0,
+            "bottom": 563.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1",
+      "boundingBox": {
+        "left": 264.0,
+        "top": 363.0,
+        "right": 269.0,
+        "bottom": 379.0
+      },
+      "lines": [
+        {
+          "text": "1",
+          "confidence": 0.56640625,
+          "boundingBox": {
+            "left": 264.0,
+            "top": 363.0,
+            "right": 269.0,
+            "bottom": 379.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Chs...",
+      "boundingBox": {
+        "left": 82.0,
+        "top": 651.0,
+        "right": 129.0,
+        "bottom": 667.0
+      },
+      "lines": [
+        {
+          "text": "Chs...",
+          "confidence": 0.5989583134651184,
+          "boundingBox": {
+            "left": 82.0,
+            "top": 651.0,
+            "right": 129.0,
+            "bottom": 667.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Pax: 1",
+      "boundingBox": {
+        "left": 293.0,
+        "top": 229.0,
+        "right": 355.0,
+        "bottom": 257.0
+      },
+      "lines": [
+        {
+          "text": "Pax: 1",
+          "confidence": 0.7015625238418579,
+          "boundingBox": {
+            "left": 293.0,
+            "top": 229.0,
+            "right": 355.0,
+            "bottom": 257.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "CC.. Roon.\nVAT REG : 114463434-7000",
+      "boundingBox": {
+        "left": 116.0,
+        "top": 643.0,
+        "right": 309.0,
+        "bottom": 691.0
+      },
+      "lines": [
+        {
+          "text": "CC.. Roon.",
+          "confidence": 0.4778645932674408,
+          "boundingBox": {
+            "left": 156.0,
+            "top": 643.0,
+            "right": 249.0,
+            "bottom": 663.0
+          }
+        },
+        {
+          "text": "VAT REG : 114463434-7000",
+          "confidence": 0.7635788917541504,
+          "boundingBox": {
+            "left": 116.0,
+            "top": 671.0,
+            "right": 309.0,
+            "bottom": 691.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "-Description",
+      "boundingBox": {
+        "left": 351.0,
+        "top": 243.0,
+        "right": 462.0,
+        "bottom": 279.0
+      },
+      "lines": [
+        {
+          "text": "-Description",
+          "confidence": 0.6985676884651184,
+          "boundingBox": {
+            "left": 351.0,
+            "top": 243.0,
+            "right": 462.0,
+            "bottom": 279.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "150.00",
+      "boundingBox": {
+        "left": 312.0,
+        "top": 348.0,
+        "right": 361.0,
+        "bottom": 374.0
+      },
+      "lines": [
+        {
+          "text": "150.00",
+          "confidence": 0.783203125,
+          "boundingBox": {
+            "left": 312.0,
+            "top": 348.0,
+            "right": 361.0,
+            "bottom": 374.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "150.00",
+      "boundingBox": {
+        "left": 316.0,
+        "top": 411.0,
+        "right": 366.0,
+        "bottom": 432.0
+      },
+      "lines": [
+        {
+          "text": "150.00",
+          "confidence": 0.8815104365348816,
+          "boundingBox": {
+            "left": 316.0,
+            "top": 411.0,
+            "right": 366.0,
+            "bottom": 432.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "15.00",
+      "boundingBox": {
+        "left": 326.0,
+        "top": 441.0,
+        "right": 368.0,
+        "bottom": 460.0
+      },
+      "lines": [
+        {
+          "text": "15.00",
+          "confidence": 0.862500011920929,
+          "boundingBox": {
+            "left": 326.0,
+            "top": 441.0,
+            "right": 368.0,
+            "bottom": 460.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "29.70",
+      "boundingBox": {
+        "left": 326.0,
+        "top": 467.0,
+        "right": 368.0,
+        "bottom": 490.0
+      },
+      "lines": [
+        {
+          "text": "29.70",
+          "confidence": 0.850781261920929,
+          "boundingBox": {
+            "left": 326.0,
+            "top": 467.0,
+            "right": 368.0,
+            "bottom": 490.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "194.70",
+      "boundingBox": {
+        "left": 322.0,
+        "top": 528.0,
+        "right": 372.0,
+        "bottom": 547.0
+      },
+      "lines": [
+        {
+          "text": "194.70",
+          "confidence": 0.8463541865348816,
+          "boundingBox": {
+            "left": 322.0,
+            "top": 528.0,
+            "right": 372.0,
+            "bottom": 547.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Qty",
+      "boundingBox": {
+        "left": 568.0,
+        "top": 227.0,
+        "right": 600.0,
+        "bottom": 246.0
+      },
+      "lines": [
+        {
+          "text": "Qty",
+          "confidence": 0.6315104365348816,
+          "boundingBox": {
+            "left": 568.0,
+            "top": 227.0,
+            "right": 600.0,
+            "bottom": 246.0
+          }
+        }
+      ]
+    }
+  ]
+}

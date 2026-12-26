@@ -1,0 +1,655 @@
+{
+  "scannedAt": "2026-12-24T15:48:26.665267",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_154824942673523396094264.jpg",
+  "text": "Order\nInvolce ID: 1/000818\nTable: Dinein Orders / 10\nDate: 27 Sep, 2025 2:04 PM\n1X Water 1 L\n1X Platter\nServed by Kavishka\nIL REVE\nMatara\n++Cholce Of Salad Mango Salad\n++Choice Of Dlps :Huminus\n++Choice Of Breads :Pitta Bread\nSub Total:\n++Choice Of Protiens :Chicken Tawook,\nBeef Kebab\nTotal Qty:\n++Cholce Of SIdes :Grliled Vegetable\nSerioe Charge 10%:\nTaxes:\nBill Total Value:\nOutstarnding\nAmount\nUNSETTLED\n500.00\nThank YoLI\nVisit Us Again\n5350.00\nKOT 1/1479. BAR-KITCHEN 1/1480\n535.00\n00.00\n5885.00\n2\n5885.00\nPrinted at 27/09/2025 02:04 PM",
+  "blocks": [
+    {
+      "text": "Order",
+      "boundingBox": {
+        "left": 22.0,
+        "top": 290.0,
+        "right": 90.0,
+        "bottom": 310.0
+      },
+      "lines": [
+        {
+          "text": "Order",
+          "confidence": 0.776562511920929,
+          "boundingBox": {
+            "left": 22.0,
+            "top": 290.0,
+            "right": 90.0,
+            "bottom": 310.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Involce ID: 1/000818\nTable: Dinein Orders / 10\nDate: 27 Sep, 2025 2:04 PM",
+      "boundingBox": {
+        "left": 16.0,
+        "top": 174.0,
+        "right": 357.0,
+        "bottom": 279.0
+      },
+      "lines": [
+        {
+          "text": "Involce ID: 1/000818",
+          "confidence": 0.6825087070465088,
+          "boundingBox": {
+            "left": 19.0,
+            "top": 174.0,
+            "right": 267.0,
+            "bottom": 210.0
+          }
+        },
+        {
+          "text": "Table: Dinein Orders / 10",
+          "confidence": 0.7864583134651184,
+          "boundingBox": {
+            "left": 19.0,
+            "top": 205.0,
+            "right": 324.0,
+            "bottom": 242.0
+          }
+        },
+        {
+          "text": "Date: 27 Sep, 2025 2:04 PM",
+          "confidence": 0.8524925708770752,
+          "boundingBox": {
+            "left": 20.0,
+            "top": 239.0,
+            "right": 353.0,
+            "bottom": 276.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1X Water 1 L",
+      "boundingBox": {
+        "left": 23.0,
+        "top": 346.0,
+        "right": 177.0,
+        "bottom": 372.0
+      },
+      "lines": [
+        {
+          "text": "1X Water 1 L",
+          "confidence": 0.7769097089767456,
+          "boundingBox": {
+            "left": 23.0,
+            "top": 346.0,
+            "right": 177.0,
+            "bottom": 372.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1X Platter",
+      "boundingBox": {
+        "left": 24.0,
+        "top": 382.0,
+        "right": 141.0,
+        "bottom": 405.0
+      },
+      "lines": [
+        {
+          "text": "1X Platter",
+          "confidence": 0.8033854365348816,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 382.0,
+            "right": 141.0,
+            "bottom": 405.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Served by Kavishka",
+      "boundingBox": {
+        "left": 149.0,
+        "top": 144.0,
+        "right": 390.0,
+        "bottom": 180.0
+      },
+      "lines": [
+        {
+          "text": "Served by Kavishka",
+          "confidence": 0.839111328125,
+          "boundingBox": {
+            "left": 149.0,
+            "top": 144.0,
+            "right": 390.0,
+            "bottom": 180.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "IL REVE\nMatara",
+      "boundingBox": {
+        "left": 199.0,
+        "top": 75.0,
+        "right": 341.0,
+        "bottom": 143.0
+      },
+      "lines": [
+        {
+          "text": "IL REVE",
+          "confidence": 0.73046875,
+          "boundingBox": {
+            "left": 201.0,
+            "top": 77.0,
+            "right": 341.0,
+            "bottom": 107.0
+          }
+        },
+        {
+          "text": "Matara",
+          "confidence": 0.8743489384651184,
+          "boundingBox": {
+            "left": 231.0,
+            "top": 118.0,
+            "right": 312.0,
+            "bottom": 142.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "++Cholce Of Salad Mango Salad\n++Choice Of Dlps :Huminus",
+      "boundingBox": {
+        "left": 23.0,
+        "top": 411.0,
+        "right": 408.0,
+        "bottom": 476.0
+      },
+      "lines": [
+        {
+          "text": "++Cholce Of Salad Mango Salad",
+          "confidence": 0.7860937714576721,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 411.0,
+            "right": 408.0,
+            "bottom": 446.0
+          }
+        },
+        {
+          "text": "++Choice Of Dlps :Huminus",
+          "confidence": 0.6530539989471436,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 442.0,
+            "right": 346.0,
+            "bottom": 473.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "++Choice Of Breads :Pitta Bread",
+      "boundingBox": {
+        "left": 26.0,
+        "top": 474.0,
+        "right": 398.0,
+        "bottom": 502.0
+      },
+      "lines": [
+        {
+          "text": "++Choice Of Breads :Pitta Bread",
+          "confidence": 0.7122395634651184,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 474.0,
+            "right": 398.0,
+            "bottom": 502.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Sub Total:",
+      "boundingBox": {
+        "left": 25.0,
+        "top": 609.0,
+        "right": 138.0,
+        "bottom": 629.0
+      },
+      "lines": [
+        {
+          "text": "Sub Total:",
+          "confidence": 0.7886284589767456,
+          "boundingBox": {
+            "left": 25.0,
+            "top": 609.0,
+            "right": 138.0,
+            "bottom": 629.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "++Choice Of Protiens :Chicken Tawook,\nBeef Kebab",
+      "boundingBox": {
+        "left": 25.0,
+        "top": 502.0,
+        "right": 475.0,
+        "bottom": 559.0
+      },
+      "lines": [
+        {
+          "text": "++Choice Of Protiens :Chicken Tawook,",
+          "confidence": 0.6912878751754761,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 503.0,
+            "right": 475.0,
+            "bottom": 535.0
+          }
+        },
+        {
+          "text": "Beef Kebab",
+          "confidence": 0.8433159589767456,
+          "boundingBox": {
+            "left": 25.0,
+            "top": 527.0,
+            "right": 161.0,
+            "bottom": 550.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Total Qty:",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 724.0,
+        "right": 135.0,
+        "bottom": 748.0
+      },
+      "lines": [
+        {
+          "text": "Total Qty:",
+          "confidence": 0.8003472089767456,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 724.0,
+            "right": 135.0,
+            "bottom": 748.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "++Cholce Of SIdes :Grliled Vegetable",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 557.0,
+        "right": 450.0,
+        "bottom": 589.0
+      },
+      "lines": [
+        {
+          "text": "++Cholce Of SIdes :Grliled Vegetable",
+          "confidence": 0.7041015625,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 557.0,
+            "right": 450.0,
+            "bottom": 589.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Serioe Charge 10%:\nTaxes:",
+      "boundingBox": {
+        "left": 25.0,
+        "top": 639.0,
+        "right": 268.0,
+        "bottom": 689.0
+      },
+      "lines": [
+        {
+          "text": "Serioe Charge 10%:",
+          "confidence": 0.5966796875,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 639.0,
+            "right": 268.0,
+            "bottom": 664.0
+          }
+        },
+        {
+          "text": "Taxes:",
+          "confidence": 0.8118489384651184,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 671.0,
+            "right": 100.0,
+            "bottom": 689.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Bill Total Value:",
+      "boundingBox": {
+        "left": 52.0,
+        "top": 757.0,
+        "right": 298.0,
+        "bottom": 787.0
+      },
+      "lines": [
+        {
+          "text": "Bill Total Value:",
+          "confidence": 0.7877604365348816,
+          "boundingBox": {
+            "left": 52.0,
+            "top": 757.0,
+            "right": 298.0,
+            "bottom": 787.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Outstarnding",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 821.0,
+        "right": 165.0,
+        "bottom": 846.0
+      },
+      "lines": [
+        {
+          "text": "Outstarnding",
+          "confidence": 0.7122395634651184,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 821.0,
+            "right": 165.0,
+            "bottom": 846.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Amount",
+      "boundingBox": {
+        "left": 422.0,
+        "top": 311.0,
+        "right": 515.0,
+        "bottom": 331.0
+      },
+      "lines": [
+        {
+          "text": "Amount",
+          "confidence": 0.7779948115348816,
+          "boundingBox": {
+            "left": 422.0,
+            "top": 311.0,
+            "right": 515.0,
+            "bottom": 331.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "UNSETTLED",
+      "boundingBox": {
+        "left": 201.0,
+        "top": 910.0,
+        "right": 354.0,
+        "bottom": 930.0
+      },
+      "lines": [
+        {
+          "text": "UNSETTLED",
+          "confidence": 0.7309027910232544,
+          "boundingBox": {
+            "left": 201.0,
+            "top": 910.0,
+            "right": 354.0,
+            "bottom": 930.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "500.00",
+      "boundingBox": {
+        "left": 440.0,
+        "top": 364.0,
+        "right": 514.0,
+        "bottom": 385.0
+      },
+      "lines": [
+        {
+          "text": "500.00",
+          "confidence": 0.8020833134651184,
+          "boundingBox": {
+            "left": 440.0,
+            "top": 364.0,
+            "right": 514.0,
+            "bottom": 385.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Thank YoLI",
+      "boundingBox": {
+        "left": 219.0,
+        "top": 941.0,
+        "right": 336.0,
+        "bottom": 962.0
+      },
+      "lines": [
+        {
+          "text": "Thank YoLI",
+          "confidence": 0.7144097089767456,
+          "boundingBox": {
+            "left": 219.0,
+            "top": 941.0,
+            "right": 336.0,
+            "bottom": 962.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Visit Us Again",
+      "boundingBox": {
+        "left": 199.0,
+        "top": 976.0,
+        "right": 357.0,
+        "bottom": 998.0
+      },
+      "lines": [
+        {
+          "text": "Visit Us Again",
+          "confidence": 0.7731119990348816,
+          "boundingBox": {
+            "left": 199.0,
+            "top": 976.0,
+            "right": 357.0,
+            "bottom": 998.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5350.00",
+      "boundingBox": {
+        "left": 429.0,
+        "top": 617.0,
+        "right": 517.0,
+        "bottom": 634.0
+      },
+      "lines": [
+        {
+          "text": "5350.00",
+          "confidence": 0.6936383843421936,
+          "boundingBox": {
+            "left": 429.0,
+            "top": 617.0,
+            "right": 517.0,
+            "bottom": 634.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "KOT 1/1479. BAR-KITCHEN 1/1480",
+      "boundingBox": {
+        "left": 28.0,
+        "top": 878.0,
+        "right": 442.0,
+        "bottom": 897.0
+      },
+      "lines": [
+        {
+          "text": "KOT 1/1479. BAR-KITCHEN 1/1480",
+          "confidence": 0.7274305820465088,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 878.0,
+            "right": 442.0,
+            "bottom": 897.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "535.00",
+      "boundingBox": {
+        "left": 443.0,
+        "top": 646.0,
+        "right": 516.0,
+        "bottom": 663.0
+      },
+      "lines": [
+        {
+          "text": "535.00",
+          "confidence": 0.6822916865348816,
+          "boundingBox": {
+            "left": 443.0,
+            "top": 646.0,
+            "right": 516.0,
+            "bottom": 663.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "00.00",
+      "boundingBox": {
+        "left": 457.0,
+        "top": 675.0,
+        "right": 516.0,
+        "bottom": 691.0
+      },
+      "lines": [
+        {
+          "text": "00.00",
+          "confidence": 0.715624988079071,
+          "boundingBox": {
+            "left": 457.0,
+            "top": 675.0,
+            "right": 516.0,
+            "bottom": 691.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5885.00",
+      "boundingBox": {
+        "left": 393.0,
+        "top": 760.0,
+        "right": 520.0,
+        "bottom": 784.0
+      },
+      "lines": [
+        {
+          "text": "5885.00",
+          "confidence": 0.7890625,
+          "boundingBox": {
+            "left": 393.0,
+            "top": 760.0,
+            "right": 520.0,
+            "bottom": 784.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2",
+      "boundingBox": {
+        "left": 508.0,
+        "top": 730.0,
+        "right": 520.0,
+        "bottom": 745.0
+      },
+      "lines": [
+        {
+          "text": "2",
+          "confidence": 0.671875,
+          "boundingBox": {
+            "left": 508.0,
+            "top": 730.0,
+            "right": 520.0,
+            "bottom": 745.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5885.00",
+      "boundingBox": {
+        "left": 432.0,
+        "top": 821.0,
+        "right": 521.0,
+        "bottom": 841.0
+      },
+      "lines": [
+        {
+          "text": "5885.00",
+          "confidence": 0.7633928656578064,
+          "boundingBox": {
+            "left": 432.0,
+            "top": 821.0,
+            "right": 521.0,
+            "bottom": 841.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Printed at 27/09/2025 02:04 PM",
+      "boundingBox": {
+        "left": 97.0,
+        "top": 1007.0,
+        "right": 455.0,
+        "bottom": 1030.0
+      },
+      "lines": [
+        {
+          "text": "Printed at 27/09/2025 02:04 PM",
+          "confidence": 0.7720853090286255,
+          "boundingBox": {
+            "left": 97.0,
+            "top": 1007.0,
+            "right": 455.0,
+            "bottom": 1030.0
+          }
+        }
+      ]
+    }
+  ]
+}

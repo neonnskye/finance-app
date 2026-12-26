@@ -1,0 +1,464 @@
+{
+  "scannedAt": "2026-12-24T15:52:50.262982",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1552483096126784935486594.jpg",
+  "text": "Resr vat No.\nTeble No\nBi Date\nNo Öf Guests\nCuppuccíno\notal\nervice Charge:\nax Amount\n28-J1-2024\nHot Fudgy Brownie With Icecream\nEull Ancunt :\n1,250. 00 X 1:\n950. 00 X\nVAT\n- TDL\n- SSCL\nCashier Sameera 18:58:59\n1, 250. 00\n950. 00\n2, 200. 00\n220. 00\n473.00\n396.00\n22. 00\n55.00\n(LKR)2, 893, 00\nBoost IntaP0S Powered by IntaHub Pvt Ltd",
+  "blocks": [
+    {
+      "text": "Resr vat No.\nTeble No\nBi Date\nNo Öf Guests",
+      "boundingBox": {
+        "left": 15.0,
+        "top": 49.0,
+        "right": 224.0,
+        "bottom": 115.0
+      },
+      "lines": [
+        {
+          "text": "Resr vat No.",
+          "confidence": 0.3492187559604645,
+          "boundingBox": {
+            "left": 38.0,
+            "top": 53.0,
+            "right": 225.0,
+            "bottom": 66.0
+          }
+        },
+        {
+          "text": "Teble No",
+          "confidence": 0.5267857313156128,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 64.0,
+            "right": 132.0,
+            "bottom": 83.0
+          }
+        },
+        {
+          "text": "Bi Date",
+          "confidence": 0.5813801884651184,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 77.0,
+            "right": 144.0,
+            "bottom": 100.0
+          }
+        },
+        {
+          "text": "No Öf Guests",
+          "confidence": 0.548046886920929,
+          "boundingBox": {
+            "left": 15.0,
+            "top": 92.0,
+            "right": 178.0,
+            "bottom": 114.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Cuppuccíno",
+      "boundingBox": {
+        "left": 6.0,
+        "top": 127.0,
+        "right": 149.0,
+        "bottom": 153.0
+      },
+      "lines": [
+        {
+          "text": "Cuppuccíno",
+          "confidence": 0.6527343988418579,
+          "boundingBox": {
+            "left": 6.0,
+            "top": 127.0,
+            "right": 149.0,
+            "bottom": 153.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "otal\nervice Charge:\nax Amount",
+      "boundingBox": {
+        "left": -2.0,
+        "top": 240.0,
+        "right": 209.0,
+        "bottom": 328.0
+      },
+      "lines": [
+        {
+          "text": "otal",
+          "confidence": 0.68359375,
+          "boundingBox": {
+            "left": 0.0,
+            "top": 240.0,
+            "right": 63.0,
+            "bottom": 268.0
+          }
+        },
+        {
+          "text": "ervice Charge:",
+          "confidence": 0.8356370329856873,
+          "boundingBox": {
+            "left": -1.0,
+            "top": 270.0,
+            "right": 209.0,
+            "bottom": 302.0
+          }
+        },
+        {
+          "text": "ax Amount",
+          "confidence": 0.73681640625,
+          "boundingBox": {
+            "left": -1.0,
+            "top": 300.0,
+            "right": 135.0,
+            "bottom": 327.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "28-J1-2024",
+      "boundingBox": {
+        "left": 244.0,
+        "top": 72.0,
+        "right": 398.0,
+        "bottom": 105.0
+      },
+      "lines": [
+        {
+          "text": "28-J1-2024",
+          "confidence": 0.621874988079071,
+          "boundingBox": {
+            "left": 244.0,
+            "top": 72.0,
+            "right": 398.0,
+            "bottom": 105.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Hot Fudgy Brownie With Icecream",
+      "boundingBox": {
+        "left": -1.0,
+        "top": 167.0,
+        "right": 461.0,
+        "bottom": 204.0
+      },
+      "lines": [
+        {
+          "text": "Hot Fudgy Brownie With Icecream",
+          "confidence": 0.7620081305503845,
+          "boundingBox": {
+            "left": -1.0,
+            "top": 167.0,
+            "right": 461.0,
+            "bottom": 204.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Eull Ancunt :",
+      "boundingBox": {
+        "left": 0.0,
+        "top": 508.0,
+        "right": 213.0,
+        "bottom": 565.0
+      },
+      "lines": [
+        {
+          "text": "Eull Ancunt :",
+          "confidence": 0.4339488744735718,
+          "boundingBox": {
+            "left": 0.0,
+            "top": 508.0,
+            "right": 213.0,
+            "bottom": 565.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1,250. 00 X 1:",
+      "boundingBox": {
+        "left": 254.0,
+        "top": 152.0,
+        "right": 469.0,
+        "bottom": 178.0
+      },
+      "lines": [
+        {
+          "text": "1,250. 00 X 1:",
+          "confidence": 0.7787641882896423,
+          "boundingBox": {
+            "left": 254.0,
+            "top": 152.0,
+            "right": 469.0,
+            "bottom": 178.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "950. 00 X",
+      "boundingBox": {
+        "left": 279.0,
+        "top": 198.0,
+        "right": 399.0,
+        "bottom": 222.0
+      },
+      "lines": [
+        {
+          "text": "950. 00 X",
+          "confidence": 0.8203125,
+          "boundingBox": {
+            "left": 279.0,
+            "top": 198.0,
+            "right": 399.0,
+            "bottom": 222.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VAT\n- TDL\n- SSCL",
+      "boundingBox": {
+        "left": 216.0,
+        "top": 334.0,
+        "right": 301.0,
+        "bottom": 423.0
+      },
+      "lines": [
+        {
+          "text": "VAT",
+          "confidence": 0.7630208134651184,
+          "boundingBox": {
+            "left": 247.0,
+            "top": 334.0,
+            "right": 291.0,
+            "bottom": 362.0
+          }
+        },
+        {
+          "text": "- TDL",
+          "confidence": 0.6337890625,
+          "boundingBox": {
+            "left": 216.0,
+            "top": 364.0,
+            "right": 288.0,
+            "bottom": 392.0
+          }
+        },
+        {
+          "text": "- SSCL",
+          "confidence": 0.6382812261581421,
+          "boundingBox": {
+            "left": 216.0,
+            "top": 391.0,
+            "right": 301.0,
+            "bottom": 423.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Cashier Sameera 18:58:59",
+      "boundingBox": {
+        "left": 17.0,
+        "top": 614.0,
+        "right": 386.0,
+        "bottom": 656.0
+      },
+      "lines": [
+        {
+          "text": "Cashier Sameera 18:58:59",
+          "confidence": 0.7848011255264282,
+          "boundingBox": {
+            "left": 17.0,
+            "top": 614.0,
+            "right": 386.0,
+            "bottom": 656.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1, 250. 00",
+      "boundingBox": {
+        "left": 509.0,
+        "top": 158.0,
+        "right": 629.0,
+        "bottom": 179.0
+      },
+      "lines": [
+        {
+          "text": "1, 250. 00",
+          "confidence": 0.77734375,
+          "boundingBox": {
+            "left": 509.0,
+            "top": 158.0,
+            "right": 629.0,
+            "bottom": 179.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "950. 00",
+      "boundingBox": {
+        "left": 541.0,
+        "top": 203.0,
+        "right": 633.0,
+        "bottom": 226.0
+      },
+      "lines": [
+        {
+          "text": "950. 00",
+          "confidence": 0.8899739384651184,
+          "boundingBox": {
+            "left": 541.0,
+            "top": 203.0,
+            "right": 633.0,
+            "bottom": 226.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2, 200. 00\n220. 00\n473.00",
+      "boundingBox": {
+        "left": 506.0,
+        "top": 250.0,
+        "right": 641.0,
+        "bottom": 338.0
+      },
+      "lines": [
+        {
+          "text": "2, 200. 00",
+          "confidence": 0.7802734375,
+          "boundingBox": {
+            "left": 508.0,
+            "top": 252.0,
+            "right": 642.0,
+            "bottom": 283.0
+          }
+        },
+        {
+          "text": "220. 00",
+          "confidence": 0.900390625,
+          "boundingBox": {
+            "left": 542.0,
+            "top": 280.0,
+            "right": 638.0,
+            "bottom": 309.0
+          }
+        },
+        {
+          "text": "473.00",
+          "confidence": 0.8919270634651184,
+          "boundingBox": {
+            "left": 542.0,
+            "top": 307.0,
+            "right": 637.0,
+            "bottom": 338.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "396.00",
+      "boundingBox": {
+        "left": 545.0,
+        "top": 341.0,
+        "right": 640.0,
+        "bottom": 370.0
+      },
+      "lines": [
+        {
+          "text": "396.00",
+          "confidence": 0.90234375,
+          "boundingBox": {
+            "left": 545.0,
+            "top": 341.0,
+            "right": 640.0,
+            "bottom": 370.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "22. 00\n55.00",
+      "boundingBox": {
+        "left": 559.0,
+        "top": 370.0,
+        "right": 641.0,
+        "bottom": 433.0
+      },
+      "lines": [
+        {
+          "text": "22. 00",
+          "confidence": 0.891406238079071,
+          "boundingBox": {
+            "left": 560.0,
+            "top": 371.0,
+            "right": 639.0,
+            "bottom": 402.0
+          }
+        },
+        {
+          "text": "55.00",
+          "confidence": 0.891406238079071,
+          "boundingBox": {
+            "left": 559.0,
+            "top": 400.0,
+            "right": 640.0,
+            "bottom": 433.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "(LKR)2, 893, 00",
+      "boundingBox": {
+        "left": 436.0,
+        "top": 523.0,
+        "right": 633.0,
+        "bottom": 585.0
+      },
+      "lines": [
+        {
+          "text": "(LKR)2, 893, 00",
+          "confidence": 0.4399038553237915,
+          "boundingBox": {
+            "left": 436.0,
+            "top": 523.0,
+            "right": 633.0,
+            "bottom": 585.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Boost IntaP0S Powered by IntaHub Pvt Ltd",
+      "boundingBox": {
+        "left": 13.0,
+        "top": 640.0,
+        "right": 590.0,
+        "bottom": 689.0
+      },
+      "lines": [
+        {
+          "text": "Boost IntaP0S Powered by IntaHub Pvt Ltd",
+          "confidence": 0.7412683963775635,
+          "boundingBox": {
+            "left": 13.0,
+            "top": 640.0,
+            "right": 590.0,
+            "bottom": 689.0
+          }
+        }
+      ]
+    }
+  ]
+}

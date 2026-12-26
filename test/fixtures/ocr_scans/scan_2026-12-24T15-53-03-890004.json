@@ -1,0 +1,763 @@
+{
+  "scannedAt": "2026-12-24T15:53:03.890004",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1553011119184918714270643.jpg",
+  "text": "Fresh Lime Juice\nMixed Fruit Juce\npseuynuodl\nWoktried Chcken Cho 1.00\nMinertl Water 500MI\nTotal\nSubTotal\nTDLP\nSSCLP\nSCP\nVATP\nTotal Tax\nGrand Totai\nCompany Name:\n1.00\nOnly)\n2.00\nPrasad\n100\n(ln words: Three Thousandl KR\n350\nS00\n1300\n350\n350.00\n1000 UO\n1.300 09\n35000\n2,237.97\n2,237.97\n22.38\n61.54\n223.80\n454.31-\n762.03\n3,000.00",
+  "blocks": [
+    {
+      "text": "Fresh Lime Juice",
+      "boundingBox": {
+        "left": 46.0,
+        "top": 31.0,
+        "right": 236.0,
+        "bottom": 61.0
+      },
+      "lines": [
+        {
+          "text": "Fresh Lime Juice",
+          "confidence": 0.7781807780265808,
+          "boundingBox": {
+            "left": 46.0,
+            "top": 31.0,
+            "right": 236.0,
+            "bottom": 61.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Mixed Fruit Juce",
+      "boundingBox": {
+        "left": 47.0,
+        "top": 75.0,
+        "right": 240.0,
+        "bottom": 107.0
+      },
+      "lines": [
+        {
+          "text": "Mixed Fruit Juce",
+          "confidence": 0.7770647406578064,
+          "boundingBox": {
+            "left": 47.0,
+            "top": 75.0,
+            "right": 240.0,
+            "bottom": 107.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "pseuynuodl",
+      "boundingBox": {
+        "left": 48.0,
+        "top": 163.0,
+        "right": 180.0,
+        "bottom": 191.0
+      },
+      "lines": [
+        {
+          "text": "pseuynuodl",
+          "confidence": 0.630859375,
+          "boundingBox": {
+            "left": 48.0,
+            "top": 163.0,
+            "right": 180.0,
+            "bottom": 191.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Woktried Chcken Cho 1.00",
+      "boundingBox": {
+        "left": 46.0,
+        "top": 119.0,
+        "right": 369.0,
+        "bottom": 150.0
+      },
+      "lines": [
+        {
+          "text": "Woktried Chcken Cho 1.00",
+          "confidence": 0.7449776530265808,
+          "boundingBox": {
+            "left": 46.0,
+            "top": 119.0,
+            "right": 369.0,
+            "bottom": 150.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Minertl Water 500MI",
+      "boundingBox": {
+        "left": 44.0,
+        "top": 186.0,
+        "right": 283.0,
+        "bottom": 212.0
+      },
+      "lines": [
+        {
+          "text": "Minertl Water 500MI",
+          "confidence": 0.5454963445663452,
+          "boundingBox": {
+            "left": 44.0,
+            "top": 186.0,
+            "right": 283.0,
+            "bottom": 212.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Total",
+      "boundingBox": {
+        "left": 24.0,
+        "top": 262.0,
+        "right": 86.0,
+        "bottom": 281.0
+      },
+      "lines": [
+        {
+          "text": "Total",
+          "confidence": 0.6929687261581421,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 262.0,
+            "right": 86.0,
+            "bottom": 281.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "SubTotal",
+      "boundingBox": {
+        "left": 22.0,
+        "top": 298.0,
+        "right": 132.0,
+        "bottom": 320.0
+      },
+      "lines": [
+        {
+          "text": "SubTotal",
+          "confidence": 0.78955078125,
+          "boundingBox": {
+            "left": 22.0,
+            "top": 298.0,
+            "right": 132.0,
+            "bottom": 320.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "TDLP",
+      "boundingBox": {
+        "left": 18.0,
+        "top": 379.0,
+        "right": 84.0,
+        "bottom": 401.0
+      },
+      "lines": [
+        {
+          "text": "TDLP",
+          "confidence": 0.6640625,
+          "boundingBox": {
+            "left": 18.0,
+            "top": 379.0,
+            "right": 84.0,
+            "bottom": 401.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "SSCLP",
+      "boundingBox": {
+        "left": 17.0,
+        "top": 425.0,
+        "right": 93.0,
+        "bottom": 448.0
+      },
+      "lines": [
+        {
+          "text": "SSCLP",
+          "confidence": 0.640625,
+          "boundingBox": {
+            "left": 17.0,
+            "top": 425.0,
+            "right": 93.0,
+            "bottom": 448.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "SCP",
+      "boundingBox": {
+        "left": 18.0,
+        "top": 470.0,
+        "right": 65.0,
+        "bottom": 493.0
+      },
+      "lines": [
+        {
+          "text": "SCP",
+          "confidence": 0.4348958432674408,
+          "boundingBox": {
+            "left": 18.0,
+            "top": 470.0,
+            "right": 65.0,
+            "bottom": 493.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VATP",
+      "boundingBox": {
+        "left": 21.0,
+        "top": 519.0,
+        "right": 89.0,
+        "bottom": 541.0
+      },
+      "lines": [
+        {
+          "text": "VATP",
+          "confidence": 0.83203125,
+          "boundingBox": {
+            "left": 21.0,
+            "top": 519.0,
+            "right": 89.0,
+            "bottom": 541.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Total Tax",
+      "boundingBox": {
+        "left": 21.0,
+        "top": 561.0,
+        "right": 139.0,
+        "bottom": 586.0
+      },
+      "lines": [
+        {
+          "text": "Total Tax",
+          "confidence": 0.82568359375,
+          "boundingBox": {
+            "left": 21.0,
+            "top": 561.0,
+            "right": 139.0,
+            "bottom": 586.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Grand Totai",
+      "boundingBox": {
+        "left": 25.0,
+        "top": 611.0,
+        "right": 175.0,
+        "bottom": 639.0
+      },
+      "lines": [
+        {
+          "text": "Grand Totai",
+          "confidence": 0.8148437738418579,
+          "boundingBox": {
+            "left": 25.0,
+            "top": 611.0,
+            "right": 175.0,
+            "bottom": 639.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Company Name:",
+      "boundingBox": {
+        "left": 28.0,
+        "top": 651.0,
+        "right": 223.0,
+        "bottom": 682.0
+      },
+      "lines": [
+        {
+          "text": "Company Name:",
+          "confidence": 0.7724609375,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 651.0,
+            "right": 223.0,
+            "bottom": 682.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.00",
+      "boundingBox": {
+        "left": 328.0,
+        "top": 42.0,
+        "right": 371.0,
+        "bottom": 64.0
+      },
+      "lines": [
+        {
+          "text": "1.00",
+          "confidence": 0.68359375,
+          "boundingBox": {
+            "left": 328.0,
+            "top": 42.0,
+            "right": 371.0,
+            "bottom": 64.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Only)",
+      "boundingBox": {
+        "left": 32.0,
+        "top": 781.0,
+        "right": 99.0,
+        "bottom": 810.0
+      },
+      "lines": [
+        {
+          "text": "Only)",
+          "confidence": 0.8031250238418579,
+          "boundingBox": {
+            "left": 32.0,
+            "top": 781.0,
+            "right": 99.0,
+            "bottom": 810.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2.00",
+      "boundingBox": {
+        "left": 325.0,
+        "top": 87.0,
+        "right": 371.0,
+        "bottom": 108.0
+      },
+      "lines": [
+        {
+          "text": "2.00",
+          "confidence": 0.6025390625,
+          "boundingBox": {
+            "left": 325.0,
+            "top": 87.0,
+            "right": 371.0,
+            "bottom": 108.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Prasad",
+      "boundingBox": {
+        "left": 23.0,
+        "top": 922.0,
+        "right": 99.0,
+        "bottom": 942.0
+      },
+      "lines": [
+        {
+          "text": "Prasad",
+          "confidence": 0.822265625,
+          "boundingBox": {
+            "left": 23.0,
+            "top": 922.0,
+            "right": 99.0,
+            "bottom": 942.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "100",
+      "boundingBox": {
+        "left": 326.0,
+        "top": 187.0,
+        "right": 370.0,
+        "bottom": 201.0
+      },
+      "lines": [
+        {
+          "text": "100",
+          "confidence": 0.5416666865348816,
+          "boundingBox": {
+            "left": 326.0,
+            "top": 187.0,
+            "right": 370.0,
+            "bottom": 201.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "(ln words: Three Thousandl KR",
+      "boundingBox": {
+        "left": 31.0,
+        "top": 742.0,
+        "right": 421.0,
+        "bottom": 781.0
+      },
+      "lines": [
+        {
+          "text": "(ln words: Three Thousandl KR",
+          "confidence": 0.7951562404632568,
+          "boundingBox": {
+            "left": 31.0,
+            "top": 742.0,
+            "right": 421.0,
+            "bottom": 781.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "350",
+      "boundingBox": {
+        "left": 429.0,
+        "top": 43.0,
+        "right": 469.0,
+        "bottom": 65.0
+      },
+      "lines": [
+        {
+          "text": "350",
+          "confidence": 0.8489583134651184,
+          "boundingBox": {
+            "left": 429.0,
+            "top": 43.0,
+            "right": 469.0,
+            "bottom": 65.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "S00",
+      "boundingBox": {
+        "left": 428.0,
+        "top": 89.0,
+        "right": 468.0,
+        "bottom": 109.0
+      },
+      "lines": [
+        {
+          "text": "S00",
+          "confidence": 0.6666666865348816,
+          "boundingBox": {
+            "left": 428.0,
+            "top": 89.0,
+            "right": 468.0,
+            "bottom": 109.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1300",
+      "boundingBox": {
+        "left": 419.0,
+        "top": 124.0,
+        "right": 469.0,
+        "bottom": 140.0
+      },
+      "lines": [
+        {
+          "text": "1300",
+          "confidence": 0.642578125,
+          "boundingBox": {
+            "left": 419.0,
+            "top": 124.0,
+            "right": 469.0,
+            "bottom": 140.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "350",
+      "boundingBox": {
+        "left": 432.0,
+        "top": 181.0,
+        "right": 472.0,
+        "bottom": 197.0
+      },
+      "lines": [
+        {
+          "text": "350",
+          "confidence": 0.80859375,
+          "boundingBox": {
+            "left": 432.0,
+            "top": 181.0,
+            "right": 472.0,
+            "bottom": 197.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "350.00",
+      "boundingBox": {
+        "left": 512.0,
+        "top": 45.0,
+        "right": 584.0,
+        "bottom": 68.0
+      },
+      "lines": [
+        {
+          "text": "350.00",
+          "confidence": 0.7408854365348816,
+          "boundingBox": {
+            "left": 512.0,
+            "top": 45.0,
+            "right": 584.0,
+            "bottom": 68.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1000 UO",
+      "boundingBox": {
+        "left": 496.0,
+        "top": 85.0,
+        "right": 584.0,
+        "bottom": 105.0
+      },
+      "lines": [
+        {
+          "text": "1000 UO",
+          "confidence": 0.4322916567325592,
+          "boundingBox": {
+            "left": 496.0,
+            "top": 85.0,
+            "right": 584.0,
+            "bottom": 105.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.300 09",
+      "boundingBox": {
+        "left": 496.0,
+        "top": 110.0,
+        "right": 588.0,
+        "bottom": 135.0
+      },
+      "lines": [
+        {
+          "text": "1.300 09",
+          "confidence": 0.6037946343421936,
+          "boundingBox": {
+            "left": 496.0,
+            "top": 110.0,
+            "right": 588.0,
+            "bottom": 135.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "35000",
+      "boundingBox": {
+        "left": 518.0,
+        "top": 172.0,
+        "right": 594.0,
+        "bottom": 194.0
+      },
+      "lines": [
+        {
+          "text": "35000",
+          "confidence": 0.5296875238418579,
+          "boundingBox": {
+            "left": 518.0,
+            "top": 172.0,
+            "right": 594.0,
+            "bottom": 194.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2,237.97",
+      "boundingBox": {
+        "left": 483.0,
+        "top": 266.0,
+        "right": 598.0,
+        "bottom": 290.0
+      },
+      "lines": [
+        {
+          "text": "2,237.97",
+          "confidence": 0.78955078125,
+          "boundingBox": {
+            "left": 483.0,
+            "top": 266.0,
+            "right": 598.0,
+            "bottom": 290.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2,237.97",
+      "boundingBox": {
+        "left": 481.0,
+        "top": 305.0,
+        "right": 596.0,
+        "bottom": 332.0
+      },
+      "lines": [
+        {
+          "text": "2,237.97",
+          "confidence": 0.84326171875,
+          "boundingBox": {
+            "left": 481.0,
+            "top": 305.0,
+            "right": 596.0,
+            "bottom": 332.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "22.38",
+      "boundingBox": {
+        "left": 507.0,
+        "top": 393.0,
+        "right": 581.0,
+        "bottom": 414.0
+      },
+      "lines": [
+        {
+          "text": "22.38",
+          "confidence": 0.9039062261581421,
+          "boundingBox": {
+            "left": 507.0,
+            "top": 393.0,
+            "right": 581.0,
+            "bottom": 414.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "61.54",
+      "boundingBox": {
+        "left": 507.0,
+        "top": 437.0,
+        "right": 580.0,
+        "bottom": 460.0
+      },
+      "lines": [
+        {
+          "text": "61.54",
+          "confidence": 0.842968761920929,
+          "boundingBox": {
+            "left": 507.0,
+            "top": 437.0,
+            "right": 580.0,
+            "bottom": 460.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "223.80",
+      "boundingBox": {
+        "left": 500.0,
+        "top": 482.0,
+        "right": 590.0,
+        "bottom": 506.0
+      },
+      "lines": [
+        {
+          "text": "223.80",
+          "confidence": 0.8704426884651184,
+          "boundingBox": {
+            "left": 500.0,
+            "top": 482.0,
+            "right": 590.0,
+            "bottom": 506.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "454.31-",
+      "boundingBox": {
+        "left": 508.0,
+        "top": 526.0,
+        "right": 599.0,
+        "bottom": 557.0
+      },
+      "lines": [
+        {
+          "text": "454.31-",
+          "confidence": 0.7047991156578064,
+          "boundingBox": {
+            "left": 508.0,
+            "top": 526.0,
+            "right": 599.0,
+            "bottom": 557.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "762.03",
+      "boundingBox": {
+        "left": 500.0,
+        "top": 576.0,
+        "right": 591.0,
+        "bottom": 601.0
+      },
+      "lines": [
+        {
+          "text": "762.03",
+          "confidence": 0.9205729365348816,
+          "boundingBox": {
+            "left": 500.0,
+            "top": 576.0,
+            "right": 591.0,
+            "bottom": 601.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "3,000.00",
+      "boundingBox": {
+        "left": 485.0,
+        "top": 624.0,
+        "right": 602.0,
+        "bottom": 648.0
+      },
+      "lines": [
+        {
+          "text": "3,000.00",
+          "confidence": 0.77392578125,
+          "boundingBox": {
+            "left": 485.0,
+            "top": 624.0,
+            "right": 602.0,
+            "bottom": 648.0
+          }
+        }
+      ]
+    }
+  ]
+}

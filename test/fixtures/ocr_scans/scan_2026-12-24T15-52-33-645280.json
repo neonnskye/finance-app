@@ -1,0 +1,643 @@
+{
+  "scannedAt": "2026-12-24T15:52:33.645280",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1552315007816007956915139.jpg",
+  "text": "80000727 GarukaD\nCHK 25003755\n1 OLU STILL - L\nTBL 31/1\n11 Jun'25 19:32 PM\n2 COCA COLA PET BOTTLE\n1 PORK CHOP\n2 STEAK FRITES\nSubtotal\nWalk-In\n1 MIXED LETTUCE SALAD\n1 APPLE TART TATIN\n1 PROFITEROLES\nMaster\nService Charge\n4190\nTaxes\nPayment\nChange DUe\n600.00\n1000.00\n8S00.00\n34000.00\n1500.00\n1800.00\n1800.00\nLKR49,200.00\nLKR4,920.00\nLKR11,998.30\nLKR66,118.30\nGST 3\nLKRO.00\nLKR66,118.30\nCheck Closed\n11 Jun '25 20:45 PM",
+  "blocks": [
+    {
+      "text": "80000727 GarukaD",
+      "boundingBox": {
+        "left": 38.0,
+        "top": 48.0,
+        "right": 285.0,
+        "bottom": 93.0
+      },
+      "lines": [
+        {
+          "text": "80000727 GarukaD",
+          "confidence": 0.8643229007720947,
+          "boundingBox": {
+            "left": 38.0,
+            "top": 48.0,
+            "right": 285.0,
+            "bottom": 93.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "CHK 25003755",
+      "boundingBox": {
+        "left": 39.0,
+        "top": 130.0,
+        "right": 225.0,
+        "bottom": 167.0
+      },
+      "lines": [
+        {
+          "text": "CHK 25003755",
+          "confidence": 0.90234375,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 130.0,
+            "right": 225.0,
+            "bottom": 167.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1 OLU STILL - L",
+      "boundingBox": {
+        "left": 68.0,
+        "top": 285.0,
+        "right": 283.0,
+        "bottom": 325.0
+      },
+      "lines": [
+        {
+          "text": "1 OLU STILL - L",
+          "confidence": 0.6065340638160706,
+          "boundingBox": {
+            "left": 68.0,
+            "top": 285.0,
+            "right": 283.0,
+            "bottom": 325.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "TBL 31/1",
+      "boundingBox": {
+        "left": 271.0,
+        "top": 140.0,
+        "right": 386.0,
+        "bottom": 175.0
+      },
+      "lines": [
+        {
+          "text": "TBL 31/1",
+          "confidence": 0.8080357313156128,
+          "boundingBox": {
+            "left": 271.0,
+            "top": 140.0,
+            "right": 386.0,
+            "bottom": 175.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "11 Jun'25 19:32 PM",
+      "boundingBox": {
+        "left": 212.0,
+        "top": 177.0,
+        "right": 479.0,
+        "bottom": 216.0
+      },
+      "lines": [
+        {
+          "text": "11 Jun'25 19:32 PM",
+          "confidence": 0.7867187261581421,
+          "boundingBox": {
+            "left": 212.0,
+            "top": 177.0,
+            "right": 479.0,
+            "bottom": 216.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2 COCA COLA PET BOTTLE\n1 PORK CHOP",
+      "boundingBox": {
+        "left": 53.0,
+        "top": 325.0,
+        "right": 386.0,
+        "bottom": 401.0
+      },
+      "lines": [
+        {
+          "text": "2 COCA COLA PET BOTTLE",
+          "confidence": 0.7443576455116272,
+          "boundingBox": {
+            "left": 54.0,
+            "top": 325.0,
+            "right": 386.0,
+            "bottom": 364.0
+          }
+        },
+        {
+          "text": "1 PORK CHOP",
+          "confidence": 0.7326388955116272,
+          "boundingBox": {
+            "left": 64.0,
+            "top": 363.0,
+            "right": 221.0,
+            "bottom": 396.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2 STEAK FRITES",
+      "boundingBox": {
+        "left": 53.0,
+        "top": 401.0,
+        "right": 267.0,
+        "bottom": 435.0
+      },
+      "lines": [
+        {
+          "text": "2 STEAK FRITES",
+          "confidence": 0.8121744990348816,
+          "boundingBox": {
+            "left": 53.0,
+            "top": 401.0,
+            "right": 267.0,
+            "bottom": 435.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Subtotal",
+      "boundingBox": {
+        "left": 86.0,
+        "top": 591.0,
+        "right": 200.0,
+        "bottom": 621.0
+      },
+      "lines": [
+        {
+          "text": "Subtotal",
+          "confidence": 0.8310546875,
+          "boundingBox": {
+            "left": 86.0,
+            "top": 591.0,
+            "right": 200.0,
+            "bottom": 621.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Walk-In",
+      "boundingBox": {
+        "left": 224.0,
+        "top": 254.0,
+        "right": 430.0,
+        "bottom": 290.0
+      },
+      "lines": [
+        {
+          "text": "Walk-In",
+          "confidence": 0.7762276530265808,
+          "boundingBox": {
+            "left": 224.0,
+            "top": 254.0,
+            "right": 430.0,
+            "bottom": 290.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1 MIXED LETTUCE SALAD\n1 APPLE TART TATIN\n1 PROFITEROLES",
+      "boundingBox": {
+        "left": 66.0,
+        "top": 440.0,
+        "right": 370.0,
+        "bottom": 552.0
+      },
+      "lines": [
+        {
+          "text": "1 MIXED LETTUCE SALAD",
+          "confidence": 0.7853732705116272,
+          "boundingBox": {
+            "left": 70.0,
+            "top": 440.0,
+            "right": 370.0,
+            "bottom": 477.0
+          }
+        },
+        {
+          "text": "1 APPLE TART TATIN",
+          "confidence": 0.7924479246139526,
+          "boundingBox": {
+            "left": 69.0,
+            "top": 477.0,
+            "right": 325.0,
+            "bottom": 514.0
+          }
+        },
+        {
+          "text": "1 PROFITEROLES",
+          "confidence": 0.7902644276618958,
+          "boundingBox": {
+            "left": 67.0,
+            "top": 514.0,
+            "right": 265.0,
+            "bottom": 550.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Master",
+      "boundingBox": {
+        "left": 84.0,
+        "top": 779.0,
+        "right": 170.0,
+        "bottom": 807.0
+      },
+      "lines": [
+        {
+          "text": "Master",
+          "confidence": 0.8736979365348816,
+          "boundingBox": {
+            "left": 84.0,
+            "top": 779.0,
+            "right": 170.0,
+            "bottom": 807.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Service Charge",
+      "boundingBox": {
+        "left": 85.0,
+        "top": 629.0,
+        "right": 291.0,
+        "bottom": 664.0
+      },
+      "lines": [
+        {
+          "text": "Service Charge",
+          "confidence": 0.8335336446762085,
+          "boundingBox": {
+            "left": 85.0,
+            "top": 629.0,
+            "right": 291.0,
+            "bottom": 664.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "4190",
+      "boundingBox": {
+        "left": 86.0,
+        "top": 818.0,
+        "right": 143.0,
+        "bottom": 843.0
+      },
+      "lines": [
+        {
+          "text": "4190",
+          "confidence": 0.8984375,
+          "boundingBox": {
+            "left": 86.0,
+            "top": 818.0,
+            "right": 143.0,
+            "bottom": 843.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Taxes\nPayment\nChange DUe",
+      "boundingBox": {
+        "left": 39.0,
+        "top": 666.0,
+        "right": 334.0,
+        "bottom": 778.0
+      },
+      "lines": [
+        {
+          "text": "Taxes",
+          "confidence": 0.801562488079071,
+          "boundingBox": {
+            "left": 85.0,
+            "top": 667.0,
+            "right": 159.0,
+            "bottom": 696.0
+          }
+        },
+        {
+          "text": "Payment",
+          "confidence": 0.8716517686843872,
+          "boundingBox": {
+            "left": 84.0,
+            "top": 705.0,
+            "right": 186.0,
+            "bottom": 735.0
+          }
+        },
+        {
+          "text": "Change DUe",
+          "confidence": 0.7235243320465088,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 741.0,
+            "right": 332.0,
+            "bottom": 777.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "600.00",
+      "boundingBox": {
+        "left": 462.0,
+        "top": 299.0,
+        "right": 550.0,
+        "bottom": 330.0
+      },
+      "lines": [
+        {
+          "text": "600.00",
+          "confidence": 0.8203125,
+          "boundingBox": {
+            "left": 462.0,
+            "top": 299.0,
+            "right": 550.0,
+            "bottom": 330.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1000.00",
+      "boundingBox": {
+        "left": 450.0,
+        "top": 341.0,
+        "right": 550.0,
+        "bottom": 367.0
+      },
+      "lines": [
+        {
+          "text": "1000.00",
+          "confidence": 0.7924107313156128,
+          "boundingBox": {
+            "left": 450.0,
+            "top": 341.0,
+            "right": 550.0,
+            "bottom": 367.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "8S00.00",
+      "boundingBox": {
+        "left": 446.0,
+        "top": 378.0,
+        "right": 550.0,
+        "bottom": 404.0
+      },
+      "lines": [
+        {
+          "text": "8S00.00",
+          "confidence": 0.6863839030265808,
+          "boundingBox": {
+            "left": 446.0,
+            "top": 378.0,
+            "right": 550.0,
+            "bottom": 404.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "34000.00",
+      "boundingBox": {
+        "left": 429.0,
+        "top": 413.0,
+        "right": 547.0,
+        "bottom": 442.0
+      },
+      "lines": [
+        {
+          "text": "34000.00",
+          "confidence": 0.81591796875,
+          "boundingBox": {
+            "left": 429.0,
+            "top": 413.0,
+            "right": 547.0,
+            "bottom": 442.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1500.00",
+      "boundingBox": {
+        "left": 447.0,
+        "top": 451.0,
+        "right": 545.0,
+        "bottom": 479.0
+      },
+      "lines": [
+        {
+          "text": "1500.00",
+          "confidence": 0.7416294813156128,
+          "boundingBox": {
+            "left": 447.0,
+            "top": 451.0,
+            "right": 545.0,
+            "bottom": 479.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1800.00",
+      "boundingBox": {
+        "left": 445.0,
+        "top": 488.0,
+        "right": 545.0,
+        "bottom": 516.0
+      },
+      "lines": [
+        {
+          "text": "1800.00",
+          "confidence": 0.82421875,
+          "boundingBox": {
+            "left": 445.0,
+            "top": 488.0,
+            "right": 545.0,
+            "bottom": 516.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1800.00",
+      "boundingBox": {
+        "left": 445.0,
+        "top": 524.0,
+        "right": 545.0,
+        "bottom": 553.0
+      },
+      "lines": [
+        {
+          "text": "1800.00",
+          "confidence": 0.8504464030265808,
+          "boundingBox": {
+            "left": 445.0,
+            "top": 524.0,
+            "right": 545.0,
+            "bottom": 553.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "LKR49,200.00\nLKR4,920.00\nLKR11,998.30",
+      "boundingBox": {
+        "left": 367.0,
+        "top": 596.0,
+        "right": 543.0,
+        "bottom": 705.0
+      },
+      "lines": [
+        {
+          "text": "LKR49,200.00",
+          "confidence": 0.8264973759651184,
+          "boundingBox": {
+            "left": 369.0,
+            "top": 596.0,
+            "right": 543.0,
+            "bottom": 631.0
+          }
+        },
+        {
+          "text": "LKR4,920.00",
+          "confidence": 0.8370028138160706,
+          "boundingBox": {
+            "left": 384.0,
+            "top": 635.0,
+            "right": 539.0,
+            "bottom": 667.0
+          }
+        },
+        {
+          "text": "LKR11,998.30",
+          "confidence": 0.84375,
+          "boundingBox": {
+            "left": 369.0,
+            "top": 672.0,
+            "right": 540.0,
+            "bottom": 705.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "LKR66,118.30",
+      "boundingBox": {
+        "left": 368.0,
+        "top": 710.0,
+        "right": 540.0,
+        "bottom": 742.0
+      },
+      "lines": [
+        {
+          "text": "LKR66,118.30",
+          "confidence": 0.8313801884651184,
+          "boundingBox": {
+            "left": 368.0,
+            "top": 710.0,
+            "right": 540.0,
+            "bottom": 742.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "GST 3",
+      "boundingBox": {
+        "left": 573.0,
+        "top": 140.0,
+        "right": 650.0,
+        "bottom": 172.0
+      },
+      "lines": [
+        {
+          "text": "GST 3",
+          "confidence": 0.81640625,
+          "boundingBox": {
+            "left": 573.0,
+            "top": 140.0,
+            "right": 650.0,
+            "bottom": 172.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "LKRO.00\nLKR66,118.30",
+      "boundingBox": {
+        "left": 368.0,
+        "top": 747.0,
+        "right": 626.0,
+        "bottom": 817.0
+      },
+      "lines": [
+        {
+          "text": "LKRO.00",
+          "confidence": 0.7293526530265808,
+          "boundingBox": {
+            "left": 427.0,
+            "top": 748.0,
+            "right": 626.0,
+            "bottom": 777.0
+          }
+        },
+        {
+          "text": "LKR66,118.30",
+          "confidence": 0.8203125,
+          "boundingBox": {
+            "left": 367.0,
+            "top": 783.0,
+            "right": 539.0,
+            "bottom": 816.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Check Closed\n11 Jun '25 20:45 PM",
+      "boundingBox": {
+        "left": 211.0,
+        "top": 880.0,
+        "right": 470.0,
+        "bottom": 968.0
+      },
+      "lines": [
+        {
+          "text": "Check Closed",
+          "confidence": 0.8100141882896423,
+          "boundingBox": {
+            "left": 247.0,
+            "top": 884.0,
+            "right": 419.0,
+            "bottom": 919.0
+          }
+        },
+        {
+          "text": "11 Jun '25 20:45 PM",
+          "confidence": 0.7476562261581421,
+          "boundingBox": {
+            "left": 210.0,
+            "top": 915.0,
+            "right": 468.0,
+            "bottom": 968.0
+          }
+        }
+      ]
+    }
+  ]
+}

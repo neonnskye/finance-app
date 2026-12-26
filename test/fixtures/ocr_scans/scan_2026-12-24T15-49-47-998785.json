@@ -1,0 +1,688 @@
+{
+  "scannedAt": "2026-12-24T15:49:47.998785",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1549452198495353415382977.jpg",
+  "text": "Covers:2\nItem\n8inch Chkn\npizzaiola\nChicken strips\nGB classic\nWater Bottle\n500ml\nTotal Qty: 4\nSub Tota1:\nServ Charge\nVAT\nSSCL\nTDIL\nQty\nRound of£:\n1\nTota1 Invoice Value\nPAY:7 731\nAmt\nPowered by - POSTST\n2300,00\n1700,00\n1600. 00\n200.00\n5800.00\n580.00\n1148. 40\n145.00\n58.00\n-0.40\n7731\nFeedback: mail@popoglobal. com\nVAT NO - 102454529",
+  "blocks": [
+    {
+      "text": "Covers:2",
+      "boundingBox": {
+        "left": 30.0,
+        "top": 9.0,
+        "right": 166.0,
+        "bottom": 31.0
+      },
+      "lines": [
+        {
+          "text": "Covers:2",
+          "confidence": 0.7021484375,
+          "boundingBox": {
+            "left": 30.0,
+            "top": 9.0,
+            "right": 166.0,
+            "bottom": 31.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Item",
+      "boundingBox": {
+        "left": 32.0,
+        "top": 87.0,
+        "right": 108.0,
+        "bottom": 110.0
+      },
+      "lines": [
+        {
+          "text": "Item",
+          "confidence": 0.814453125,
+          "boundingBox": {
+            "left": 32.0,
+            "top": 87.0,
+            "right": 108.0,
+            "bottom": 110.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "8inch Chkn",
+      "boundingBox": {
+        "left": 29.0,
+        "top": 162.0,
+        "right": 201.0,
+        "bottom": 184.0
+      },
+      "lines": [
+        {
+          "text": "8inch Chkn",
+          "confidence": 0.7230902910232544,
+          "boundingBox": {
+            "left": 29.0,
+            "top": 162.0,
+            "right": 201.0,
+            "bottom": 184.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "pizzaiola\nChicken strips",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 200.0,
+        "right": 267.0,
+        "bottom": 262.0
+      },
+      "lines": [
+        {
+          "text": "pizzaiola",
+          "confidence": 0.8168402910232544,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 202.0,
+            "right": 185.0,
+            "bottom": 225.0
+          }
+        },
+        {
+          "text": "Chicken strips",
+          "confidence": 0.8302283883094788,
+          "boundingBox": {
+            "left": 30.0,
+            "top": 236.0,
+            "right": 267.0,
+            "bottom": 262.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "GB classic",
+      "boundingBox": {
+        "left": 31.0,
+        "top": 274.0,
+        "right": 200.0,
+        "bottom": 294.0
+      },
+      "lines": [
+        {
+          "text": "GB classic",
+          "confidence": 0.6792534589767456,
+          "boundingBox": {
+            "left": 31.0,
+            "top": 274.0,
+            "right": 200.0,
+            "bottom": 294.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Water Bottle",
+      "boundingBox": {
+        "left": 32.0,
+        "top": 310.0,
+        "right": 235.0,
+        "bottom": 325.0
+      },
+      "lines": [
+        {
+          "text": "Water Bottle",
+          "confidence": 0.7638494372367859,
+          "boundingBox": {
+            "left": 32.0,
+            "top": 310.0,
+            "right": 235.0,
+            "bottom": 325.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "500ml",
+      "boundingBox": {
+        "left": 36.0,
+        "top": 338.0,
+        "right": 116.0,
+        "bottom": 354.0
+      },
+      "lines": [
+        {
+          "text": "500ml",
+          "confidence": 0.66796875,
+          "boundingBox": {
+            "left": 36.0,
+            "top": 338.0,
+            "right": 116.0,
+            "bottom": 354.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Total Qty: 4\nSub Tota1:",
+      "boundingBox": {
+        "left": 39.0,
+        "top": 400.0,
+        "right": 239.0,
+        "bottom": 455.0
+      },
+      "lines": [
+        {
+          "text": "Total Qty: 4",
+          "confidence": 0.7230468988418579,
+          "boundingBox": {
+            "left": 43.0,
+            "top": 400.0,
+            "right": 239.0,
+            "bottom": 425.0
+          }
+        },
+        {
+          "text": "Sub Tota1:",
+          "confidence": 0.65625,
+          "boundingBox": {
+            "left": 38.0,
+            "top": 435.0,
+            "right": 194.0,
+            "bottom": 453.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Serv Charge",
+      "boundingBox": {
+        "left": 35.0,
+        "top": 507.0,
+        "right": 212.0,
+        "bottom": 530.0
+      },
+      "lines": [
+        {
+          "text": "Serv Charge",
+          "confidence": 0.732421875,
+          "boundingBox": {
+            "left": 35.0,
+            "top": 507.0,
+            "right": 212.0,
+            "bottom": 530.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VAT",
+      "boundingBox": {
+        "left": 32.0,
+        "top": 546.0,
+        "right": 82.0,
+        "bottom": 562.0
+      },
+      "lines": [
+        {
+          "text": "VAT",
+          "confidence": 0.671875,
+          "boundingBox": {
+            "left": 32.0,
+            "top": 546.0,
+            "right": 82.0,
+            "bottom": 562.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "SSCL",
+      "boundingBox": {
+        "left": 33.0,
+        "top": 583.0,
+        "right": 97.0,
+        "bottom": 599.0
+      },
+      "lines": [
+        {
+          "text": "SSCL",
+          "confidence": 0.5478515625,
+          "boundingBox": {
+            "left": 33.0,
+            "top": 583.0,
+            "right": 97.0,
+            "bottom": 599.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "TDIL",
+      "boundingBox": {
+        "left": 31.0,
+        "top": 620.0,
+        "right": 80.0,
+        "bottom": 637.0
+      },
+      "lines": [
+        {
+          "text": "TDIL",
+          "confidence": 0.455078125,
+          "boundingBox": {
+            "left": 31.0,
+            "top": 620.0,
+            "right": 80.0,
+            "bottom": 637.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Qty",
+      "boundingBox": {
+        "left": 264.0,
+        "top": 92.0,
+        "right": 320.0,
+        "bottom": 118.0
+      },
+      "lines": [
+        {
+          "text": "Qty",
+          "confidence": 0.5989583134651184,
+          "boundingBox": {
+            "left": 264.0,
+            "top": 92.0,
+            "right": 320.0,
+            "bottom": 118.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Round of£:",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 693.0,
+        "right": 187.0,
+        "bottom": 713.0
+      },
+      "lines": [
+        {
+          "text": "Round of£:",
+          "confidence": 0.6228298544883728,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 693.0,
+            "right": 187.0,
+            "bottom": 713.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1",
+      "boundingBox": {
+        "left": 309.0,
+        "top": 244.0,
+        "right": 320.0,
+        "bottom": 259.0
+      },
+      "lines": [
+        {
+          "text": "1",
+          "confidence": 0.5703125,
+          "boundingBox": {
+            "left": 309.0,
+            "top": 244.0,
+            "right": 320.0,
+            "bottom": 259.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Tota1 Invoice Value",
+      "boundingBox": {
+        "left": 26.0,
+        "top": 729.0,
+        "right": 345.0,
+        "bottom": 752.0
+      },
+      "lines": [
+        {
+          "text": "Tota1 Invoice Value",
+          "confidence": 0.7424172759056091,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 729.0,
+            "right": 345.0,
+            "bottom": 752.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "PAY:7 731",
+      "boundingBox": {
+        "left": 93.0,
+        "top": 808.0,
+        "right": 265.0,
+        "bottom": 838.0
+      },
+      "lines": [
+        {
+          "text": "PAY:7 731",
+          "confidence": 0.74658203125,
+          "boundingBox": {
+            "left": 93.0,
+            "top": 808.0,
+            "right": 265.0,
+            "bottom": 838.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Amt",
+      "boundingBox": {
+        "left": 438.0,
+        "top": 95.0,
+        "right": 495.0,
+        "bottom": 115.0
+      },
+      "lines": [
+        {
+          "text": "Amt",
+          "confidence": 0.8190104365348816,
+          "boundingBox": {
+            "left": 438.0,
+            "top": 95.0,
+            "right": 495.0,
+            "bottom": 115.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Powered by - POSTST",
+      "boundingBox": {
+        "left": 28.0,
+        "top": 984.0,
+        "right": 342.0,
+        "bottom": 1011.0
+      },
+      "lines": [
+        {
+          "text": "Powered by - POSTST",
+          "confidence": 0.58349609375,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 984.0,
+            "right": 342.0,
+            "bottom": 1011.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2300,00",
+      "boundingBox": {
+        "left": 411.0,
+        "top": 208.0,
+        "right": 530.0,
+        "bottom": 228.0
+      },
+      "lines": [
+        {
+          "text": "2300,00",
+          "confidence": 0.7488839030265808,
+          "boundingBox": {
+            "left": 411.0,
+            "top": 208.0,
+            "right": 530.0,
+            "bottom": 228.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1700,00",
+      "boundingBox": {
+        "left": 410.0,
+        "top": 244.0,
+        "right": 527.0,
+        "bottom": 262.0
+      },
+      "lines": [
+        {
+          "text": "1700,00",
+          "confidence": 0.7265625,
+          "boundingBox": {
+            "left": 410.0,
+            "top": 244.0,
+            "right": 527.0,
+            "bottom": 262.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1600. 00",
+      "boundingBox": {
+        "left": 408.0,
+        "top": 277.0,
+        "right": 522.0,
+        "bottom": 295.0
+      },
+      "lines": [
+        {
+          "text": "1600. 00",
+          "confidence": 0.6958705186843872,
+          "boundingBox": {
+            "left": 408.0,
+            "top": 277.0,
+            "right": 522.0,
+            "bottom": 295.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "200.00",
+      "boundingBox": {
+        "left": 420.0,
+        "top": 343.0,
+        "right": 516.0,
+        "bottom": 360.0
+      },
+      "lines": [
+        {
+          "text": "200.00",
+          "confidence": 0.7760416865348816,
+          "boundingBox": {
+            "left": 420.0,
+            "top": 343.0,
+            "right": 516.0,
+            "bottom": 360.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5800.00",
+      "boundingBox": {
+        "left": 383.0,
+        "top": 440.0,
+        "right": 493.0,
+        "bottom": 458.0
+      },
+      "lines": [
+        {
+          "text": "5800.00",
+          "confidence": 0.7840401530265808,
+          "boundingBox": {
+            "left": 383.0,
+            "top": 440.0,
+            "right": 493.0,
+            "bottom": 458.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "580.00",
+      "boundingBox": {
+        "left": 399.0,
+        "top": 513.0,
+        "right": 494.0,
+        "bottom": 531.0
+      },
+      "lines": [
+        {
+          "text": "580.00",
+          "confidence": 0.634765625,
+          "boundingBox": {
+            "left": 399.0,
+            "top": 513.0,
+            "right": 494.0,
+            "bottom": 531.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1148. 40",
+      "boundingBox": {
+        "left": 387.0,
+        "top": 547.0,
+        "right": 499.0,
+        "bottom": 569.0
+      },
+      "lines": [
+        {
+          "text": "1148. 40",
+          "confidence": 0.7890625,
+          "boundingBox": {
+            "left": 387.0,
+            "top": 547.0,
+            "right": 499.0,
+            "bottom": 569.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "145.00",
+      "boundingBox": {
+        "left": 400.0,
+        "top": 586.0,
+        "right": 496.0,
+        "bottom": 605.0
+      },
+      "lines": [
+        {
+          "text": "145.00",
+          "confidence": 0.7545573115348816,
+          "boundingBox": {
+            "left": 400.0,
+            "top": 586.0,
+            "right": 496.0,
+            "bottom": 605.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "58.00",
+      "boundingBox": {
+        "left": 416.0,
+        "top": 622.0,
+        "right": 496.0,
+        "bottom": 643.0
+      },
+      "lines": [
+        {
+          "text": "58.00",
+          "confidence": 0.835156261920929,
+          "boundingBox": {
+            "left": 416.0,
+            "top": 622.0,
+            "right": 496.0,
+            "bottom": 643.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "-0.40",
+      "boundingBox": {
+        "left": 417.0,
+        "top": 698.0,
+        "right": 496.0,
+        "bottom": 718.0
+      },
+      "lines": [
+        {
+          "text": "-0.40",
+          "confidence": 0.660937488079071,
+          "boundingBox": {
+            "left": 417.0,
+            "top": 698.0,
+            "right": 496.0,
+            "bottom": 718.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "7731",
+      "boundingBox": {
+        "left": 433.0,
+        "top": 736.0,
+        "right": 496.0,
+        "bottom": 755.0
+      },
+      "lines": [
+        {
+          "text": "7731",
+          "confidence": 0.810546875,
+          "boundingBox": {
+            "left": 433.0,
+            "top": 736.0,
+            "right": 496.0,
+            "bottom": 755.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Feedback: mail@popoglobal. com\nVAT NO - 102454529",
+      "boundingBox": {
+        "left": 6.0,
+        "top": 882.0,
+        "right": 499.0,
+        "bottom": 949.0
+      },
+      "lines": [
+        {
+          "text": "Feedback: mail@popoglobal. com",
+          "confidence": 0.7147042155265808,
+          "boundingBox": {
+            "left": 15.0,
+            "top": 882.0,
+            "right": 499.0,
+            "bottom": 918.0
+          }
+        },
+        {
+          "text": "VAT NO - 102454529",
+          "confidence": 0.7385416626930237,
+          "boundingBox": {
+            "left": 6.0,
+            "top": 917.0,
+            "right": 306.0,
+            "bottom": 943.0
+          }
+        }
+      ]
+    }
+  ]
+}

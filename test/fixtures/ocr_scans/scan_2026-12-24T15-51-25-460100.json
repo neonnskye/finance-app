@@ -1,0 +1,664 @@
+{
+  "scannedAt": "2026-12-24T15:51:25.460100",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1551225106324125847015450.jpg",
+  "text": "?7B,GEDRGE F De SiJva Mw Kandy\nTele -OR12703410 / 2203977\n21/0772007 T:05:52 CS: KASI! RN: 14757?\nin Ttea Price\nrALS SUFER\nI SUGAR (WNITF) IKG\n58.n0 X\n027060\n? ANCHOR 1 PI I15 400G\n192.0n X\nG09057\n012180 28.0n X\n3 KAGGi NOGILES 85G CHICKEN\nity\n5 MALIBAN ORANGE CREAM 100G\n0D6335 26.0 X\n6 KAGGI NDODI ES 856 CURRY\nD12213 6.n0 X\nGruss BsOUnr\n1\n2 KUNCHEE SUPER CREAM CRACKER 500G\nnn6064 112.50 X\n7 HIBHLAND SET YOGHURT 906\n16.00 X\nThank Y\n5\nS36-5810-0178-6308\n192.n\n28.00\nfor Shoping with\nNIHAI S SIIPEK\n12.50\n532.50\nStari Tihe; 17:5?:41 Frd tike 17:57:d1\n532.50\nSoftware ty FJ exiv - TREintnls) tnet.)k",
+  "blocks": [
+    {
+      "text": "?7B,GEDRGE F De SiJva Mw Kandy\nTele -OR12703410 / 2203977\n21/0772007 T:05:52 CS: KASI! RN: 14757?",
+      "boundingBox": {
+        "left": 35.0,
+        "top": 173.0,
+        "right": 471.0,
+        "bottom": 261.0
+      },
+      "lines": [
+        {
+          "text": "?7B,GEDRGE F De SiJva Mw Kandy",
+          "confidence": 0.557812511920929,
+          "boundingBox": {
+            "left": 52.0,
+            "top": 173.0,
+            "right": 453.0,
+            "bottom": 205.0
+          }
+        },
+        {
+          "text": "Tele -OR12703410 / 2203977",
+          "confidence": 0.5866168737411499,
+          "boundingBox": {
+            "left": 78.0,
+            "top": 204.0,
+            "right": 425.0,
+            "bottom": 232.0
+          }
+        },
+        {
+          "text": "21/0772007 T:05:52 CS: KASI! RN: 14757?",
+          "confidence": 0.5017233490943909,
+          "boundingBox": {
+            "left": 36.0,
+            "top": 228.0,
+            "right": 471.0,
+            "bottom": 261.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "in Ttea Price",
+      "boundingBox": {
+        "left": 36.0,
+        "top": 293.0,
+        "right": 214.0,
+        "bottom": 321.0
+      },
+      "lines": [
+        {
+          "text": "in Ttea Price",
+          "confidence": 0.47194603085517883,
+          "boundingBox": {
+            "left": 36.0,
+            "top": 293.0,
+            "right": 214.0,
+            "bottom": 321.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "rALS SUFER",
+      "boundingBox": {
+        "left": 173.0,
+        "top": 98.0,
+        "right": 332.0,
+        "bottom": 140.0
+      },
+      "lines": [
+        {
+          "text": "rALS SUFER",
+          "confidence": 0.3355034589767456,
+          "boundingBox": {
+            "left": 173.0,
+            "top": 98.0,
+            "right": 332.0,
+            "bottom": 140.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "I SUGAR (WNITF) IKG\n58.n0 X",
+      "boundingBox": {
+        "left": 54.0,
+        "top": 349.0,
+        "right": 267.0,
+        "bottom": 404.0
+      },
+      "lines": [
+        {
+          "text": "I SUGAR (WNITF) IKG",
+          "confidence": 0.446044921875,
+          "boundingBox": {
+            "left": 54.0,
+            "top": 351.0,
+            "right": 266.0,
+            "bottom": 378.0
+          }
+        },
+        {
+          "text": "58.n0 X",
+          "confidence": 0.4524739682674408,
+          "boundingBox": {
+            "left": 168.0,
+            "top": 381.0,
+            "right": 244.0,
+            "bottom": 402.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "027060",
+      "boundingBox": {
+        "left": 44.0,
+        "top": 386.0,
+        "right": 112.0,
+        "bottom": 404.0
+      },
+      "lines": [
+        {
+          "text": "027060",
+          "confidence": 0.4036458432674408,
+          "boundingBox": {
+            "left": 44.0,
+            "top": 386.0,
+            "right": 112.0,
+            "bottom": 404.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "? ANCHOR 1 PI I15 400G\n192.0n X",
+      "boundingBox": {
+        "left": 42.0,
+        "top": 406.0,
+        "right": 279.0,
+        "bottom": 464.0
+      },
+      "lines": [
+        {
+          "text": "? ANCHOR 1 PI I15 400G",
+          "confidence": 0.5477941036224365,
+          "boundingBox": {
+            "left": 42.0,
+            "top": 408.0,
+            "right": 278.0,
+            "bottom": 435.0
+          }
+        },
+        {
+          "text": "192.0n X",
+          "confidence": 0.5340401530265808,
+          "boundingBox": {
+            "left": 157.0,
+            "top": 437.0,
+            "right": 242.0,
+            "bottom": 460.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "G09057",
+      "boundingBox": {
+        "left": 41.0,
+        "top": 442.0,
+        "right": 106.0,
+        "bottom": 462.0
+      },
+      "lines": [
+        {
+          "text": "G09057",
+          "confidence": 0.6451823115348816,
+          "boundingBox": {
+            "left": 41.0,
+            "top": 442.0,
+            "right": 106.0,
+            "bottom": 462.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "012180 28.0n X",
+      "boundingBox": {
+        "left": 40.0,
+        "top": 494.0,
+        "right": 242.0,
+        "bottom": 521.0
+      },
+      "lines": [
+        {
+          "text": "012180 28.0n X",
+          "confidence": 0.6438801884651184,
+          "boundingBox": {
+            "left": 40.0,
+            "top": 494.0,
+            "right": 242.0,
+            "bottom": 521.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "3 KAGGi NOGILES 85G CHICKEN",
+      "boundingBox": {
+        "left": 39.0,
+        "top": 462.0,
+        "right": 362.0,
+        "bottom": 492.0
+      },
+      "lines": [
+        {
+          "text": "3 KAGGi NOGILES 85G CHICKEN",
+          "confidence": 0.42357337474823,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 462.0,
+            "right": 362.0,
+            "bottom": 492.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "ity",
+      "boundingBox": {
+        "left": 306.0,
+        "top": 296.0,
+        "right": 337.0,
+        "bottom": 318.0
+      },
+      "lines": [
+        {
+          "text": "ity",
+          "confidence": 0.3502604067325592,
+          "boundingBox": {
+            "left": 306.0,
+            "top": 296.0,
+            "right": 337.0,
+            "bottom": 318.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5 MALIBAN ORANGE CREAM 100G\n0D6335 26.0 X",
+      "boundingBox": {
+        "left": 40.0,
+        "top": 575.0,
+        "right": 357.0,
+        "bottom": 641.0
+      },
+      "lines": [
+        {
+          "text": "5 MALIBAN ORANGE CREAM 100G",
+          "confidence": 0.6460598111152649,
+          "boundingBox": {
+            "left": 41.0,
+            "top": 575.0,
+            "right": 355.0,
+            "bottom": 610.0
+          }
+        },
+        {
+          "text": "0D6335 26.0 X",
+          "confidence": 0.5305397510528564,
+          "boundingBox": {
+            "left": 41.0,
+            "top": 609.0,
+            "right": 242.0,
+            "bottom": 639.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "6 KAGGI NDODI ES 856 CURRY\nD12213 6.n0 X",
+      "boundingBox": {
+        "left": 40.0,
+        "top": 630.0,
+        "right": 333.0,
+        "bottom": 700.0
+      },
+      "lines": [
+        {
+          "text": "6 KAGGI NDODI ES 856 CURRY",
+          "confidence": 0.590215802192688,
+          "boundingBox": {
+            "left": 41.0,
+            "top": 630.0,
+            "right": 331.0,
+            "bottom": 669.0
+          }
+        },
+        {
+          "text": "D12213 6.n0 X",
+          "confidence": 0.43359375,
+          "boundingBox": {
+            "left": 41.0,
+            "top": 661.0,
+            "right": 240.0,
+            "bottom": 700.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Gruss BsOUnr",
+      "boundingBox": {
+        "left": 30.0,
+        "top": 791.0,
+        "right": 162.0,
+        "bottom": 810.0
+      },
+      "lines": [
+        {
+          "text": "Gruss BsOUnr",
+          "confidence": 0.29296875,
+          "boundingBox": {
+            "left": 30.0,
+            "top": 791.0,
+            "right": 162.0,
+            "bottom": 810.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1",
+      "boundingBox": {
+        "left": 351.0,
+        "top": 438.0,
+        "right": 355.0,
+        "bottom": 452.0
+      },
+      "lines": [
+        {
+          "text": "1",
+          "confidence": 0.5625,
+          "boundingBox": {
+            "left": 351.0,
+            "top": 438.0,
+            "right": 355.0,
+            "bottom": 452.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "2 KUNCHEE SUPER CREAM CRACKER 500G\nnn6064 112.50 X",
+      "boundingBox": {
+        "left": 38.0,
+        "top": 514.0,
+        "right": 437.0,
+        "bottom": 582.0
+      },
+      "lines": [
+        {
+          "text": "2 KUNCHEE SUPER CREAM CRACKER 500G",
+          "confidence": 0.7324892282485962,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 517.0,
+            "right": 435.0,
+            "bottom": 551.0
+          }
+        },
+        {
+          "text": "nn6064 112.50 X",
+          "confidence": 0.48948317766189575,
+          "boundingBox": {
+            "left": 39.0,
+            "top": 550.0,
+            "right": 240.0,
+            "bottom": 582.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "7 HIBHLAND SET YOGHURT 906\n16.00 X",
+      "boundingBox": {
+        "left": 43.0,
+        "top": 688.0,
+        "right": 343.0,
+        "bottom": 750.0
+      },
+      "lines": [
+        {
+          "text": "7 HIBHLAND SET YOGHURT 906",
+          "confidence": 0.5763494372367859,
+          "boundingBox": {
+            "left": 43.0,
+            "top": 688.0,
+            "right": 342.0,
+            "bottom": 722.0
+          }
+        },
+        {
+          "text": "16.00 X",
+          "confidence": 0.423828125,
+          "boundingBox": {
+            "left": 168.0,
+            "top": 723.0,
+            "right": 239.0,
+            "bottom": 745.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Thank Y",
+      "boundingBox": {
+        "left": 207.0,
+        "top": 963.0,
+        "right": 286.0,
+        "bottom": 988.0
+      },
+      "lines": [
+        {
+          "text": "Thank Y",
+          "confidence": 0.5006510615348816,
+          "boundingBox": {
+            "left": 207.0,
+            "top": 963.0,
+            "right": 286.0,
+            "bottom": 988.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "5",
+      "boundingBox": {
+        "left": 345.0,
+        "top": 720.0,
+        "right": 356.0,
+        "bottom": 738.0
+      },
+      "lines": [
+        {
+          "text": "5",
+          "confidence": 0.55078125,
+          "boundingBox": {
+            "left": 345.0,
+            "top": 720.0,
+            "right": 356.0,
+            "bottom": 738.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "S36-5810-0178-6308",
+      "boundingBox": {
+        "left": 146.0,
+        "top": 835.0,
+        "right": 364.0,
+        "bottom": 864.0
+      },
+      "lines": [
+        {
+          "text": "S36-5810-0178-6308",
+          "confidence": 0.4016927182674408,
+          "boundingBox": {
+            "left": 146.0,
+            "top": 835.0,
+            "right": 364.0,
+            "bottom": 864.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "192.n",
+      "boundingBox": {
+        "left": 419.0,
+        "top": 432.0,
+        "right": 485.0,
+        "bottom": 452.0
+      },
+      "lines": [
+        {
+          "text": "192.n",
+          "confidence": 0.518750011920929,
+          "boundingBox": {
+            "left": 419.0,
+            "top": 432.0,
+            "right": 485.0,
+            "bottom": 452.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "28.00",
+      "boundingBox": {
+        "left": 427.0,
+        "top": 490.0,
+        "right": 483.0,
+        "bottom": 507.0
+      },
+      "lines": [
+        {
+          "text": "28.00",
+          "confidence": 0.31562501192092896,
+          "boundingBox": {
+            "left": 427.0,
+            "top": 490.0,
+            "right": 483.0,
+            "bottom": 507.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "for Shoping with\nNIHAI S SIIPEK",
+      "boundingBox": {
+        "left": 184.0,
+        "top": 993.0,
+        "right": 372.0,
+        "bottom": 1050.0
+      },
+      "lines": [
+        {
+          "text": "for Shoping with",
+          "confidence": 0.5022321343421936,
+          "boundingBox": {
+            "left": 184.0,
+            "top": 996.0,
+            "right": 373.0,
+            "bottom": 1021.0
+          }
+        },
+        {
+          "text": "NIHAI S SIIPEK",
+          "confidence": 0.4697265625,
+          "boundingBox": {
+            "left": 228.0,
+            "top": 1023.0,
+            "right": 361.0,
+            "bottom": 1049.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "12.50",
+      "boundingBox": {
+        "left": 416.0,
+        "top": 546.0,
+        "right": 478.0,
+        "bottom": 567.0
+      },
+      "lines": [
+        {
+          "text": "12.50",
+          "confidence": 0.653124988079071,
+          "boundingBox": {
+            "left": 416.0,
+            "top": 546.0,
+            "right": 478.0,
+            "bottom": 567.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "532.50",
+      "boundingBox": {
+        "left": 412.0,
+        "top": 775.0,
+        "right": 476.0,
+        "bottom": 795.0
+      },
+      "lines": [
+        {
+          "text": "532.50",
+          "confidence": 0.5631510615348816,
+          "boundingBox": {
+            "left": 412.0,
+            "top": 775.0,
+            "right": 476.0,
+            "bottom": 795.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Stari Tihe; 17:5?:41 Frd tike 17:57:d1",
+      "boundingBox": {
+        "left": 24.0,
+        "top": 926.0,
+        "right": 477.0,
+        "bottom": 960.0
+      },
+      "lines": [
+        {
+          "text": "Stari Tihe; 17:5?:41 Frd tike 17:57:d1",
+          "confidence": 0.4917140007019043,
+          "boundingBox": {
+            "left": 24.0,
+            "top": 926.0,
+            "right": 477.0,
+            "bottom": 960.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "532.50",
+      "boundingBox": {
+        "left": 413.0,
+        "top": 837.0,
+        "right": 481.0,
+        "bottom": 857.0
+      },
+      "lines": [
+        {
+          "text": "532.50",
+          "confidence": 0.6640625,
+          "boundingBox": {
+            "left": 413.0,
+            "top": 837.0,
+            "right": 481.0,
+            "bottom": 857.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Software ty FJ exiv - TREintnls) tnet.)k",
+      "boundingBox": {
+        "left": 31.0,
+        "top": 1091.0,
+        "right": 482.0,
+        "bottom": 1119.0
+      },
+      "lines": [
+        {
+          "text": "Software ty FJ exiv - TREintnls) tnet.)k",
+          "confidence": 0.4623161852359772,
+          "boundingBox": {
+            "left": 31.0,
+            "top": 1091.0,
+            "right": 482.0,
+            "bottom": 1119.0
+          }
+        }
+      ]
+    }
+  ]
+}

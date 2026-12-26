@@ -1,0 +1,536 @@
+{
+  "scannedAt": "2026-12-24T15:52:16.357036",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1552141111703074798302150.jpg",
+  "text": ".O1\nROASTED GARLIC SPALHE I\nCHIPOTLE CHICKEN FLAT 1 X PORTIO 2,325\nSEASONAL VEGGIES\nBasic Amount\nService Charge\nNet Amount\nVAT Amount\nGovt. Taxes\nLKR\n1 x PORTIO\nVAT NO - 102235215-7000\nBalance Amount:16,741\nGRAND TOTAL: 16,741 .01\nSignature :\n12,445.00\n1,244.50\n595\n13,689.50\n2,553.71\n497.80\nIT WAS PLEASURE SERVING YOU\nScan below 0R For Feedback\nYOUR OPINION MATTERS WE INVITE YOU TO\nCOMPLETE QUR GUEST EXPERIENCE SURVEY\nVISIT: WWGO-CHILIS.COM, ENTER SURVEY\nWITHIN 4 DAYS IN COMPLETION OF THE\nSURVEY PATRON WIL. RECEIVE A BROWNIE\nBRING YOUR INVOICE ALONG WITH\nVALIDATION CODE ON YOUR NEXT VISIT,\nVISIT WEBSITE FOR DETAILS, TC APPLY,\nSURVEY CODE- 5032",
+  "blocks": [
+    {
+      "text": ".O1",
+      "boundingBox": {
+        "left": 26.0,
+        "top": 358.0,
+        "right": 89.0,
+        "bottom": 389.0
+      },
+      "lines": [
+        {
+          "text": ".O1",
+          "confidence": 0.4127604067325592,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 358.0,
+            "right": 89.0,
+            "bottom": 389.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "ROASTED GARLIC SPALHE I",
+      "boundingBox": {
+        "left": 118.0,
+        "top": -8.0,
+        "right": 421.0,
+        "bottom": 29.0
+      },
+      "lines": [
+        {
+          "text": "ROASTED GARLIC SPALHE I",
+          "confidence": 0.6728515625,
+          "boundingBox": {
+            "left": 118.0,
+            "top": -8.0,
+            "right": 421.0,
+            "bottom": 29.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "CHIPOTLE CHICKEN FLAT 1 X PORTIO 2,325\nSEASONAL VEGGIES",
+      "boundingBox": {
+        "left": 115.0,
+        "top": -1.0,
+        "right": 651.0,
+        "bottom": 94.0
+      },
+      "lines": [
+        {
+          "text": "CHIPOTLE CHICKEN FLAT 1 X PORTIO 2,325",
+          "confidence": 0.7974853515625,
+          "boundingBox": {
+            "left": 118.0,
+            "top": -1.0,
+            "right": 649.0,
+            "bottom": 65.0
+          }
+        },
+        {
+          "text": "SEASONAL VEGGIES",
+          "confidence": 0.7513020634651184,
+          "boundingBox": {
+            "left": 117.0,
+            "top": 57.0,
+            "right": 323.0,
+            "bottom": 91.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Basic Amount\nService Charge",
+      "boundingBox": {
+        "left": 112.0,
+        "top": 118.0,
+        "right": 296.0,
+        "bottom": 180.0
+      },
+      "lines": [
+        {
+          "text": "Basic Amount",
+          "confidence": 0.83203125,
+          "boundingBox": {
+            "left": 115.0,
+            "top": 119.0,
+            "right": 267.0,
+            "bottom": 149.0
+          }
+        },
+        {
+          "text": "Service Charge",
+          "confidence": 0.8575721383094788,
+          "boundingBox": {
+            "left": 113.0,
+            "top": 147.0,
+            "right": 296.0,
+            "bottom": 180.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Net Amount",
+      "boundingBox": {
+        "left": 110.0,
+        "top": 207.0,
+        "right": 239.0,
+        "bottom": 236.0
+      },
+      "lines": [
+        {
+          "text": "Net Amount",
+          "confidence": 0.8237847089767456,
+          "boundingBox": {
+            "left": 110.0,
+            "top": 207.0,
+            "right": 239.0,
+            "bottom": 236.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VAT Amount\nGovt. Taxes",
+      "boundingBox": {
+        "left": 106.0,
+        "top": 237.0,
+        "right": 251.0,
+        "bottom": 292.0
+      },
+      "lines": [
+        {
+          "text": "VAT Amount",
+          "confidence": 0.7426215410232544,
+          "boundingBox": {
+            "left": 109.0,
+            "top": 237.0,
+            "right": 236.0,
+            "bottom": 263.0
+          }
+        },
+        {
+          "text": "Govt. Taxes",
+          "confidence": 0.8492187261581421,
+          "boundingBox": {
+            "left": 106.0,
+            "top": 266.0,
+            "right": 251.0,
+            "bottom": 292.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "LKR",
+      "boundingBox": {
+        "left": 40.0,
+        "top": 456.0,
+        "right": 117.0,
+        "bottom": 484.0
+      },
+      "lines": [
+        {
+          "text": "LKR",
+          "confidence": 0.8138020634651184,
+          "boundingBox": {
+            "left": 40.0,
+            "top": 456.0,
+            "right": 117.0,
+            "bottom": 484.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1 x PORTIO",
+      "boundingBox": {
+        "left": 416.0,
+        "top": 35.0,
+        "right": 538.0,
+        "bottom": 76.0
+      },
+      "lines": [
+        {
+          "text": "1 x PORTIO",
+          "confidence": 0.69091796875,
+          "boundingBox": {
+            "left": 416.0,
+            "top": 35.0,
+            "right": 538.0,
+            "bottom": 76.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "VAT NO - 102235215-7000",
+      "boundingBox": {
+        "left": 93.0,
+        "top": 525.0,
+        "right": 413.0,
+        "bottom": 550.0
+      },
+      "lines": [
+        {
+          "text": "VAT NO - 102235215-7000",
+          "confidence": 0.843554675579071,
+          "boundingBox": {
+            "left": 93.0,
+            "top": 525.0,
+            "right": 413.0,
+            "bottom": 550.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Balance Amount:16,741",
+      "boundingBox": {
+        "left": 102.0,
+        "top": 325.0,
+        "right": 667.0,
+        "bottom": 354.0
+      },
+      "lines": [
+        {
+          "text": "Balance Amount:16,741",
+          "confidence": 0.7640625238418579,
+          "boundingBox": {
+            "left": 102.0,
+            "top": 325.0,
+            "right": 667.0,
+            "bottom": 354.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "GRAND TOTAL: 16,741 .01",
+      "boundingBox": {
+        "left": 97.0,
+        "top": 421.0,
+        "right": 670.0,
+        "bottom": 452.0
+      },
+      "lines": [
+        {
+          "text": "GRAND TOTAL: 16,741 .01",
+          "confidence": 0.744335949420929,
+          "boundingBox": {
+            "left": 97.0,
+            "top": 421.0,
+            "right": 670.0,
+            "bottom": 452.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Signature :",
+      "boundingBox": {
+        "left": 90.0,
+        "top": 594.0,
+        "right": 239.0,
+        "bottom": 622.0
+      },
+      "lines": [
+        {
+          "text": "Signature :",
+          "confidence": 0.758593738079071,
+          "boundingBox": {
+            "left": 90.0,
+            "top": 594.0,
+            "right": 239.0,
+            "bottom": 622.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "12,445.00\n1,244.50",
+      "boundingBox": {
+        "left": 515.0,
+        "top": 96.0,
+        "right": 635.0,
+        "bottom": 161.0
+      },
+      "lines": [
+        {
+          "text": "12,445.00",
+          "confidence": 0.8381076455116272,
+          "boundingBox": {
+            "left": 515.0,
+            "top": 96.0,
+            "right": 635.0,
+            "bottom": 129.0
+          }
+        },
+        {
+          "text": "1,244.50",
+          "confidence": 0.8486328125,
+          "boundingBox": {
+            "left": 529.0,
+            "top": 128.0,
+            "right": 634.0,
+            "bottom": 160.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "595",
+      "boundingBox": {
+        "left": 608.0,
+        "top": 33.0,
+        "right": 648.0,
+        "bottom": 59.0
+      },
+      "lines": [
+        {
+          "text": "595",
+          "confidence": 0.9231770634651184,
+          "boundingBox": {
+            "left": 608.0,
+            "top": 33.0,
+            "right": 648.0,
+            "bottom": 59.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "13,689.50\n2,553.71\n497.80",
+      "boundingBox": {
+        "left": 513.0,
+        "top": 192.0,
+        "right": 638.0,
+        "bottom": 291.0
+      },
+      "lines": [
+        {
+          "text": "13,689.50",
+          "confidence": 0.8346354365348816,
+          "boundingBox": {
+            "left": 513.0,
+            "top": 192.0,
+            "right": 634.0,
+            "bottom": 227.0
+          }
+        },
+        {
+          "text": "2,553.71",
+          "confidence": 0.80126953125,
+          "boundingBox": {
+            "left": 523.0,
+            "top": 225.0,
+            "right": 630.0,
+            "bottom": 259.0
+          }
+        },
+        {
+          "text": "497.80",
+          "confidence": 0.8671875,
+          "boundingBox": {
+            "left": 551.0,
+            "top": 259.0,
+            "right": 634.0,
+            "bottom": 288.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "IT WAS PLEASURE SERVING YOU",
+      "boundingBox": {
+        "left": 187.0,
+        "top": 556.0,
+        "right": 551.0,
+        "bottom": 586.0
+      },
+      "lines": [
+        {
+          "text": "IT WAS PLEASURE SERVING YOU",
+          "confidence": 0.7713994383811951,
+          "boundingBox": {
+            "left": 187.0,
+            "top": 556.0,
+            "right": 551.0,
+            "bottom": 586.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Scan below 0R For Feedback",
+      "boundingBox": {
+        "left": 148.0,
+        "top": 1006.0,
+        "right": 512.0,
+        "bottom": 1028.0
+      },
+      "lines": [
+        {
+          "text": "Scan below 0R For Feedback",
+          "confidence": 0.6466619372367859,
+          "boundingBox": {
+            "left": 148.0,
+            "top": 1006.0,
+            "right": 512.0,
+            "bottom": 1028.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "YOUR OPINION MATTERS WE INVITE YOU TO\nCOMPLETE QUR GUEST EXPERIENCE SURVEY\nVISIT: WWGO-CHILIS.COM, ENTER SURVEY\nWITHIN 4 DAYS IN COMPLETION OF THE\nSURVEY PATRON WIL. RECEIVE A BROWNIE",
+      "boundingBox": {
+        "left": 99.0,
+        "top": 659.0,
+        "right": 617.0,
+        "bottom": 828.0
+      },
+      "lines": [
+        {
+          "text": "YOUR OPINION MATTERS WE INVITE YOU TO",
+          "confidence": 0.7560483813285828,
+          "boundingBox": {
+            "left": 102.0,
+            "top": 661.0,
+            "right": 618.0,
+            "bottom": 688.0
+          }
+        },
+        {
+          "text": "COMPLETE QUR GUEST EXPERIENCE SURVEY",
+          "confidence": 0.7882080078125,
+          "boundingBox": {
+            "left": 114.0,
+            "top": 695.0,
+            "right": 618.0,
+            "bottom": 723.0
+          }
+        },
+        {
+          "text": "VISIT: WWGO-CHILIS.COM, ENTER SURVEY",
+          "confidence": 0.7553266882896423,
+          "boundingBox": {
+            "left": 99.0,
+            "top": 730.0,
+            "right": 617.0,
+            "bottom": 758.0
+          }
+        },
+        {
+          "text": "WITHIN 4 DAYS IN COMPLETION OF THE",
+          "confidence": 0.7974330186843872,
+          "boundingBox": {
+            "left": 126.0,
+            "top": 764.0,
+            "right": 602.0,
+            "bottom": 793.0
+          }
+        },
+        {
+          "text": "SURVEY PATRON WIL. RECEIVE A BROWNIE",
+          "confidence": 0.8016632795333862,
+          "boundingBox": {
+            "left": 110.0,
+            "top": 796.0,
+            "right": 611.0,
+            "bottom": 828.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "BRING YOUR INVOICE ALONG WITH\nVALIDATION CODE ON YOUR NEXT VISIT,\nVISIT WEBSITE FOR DETAILS, TC APPLY,\nSURVEY CODE- 5032",
+      "boundingBox": {
+        "left": 92.0,
+        "top": 829.0,
+        "right": 594.0,
+        "bottom": 970.0
+      },
+      "lines": [
+        {
+          "text": "BRING YOUR INVOICE ALONG WITH",
+          "confidence": 0.8170312643051147,
+          "boundingBox": {
+            "left": 152.0,
+            "top": 830.0,
+            "right": 555.0,
+            "bottom": 863.0
+          }
+        },
+        {
+          "text": "VALIDATION CODE ON YOUR NEXT VISIT,",
+          "confidence": 0.7897135615348816,
+          "boundingBox": {
+            "left": 108.0,
+            "top": 863.0,
+            "right": 593.0,
+            "bottom": 902.0
+          }
+        },
+        {
+          "text": "VISIT WEBSITE FOR DETAILS, TC APPLY,",
+          "confidence": 0.8421118855476379,
+          "boundingBox": {
+            "left": 93.0,
+            "top": 899.0,
+            "right": 592.0,
+            "bottom": 937.0
+          }
+        },
+        {
+          "text": "SURVEY CODE- 5032",
+          "confidence": 0.7966145873069763,
+          "boundingBox": {
+            "left": 234.0,
+            "top": 936.0,
+            "right": 470.0,
+            "bottom": 968.0
+          }
+        }
+      ]
+    }
+  ]
+}

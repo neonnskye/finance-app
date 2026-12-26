@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Point;
 import 'dart:ui';
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:path_provider/path_provider.dart';
+
+import 'ocr_preprocessor.dart';
 
 typedef DocumentScanner = Future<ScanResult?> Function();
 typedef OcrProcessor = Future<RecognizedText> Function(File imageFile);
@@ -44,6 +47,7 @@ void printOcrResult(RecognizedText recognizedText) {
       debugPrint('  Line $j (confidence: $confidence): ${line.text}');
     }
   }
+  debugPrint('Pre-processed:\n${preprocessRecognizedText(recognizedText)}');
   debugPrint('==========================');
 }
 
@@ -67,7 +71,11 @@ Map<String, Object?> recognizedTextToJson(
                   (TextLine line) => <String, Object?>{
                     'text': line.text,
                     'confidence': line.confidence,
+                    'angle': line.angle,
                     'boundingBox': _rectToJson(line.boundingBox),
+                    'cornerPoints': line.cornerPoints
+                        .map(_pointToJson)
+                        .toList(),
                   },
                 )
                 .toList(),
@@ -75,6 +83,10 @@ Map<String, Object?> recognizedTextToJson(
         )
         .toList(),
   };
+}
+
+Map<String, int> _pointToJson(Point<int> point) {
+  return <String, int>{'x': point.x, 'y': point.y};
 }
 
 Map<String, double> _rectToJson(Rect rect) {

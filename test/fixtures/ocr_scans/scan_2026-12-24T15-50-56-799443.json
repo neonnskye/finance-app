@@ -1,0 +1,747 @@
+{
+  "scannedAt": "2026-12-24T15:50:56.799443",
+  "imagePath": "/storage/emulated/0/Android/data/com.example.finance_app/files/Pictures/DOCUMENT_SCAN_0_20261224_1550548030061466377484288.jpg",
+  "text": "CARGILLS FOOD CITY\nKATUGASTOTA\n18/07/2007 17:56:00 Nilmini\nBP21401\nPANPERS CONFORT LARGE 12?\nBP51877 1.000X e\nMUNCHEE NILK SHORT CAKE\nSC10532 1.000X &\nNALIBAN ORANGE CREAM\nSC10332 1.000X\nANCHOR 1+\nTeli 08--2203043\nHSBC\nGrand otal\nBalance\n365.00\nTine End 17:58:50\n26.00\n1.000X e 192.00\n24.00\nNo: 25\n12' S\n365.00\n85 GR\n26.00\n100 G\n24.00\n400 G\n192.00\n607.00\n607.00\n0.00\nTHANK YOU FOR\nSHOPPING @ F00D CITY\nFor your Comments: 077-7289136\n--INPORTANT NOTICE---\nIn case of price discrepancy, return\nthe ite & bill within 7 days for\nrefund of difference\nNake your \"DIALOG paynents & \"KIT\"\nre-load online Cargills Food City",
+  "blocks": [
+    {
+      "text": "CARGILLS FOOD CITY",
+      "boundingBox": {
+        "left": 111.0,
+        "top": 124.0,
+        "right": 335.0,
+        "bottom": 156.0
+      },
+      "lines": [
+        {
+          "text": "CARGILLS FOOD CITY",
+          "confidence": 0.6865234375,
+          "boundingBox": {
+            "left": 111.0,
+            "top": 124.0,
+            "right": 335.0,
+            "bottom": 156.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "KATUGASTOTA",
+      "boundingBox": {
+        "left": 108.0,
+        "top": 170.0,
+        "right": 334.0,
+        "bottom": 189.0
+      },
+      "lines": [
+        {
+          "text": "KATUGASTOTA",
+          "confidence": 0.7698863744735718,
+          "boundingBox": {
+            "left": 108.0,
+            "top": 170.0,
+            "right": 334.0,
+            "bottom": 189.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "18/07/2007 17:56:00 Nilmini",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 252.0,
+        "right": 306.0,
+        "bottom": 271.0
+      },
+      "lines": [
+        {
+          "text": "18/07/2007 17:56:00 Nilmini",
+          "confidence": 0.7423437237739563,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 252.0,
+            "right": 306.0,
+            "bottom": 271.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "BP21401",
+      "boundingBox": {
+        "left": 26.0,
+        "top": 496.0,
+        "right": 99.0,
+        "bottom": 515.0
+      },
+      "lines": [
+        {
+          "text": "BP21401",
+          "confidence": 0.8147321343421936,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 496.0,
+            "right": 99.0,
+            "bottom": 515.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "PANPERS CONFORT LARGE 12?\nBP51877 1.000X e\nMUNCHEE NILK SHORT CAKE\nSC10532 1.000X &\nNALIBAN ORANGE CREAM\nSC10332 1.000X",
+      "boundingBox": {
+        "left": 22.0,
+        "top": 301.0,
+        "right": 286.0,
+        "bottom": 460.0
+      },
+      "lines": [
+        {
+          "text": "PANPERS CONFORT LARGE 12?",
+          "confidence": 0.791015625,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 303.0,
+            "right": 283.0,
+            "bottom": 326.0
+          }
+        },
+        {
+          "text": "BP51877 1.000X e",
+          "confidence": 0.7229352593421936,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 330.0,
+            "right": 234.0,
+            "bottom": 354.0
+          }
+        },
+        {
+          "text": "MUNCHEE NILK SHORT CAKE",
+          "confidence": 0.76953125,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 355.0,
+            "right": 265.0,
+            "bottom": 380.0
+          }
+        },
+        {
+          "text": "SC10532 1.000X &",
+          "confidence": 0.7059151530265808,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 382.0,
+            "right": 233.0,
+            "bottom": 409.0
+          }
+        },
+        {
+          "text": "NALIBAN ORANGE CREAM",
+          "confidence": 0.8120659589767456,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 410.0,
+            "right": 236.0,
+            "bottom": 433.0
+          }
+        },
+        {
+          "text": "SC10332 1.000X",
+          "confidence": 0.6682692170143127,
+          "boundingBox": {
+            "left": 25.0,
+            "top": 436.0,
+            "right": 213.0,
+            "bottom": 460.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "ANCHOR 1+",
+      "boundingBox": {
+        "left": 26.0,
+        "top": 466.0,
+        "right": 119.0,
+        "bottom": 487.0
+      },
+      "lines": [
+        {
+          "text": "ANCHOR 1+",
+          "confidence": 0.77783203125,
+          "boundingBox": {
+            "left": 26.0,
+            "top": 466.0,
+            "right": 119.0,
+            "bottom": 487.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Teli 08--2203043",
+      "boundingBox": {
+        "left": 138.0,
+        "top": 197.0,
+        "right": 324.0,
+        "bottom": 216.0
+      },
+      "lines": [
+        {
+          "text": "Teli 08--2203043",
+          "confidence": 0.7505208253860474,
+          "boundingBox": {
+            "left": 138.0,
+            "top": 197.0,
+            "right": 324.0,
+            "bottom": 216.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "HSBC",
+      "boundingBox": {
+        "left": 70.0,
+        "top": 606.0,
+        "right": 112.0,
+        "bottom": 624.0
+      },
+      "lines": [
+        {
+          "text": "HSBC",
+          "confidence": 0.59375,
+          "boundingBox": {
+            "left": 70.0,
+            "top": 606.0,
+            "right": 112.0,
+            "bottom": 624.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Grand otal",
+      "boundingBox": {
+        "left": 69.0,
+        "top": 547.0,
+        "right": 183.0,
+        "bottom": 568.0
+      },
+      "lines": [
+        {
+          "text": "Grand otal",
+          "confidence": 0.8389756679534912,
+          "boundingBox": {
+            "left": 69.0,
+            "top": 547.0,
+            "right": 183.0,
+            "bottom": 568.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Balance",
+      "boundingBox": {
+        "left": 69.0,
+        "top": 632.0,
+        "right": 144.0,
+        "bottom": 654.0
+      },
+      "lines": [
+        {
+          "text": "Balance",
+          "confidence": 0.8839285969734192,
+          "boundingBox": {
+            "left": 69.0,
+            "top": 632.0,
+            "right": 144.0,
+            "bottom": 654.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "365.00",
+      "boundingBox": {
+        "left": 267.0,
+        "top": 331.0,
+        "right": 327.0,
+        "bottom": 349.0
+      },
+      "lines": [
+        {
+          "text": "365.00",
+          "confidence": 0.748046875,
+          "boundingBox": {
+            "left": 267.0,
+            "top": 331.0,
+            "right": 327.0,
+            "bottom": 349.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Tine End 17:58:50",
+      "boundingBox": {
+        "left": 29.0,
+        "top": 684.0,
+        "right": 206.0,
+        "bottom": 707.0
+      },
+      "lines": [
+        {
+          "text": "Tine End 17:58:50",
+          "confidence": 0.7091146111488342,
+          "boundingBox": {
+            "left": 29.0,
+            "top": 684.0,
+            "right": 206.0,
+            "bottom": 707.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "26.00",
+      "boundingBox": {
+        "left": 278.0,
+        "top": 386.0,
+        "right": 328.0,
+        "bottom": 402.0
+      },
+      "lines": [
+        {
+          "text": "26.00",
+          "confidence": 0.7554687261581421,
+          "boundingBox": {
+            "left": 278.0,
+            "top": 386.0,
+            "right": 328.0,
+            "bottom": 402.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "1.000X e 192.00",
+      "boundingBox": {
+        "left": 154.0,
+        "top": 486.0,
+        "right": 328.0,
+        "bottom": 516.0
+      },
+      "lines": [
+        {
+          "text": "1.000X e 192.00",
+          "confidence": 0.7121394276618958,
+          "boundingBox": {
+            "left": 154.0,
+            "top": 486.0,
+            "right": 328.0,
+            "bottom": 516.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "24.00",
+      "boundingBox": {
+        "left": 278.0,
+        "top": 439.0,
+        "right": 329.0,
+        "bottom": 456.0
+      },
+      "lines": [
+        {
+          "text": "24.00",
+          "confidence": 0.8101562261581421,
+          "boundingBox": {
+            "left": 278.0,
+            "top": 439.0,
+            "right": 329.0,
+            "bottom": 456.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "No: 25",
+      "boundingBox": {
+        "left": 359.0,
+        "top": 250.0,
+        "right": 440.0,
+        "bottom": 268.0
+      },
+      "lines": [
+        {
+          "text": "No: 25",
+          "confidence": 0.559374988079071,
+          "boundingBox": {
+            "left": 359.0,
+            "top": 250.0,
+            "right": 440.0,
+            "bottom": 268.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "12' S",
+      "boundingBox": {
+        "left": 351.0,
+        "top": 304.0,
+        "right": 410.0,
+        "bottom": 321.0
+      },
+      "lines": [
+        {
+          "text": "12' S",
+          "confidence": 0.607421875,
+          "boundingBox": {
+            "left": 351.0,
+            "top": 304.0,
+            "right": 410.0,
+            "bottom": 321.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "365.00",
+      "boundingBox": {
+        "left": 381.0,
+        "top": 330.0,
+        "right": 441.0,
+        "bottom": 348.0
+      },
+      "lines": [
+        {
+          "text": "365.00",
+          "confidence": 0.6979166865348816,
+          "boundingBox": {
+            "left": 381.0,
+            "top": 330.0,
+            "right": 441.0,
+            "bottom": 348.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "85 GR",
+      "boundingBox": {
+        "left": 350.0,
+        "top": 357.0,
+        "right": 409.0,
+        "bottom": 375.0
+      },
+      "lines": [
+        {
+          "text": "85 GR",
+          "confidence": 0.5927734375,
+          "boundingBox": {
+            "left": 350.0,
+            "top": 357.0,
+            "right": 409.0,
+            "bottom": 375.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "26.00",
+      "boundingBox": {
+        "left": 391.0,
+        "top": 383.0,
+        "right": 441.0,
+        "bottom": 401.0
+      },
+      "lines": [
+        {
+          "text": "26.00",
+          "confidence": 0.733593761920929,
+          "boundingBox": {
+            "left": 391.0,
+            "top": 383.0,
+            "right": 441.0,
+            "bottom": 401.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "100 G",
+      "boundingBox": {
+        "left": 372.0,
+        "top": 410.0,
+        "right": 422.0,
+        "bottom": 428.0
+      },
+      "lines": [
+        {
+          "text": "100 G",
+          "confidence": 0.5703125,
+          "boundingBox": {
+            "left": 372.0,
+            "top": 410.0,
+            "right": 422.0,
+            "bottom": 428.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "24.00",
+      "boundingBox": {
+        "left": 391.0,
+        "top": 437.0,
+        "right": 442.0,
+        "bottom": 455.0
+      },
+      "lines": [
+        {
+          "text": "24.00",
+          "confidence": 0.8187500238418579,
+          "boundingBox": {
+            "left": 391.0,
+            "top": 437.0,
+            "right": 442.0,
+            "bottom": 455.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "400 G",
+      "boundingBox": {
+        "left": 371.0,
+        "top": 464.0,
+        "right": 422.0,
+        "bottom": 481.0
+      },
+      "lines": [
+        {
+          "text": "400 G",
+          "confidence": 0.728515625,
+          "boundingBox": {
+            "left": 371.0,
+            "top": 464.0,
+            "right": 422.0,
+            "bottom": 481.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "192.00",
+      "boundingBox": {
+        "left": 383.0,
+        "top": 491.0,
+        "right": 444.0,
+        "bottom": 508.0
+      },
+      "lines": [
+        {
+          "text": "192.00",
+          "confidence": 0.7415364384651184,
+          "boundingBox": {
+            "left": 383.0,
+            "top": 491.0,
+            "right": 444.0,
+            "bottom": 508.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "607.00",
+      "boundingBox": {
+        "left": 384.0,
+        "top": 544.0,
+        "right": 445.0,
+        "bottom": 563.0
+      },
+      "lines": [
+        {
+          "text": "607.00",
+          "confidence": 0.802734375,
+          "boundingBox": {
+            "left": 384.0,
+            "top": 544.0,
+            "right": 445.0,
+            "bottom": 563.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "607.00\n0.00",
+      "boundingBox": {
+        "left": 385.0,
+        "top": 599.0,
+        "right": 447.0,
+        "bottom": 644.0
+      },
+      "lines": [
+        {
+          "text": "607.00",
+          "confidence": 0.7513020634651184,
+          "boundingBox": {
+            "left": 385.0,
+            "top": 599.0,
+            "right": 447.0,
+            "bottom": 617.0
+          }
+        },
+        {
+          "text": "0.00",
+          "confidence": 0.6015625,
+          "boundingBox": {
+            "left": 406.0,
+            "top": 626.0,
+            "right": 447.0,
+            "bottom": 644.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "THANK YOU FOR\nSHOPPING @ F00D CITY",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 761.0,
+        "right": 446.0,
+        "bottom": 821.0
+      },
+      "lines": [
+        {
+          "text": "THANK YOU FOR",
+          "confidence": 0.7215909361839294,
+          "boundingBox": {
+            "left": 92.0,
+            "top": 764.0,
+            "right": 362.0,
+            "bottom": 790.0
+          }
+        },
+        {
+          "text": "SHOPPING @ F00D CITY",
+          "confidence": 0.7332261204719543,
+          "boundingBox": {
+            "left": 28.0,
+            "top": 790.0,
+            "right": 446.0,
+            "bottom": 821.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "For your Comments: 077-7289136\n--INPORTANT NOTICE---",
+      "boundingBox": {
+        "left": 27.0,
+        "top": 867.0,
+        "right": 410.0,
+        "bottom": 930.0
+      },
+      "lines": [
+        {
+          "text": "For your Comments: 077-7289136",
+          "confidence": 0.8010706305503845,
+          "boundingBox": {
+            "left": 27.0,
+            "top": 867.0,
+            "right": 409.0,
+            "bottom": 902.0
+          }
+        },
+        {
+          "text": "--INPORTANT NOTICE---",
+          "confidence": 0.65234375,
+          "boundingBox": {
+            "left": 139.0,
+            "top": 897.0,
+            "right": 354.0,
+            "bottom": 926.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "In case of price discrepancy, return\nthe ite & bill within 7 days for\nrefund of difference",
+      "boundingBox": {
+        "left": 50.0,
+        "top": 924.0,
+        "right": 433.0,
+        "bottom": 1014.0
+      },
+      "lines": [
+        {
+          "text": "In case of price discrepancy, return",
+          "confidence": 0.7978830933570862,
+          "boundingBox": {
+            "left": 50.0,
+            "top": 924.0,
+            "right": 431.0,
+            "bottom": 959.0
+          }
+        },
+        {
+          "text": "the ite & bill within 7 days for",
+          "confidence": 0.7668750286102295,
+          "boundingBox": {
+            "left": 71.0,
+            "top": 954.0,
+            "right": 420.0,
+            "bottom": 984.0
+          }
+        },
+        {
+          "text": "refund of difference",
+          "confidence": 0.8246527910232544,
+          "boundingBox": {
+            "left": 135.0,
+            "top": 985.0,
+            "right": 349.0,
+            "bottom": 1012.0
+          }
+        }
+      ]
+    },
+    {
+      "text": "Nake your \"DIALOG paynents & \"KIT\"\nre-load online Cargills Food City",
+      "boundingBox": {
+        "left": 48.0,
+        "top": 1038.0,
+        "right": 425.0,
+        "bottom": 1105.0
+      },
+      "lines": [
+        {
+          "text": "Nake your \"DIALOG paynents & \"KIT\"",
+          "confidence": 0.6426454782485962,
+          "boundingBox": {
+            "left": 48.0,
+            "top": 1038.0,
+            "right": 421.0,
+            "bottom": 1076.0
+          }
+        },
+        {
+          "text": "re-load online Cargills Food City",
+          "confidence": 0.7815194129943848,
+          "boundingBox": {
+            "left": 58.0,
+            "top": 1067.0,
+            "right": 424.0,
+            "bottom": 1105.0
+          }
+        }
+      ]
+    }
+  ]
+}
