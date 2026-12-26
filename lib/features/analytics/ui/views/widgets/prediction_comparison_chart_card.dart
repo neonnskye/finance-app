@@ -24,8 +24,8 @@ class PredictionComparisonChartCard extends StatelessWidget {
     required this.forecastBar,
     required this.hasData,
     this.chartStyle = AnalyticsChartStyle.bar,
-    this.actualColor = AnalyticsTheme.goalBlue,
-    this.forecastColor = AnalyticsTheme.expenseRed,
+    this.actualColor,
+    this.forecastColor,
     this.onHeaderTap,
   });
 
@@ -45,10 +45,10 @@ class PredictionComparisonChartCard extends StatelessWidget {
   final AnalyticsChartStyle chartStyle;
 
   /// Bar/line color for historical actual months.
-  final Color actualColor;
+  final Color? actualColor;
 
   /// Highlight color for the forecasted target month.
-  final Color forecastColor;
+  final Color? forecastColor;
 
   /// Optional callback invoked when tapping the card header (used when pinned
   /// on the Main Analytics Dashboard to jump to `ExpensePredictionScreen`).
@@ -56,6 +56,9 @@ class PredictionComparisonChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color resolvedActualColor = actualColor ?? AnalyticsTheme.goalBlue;
+    final Color resolvedForecastColor =
+        forecastColor ?? AnalyticsTheme.expenseRed;
     final List<AnalyticsTimePoint> combined = <AnalyticsTimePoint>[
       ...actualBars,
       ?forecastBar,
@@ -88,7 +91,7 @@ class PredictionComparisonChartCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AnalyticsTheme.textPrimary,
@@ -96,16 +99,16 @@ class PredictionComparisonChartCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _LegendDot(color: actualColor, label: 'Actual'),
+                  _LegendDot(color: resolvedActualColor, label: 'Actual'),
                   const SizedBox(width: 10),
                   _LegendDot(
-                    color: forecastColor,
+                    color: resolvedForecastColor,
                     label: 'Est.',
                     highlightLabel: true,
                   ),
                   if (onHeaderTap != null) ...[
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
                       size: 18,
                       color: AnalyticsTheme.textMuted,
@@ -116,7 +119,7 @@ class PredictionComparisonChartCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (!showChart)
-              const SizedBox(
+              SizedBox(
                 height: 150,
                 child: Center(
                   child: Text(
@@ -131,20 +134,20 @@ class PredictionComparisonChartCard extends StatelessWidget {
                 AnalyticsChartStyle.bar => _PredictionBarChart(
                   points: combined,
                   scaleTopMinor: topTick,
-                  actualColor: actualColor,
-                  forecastColor: forecastColor,
+                  actualColor: resolvedActualColor,
+                  forecastColor: resolvedForecastColor,
                 ),
                 AnalyticsChartStyle.line => _PredictionLineChart(
                   points: combined,
                   scaleTopMinor: topTick,
-                  actualColor: actualColor,
-                  forecastColor: forecastColor,
+                  actualColor: resolvedActualColor,
+                  forecastColor: resolvedForecastColor,
                 ),
                 AnalyticsChartStyle.dotPlot =>
                   AnalyticsDotPlotChart.singleSeries(
                     points: combined,
-                    dotColor: actualColor,
-                    highlightedDotColor: forecastColor,
+                    dotColor: resolvedActualColor,
+                    highlightedDotColor: resolvedForecastColor,
                     seriesLabel: 'Amount',
                   ),
               },
@@ -303,10 +306,8 @@ class _PredictionLineChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             horizontalInterval: maxY / 3,
-            getDrawingHorizontalLine: (_) => const FlLine(
-              color: AnalyticsTheme.dividerHairline,
-              strokeWidth: 1,
-            ),
+            getDrawingHorizontalLine: (_) =>
+                FlLine(color: AnalyticsTheme.dividerHairline, strokeWidth: 1),
           ),
           titlesData: FlTitlesData(
             topTitles: const AxisTitles(
@@ -326,7 +327,7 @@ class _PredictionLineChart extends StatelessWidget {
                   }
                   return Text(
                     AnalyticsMoneyFormatter.formatCompact(value.round()),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       color: AnalyticsTheme.textMuted,
                     ),
@@ -420,7 +421,7 @@ class _YAxisTick extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10,
           color: AnalyticsTheme.textMuted,
           fontWeight: FontWeight.w500,
@@ -495,7 +496,7 @@ class _ForecastBarColumn extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Divider(
+          Divider(
             height: 1,
             thickness: 1,
             color: AnalyticsTheme.dividerHairline,

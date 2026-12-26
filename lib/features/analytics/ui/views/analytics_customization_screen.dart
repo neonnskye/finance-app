@@ -113,7 +113,7 @@ class _AnalyticsCustomizationScreenState
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             backgroundColor: AnalyticsTheme.surface,
             content: Text(
               'Analytics preferences saved',
@@ -191,7 +191,7 @@ class _AnalyticsCustomizationScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Default Period',
                                   style: TextStyle(
                                     fontSize: 13,
@@ -239,7 +239,7 @@ class _AnalyticsCustomizationScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -253,7 +253,7 @@ class _AnalyticsCustomizationScreenState
                                         ),
                                       ),
                                     ),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Text(
                                       'Overall Trend',
                                       maxLines: 1,
@@ -275,7 +275,7 @@ class _AnalyticsCustomizationScreenState
                                   },
                                 ),
                                 const SizedBox(height: 16),
-                                const Align(
+                                Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'Category Breakdown',
@@ -321,7 +321,7 @@ class _AnalyticsCustomizationScreenState
                           ),
                         ),
                         child: _isSaving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
@@ -371,7 +371,7 @@ class _ChartStyleGroupCard extends StatelessWidget {
           children: [
             Text(
               subtitle,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AnalyticsTheme.textSecondary,
@@ -469,7 +469,7 @@ class _ChartStyleTile extends StatelessWidget {
                 children: [
                   Icon(iconInfo.icon, color: iconInfo.color, size: 22),
                   if (selected)
-                    const DecoratedBox(
+                    DecoratedBox(
                       decoration: BoxDecoration(
                         color: AnalyticsTheme.primaryLime,
                         shape: BoxShape.circle,

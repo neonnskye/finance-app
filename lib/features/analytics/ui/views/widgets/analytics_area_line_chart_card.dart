@@ -116,7 +116,7 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
                     ),
                   ),
                   if (onHeaderTap != null)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.chevron_right_rounded,
@@ -304,7 +304,7 @@ class _AnalyticsFlLineChart extends StatelessWidget {
                 return LineTooltipItem(
                   '$period · $amount',
                   (labelStyle ?? const TextStyle()).copyWith(
-                    color: Colors.white,
+                    color: AnalyticsTheme.textPrimary,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),

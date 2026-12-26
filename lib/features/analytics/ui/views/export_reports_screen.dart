@@ -311,7 +311,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                       value: _controller.activePeriodLabel,
                                       onTap: busy ? null : _openPeriodPicker,
                                     ),
-                                    const Divider(
+                                    Divider(
                                       height: 1,
                                       thickness: 1,
                                       indent: 16,
@@ -368,7 +368,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                             Radius.circular(12),
                                           ),
                                         ),
-                                        child: const SizedBox(
+                                        child: SizedBox(
                                           width: 40,
                                           height: 40,
                                           child: Icon(
@@ -385,7 +385,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                               CrossAxisAlignment.start,
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Text(
+                                            Text(
                                               'Select Analysis to Export',
                                               style: TextStyle(
                                                 fontSize: 15,
@@ -403,7 +403,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                           ],
                                         ),
                                       ),
-                                      const Icon(
+                                      Icon(
                                         Icons.chevron_right_rounded,
                                         color: AnalyticsTheme.primaryLime,
                                         size: 22,
@@ -439,7 +439,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                               padding: const EdgeInsets.all(13),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.error_outline_rounded,
                                     color: AnalyticsTheme.expenseRed,
                                     size: 20,
@@ -448,7 +448,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                   Expanded(
                                     child: Text(
                                       _controller.errorMessage!,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         color: AnalyticsTheme.textPrimary,
                                       ),
@@ -497,7 +497,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                   ),
                                 ),
                                 icon: _controller.isExporting
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 18,
                                         height: 18,
                                         child: CircularProgressIndicator(
@@ -531,7 +531,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: AnalyticsTheme.surface,
                                   foregroundColor: AnalyticsTheme.textPrimary,
-                                  side: const BorderSide(
+                                  side: BorderSide(
                                     color: AnalyticsTheme.borderControl,
                                   ),
                                   shape: const RoundedRectangleBorder(
@@ -541,7 +541,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                   ),
                                 ),
                                 icon: _controller.isSharing
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 16,
                                         height: 16,
                                         child: CircularProgressIndicator(
@@ -645,7 +645,7 @@ class _FormatTile extends StatelessWidget {
                     ),
                   ),
                   if (selected)
-                    const DecoratedBox(
+                    DecoratedBox(
                       decoration: BoxDecoration(
                         color: AnalyticsTheme.primaryLime,
                         shape: BoxShape.circle,
@@ -667,7 +667,7 @@ class _FormatTile extends StatelessWidget {
                 format.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AnalyticsTheme.textPrimary,
@@ -743,7 +743,7 @@ class _ScopeFilterRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AnalyticsTheme.primaryLime,
@@ -752,7 +752,7 @@ class _ScopeFilterRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 19,
                 color: AnalyticsTheme.textMuted,
@@ -793,7 +793,7 @@ class _ExportSuccessCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 color: AnalyticsTheme.primaryLime,
                 shape: BoxShape.circle,
@@ -816,7 +816,7 @@ class _ExportSuccessCard extends StatelessWidget {
                 children: [
                   Text(
                     'Downloaded (${file.formattedSize})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: AnalyticsTheme.textPrimary,
@@ -836,7 +836,7 @@ class _ExportSuccessCard extends StatelessWidget {
               IconButton(
                 onPressed: onShare,
                 tooltip: 'Share report',
-                icon: const Icon(
+                icon: Icon(
                   Icons.share_rounded,
                   color: AnalyticsTheme.primaryLime,
                   size: 20,
@@ -901,7 +901,7 @@ class _PickerBottomSheet<T> extends StatelessWidget {
                     shrinkWrap: true,
                     itemCount: items.length,
                     separatorBuilder: (BuildContext context, int index) =>
-                        const Divider(
+                        Divider(
                           height: 1,
                           thickness: 1,
                           indent: 16,
@@ -956,7 +956,7 @@ class _PickerBottomSheet<T> extends StatelessWidget {
                                 ),
                                 if (isSelected) ...[
                                   const SizedBox(width: 10),
-                                  const Icon(
+                                  Icon(
                                     Icons.check_circle_rounded,
                                     color: AnalyticsTheme.primaryLime,
                                     size: 20,

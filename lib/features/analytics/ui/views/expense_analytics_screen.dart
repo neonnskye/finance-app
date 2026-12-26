@@ -180,7 +180,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                       ),
                     ),
                     if (p.isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -242,8 +242,9 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                             hasData: p.hasSelectedExpenseBars,
                             barColor: selectedCategoryColor,
                             highlightedBarColor: selectedCategoryColor,
-                            valueLabelColor: Colors.white,
-                            highlightedValueLabelColor: Colors.white,
+                            valueLabelColor: AnalyticsTheme.textPrimary,
+                            highlightedValueLabelColor:
+                                AnalyticsTheme.textPrimary,
                             highlightedAxisLabelColor: selectedCategoryColor,
                             emptyMessage: 'No category spend available for this selection.',
                           ),

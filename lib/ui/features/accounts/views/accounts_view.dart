@@ -157,7 +157,7 @@ class _AccountsViewState extends State<AccountsView> {
     final AccountsViewModel viewModel = widget.viewModel;
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.budget,
         onTabSelected: (AppNavTab tab) {
@@ -337,9 +337,15 @@ class _BalancesTopBar extends StatelessWidget {
     return Row(
       children: [
         Material(
-          color: Colors.white.withValues(alpha: 0.07),
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.07)
+              : colorScheme.surfaceContainerHigh,
           shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+            side: BorderSide(
+              color: colorScheme.brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : colorScheme.outlineVariant,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -578,7 +584,11 @@ class _GroupedAccountsContainer extends StatelessWidget {
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         20,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -594,7 +604,9 @@ class _GroupedAccountsContainer extends StatelessWidget {
                 height: 1,
                 indent: 72,
                 endIndent: AppSpacing.md,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : colorScheme.outlineVariant,
               ),
           ],
         ],
@@ -639,7 +651,11 @@ class _EmptyAccountsState extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           20,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(
+            color: colorScheme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Padding(

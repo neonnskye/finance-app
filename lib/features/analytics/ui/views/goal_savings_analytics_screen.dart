@@ -181,7 +181,7 @@ class _GoalSavingsAnalyticsScreenState
                       ),
                     ),
                     if (p.isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -249,8 +249,9 @@ class _GoalSavingsAnalyticsScreenState
                             hasData: p.hasSelectedGoalBars,
                             barColor: selectedGoalColor,
                             highlightedBarColor: selectedGoalColor,
-                            valueLabelColor: Colors.white,
-                            highlightedValueLabelColor: Colors.white,
+                            valueLabelColor: AnalyticsTheme.textPrimary,
+                            highlightedValueLabelColor:
+                                AnalyticsTheme.textPrimary,
                             highlightedAxisLabelColor: selectedGoalColor,
                             emptyMessage: 'No contributions recorded for this savings target.',
                           ),

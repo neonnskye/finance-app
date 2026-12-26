@@ -227,7 +227,7 @@ class AnalyticsInsetRow extends StatelessWidget {
               ],
               if (showChevron) ...[
                 const SizedBox(width: 6),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   color: AnalyticsTheme.textMuted,
                   size: 20,

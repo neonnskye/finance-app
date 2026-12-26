@@ -6,6 +6,8 @@ import 'package:finance_app/features/analytics/domain/models/analytics_preferenc
 import 'package:finance_app/features/analytics/ui/providers/analytics_preferences_controller.dart';
 import 'package:finance_app/features/analytics/ui/views/app_settings_screen.dart';
 import 'package:finance_app/features/analytics/ui/views/dashboard_layout_screen.dart';
+import 'package:finance_app/features/analytics/ui/views/theme/analytics_theme.dart';
+import 'package:finance_app/ui/core/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -272,10 +274,7 @@ void main() {
         await tester.tap(find.text('Primary Accent Color'));
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('Preview FinPulse dark-mode accent palette'),
-          findsOneWidget,
-        );
+        expect(find.text('Preview FinPulse accent palette'), findsOneWidget);
         await tester.tap(find.text('Electric Sky Blue'));
         await tester.pumpAndSettle();
         expect(find.text('Electric Sky Blue'), findsOneWidget);
@@ -295,6 +294,41 @@ void main() {
           DashboardWidgetId.cashflowTrend,
           DashboardWidgetId.incomeGraph,
         ]);
+      },
+    );
+
+    testWidgets(
+      'toggles Dark Mode Theme switch to activate Light Mode across app_theme and AnalyticsTheme',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          appThemeController.setDarkMode(true);
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        expect(appThemeController.isDarkMode, isTrue);
+        expect(AnalyticsTheme.canvas, AppColors.darkBackground);
+
+        await tester.pumpWidget(buildApp());
+        await tester.pumpAndSettle();
+
+        final Finder darkModeSwitch = find.byType(Switch).first;
+        await tester.tap(darkModeSwitch);
+        await tester.pumpAndSettle();
+
+        expect(appThemeController.isDarkMode, isFalse);
+        expect(appThemeController.themeMode, ThemeMode.light);
+        expect(AnalyticsTheme.canvas, AppColors.lightBackground);
+        expect(AnalyticsTheme.primaryLime, AppColors.lightPrimary);
+
+        final ColorScheme lightScheme = fallbackColorScheme(
+          brightness: Brightness.light,
+        );
+        expect(lightScheme.surface, AppColors.lightBackground);
+        expect(lightScheme.surfaceContainerHigh, AppColors.lightCardSurface);
+        expect(lightScheme.primary, AppColors.lightPrimary);
       },
     );
   });

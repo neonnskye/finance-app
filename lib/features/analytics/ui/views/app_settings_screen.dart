@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../ui/core/theme/app_theme.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../domain/models/analytics_preferences.dart';
 import '../providers/analytics_preferences_controller.dart';
@@ -44,7 +45,7 @@ class AppSettingsScreen extends StatefulWidget {
 }
 
 class _AppSettingsScreenState extends State<AppSettingsScreen> {
-  static const List<_AccentSwatchOption> _quickAccentSwatches =
+  static List<_AccentSwatchOption> get _quickAccentSwatches =>
       <_AccentSwatchOption>[
         _AccentSwatchOption(
           label: 'Neon Lime Green',
@@ -60,16 +61,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         ),
       ];
 
-  static const List<_AccentSwatchOption> _allAccentSwatches =
-      <_AccentSwatchOption>[
-        ..._quickAccentSwatches,
-        _AccentSwatchOption(
-          label: 'Amber Pulse',
-          color: AnalyticsTheme.anomalyOrange,
-        ),
-        _AccentSwatchOption(label: 'Royal Cobalt', color: Color(0xFF2563EB)),
-        _AccentSwatchOption(label: 'Violet Glow', color: Color(0xFFA855F7)),
-      ];
+  static List<_AccentSwatchOption>
+  get _allAccentSwatches => <_AccentSwatchOption>[
+    ..._quickAccentSwatches,
+    const _AccentSwatchOption(
+      label: 'Amber Pulse',
+      color: AnalyticsTheme.anomalyOrange,
+    ),
+    const _AccentSwatchOption(label: 'Royal Cobalt', color: Color(0xFF2563EB)),
+    const _AccentSwatchOption(label: 'Violet Glow', color: Color(0xFFA855F7)),
+  ];
 
   late final AnalyticsPreferencesController _controller;
 
@@ -78,9 +79,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _isUpdatingReminder = false;
 
+  // Functional app-wide Dark Mode toggle synced with [appThemeController].
+  bool get _darkModeEnabled => appThemeController.isDarkMode;
+
   // UI-only visual states matching the App Settings design screen.
-  bool _darkModeEnabled = true;
-  _AccentSwatchOption _selectedAccent = _quickAccentSwatches.first;
+  late _AccentSwatchOption _selectedAccent = _quickAccentSwatches.first;
   bool _notificationsAlertsEnabled = true;
   bool _gpsSuggestionsEnabled = true;
   bool _cloudAutoSyncEnabled = true;
@@ -268,11 +271,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   ThemeData _buildThemedTimePickerTheme(BuildContext context) {
     final ThemeData base = Theme.of(context);
-    const Color surfaceElevated = AnalyticsTheme.surfaceElevated;
+    final Color surfaceElevated = AnalyticsTheme.surfaceElevated;
 
     return base.copyWith(
       colorScheme: base.colorScheme.copyWith(
-        brightness: Brightness.dark,
+        brightness: base.brightness,
         primary: AnalyticsTheme.primaryLime,
         onPrimary: AnalyticsTheme.onLime,
         surface: AnalyticsTheme.surface,
@@ -282,8 +285,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ),
       timePickerTheme: TimePickerThemeData(
         backgroundColor: AnalyticsTheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
           side: BorderSide(color: AnalyticsTheme.borderSubtle, width: 1),
         ),
         dialBackgroundColor: AnalyticsTheme.canvas,
@@ -310,8 +313,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           }
           return AnalyticsTheme.textPrimary;
         }),
-        hourMinuteShape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(14)),
+        hourMinuteShape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
           side: BorderSide(color: AnalyticsTheme.borderSubtle),
         ),
         dayPeriodColor: WidgetStateColor.resolveWith((Set<WidgetState> states) {
@@ -328,9 +331,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           }
           return AnalyticsTheme.textSecondary;
         }),
-        dayPeriodBorderSide: const BorderSide(
-          color: AnalyticsTheme.borderControl,
-        ),
+        dayPeriodBorderSide: BorderSide(color: AnalyticsTheme.borderControl),
         dayPeriodShape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
@@ -373,8 +374,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           backgroundColor: isError
               ? AnalyticsTheme.expenseRed
               : AnalyticsTheme.surface,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
             side: BorderSide(color: AnalyticsTheme.borderSubtle),
           ),
           content: Text(
@@ -415,8 +416,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           onBackPressed: widget.onBackPressed,
                         ),
                         const SizedBox(height: 6),
-                        const Padding(
-                          padding: EdgeInsets.only(left: 50),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 50),
                           child: Text(
                             'Application preferences, security, sync & notifications',
                             style: AnalyticsTheme.rowSubtitleStyle,
@@ -441,7 +442,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                             value: _darkModeEnabled,
                             onChanged: (bool value) {
                               setState(() {
-                                _darkModeEnabled = value;
+                                appThemeController.setDarkMode(value);
                               });
                             },
                           ),
@@ -536,7 +537,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                     onTap: _isUpdatingReminder
                                         ? null
                                         : _turnOffDailyReminder,
-                                    child: const Text(
+                                    child: Text(
                                       'Turn off reminder',
                                       style: TextStyle(
                                         fontSize: 11.5,
@@ -794,7 +795,7 @@ class _SettingsSwitch extends StatelessWidget {
       activeTrackColor: AnalyticsTheme.primaryLime,
       inactiveThumbColor: AnalyticsTheme.textSecondary,
       inactiveTrackColor: AnalyticsTheme.cardBorder,
-      trackOutlineColor: const WidgetStatePropertyAll<Color>(
+      trackOutlineColor: WidgetStatePropertyAll<Color>(
         AnalyticsTheme.borderControl,
       ),
     );
@@ -865,7 +866,7 @@ class _AccentColorDot extends StatelessWidget {
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? Colors.white : Colors.transparent,
+            color: selected ? AnalyticsTheme.textPrimary : Colors.transparent,
             width: 2,
           ),
           boxShadow: selected
@@ -904,20 +905,20 @@ class _AccentColorPickerSheet extends StatelessWidget {
             Center(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: AnalyticsTheme.borderControl,
                   borderRadius: const BorderRadius.all(Radius.circular(999)),
                 ),
                 child: const SizedBox(width: 38, height: 4),
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Primary Accent Color',
               style: AnalyticsTheme.headerTitleStyle,
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Preview FinPulse dark-mode accent palette',
+            Text(
+              'Preview FinPulse accent palette',
               style: AnalyticsTheme.rowSubtitleStyle,
             ),
             const SizedBox(height: 18),
@@ -1003,7 +1004,7 @@ class _RowChevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
+    return Icon(
       Icons.chevron_right_rounded,
       color: AnalyticsTheme.textMuted,
       size: 20,

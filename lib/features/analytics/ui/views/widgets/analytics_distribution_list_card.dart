@@ -65,7 +65,7 @@ class AnalyticsDistributionListCard extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: AnalyticsTheme.textPrimary,
                 fontWeight: FontWeight.w700,
@@ -88,7 +88,7 @@ class AnalyticsDistributionListCard extends StatelessWidget {
                 children: [
                   for (int i = 0; i < rows.length; i++) ...[
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
                         color: AnalyticsTheme.dividerHairline,

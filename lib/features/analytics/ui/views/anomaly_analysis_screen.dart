@@ -156,7 +156,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                       ),
                     ),
                     if (_provider.isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -285,7 +285,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
       offset: const Offset(0, 40),
       color: AnalyticsTheme.surface,
       elevation: 8,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(14)),
         side: BorderSide(color: AnalyticsTheme.borderSubtle),
       ),
@@ -312,7 +312,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                     ),
                   ),
                   if (item.period == selectedPeriod)
-                    const Icon(
+                    Icon(
                       Icons.check_rounded,
                       size: 18,
                       color: AnalyticsTheme.primaryLime,
@@ -333,14 +333,14 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AnalyticsTheme.primaryLime,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(
+              Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 16,
                 color: AnalyticsTheme.primaryLime,
@@ -358,7 +358,7 @@ class _AnomalyBarLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _LegendChip(
@@ -454,7 +454,7 @@ class _AnomaliesCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 heading,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   color: AnalyticsTheme.textPrimary,
                   fontWeight: FontWeight.w800,
@@ -463,7 +463,7 @@ class _AnomaliesCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             if (groupedMerchants.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Center(
                   child: Text(
@@ -478,7 +478,7 @@ class _AnomaliesCard extends StatelessWidget {
                 children: [
                   for (int i = 0; i < groupedMerchants.length; i++) ...[
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
                         indent: 52,
@@ -493,15 +493,12 @@ class _AnomaliesCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 8),
-                  const Divider(
-                    height: 1,
-                    color: AnalyticsTheme.dividerHairline,
-                  ),
+                  Divider(height: 1, color: AnalyticsTheme.dividerHairline),
                   const SizedBox(height: 10),
                   if (normalSpendMinor > 0) ...[
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Normal Spend',
                             maxLines: 1,
@@ -519,7 +516,7 @@ class _AnomaliesCard extends StatelessWidget {
                             normalSpendMinor,
                             currencyCode,
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             color: AnalyticsTheme.textSecondary,
                             fontWeight: FontWeight.w700,
@@ -539,7 +536,7 @@ class _AnomaliesCard extends StatelessWidget {
                           'Anomaly Total · $totalTxCount ${totalTxCount == 1 ? 'transaction' : 'transactions'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             color: AnalyticsTheme.textSecondary,
                             fontWeight: FontWeight.w600,
@@ -552,7 +549,7 @@ class _AnomaliesCard extends StatelessWidget {
                           combinedTotal,
                           currencyCode,
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           color: AnalyticsTheme.expenseRed,
                           fontWeight: FontWeight.w800,
@@ -653,7 +650,7 @@ class _GroupedMerchantTile extends StatelessWidget {
               item.totalAmount,
               currencyCode,
             ),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: AnalyticsTheme.expenseRed,
               fontWeight: FontWeight.w800,

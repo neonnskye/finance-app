@@ -172,7 +172,7 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                       ),
                     ),
                     if (p.isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -234,8 +234,9 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                             hasData: p.hasSelectedIncomeBars,
                             barColor: selectedAccentColor,
                             highlightedBarColor: selectedAccentColor,
-                            valueLabelColor: Colors.white,
-                            highlightedValueLabelColor: Colors.white,
+                            valueLabelColor: AnalyticsTheme.textPrimary,
+                            highlightedValueLabelColor:
+                                AnalyticsTheme.textPrimary,
                             highlightedAxisLabelColor: selectedAccentColor,
                             emptyMessage: 'No income breakdown available for this selection.',
                           ),

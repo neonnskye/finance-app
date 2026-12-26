@@ -94,7 +94,9 @@ class _DashboardAccountBox extends StatelessWidget {
               ? colorScheme.primary
               : account.isPrimary
               ? colorScheme.primary.withValues(alpha: 0.45)
-              : Colors.white.withValues(alpha: 0.08),
+              : colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
           width: isSelected ? 1.6 : 1,
         ),
       ),
@@ -203,7 +205,11 @@ class _ManageAccountsBox extends StatelessWidget {
       color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.65),
       shape: AppShapes.squircle(
         18,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

@@ -54,7 +54,11 @@ class _QuickAddTransactionCard extends StatelessWidget {
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         20,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -134,7 +138,11 @@ class _TopBudgetGoalCard extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           20,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(
+            color: colorScheme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Padding(
@@ -189,7 +197,9 @@ class _TopBudgetGoalCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 4,
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                backgroundColor: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : colorScheme.outlineVariant,
                 valueColor: const AlwaysStoppedAnimation<Color>(_goalAccent),
               ),
             ),

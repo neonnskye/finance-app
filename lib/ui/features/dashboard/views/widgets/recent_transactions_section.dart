@@ -162,7 +162,11 @@ class RecentTransactionsSection extends StatelessWidget {
             color: colorScheme.surfaceContainerHigh,
             shape: AppShapes.squircle(
               20,
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+              side: BorderSide(
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : colorScheme.outlineVariant,
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -188,7 +192,9 @@ class RecentTransactionsSection extends StatelessWidget {
                       height: 1,
                       indent: 72,
                       endIndent: AppSpacing.md,
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: colorScheme.brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : colorScheme.outlineVariant,
                     ),
                 ],
               ],
@@ -440,7 +446,11 @@ class _CategoryFilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHigh,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: colorScheme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
         child: SizedBox(
           width: 38,

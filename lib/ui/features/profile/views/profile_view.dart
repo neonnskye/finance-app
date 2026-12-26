@@ -69,7 +69,7 @@ class ProfileView extends StatelessWidget {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.profile,
         onTabSelected: (AppNavTab tab) {
@@ -381,9 +381,15 @@ class _FloatingUserIdentity extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
+              color: colorScheme.brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : colorScheme.surfaceContainerHigh,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              border: Border.all(
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : colorScheme.outlineVariant,
+              ),
             ),
             child: SizedBox(
               width: 34,
@@ -423,7 +429,11 @@ class _ProfileStatsCard extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           20,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(
+            color: colorScheme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Padding(
@@ -440,7 +450,9 @@ class _ProfileStatsCard extends StatelessWidget {
               VerticalDivider(
                 width: 16,
                 thickness: 1,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : colorScheme.outlineVariant,
               ),
               Expanded(
                 child: _StatColumn(value: budgetMode, label: 'Budget Mode'),
@@ -448,7 +460,9 @@ class _ProfileStatsCard extends StatelessWidget {
               VerticalDivider(
                 width: 16,
                 thickness: 1,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : colorScheme.outlineVariant,
               ),
               Expanded(
                 child: _StatColumn(
@@ -551,7 +565,11 @@ class _SettingsGroupCard extends StatelessWidget {
       color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         20,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -563,7 +581,9 @@ class _SettingsGroupCard extends StatelessWidget {
                 height: 1,
                 indent: 68,
                 endIndent: AppSpacing.md,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : colorScheme.outlineVariant,
               ),
           ],
         ],
@@ -674,7 +694,9 @@ class _StatusPill extends StatelessWidget {
       decoration: ShapeDecoration(
         color: isActive
             ? colorScheme.primary.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: 0.06),
+            : colorScheme.brightness == Brightness.dark
+            ? Colors.white.withValues(alpha: 0.06)
+            : colorScheme.surfaceContainerHighest,
         shape: const StadiumBorder(),
       ),
       child: Padding(

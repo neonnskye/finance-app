@@ -53,9 +53,6 @@ class _MyAppState extends State<MyApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<String?>? _reminderTapSubscription;
 
-  /// Dark mode for now; a light-mode toggle can switch this later.
-  static const ThemeMode _themeMode = ThemeMode.dark;
-
   @override
   void initState() {
     super.initState();
@@ -139,24 +136,29 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: _navigatorKey,
-      title: 'Finance App',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(
-        colorScheme: fallbackColorScheme(brightness: Brightness.light),
-      ),
-      darkTheme: buildAppTheme(
-        colorScheme: fallbackColorScheme(brightness: Brightness.dark),
-      ),
-      themeMode: _themeMode,
-      home: DashboardView(
-        dashboardViewModel: _dashboardViewModel,
-        accountsViewModel: _accountsViewModel,
-        transactionsViewModel: _transactionsViewModel,
-        profileViewModel: _profileViewModel,
-        smsSyncCoordinator: _smsSyncCoordinator,
-      ),
+    return ListenableBuilder(
+      listenable: appThemeController,
+      builder: (BuildContext context, Widget? child) {
+        return MaterialApp(
+          navigatorKey: _navigatorKey,
+          title: 'Finance App',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(
+            colorScheme: fallbackColorScheme(brightness: Brightness.light),
+          ),
+          darkTheme: buildAppTheme(
+            colorScheme: fallbackColorScheme(brightness: Brightness.dark),
+          ),
+          themeMode: appThemeController.themeMode,
+          home: DashboardView(
+            dashboardViewModel: _dashboardViewModel,
+            accountsViewModel: _accountsViewModel,
+            transactionsViewModel: _transactionsViewModel,
+            profileViewModel: _profileViewModel,
+            smsSyncCoordinator: _smsSyncCoordinator,
+          ),
+        );
+      },
     );
   }
 }

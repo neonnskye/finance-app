@@ -33,7 +33,7 @@ class AddExpenseSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: AppShapes.topSquircle(24),
       builder: (BuildContext context) {
         return AddExpenseSheet(
@@ -51,9 +51,6 @@ class AddExpenseSheet extends StatefulWidget {
 }
 
 class _AddExpenseSheetState extends State<AddExpenseSheet> {
-  static const Color _incomeAccent = Color(0xFF38BDF8);
-  static const Color _onIncomeAccent = Color(0xFF041E2E);
-
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _merchantController = TextEditingController();
 
@@ -64,11 +61,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   bool _isExpenseSelected = true;
   String? _errorText;
 
-  Color get _activeAccent =>
-      _isExpenseSelected ? AppColors.lime : _incomeAccent;
+  Color _activeAccentFor(ColorScheme colorScheme) =>
+      _isExpenseSelected ? colorScheme.primary : colorScheme.secondary;
 
-  Color get _onActiveAccent =>
-      _isExpenseSelected ? AppColors.onLime : _onIncomeAccent;
+  Color _onActiveAccentFor(ColorScheme colorScheme) =>
+      _isExpenseSelected ? colorScheme.onPrimary : colorScheme.onSecondary;
 
   List<CategoryItem> get _visibleCategories {
     final TransactionType targetType = _isExpenseSelected
@@ -228,13 +225,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
     final Account? account = _selectedAccount;
     final Currency effectiveCurrency =
         _selectedCurrency ?? account?.currency ?? Currency.lkr;
     final String currencyCode = effectiveCurrency.code;
-    final Color accent = _activeAccent;
-    final Color onAccent = _onActiveAccent;
+    final Color accent = _activeAccentFor(colorScheme);
+    final Color onAccent = _onActiveAccentFor(colorScheme);
     final List<CategoryItem> categories = _visibleCategories;
 
     return Padding(
@@ -253,17 +251,17 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Row(
               children: [
                 Material(
-                  color: AppColors.darkCardSurface,
+                  color: colorScheme.surfaceContainerHigh,
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.of(context).pop(),
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 40,
                       height: 40,
                       child: Icon(
                         Icons.close_rounded,
-                        color: AppColors.darkOnSurface,
+                        color: colorScheme.onSurface,
                         size: 20,
                       ),
                     ),
@@ -274,7 +272,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     _isExpenseSelected ? 'Add Transaction' : 'Record Inflow',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.darkOnSurface,
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -287,7 +285,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: AppColors.darkCardSurface,
+                  color: colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: accent.withValues(alpha: 0.6)),
                 ),
@@ -304,7 +302,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: _isExpenseSelected
-                              ? AppColors.lime
+                              ? colorScheme.primary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -312,8 +310,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           'Expense',
                           style: TextStyle(
                             color: _isExpenseSelected
-                                ? AppColors.onLime
-                                : AppColors.darkOnSurfaceVariant,
+                                ? colorScheme.onPrimary
+                                : colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -330,7 +328,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: !_isExpenseSelected
-                              ? _incomeAccent
+                              ? colorScheme.secondary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -338,8 +336,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           'Income',
                           style: TextStyle(
                             color: !_isExpenseSelected
-                                ? _onIncomeAccent
-                                : AppColors.darkOnSurfaceVariant,
+                                ? colorScheme.onSecondary
+                                : colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -374,7 +372,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             ? 'Enter Amount Spent'
                             : 'Enter Income Received',
                         style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       if (account != null)
                         _LockedCurrencyBadge(
@@ -434,7 +432,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         ? 'Tap amount to enter with keypad'
                         : 'Tap to edit amount with keypad',
                     style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AppColors.darkOnSurfaceVariant),
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -443,13 +441,13 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.darkCardSurface,
+                color: colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.darkCardBorder),
+                border: Border.all(color: colorScheme.outlineVariant),
               ),
               child: TextField(
                 controller: _merchantController,
-                style: const TextStyle(color: AppColors.darkOnSurface),
+                style: TextStyle(color: colorScheme.onSurface),
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   icon: Icon(
@@ -462,8 +460,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   hintText: _isExpenseSelected
                       ? 'Merchant'
                       : 'Monthly Base Salary ',
-                  hintStyle: const TextStyle(
-                    color: AppColors.darkOnSurfaceVariant,
+                  hintStyle: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
                     fontSize: 14,
                   ),
                 ),
@@ -473,7 +471,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             Text(
               _isExpenseSelected ? 'Select Category' : 'Income Category',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.darkOnSurface,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -505,8 +503,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 _errorText!,
-                style: const TextStyle(
-                  color: AppColors.darkError,
+                style: TextStyle(
+                  color: colorScheme.error,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -551,14 +549,15 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 
   Widget _buildAccountSelector(Account selectedAccount) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final String prefix = _isExpenseSelected ? 'Pay from' : 'Deposit into';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.darkCardSurface,
+        color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.darkCardBorder),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Row(
         children: [
@@ -581,10 +580,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               child: DropdownButton<String>(
                 value: selectedAccount.id,
                 isExpanded: true,
-                dropdownColor: AppColors.darkSurfaceElevated,
-                icon: const Icon(
+                dropdownColor: colorScheme.surfaceContainerHighest,
+                icon: Icon(
                   Icons.chevron_right_rounded,
-                  color: AppColors.darkOnSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant,
                 ),
                 items: widget.accounts.map((Account acc) {
                   final String code = acc.currency.name.toUpperCase();
@@ -598,8 +597,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           '$prefix ${acc.name}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.darkOnSurface,
+                          style: TextStyle(
+                            color: colorScheme.onSurface,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -608,8 +607,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           'Current Balance: $code ${acc.balance.toStringAsFixed(2)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.darkOnSurfaceVariant,
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
                             fontSize: 11,
                           ),
                         ),
@@ -765,6 +764,8 @@ class _TransactionCategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -773,10 +774,10 @@ class _TransactionCategoryTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.14)
-              : AppColors.darkCardSurface,
+              : colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? accentColor : AppColors.darkCardBorder,
+            color: isSelected ? accentColor : colorScheme.outlineVariant,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -815,8 +816,8 @@ class _TransactionCategoryTile extends StatelessWidget {
                   category.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.darkOnSurface,
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -828,7 +829,7 @@ class _TransactionCategoryTile extends StatelessWidget {
                   style: TextStyle(
                     color: isSelected
                         ? accentColor
-                        : AppColors.darkOnSurfaceVariant,
+                        : colorScheme.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),

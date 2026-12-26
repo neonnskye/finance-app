@@ -116,7 +116,7 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       color: AnalyticsTheme.textPrimary,
                       fontWeight: FontWeight.w700,

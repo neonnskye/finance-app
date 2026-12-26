@@ -410,7 +410,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                       ),
                     ),
                     if (isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(40),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -827,7 +827,7 @@ class _DashboardErrorCard extends StatelessWidget {
           children: [
             Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 color: AnalyticsTheme.textPrimary,
               ),

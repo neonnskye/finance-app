@@ -263,7 +263,7 @@ class _DashboardViewState extends State<DashboardView> {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       bottomNavigationBar: AppBottomNavBar(
         selectedTab: AppNavTab.overview,
         onTabSelected: (AppNavTab tab) {
@@ -426,7 +426,10 @@ class _DashboardAtmosphericGlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color lime = Theme.of(context).colorScheme.primary;
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+    final Color glow = colorScheme.primary;
+    final double peakAlpha = isDark ? 0.28 : 0.34;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -434,9 +437,9 @@ class _DashboardAtmosphericGlow extends StatelessWidget {
           center: const Alignment(0.0, -1.15),
           radius: 1.35,
           colors: [
-            lime.withValues(alpha: 0.28),
-            lime.withValues(alpha: 0.11),
-            lime.withValues(alpha: 0.03),
+            glow.withValues(alpha: peakAlpha),
+            glow.withValues(alpha: peakAlpha * (isDark ? 0.42 : 0.52)),
+            glow.withValues(alpha: peakAlpha * (isDark ? 0.12 : 0.18)),
             Colors.transparent,
           ],
           stops: const [0.0, 0.38, 0.72, 1.0],

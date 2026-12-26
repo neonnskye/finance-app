@@ -122,7 +122,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             backgroundColor: AnalyticsTheme.surface,
             content: Text(
               'Dashboard layout saved',
@@ -211,7 +211,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                                 i++
                               ) ...[
                                 if (i > 0)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
                                     thickness: 1,
                                     indent: 68,
@@ -241,8 +241,8 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                       if (hidden.isEmpty)
                         DecoratedBox(
                           decoration: AnalyticsTheme.insetBoxDecoration,
-                          child: const Padding(
-                            padding: EdgeInsets.all(16),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
                             child: Text(
                               'All sub-analytics graphs are pinned to your main dashboard.',
                               style: AnalyticsTheme.rowSubtitleStyle,
@@ -261,7 +261,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                               children: [
                                 for (int i = 0; i < hidden.length; i++) ...[
                                   if (i > 0)
-                                    const Divider(
+                                    Divider(
                                       height: 1,
                                       thickness: 1,
                                       indent: 68,

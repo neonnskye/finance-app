@@ -274,7 +274,7 @@ class AnalyticsDotPlotChart extends StatelessWidget {
                   drawHorizontalLine: false,
                   drawVerticalLine: true,
                   verticalInterval: interval,
-                  getDrawingVerticalLine: (_) => const FlLine(
+                  getDrawingVerticalLine: (_) => FlLine(
                     color: AnalyticsTheme.dividerHairline,
                     strokeWidth: 1,
                   ),
@@ -350,7 +350,7 @@ class AnalyticsDotPlotChart extends StatelessWidget {
                                     value.round(),
                                   ),
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               color: AnalyticsTheme.textMuted,
                               fontWeight: FontWeight.w500,
@@ -392,7 +392,7 @@ class AnalyticsDotPlotChart extends StatelessWidget {
                       if (idx < 0 || idx >= spotMeta.length) {
                         return ScatterTooltipItem(
                           amountText,
-                          textStyle: const TextStyle(
+                          textStyle: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: AnalyticsTheme.textPrimary,
@@ -435,7 +435,7 @@ class _DotPlotTrackPainter extends CustomPainter {
     }
 
     final Paint trackPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.11)
+      ..color = AnalyticsTheme.borderControl
       ..style = PaintingStyle.fill;
 
     final int count = rows.length;

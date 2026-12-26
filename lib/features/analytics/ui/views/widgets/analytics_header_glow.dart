@@ -56,8 +56,8 @@ class AnalyticsHeader extends StatelessWidget {
       children: [
         Material(
           color: AnalyticsTheme.controlFill,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(
               Radius.circular(AnalyticsTheme.backButtonRadius),
             ),
             side: BorderSide(color: AnalyticsTheme.borderControl, width: 1),
@@ -65,7 +65,7 @@ class AnalyticsHeader extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onBackPressed ?? () => Navigator.of(context).maybePop(),
-            child: const SizedBox(
+            child: SizedBox(
               width: AnalyticsTheme.backButtonSize,
               height: AnalyticsTheme.backButtonSize,
               child: Icon(
@@ -92,7 +92,7 @@ class AnalyticsHeader extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Material(
             color: AnalyticsTheme.pillFill,
-            shape: const StadiumBorder(
+            shape: StadiumBorder(
               side: BorderSide(color: AnalyticsTheme.pillLimeBorder, width: 1),
             ),
             clipBehavior: Clip.antiAlias,
@@ -108,7 +108,7 @@ class AnalyticsHeader extends StatelessWidget {
                   badgeText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AnalyticsTheme.primaryLime,
                     fontWeight: FontWeight.w700,
@@ -158,8 +158,8 @@ class AnalyticsHeaderGlow extends StatelessWidget {
       children: [
         Material(
           color: AnalyticsTheme.controlFill,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(
               Radius.circular(AnalyticsTheme.backButtonRadius),
             ),
             side: BorderSide(color: AnalyticsTheme.borderControl, width: 1),
@@ -167,7 +167,7 @@ class AnalyticsHeaderGlow extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onBackPressed ?? () => Navigator.of(context).maybePop(),
-            child: const SizedBox(
+            child: SizedBox(
               width: AnalyticsTheme.backButtonSize,
               height: AnalyticsTheme.backButtonSize,
               child: Icon(

@@ -47,7 +47,8 @@ abstract final class AppShapes {
   }
 }
 
-/// Brand color palette derived from the app's dark lime design system.
+/// Brand color palette derived from the app's dark lime and light emerald
+/// design systems.
 abstract final class AppColors {
   static const Color lime = Color(0xFFA3F01A);
   static const Color onLime = Color(0xFF0A0B0A);
@@ -63,7 +64,58 @@ abstract final class AppColors {
   static const Color darkOnSurface = Color(0xFFF4F6F5);
   static const Color darkOnSurfaceVariant = Color(0xFF8A8F8B);
   static const Color darkError = Color(0xFFFF6B6B);
+
+  // Light-mode palette: crisp white canvas, soft cool-gray cards, and rich
+  // forest-emerald brand accent with a subtle top green ambient glow.
+  static const Color lightPrimary = Color(0xFF1E7E3E);
+  static const Color lightOnPrimary = Color(0xFFFFFFFF);
+  static const Color lightPrimaryContainer = Color(0xFFE3F3E8);
+  static const Color lightOnPrimaryContainer = Color(0xFF14592B);
+  static const Color lightSkyBlue = Color(0xFF0284C7);
+  static const Color lightOnSkyBlue = Color(0xFFFFFFFF);
+  static const Color lightBackground = Color(0xFFFFFFFF);
+  static const Color lightCardSurface = Color(0xFFF5F7F6);
+  static const Color lightSurfaceElevated = Color(0xFFEDF2EE);
+  static const Color lightCardBorder = Color(0xFFE1E8E3);
+  static const Color lightChipSurface = Color(0xFFE5F3EA);
+  static const Color lightOnSurface = Color(0xFF111814);
+  static const Color lightOnSurfaceVariant = Color(0xFF5F6B64);
+  static const Color lightError = Color(0xFFDC2626);
 }
+
+/// App-wide controller managing the active [ThemeMode] across all screens.
+class AppThemeController extends ChangeNotifier {
+  ThemeMode _themeMode = ThemeMode.dark;
+
+  /// Currently active theme mode.
+  ThemeMode get themeMode => _themeMode;
+
+  /// Whether the app is currently rendering in dark mode.
+  bool get isDarkMode => _themeMode != ThemeMode.light;
+
+  /// Updates the active [ThemeMode] and notifies listeners.
+  void setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) {
+      return;
+    }
+    _themeMode = mode;
+    notifyListeners();
+  }
+
+  /// Convenience setter for the Dark Mode toggle in App Settings.
+  void setDarkMode(bool enabled) {
+    setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
+  }
+
+  /// Toggles between [ThemeMode.dark] and [ThemeMode.light].
+  void toggleTheme() {
+    setDarkMode(!isDarkMode);
+  }
+}
+
+/// Shared singleton [AppThemeController] observed by [FinanceApp] and
+/// [AppSettingsScreen].
+final AppThemeController appThemeController = AppThemeController();
 
 /// The app's Material 3 theme, derived from a [ColorScheme].
 ///
@@ -105,9 +157,7 @@ ThemeData buildAppTheme({required ColorScheme colorScheme}) {
       ),
     ),
     cardTheme: CardThemeData(
-      color: isDark
-          ? colorScheme.surfaceContainerHigh
-          : colorScheme.surfaceContainerLow,
+      color: colorScheme.surfaceContainerHigh,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: AppShapes.squircle(
@@ -162,8 +212,25 @@ ColorScheme fallbackColorScheme({required Brightness brightness}) {
       outlineVariant: AppColors.darkCardBorder,
     );
   }
-  return ColorScheme.fromSeed(
-    seedColor: AppColors.lime,
+  return const ColorScheme(
     brightness: Brightness.light,
+    primary: AppColors.lightPrimary,
+    onPrimary: AppColors.lightOnPrimary,
+    primaryContainer: AppColors.lightPrimaryContainer,
+    onPrimaryContainer: AppColors.lightOnPrimaryContainer,
+    secondary: AppColors.lightSkyBlue,
+    onSecondary: AppColors.lightOnSkyBlue,
+    secondaryContainer: AppColors.lightChipSurface,
+    onSecondaryContainer: AppColors.lightOnPrimaryContainer,
+    error: AppColors.lightError,
+    onError: Colors.white,
+    surface: AppColors.lightBackground,
+    onSurface: AppColors.lightOnSurface,
+    onSurfaceVariant: AppColors.lightOnSurfaceVariant,
+    surfaceContainerLow: AppColors.lightBackground,
+    surfaceContainerHigh: AppColors.lightCardSurface,
+    surfaceContainerHighest: AppColors.lightSurfaceElevated,
+    outline: AppColors.lightCardBorder,
+    outlineVariant: AppColors.lightCardBorder,
   );
 }

@@ -144,7 +144,7 @@ class _SelectExportSectionsScreenState
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.checklist_rounded,
                             size: 18,
                             color: AnalyticsTheme.primaryLime,
@@ -153,7 +153,7 @@ class _SelectExportSectionsScreenState
                           Expanded(
                             child: Text(
                               '$count of $total modules selected',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: AnalyticsTheme.primaryLime,
@@ -185,7 +185,7 @@ class _SelectExportSectionsScreenState
                                 i++
                               ) ...[
                                 if (i > 0)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
                                     thickness: 1,
                                     indent: 69,
@@ -324,7 +324,7 @@ class _ModuleSelectionRow extends StatelessWidget {
                   ),
                 ),
                 child: selected
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_rounded,
                         size: 16,
                         color: AnalyticsTheme.onLime,

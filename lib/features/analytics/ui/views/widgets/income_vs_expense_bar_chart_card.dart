@@ -77,12 +77,9 @@ class IncomeVsExpenseBarChartCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                const _LegendDot(
-                  color: AnalyticsTheme.primaryLime,
-                  label: 'In',
-                ),
+                _LegendDot(color: AnalyticsTheme.primaryLime, label: 'In'),
                 const SizedBox(width: 10),
-                const _LegendDot(color: AnalyticsTheme.expenseRed, label: 'Ex'),
+                _LegendDot(color: AnalyticsTheme.expenseRed, label: 'Ex'),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -371,7 +368,7 @@ class _ChartEmptyPlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.bar_chart_rounded,
                 size: 28,
                 color: AnalyticsTheme.textMuted,
@@ -420,7 +417,7 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine: (_) => const FlLine(
+          getDrawingHorizontalLine: (_) => FlLine(
             color: AnalyticsTheme.dividerHairline,
             strokeWidth: 1,
             dashArray: <int>[3, 3],

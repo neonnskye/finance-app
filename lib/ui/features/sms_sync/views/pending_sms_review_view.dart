@@ -190,7 +190,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: colorScheme.surface,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('Pending SMS Review'),

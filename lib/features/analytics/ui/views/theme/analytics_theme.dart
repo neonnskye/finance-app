@@ -2,37 +2,49 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../ui/core/theme/app_theme.dart';
 
-/// Analytics-local visual tokens for the ultra-minimal dark-mode fintech theme.
+/// Analytics-local visual tokens for the ultra-minimal fintech theme.
 ///
-/// Reuses shared brand tokens from [AppColors] while keeping Analytics-specific
-/// semantic accents and layout measurements local to the Analytics module.
+/// Automatically adapts between FinPulse Dark Mode (deep charcoal + neon lime)
+/// and FinPulse Light Mode (crisp white + soft sage + forest emerald) by
+/// reading [appThemeController].
 abstract final class AnalyticsTheme {
-  /// Deep dark canvas background (`#0A0B0A`).
-  static const Color canvas = AppColors.darkBackground;
+  static bool get _isDark => appThemeController.isDarkMode;
 
-  /// Raised inset container surface (`#151716`).
-  static const Color surface = AppColors.darkCardSurface;
+  /// Canvas background (`#0A0B0A` dark / `#FFFFFF` light).
+  static Color get canvas =>
+      _isDark ? AppColors.darkBackground : AppColors.lightBackground;
 
-  /// Elevated inner tile / control surface (`#1E211F`).
-  static const Color surfaceElevated = AppColors.darkSurfaceElevated;
+  /// Raised inset container surface (`#151716` dark / `#F5F7F6` light).
+  static Color get surface =>
+      _isDark ? AppColors.darkCardSurface : AppColors.lightCardSurface;
 
-  /// Standard dark border color from the shared app palette (`#262A27`).
-  static const Color cardBorder = AppColors.darkCardBorder;
+  /// Elevated inner tile / control surface (`#1E211F` dark / `#EDF2EE` light).
+  static Color get surfaceElevated =>
+      _isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated;
+
+  /// Standard card border color (`#262A27` dark / `#E1E8E3` light).
+  static Color get cardBorder =>
+      _isDark ? AppColors.darkCardBorder : AppColors.lightCardBorder;
 
   /// Neutral gray tone for non-anomalous bars and secondary legends.
-  static const Color barNeutral = Color(0xFF3A4048);
+  static Color get barNeutral =>
+      _isDark ? const Color(0xFF3A4048) : const Color(0xFFCBD5CF);
 
-  /// Primary FinPulse neon-lime brand accent (`#A3F01A`).
-  static const Color primaryLime = AppColors.lime;
+  /// Primary FinPulse brand accent (`#A3F01A` dark / `#1E7E3E` light).
+  static Color get primaryLime =>
+      _isDark ? AppColors.lime : AppColors.lightPrimary;
 
-  /// Solid filled lime badge color for Income rows so white icons stay crisp.
-  static const Color incomeBadge = Color(0xFF74C900);
+  /// Solid filled badge color for Income rows so white icons stay crisp.
+  static Color get incomeBadge =>
+      _isDark ? const Color(0xFF74C900) : const Color(0xFF1E7E3E);
 
   /// Semantic coral-red accent for Expenses.
-  static const Color expenseRed = Color(0xFFFF455E);
+  static Color get expenseRed =>
+      _isDark ? const Color(0xFFFF455E) : const Color(0xFFE11D48);
 
   /// Semantic sky-blue accent for Goal Savings.
-  static const Color goalBlue = Color(0xFF32C5FF);
+  static Color get goalBlue =>
+      _isDark ? const Color(0xFF32C5FF) : const Color(0xFF0284C7);
 
   /// Solid amber-orange badge fill for Anomaly Detection.
   static const Color anomalyOrange = Color(0xFFFF7A2F);
@@ -40,47 +52,59 @@ abstract final class AnalyticsTheme {
   /// Solid royal-blue badge fill for Export Reports.
   static const Color exportBlue = Color(0xFF2563EB);
 
-  /// Dark ink rendered on top of neon-lime fills.
-  static const Color onLime = AppColors.onLime;
+  /// Ink rendered on top of [primaryLime] fills.
+  static Color get onLime =>
+      _isDark ? AppColors.onLime : AppColors.lightOnPrimary;
 
-  /// Primary crisp off-white text color matching [AppColors.darkOnSurface].
-  static const Color textPrimary = AppColors.darkOnSurface;
+  /// Primary text color (`#F4F6F5` dark / `#111814` light).
+  static Color get textPrimary =>
+      _isDark ? AppColors.darkOnSurface : AppColors.lightOnSurface;
 
-  /// Muted secondary text color matching [AppColors.darkOnSurfaceVariant].
-  static const Color textSecondary = AppColors.darkOnSurfaceVariant;
+  /// Muted secondary text color (`#8A8F8B` dark / `#5F6B64` light).
+  static Color get textSecondary => _isDark
+      ? AppColors.darkOnSurfaceVariant
+      : AppColors.lightOnSurfaceVariant;
 
-  /// Subtle tertiary / label / chevron color (~38% white).
-  static const Color textMuted = Color(0x61FFFFFF);
+  /// Subtle tertiary / label / chevron color.
+  static Color get textMuted =>
+      _isDark ? const Color(0x61FFFFFF) : const Color(0xFF7A8780);
 
-  /// Subtle 7% white inset border stroke.
-  static const Color borderSubtle = Color(0x12FFFFFF);
+  /// Subtle inset border stroke.
+  static Color get borderSubtle =>
+      _isDark ? const Color(0x12FFFFFF) : const Color(0xFFE4EAE6);
 
-  /// Subtle 8% white stroke for back button / controls.
-  static const Color borderControl = Color(0x14FFFFFF);
+  /// Subtle stroke for back button / controls.
+  static Color get borderControl =>
+      _isDark ? const Color(0x14FFFFFF) : AppColors.lightCardBorder;
 
-  /// Hairline 6% white inset row divider.
-  static const Color dividerHairline = Color(0x0FFFFFFF);
+  /// Hairline inset row divider.
+  static Color get dividerHairline =>
+      _isDark ? const Color(0x0FFFFFFF) : const Color(0xFFE6ECE8);
 
-  /// Translucent dark fill for back button.
-  static const Color controlFill = Color(0x0FFFFFFF);
+  /// Translucent fill for back button / compact controls.
+  static Color get controlFill =>
+      _isDark ? const Color(0x0FFFFFFF) : AppColors.lightCardSurface;
 
-  /// Translucent dark fill for summary / switcher pill under hero.
-  static const Color pillFill = Color(0x0CFFFFFF);
+  /// Translucent fill for summary / switcher pill under hero.
+  static Color get pillFill =>
+      _isDark ? const Color(0x0CFFFFFF) : const Color(0xFFF6FAF7);
 
-  /// Subtle neon-lime tinted border for the hero pill.
-  static const Color pillLimeBorder = Color(0x38A3F01A);
+  /// Subtle accent-tinted border for the hero pill.
+  static Color get pillLimeBorder =>
+      _isDark ? const Color(0x38A3F01A) : const Color(0xFFBAD8C4);
 
-  /// Subtle neon-lime wash for highlighted bar column.
-  static const Color barHighlightWash = Color(0x1FA3F01A);
+  /// Subtle brand-tinted wash for highlighted bar column.
+  static Color get barHighlightWash =>
+      _isDark ? const Color(0x1FA3F01A) : const Color(0x1F1E7E3E);
 
   /// Standard inset container corner radius matching the app's squircle cards.
   static const double insetRadius = 20;
 
   /// Apple-style continuous-curvature squircle card shape matching
   /// [AppTheme] / [ProfileView] / [AccountsView].
-  static final ShapeBorder insetShape = AppShapes.squircle(
+  static ShapeBorder get insetShape => AppShapes.squircle(
     insetRadius,
-    side: const BorderSide(color: borderControl, width: 1),
+    side: BorderSide(color: borderControl, width: 1),
   );
 
   /// Standard modal bottom sheet top squircle matching the app theme.
@@ -103,37 +127,41 @@ abstract final class AnalyticsTheme {
     FontFeature.tabularFigures(),
   ];
 
-  /// Soft atmospheric radial top-down neon-lime glow fading into [canvas].
-  static const BoxDecoration headerGlowDecoration = BoxDecoration(
+  /// Soft atmospheric radial top-down green/lime glow fading into [canvas].
+  static BoxDecoration get headerGlowDecoration => BoxDecoration(
     gradient: RadialGradient(
-      center: Alignment(0, -1.05),
+      center: const Alignment(0, -1.05),
       radius: 1.15,
-      colors: <Color>[
-        Color(0x38A3F01A),
-        Color(0x17A3F01A),
-        Color(0x05A3F01A),
-        Color(0x000A0B0A),
-      ],
-      stops: <double>[0.0, 0.36, 0.66, 1.0],
+      colors: _isDark
+          ? const <Color>[
+              Color(0x38A3F01A),
+              Color(0x17A3F01A),
+              Color(0x05A3F01A),
+              Color(0x000A0B0A),
+            ]
+          : const <Color>[
+              Color(0x571E7E3E),
+              Color(0x2E1E7E3E),
+              Color(0x0F1E7E3E),
+              Color(0x00FFFFFF),
+            ],
+      stops: const <double>[0.0, 0.36, 0.66, 1.0],
     ),
   );
 
-  /// Standard inset container decoration (`#151716`, squircle 20, subtle 8%
-  /// white border) matching the app's unified dark theme.
-  static final ShapeDecoration insetBoxDecoration = ShapeDecoration(
-    color: surface,
-    shape: insetShape,
-  );
+  /// Standard inset container decoration matching the active dark/light theme.
+  static ShapeDecoration get insetBoxDecoration =>
+      ShapeDecoration(color: surface, shape: insetShape);
 
-  /// Sleek dark translucent pill decoration with a subtle neon-lime border,
-  /// used for compact header controls (period badge, Reset, Select All).
-  static const ShapeDecoration headerActionPillDecoration = ShapeDecoration(
+  /// Sleek translucent pill decoration with a subtle accent border, used for
+  /// compact header controls (period badge, Reset, Select All).
+  static ShapeDecoration get headerActionPillDecoration => ShapeDecoration(
     color: pillFill,
     shape: StadiumBorder(side: BorderSide(color: pillLimeBorder, width: 1)),
   );
 
   /// Header title typography.
-  static const TextStyle headerTitleStyle = TextStyle(
+  static TextStyle get headerTitleStyle => TextStyle(
     fontSize: 19,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.3,
@@ -141,7 +169,7 @@ abstract final class AnalyticsTheme {
   );
 
   /// Uppercase letter-spaced section header typography.
-  static const TextStyle sectionHeaderStyle = TextStyle(
+  static TextStyle get sectionHeaderStyle => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w700,
     letterSpacing: 1.2,
@@ -149,15 +177,15 @@ abstract final class AnalyticsTheme {
   );
 
   /// Muted label rendered directly above the floating hero amount.
-  static const TextStyle heroLabelStyle = TextStyle(
+  static TextStyle get heroLabelStyle => TextStyle(
     fontSize: 12.5,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
     color: textSecondary,
   );
 
-  /// Hero currency code (~60% of hero digit size) in neon lime.
-  static const TextStyle heroCurrencyStyle = TextStyle(
+  /// Hero currency code (~60% of hero digit size) in the active brand accent.
+  static TextStyle get heroCurrencyStyle => TextStyle(
     fontSize: 23,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.3,
@@ -165,8 +193,8 @@ abstract final class AnalyticsTheme {
     fontFeatures: tabularFigures,
   );
 
-  /// Hero numeric digits: large, bold, crisp white tabular numerals.
-  static const TextStyle heroDigitsStyle = TextStyle(
+  /// Hero numeric digits: large, bold, crisp tabular numerals.
+  static TextStyle get heroDigitsStyle => TextStyle(
     fontSize: 38,
     fontWeight: FontWeight.w800,
     letterSpacing: -1.1,
@@ -176,29 +204,26 @@ abstract final class AnalyticsTheme {
   );
 
   /// Primary row title typography.
-  static const TextStyle rowTitleStyle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w700,
-    color: textPrimary,
-  );
+  static TextStyle get rowTitleStyle =>
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textPrimary);
 
   /// One-word muted row subtitle typography.
-  static const TextStyle rowSubtitleStyle = TextStyle(
+  static TextStyle get rowSubtitleStyle => TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
     color: textSecondary,
   );
 
   /// Smaller muted currency code on the right side of inset rows.
-  static const TextStyle rowCurrencyStyle = TextStyle(
+  static TextStyle get rowCurrencyStyle => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w600,
     color: textMuted,
     fontFeatures: tabularFigures,
   );
 
-  /// Bold white tabular digits on the right side of inset rows.
-  static const TextStyle rowDigitsStyle = TextStyle(
+  /// Bold tabular digits on the right side of inset rows.
+  static TextStyle get rowDigitsStyle => TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.2,

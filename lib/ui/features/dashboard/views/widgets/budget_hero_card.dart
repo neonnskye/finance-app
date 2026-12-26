@@ -124,7 +124,9 @@ class BudgetHeroCard extends StatelessWidget {
             const SizedBox(height: 16),
             DecoratedBox(
               decoration: ShapeDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
+                color: colorScheme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : colorScheme.surfaceContainerHigh,
                 shape: StadiumBorder(
                   side: BorderSide(
                     color: colorScheme.primary.withValues(alpha: 0.28),
@@ -194,7 +196,9 @@ class BudgetHeroCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 4,
-                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  backgroundColor: colorScheme.brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : colorScheme.outlineVariant,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     colorScheme.primary,
                   ),

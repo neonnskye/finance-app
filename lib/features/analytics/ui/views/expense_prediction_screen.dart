@@ -139,7 +139,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
                       ),
                     ),
                     if (_provider.isLoading)
-                      const SliverPadding(
+                      SliverPadding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
@@ -364,7 +364,7 @@ class _ExpectedExpenseHeroCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Expected Next Month Expense',
               style: TextStyle(
                 fontSize: 14,

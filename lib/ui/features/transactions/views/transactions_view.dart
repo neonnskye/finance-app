@@ -160,7 +160,7 @@ class TransactionsView extends StatelessWidget {
     ]);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: colorScheme.surface,
       body: Stack(
         children: [
           const AtmosphericLimeGlow(height: 260, alpha: 0.24),
@@ -271,7 +271,9 @@ class TransactionsView extends StatelessWidget {
                             shape: AppShapes.squircle(
                               20,
                               side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.08),
+                                color: colorScheme.brightness == Brightness.dark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : colorScheme.outlineVariant,
                               ),
                             ),
                             clipBehavior: Clip.antiAlias,
@@ -304,9 +306,11 @@ class TransactionsView extends StatelessWidget {
                                       height: 1,
                                       indent: 72,
                                       endIndent: AppSpacing.md,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.06,
-                                      ),
+                                      color:
+                                          colorScheme.brightness ==
+                                              Brightness.dark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : colorScheme.outlineVariant,
                                     ),
                                 ],
                               ],
@@ -345,9 +349,15 @@ class _TransactionsHeader extends StatelessWidget {
     return Row(
       children: [
         Material(
-          color: Colors.white.withValues(alpha: 0.07),
+          color: colorScheme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.07)
+              : colorScheme.surfaceContainerHigh,
           shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+            side: BorderSide(
+              color: colorScheme.brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : colorScheme.outlineVariant,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -608,7 +618,11 @@ class _TransactionsEmptyState extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           20,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(
+            color: colorScheme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Padding(

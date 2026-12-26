@@ -9,7 +9,12 @@ class AtmosphericLimeGlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color lime = Theme.of(context).colorScheme.primary;
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+    final Color glow = colorScheme.primary;
+    final double effectiveAlpha = isDark
+        ? alpha
+        : (alpha * 1.25).clamp(0.28, 0.36);
 
     return Positioned(
       top: 0,
@@ -23,9 +28,9 @@ class AtmosphericLimeGlow extends StatelessWidget {
               center: const Alignment(0.0, -1.15),
               radius: 1.35,
               colors: [
-                lime.withValues(alpha: alpha),
-                lime.withValues(alpha: alpha * 0.4),
-                lime.withValues(alpha: alpha * 0.1),
+                glow.withValues(alpha: effectiveAlpha),
+                glow.withValues(alpha: effectiveAlpha * (isDark ? 0.45 : 0.52)),
+                glow.withValues(alpha: effectiveAlpha * (isDark ? 0.12 : 0.18)),
                 Colors.transparent,
               ],
               stops: const [0.0, 0.38, 0.72, 1.0],

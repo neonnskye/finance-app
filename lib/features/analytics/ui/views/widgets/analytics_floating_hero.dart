@@ -89,9 +89,9 @@ class AnalyticsSummaryPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AnalyticsTheme.pillFill,
-        borderRadius: BorderRadius.all(Radius.circular(999)),
+        borderRadius: const BorderRadius.all(Radius.circular(999)),
         border: Border.fromBorderSide(
           BorderSide(color: AnalyticsTheme.pillLimeBorder, width: 1),
         ),
