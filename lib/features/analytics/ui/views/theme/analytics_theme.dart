@@ -93,10 +93,6 @@ abstract final class AnalyticsTheme {
   static Color get pillLimeBorder =>
       _isDark ? const Color(0x38A3F01A) : const Color(0xFFBAD8C4);
 
-  /// Subtle brand-tinted wash for highlighted bar column.
-  static Color get barHighlightWash =>
-      _isDark ? const Color(0x1FA3F01A) : const Color(0x1F1E7E3E);
-
   /// Standard inset container corner radius matching the app's squircle cards.
   static const double insetRadius = 20;
 
@@ -126,28 +122,6 @@ abstract final class AnalyticsTheme {
   static const List<FontFeature> tabularFigures = <FontFeature>[
     FontFeature.tabularFigures(),
   ];
-
-  /// Soft atmospheric radial top-down green/lime glow fading into [canvas].
-  static BoxDecoration get headerGlowDecoration => BoxDecoration(
-    gradient: RadialGradient(
-      center: const Alignment(0, -1.05),
-      radius: 1.15,
-      colors: _isDark
-          ? const <Color>[
-              Color(0x38A3F01A),
-              Color(0x17A3F01A),
-              Color(0x05A3F01A),
-              Color(0x000A0B0A),
-            ]
-          : const <Color>[
-              Color(0x571E7E3E),
-              Color(0x2E1E7E3E),
-              Color(0x0F1E7E3E),
-              Color(0x00FFFFFF),
-            ],
-      stops: const <double>[0.0, 0.36, 0.66, 1.0],
-    ),
-  );
 
   /// Standard inset container decoration matching the active dark/light theme.
   static ShapeDecoration get insetBoxDecoration =>

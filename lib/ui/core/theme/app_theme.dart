@@ -106,11 +106,6 @@ class AppThemeController extends ChangeNotifier {
   void setDarkMode(bool enabled) {
     setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
   }
-
-  /// Toggles between [ThemeMode.dark] and [ThemeMode.light].
-  void toggleTheme() {
-    setDarkMode(!isDarkMode);
-  }
 }
 
 /// Shared singleton [AppThemeController] observed by [FinanceApp] and
