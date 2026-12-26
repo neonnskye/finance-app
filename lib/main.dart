@@ -18,6 +18,7 @@ import 'sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
+import 'ui/features/budget/view_models/monthly_budget_view_model.dart';
 import 'ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'ui/features/dashboard/views/dashboard_view.dart';
 import 'ui/features/profile/view_models/profile_view_model.dart';
@@ -48,6 +49,7 @@ class _MyAppState extends State<MyApp> {
   late final SmsNotificationSource _notificationSource;
   late final AccountsViewModel _accountsViewModel;
   late final DashboardViewModel _dashboardViewModel;
+  late final MonthlyBudgetViewModel _monthlyBudgetViewModel;
   late final TransactionsViewModel _transactionsViewModel;
   late final SmsSyncCoordinator _smsSyncCoordinator;
   late final ProfileViewModel _profileViewModel;
@@ -75,6 +77,11 @@ class _MyAppState extends State<MyApp> {
       accountRepository: _accountRepository,
     );
     _dashboardViewModel = DashboardViewModel(
+      transactionRepository: _transactionRepository,
+      categoryRepository: _categoryRepository,
+      accountRepository: _accountRepository,
+    );
+    _monthlyBudgetViewModel = MonthlyBudgetViewModel(
       transactionRepository: _transactionRepository,
       categoryRepository: _categoryRepository,
       accountRepository: _accountRepository,
@@ -120,6 +127,7 @@ class _MyAppState extends State<MyApp> {
     unawaited(_accountsViewModel.loadAccounts());
     unawaited(_dashboardViewModel.loadCategories());
     unawaited(_dashboardViewModel.loadTransactions());
+    unawaited(_monthlyBudgetViewModel.loadBudget());
     unawaited(_transactionsViewModel.loadTransactions());
     unawaited(_smsSyncCoordinator.initialize());
   }
@@ -128,6 +136,7 @@ class _MyAppState extends State<MyApp> {
     await Future.wait([
       _dashboardViewModel.loadTransactions(),
       _accountsViewModel.loadAccounts(),
+      _monthlyBudgetViewModel.loadBudget(),
       _transactionsViewModel.loadTransactions(),
     ]);
   }
@@ -138,6 +147,7 @@ class _MyAppState extends State<MyApp> {
     _profileViewModel.dispose();
     _smsSyncCoordinator.dispose();
     _transactionsViewModel.dispose();
+    _monthlyBudgetViewModel.dispose();
     _dashboardViewModel.dispose();
     _accountsViewModel.dispose();
     unawaited(_database.close());
@@ -159,6 +169,7 @@ class _MyAppState extends State<MyApp> {
       home: DashboardView(
         dashboardViewModel: _dashboardViewModel,
         accountsViewModel: _accountsViewModel,
+        monthlyBudgetViewModel: _monthlyBudgetViewModel,
         transactionsViewModel: _transactionsViewModel,
         profileViewModel: _profileViewModel,
         smsSyncCoordinator: _smsSyncCoordinator,

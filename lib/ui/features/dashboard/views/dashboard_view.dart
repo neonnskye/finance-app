@@ -8,6 +8,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../../accounts/views/accounts_view.dart';
+import '../../../../domain/models/monthly_budget_summary.dart';
+import '../../budget/view_models/monthly_budget_view_model.dart';
+import '../../budget/views/add_fixed_bill_view.dart';
+import '../../budget/views/budget_setup_view.dart';
+import '../../budget/views/budget_template_selection_view.dart';
+import '../../budget/views/create_budget_category_view.dart';
+import '../../budget/views/edit_budget_category_view.dart';
+import '../../budget/views/monthly_budget_view.dart';
 import '../../profile/view_models/profile_view_model.dart';
 import '../../profile/views/profile_view.dart';
 import '../../sms_sync/view_models/sms_sync_coordinator.dart';
@@ -27,6 +35,7 @@ class DashboardView extends StatefulWidget {
     super.key,
     required this.dashboardViewModel,
     required this.accountsViewModel,
+    this.monthlyBudgetViewModel,
     this.transactionsViewModel,
     this.profileViewModel,
     this.smsSyncCoordinator,
@@ -34,6 +43,7 @@ class DashboardView extends StatefulWidget {
 
   final DashboardViewModel dashboardViewModel;
   final AccountsViewModel accountsViewModel;
+  final MonthlyBudgetViewModel? monthlyBudgetViewModel;
   final TransactionsViewModel? transactionsViewModel;
   final ProfileViewModel? profileViewModel;
   final SmsSyncCoordinator? smsSyncCoordinator;
@@ -199,6 +209,116 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
+  Future<void> _openBudgetScreen(BuildContext context) async {
+    final MonthlyBudgetViewModel? budgetVm = widget.monthlyBudgetViewModel;
+    if (budgetVm == null) {
+      await _openAccountsScreen(context);
+      return;
+    }
+    unawaited(budgetVm.loadBudget());
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext budgetContext) => BudgetSetupView(
+          viewModel: budgetVm,
+          onViewBudgetProgress: () =>
+              _openBudgetProgressScreen(budgetContext, budgetVm),
+          onAddBudgetCategory: () =>
+              _openCreateBudgetCategoryScreen(budgetContext, budgetVm),
+          onEditBudgetCategory: (CategoryBudgetProgress progress) =>
+              _openEditBudgetCategoryScreen(budgetContext, budgetVm, progress),
+          onAddFixedBill: () =>
+              _openAddFixedBillScreen(budgetContext, budgetVm),
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(budgetContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCreateBudgetCategoryScreen(
+    BuildContext context,
+    MonthlyBudgetViewModel budgetVm,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext createContext) => CreateBudgetCategoryView(
+          viewModel: budgetVm,
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(createContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openEditBudgetCategoryScreen(
+    BuildContext context,
+    MonthlyBudgetViewModel budgetVm,
+    CategoryBudgetProgress progress,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext editContext) => EditBudgetCategoryView(
+          viewModel: budgetVm,
+          initialProgress: progress,
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(editContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAddFixedBillScreen(
+    BuildContext context,
+    MonthlyBudgetViewModel budgetVm,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext addBillContext) => AddFixedBillView(
+          viewModel: budgetVm,
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(addBillContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBudgetProgressScreen(
+    BuildContext context,
+    MonthlyBudgetViewModel budgetVm,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext progressContext) => MonthlyBudgetView(
+          viewModel: budgetVm,
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(progressContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBudgetTemplatesScreen(
+    BuildContext context,
+    MonthlyBudgetViewModel budgetVm,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext templatesContext) => BudgetTemplateSelectionView(
+          viewModel: budgetVm,
+          onOpenBudget: () => _openBudgetScreen(templatesContext),
+          onOpenProfile: widget.profileViewModel == null
+              ? null
+              : () => _openProfileScreen(templatesContext),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openProfileScreen(BuildContext context) async {
     final ProfileViewModel? profile = widget.profileViewModel;
     if (profile == null) {
@@ -209,9 +329,18 @@ class _DashboardViewState extends State<DashboardView> {
         builder: (BuildContext profileContext) => ProfileView(
           profileViewModel: profile,
           accountsViewModel: widget.accountsViewModel,
+          onOpenBudget: widget.monthlyBudgetViewModel == null
+              ? null
+              : () => _openBudgetScreen(profileContext),
           onOpenTransactions: widget.transactionsViewModel == null
               ? null
               : () => _openTransactionsScreen(profileContext),
+          onOpenBudgetTemplates: widget.monthlyBudgetViewModel == null
+              ? null
+              : () => _openBudgetTemplatesScreen(
+                  profileContext,
+                  widget.monthlyBudgetViewModel!,
+                ),
           onOpenSmsSync: widget.smsSyncCoordinator == null
               ? null
               : () => _openSmsSyncSettingsScreen(profileContext),
@@ -233,7 +362,7 @@ class _DashboardViewState extends State<DashboardView> {
         selectedTab: AppNavTab.overview,
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.budget) {
-            _openAccountsScreen(context);
+            _openBudgetScreen(context);
           } else if (tab == AppNavTab.profile) {
             _openProfileScreen(context);
           }

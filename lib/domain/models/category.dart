@@ -19,6 +19,13 @@ IconData categoryIconFromName(String iconName) {
     'apartment' => Icons.apartment_rounded,
     'bolt' => Icons.bolt_rounded,
     'swap_horiz' => Icons.swap_horiz_rounded,
+    'receipt_long' => Icons.receipt_long_rounded,
+    'savings' => Icons.savings_rounded,
+    'wifi' => Icons.wifi_rounded,
+    'shield' => Icons.verified_user_rounded,
+    'medical_services' => Icons.medical_services_rounded,
+    'phone' => Icons.phone_rounded,
+    'more_horiz' => Icons.more_horiz_rounded,
     _ => Icons.category_rounded,
   };
 }

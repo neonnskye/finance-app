@@ -13,13 +13,17 @@ class ProfileView extends StatelessWidget {
     super.key,
     required this.profileViewModel,
     required this.accountsViewModel,
+    this.onOpenBudget,
     this.onOpenTransactions,
+    this.onOpenBudgetTemplates,
     this.onOpenSmsSync,
   });
 
   final ProfileViewModel profileViewModel;
   final AccountsViewModel accountsViewModel;
+  final VoidCallback? onOpenBudget;
   final VoidCallback? onOpenTransactions;
+  final VoidCallback? onOpenBudgetTemplates;
   final VoidCallback? onOpenSmsSync;
 
   Future<void> _openAccountsScreen(BuildContext context) async {
@@ -46,7 +50,12 @@ class ProfileView extends StatelessWidget {
           if (tab == AppNavTab.overview) {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
           } else if (tab == AppNavTab.budget) {
-            _openAccountsScreen(context);
+            final VoidCallback? openBudget = onOpenBudget;
+            if (openBudget != null) {
+              openBudget();
+            } else {
+              _openAccountsScreen(context);
+            }
           }
         },
       ),
@@ -217,6 +226,15 @@ class ProfileView extends StatelessWidget {
                               subtitle:
                                   'Overall information of transaction History',
                               onTap: onOpenTransactions ?? () {},
+                            ),
+                            _SettingsRow(
+                              icon: Icons.grid_view_rounded,
+                              iconBackground: const Color(0xFF16A34A),
+                              iconColor: Colors.white,
+                              title: 'Budget Template Setup',
+                              subtitle:
+                                  'Choose and preview preset budget plans',
+                              onTap: onOpenBudgetTemplates ?? () {},
                             ),
                           ],
                         ),
