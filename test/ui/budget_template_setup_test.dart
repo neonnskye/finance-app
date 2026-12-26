@@ -10,9 +10,11 @@ import 'package:finance_app/domain/models/budget_template.dart';
 import 'package:finance_app/domain/models/currency.dart';
 import 'package:finance_app/domain/models/monthly_budget_summary.dart';
 import 'package:finance_app/ui/core/theme/app_theme.dart';
+import 'package:finance_app/ui/core/widgets/app_bottom_nav_bar.dart';
 import 'package:finance_app/ui/core/widgets/frosted_subpage_top_bar.dart';
 import 'package:finance_app/ui/features/accounts/view_models/accounts_view_model.dart';
 import 'package:finance_app/ui/features/budget/view_models/monthly_budget_view_model.dart';
+import 'package:finance_app/ui/features/budget/views/budget_setup_view.dart';
 import 'package:finance_app/ui/features/budget/views/budget_template_preview_view.dart';
 import 'package:finance_app/ui/features/budget/views/budget_template_selection_view.dart';
 import 'package:finance_app/ui/features/dashboard/view_models/dashboard_view_model.dart';
@@ -386,5 +388,129 @@ void main() {
       expect(vm.summary.totalAssignedMinor, totalAssignedBefore);
       expect(vm.remainingToAllocateMinor, 0);
     });
+
+    testWidgets(
+      'preserves Profile bottom navigation selection across Profile -> Budget Template Setup -> Preview and back, while main Budget highlights Budget',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final InMemoryAccountRepository accounts = InMemoryAccountRepository(
+          initialAccounts: const <Account>[lkrAccount],
+        );
+        final InMemoryTransactionRepository txRepo =
+            InMemoryTransactionRepository(
+              accountRepository: accounts,
+              pendingSmsRepository: InMemoryPendingSmsRepository(),
+            );
+        final InMemoryCategoryRepository catRepo = InMemoryCategoryRepository();
+        addTearDown(catRepo.dispose);
+
+        final DashboardViewModel dashboardVm = DashboardViewModel(
+          transactionRepository: txRepo,
+          categoryRepository: catRepo,
+          accountRepository: accounts,
+        );
+        final AccountsViewModel accountsVm = AccountsViewModel(
+          accountRepository: accounts,
+        );
+        final MonthlyBudgetViewModel budgetVm = MonthlyBudgetViewModel(
+          transactionRepository: txRepo,
+          categoryRepository: catRepo,
+          accountRepository: accounts,
+          clock: () => dec2026,
+        );
+        final ProfileViewModel profileVm = ProfileViewModel();
+        addTearDown(() {
+          dashboardVm.dispose();
+          accountsVm.dispose();
+          budgetVm.dispose();
+          profileVm.dispose();
+        });
+
+        await Future.wait(<Future<void>>[
+          dashboardVm.loadTransactions(),
+          accountsVm.loadAccounts(),
+          budgetVm.loadBudget(),
+        ]);
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            DashboardView(
+              dashboardViewModel: dashboardVm,
+              accountsViewModel: accountsVm,
+              monthlyBudgetViewModel: budgetVm,
+              profileViewModel: profileVm,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        AppNavTab currentSelectedTab() => tester
+            .widget<AppBottomNavBar>(find.byType(AppBottomNavBar))
+            .selectedTab;
+
+        // Dashboard starts with Overview selected.
+        expect(currentSelectedTab(), AppNavTab.overview);
+
+        // 1. Open Profile -> Profile tab is highlighted.
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.profile);
+
+        // 2. Open Budget Template Setup from Profile -> Profile stays highlighted.
+        await tester.scrollUntilVisible(
+          find.text('Budget Template Setup'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Budget Template Setup'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Budget Template Setup'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BudgetTemplateSelectionView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.profile);
+
+        // 3. Open a template preview -> Profile remains highlighted.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('budget_template_card_essential')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BudgetTemplatePreviewView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.profile);
+
+        // 4. Navigate back from Preview -> Budget Template Setup still highlights Profile.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(FrostedSubpageTopBar),
+            matching: find.byIcon(Icons.chevron_left_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BudgetTemplateSelectionView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.profile);
+
+        // 5. Navigate back from Budget Template Setup -> returns to Profile with Profile highlighted.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(FrostedSubpageTopBar),
+            matching: find.byIcon(Icons.chevron_left_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.profile);
+
+        // 6. Open main Budget section -> Budget tab is highlighted as usual.
+        await tester.tap(find.text('Budget'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BudgetSetupView), findsOneWidget);
+        expect(currentSelectedTab(), AppNavTab.budget);
+      },
+    );
   });
 }

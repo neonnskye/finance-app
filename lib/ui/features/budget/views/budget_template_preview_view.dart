@@ -20,6 +20,7 @@ class BudgetTemplatePreviewView extends StatefulWidget {
     super.key,
     required this.template,
     required this.viewModel,
+    this.selectedNavTab = AppNavTab.profile,
     this.onOpenBudget,
     this.onOpenProfile,
   });
@@ -29,6 +30,9 @@ class BudgetTemplatePreviewView extends StatefulWidget {
 
   /// Shared budget ViewModel used for currency and template application.
   final MonthlyBudgetViewModel viewModel;
+
+  /// Active bottom navigation section preserved from the calling screen.
+  final AppNavTab selectedNavTab;
 
   /// Optional callback when tapping the Budget bottom navigation tab.
   final VoidCallback? onOpenBudget;
@@ -152,11 +156,12 @@ class _BudgetTemplatePreviewViewState extends State<BudgetTemplatePreviewView> {
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       bottomNavigationBar: AppBottomNavBar(
-        selectedTab: AppNavTab.budget,
+        selectedTab: widget.selectedNavTab,
         onTabSelected: (AppNavTab tab) {
           if (tab == AppNavTab.overview) {
             Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
-          } else if (tab == AppNavTab.budget) {
+          } else if (tab == AppNavTab.budget &&
+              widget.selectedNavTab != AppNavTab.budget) {
             widget.onOpenBudget?.call();
           } else if (tab == AppNavTab.profile) {
             widget.onOpenProfile?.call();

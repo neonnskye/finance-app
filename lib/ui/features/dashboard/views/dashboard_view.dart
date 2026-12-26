@@ -304,14 +304,23 @@ class _DashboardViewState extends State<DashboardView> {
 
   Future<void> _openBudgetTemplatesScreen(
     BuildContext context,
-    MonthlyBudgetViewModel budgetVm,
-  ) async {
+    MonthlyBudgetViewModel budgetVm, {
+    AppNavTab selectedNavTab = AppNavTab.profile,
+  }) async {
+    final Route<dynamic>? originRoute = ModalRoute.of(context);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (BuildContext templatesContext) => BudgetTemplateSelectionView(
           viewModel: budgetVm,
+          selectedNavTab: selectedNavTab,
           onOpenBudget: () => _openBudgetScreen(templatesContext),
-          onOpenProfile: widget.profileViewModel == null
+          onOpenProfile: selectedNavTab == AppNavTab.profile
+              ? () => Navigator.of(templatesContext).popUntil(
+                  (Route<dynamic> route) => originRoute == null
+                      ? route.isFirst
+                      : route == originRoute,
+                )
+              : widget.profileViewModel == null
               ? null
               : () => _openProfileScreen(templatesContext),
         ),
@@ -340,6 +349,7 @@ class _DashboardViewState extends State<DashboardView> {
               : () => _openBudgetTemplatesScreen(
                   profileContext,
                   widget.monthlyBudgetViewModel!,
+                  selectedNavTab: AppNavTab.profile,
                 ),
           onOpenSmsSync: widget.smsSyncCoordinator == null
               ? null
