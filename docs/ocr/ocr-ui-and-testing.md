@@ -28,15 +28,20 @@ initState()
   ├─ processOcr() throws ──▶ SnackBar + Navigator.pop()
   │
   ▼ printOcrResult(recognizedText)
+saveOcrResult(recognizedText, imagePath: imageFile.path)
+  │
+  ├─ saveOcrResult() throws ──▶ SnackBar + Navigator.pop()
+  │
+  ▼
 Navigator.pop()
 ```
 
 ### Implementation Details
 
 - **Post-frame trigger**: `initState` schedules `_runScanAndOcr()` inside `WidgetsBinding.instance.addPostFrameCallback` with a `_hasStarted` flag and `mounted` check so the scanner opens once after the first frame without triggering navigation or `setState` mid-build.
-- **`mounted` guards**: Checked before `setState`, `Navigator.of(context).pop()`, and `ScaffoldMessenger.of(context).showSnackBar(...)` after every `await` (`scanDocument()` and `processOcr()`).
+- **`mounted` guards**: Checked before `setState`, `Navigator.of(context).pop()`, and `ScaffoldMessenger.of(context).showSnackBar(...)` after `await` (`scanDocument()`, `processOcr()`, and `saveOcrResult()`).
 - **Cancellation**: Returning `null` or an empty `ScanResult.images` pops immediately without updating state to `.processing`, calling `processOcr`, or showing a `SnackBar`.
-- **Error `SnackBar` across `pop()`**: On exception in either scanning or OCR, `_runScanAndOcr()` calls `ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to scan receipt: $error')))` immediately before `Navigator.of(context).pop()`. Because `ScaffoldMessenger.of(context)` resolves to `MaterialApp`'s root `ScaffoldMessenger`, the `SnackBar` remains visible on the previous route (such as `DashboardView`) after `ReceiptScanView` is popped.
+- **Error `SnackBar` across `pop()`**: On exception in scanning, OCR, or `saveOcrResult`, `_runScanAndOcr()` calls `ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to scan receipt: $error')))` immediately before `Navigator.of(context).pop()`. Because `ScaffoldMessenger.of(context)` resolves to `MaterialApp`'s root `ScaffoldMessenger`, the `SnackBar` remains visible on the previous route (such as `DashboardView`) after `ReceiptScanView` is popped.
 - **Visual structure**: Uses `Scaffold` with `AtmosphericLimeGlow`, `FrostedSubpageTopBar(title: 'Scan Receipt')`, and a centered `_ScanStatusCard` (`SquircleInsetCard` with `CircularProgressIndicator` and status label).
 
 ## Testability Pattern & Widget Tests
@@ -45,6 +50,7 @@ Platform plugins (`cunning_document_scanner` and `google_mlkit_text_recognition`
 
 - `scanDocument` (`DocumentScanner = Future<ScanResult?> Function()`) — defaults to `defaultDocumentScanner`.
 - `processOcr` (`OcrProcessor = Future<RecognizedText> Function(File imageFile)`) — defaults to `defaultOcrProcessor`.
+- `saveOcrResult` (`OcrResultSaver = Future<File> Function(RecognizedText recognizedText, {String? imagePath})`) — defaults to `defaultOcrResultSaver`.
 
 ### Test & Fixture Coverage (30 Tests)
 
