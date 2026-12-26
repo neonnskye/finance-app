@@ -94,47 +94,5 @@ void main() {
       expect(result.normalizedBody, contains('Ref 2609221687633134'));
       expect(result.rawBody, raw);
     });
-
-    test('sanitizeForCloud masks PII without altering raw or normalized local text', () {
-      const String raw =
-          'Your Account 036012815850120 was debited by LKR 9,500.00 '
-          'DEBIT - IB CEFTS on 31/01/2024 01:37:45 PM. Call +94112008888.';
-      final PreprocessedSms preprocessed = preprocessor.preprocess(body: raw);
-      final String sanitized = preprocessor.sanitizeForCloud(raw);
-
-      expect(preprocessed.rawBody, raw);
-      expect(preprocessed.normalizedBody, raw);
-      expect(sanitized, isNot(contains('036012815850120')));
-      expect(sanitized, isNot(contains('+94112008888')));
-      expect(sanitized, contains('LKR 9,500.00'));
-      expect(sanitized, contains('31/01/2024 01:37:45 PM'));
-      expect(sanitized, contains('<ACCOUNT_REF>'));
-      expect(sanitized, contains('<PHONE_REDACTED>'));
-    });
-
-    test('sanitizeForCloud redacts card/account ending prepositions without erasing verbs', () {
-      const String cardEndingIn =
-          'Paid LKR 2,500.00 using your Card ending in 4321 at Kandy Mart on 10/12/2026.';
-      const String accountEndingWith =
-          'Credited Rs. 5,000.00 to Account ending with 8901 at Branch on 10/12/2026.';
-      const String verbFollowingAccount =
-          'BOC Notice: Your Account debited LKR 2,500.00 on 10/12/2026. '
-          'Credit account credited LKR 1,000.00 on 10/12/2026.';
-
-      final String redactedCard = preprocessor.sanitizeForCloud(cardEndingIn);
-      final String redactedAcct = preprocessor.sanitizeForCloud(
-        accountEndingWith,
-      );
-      final String preservedVerbs = preprocessor.sanitizeForCloud(
-        verbFollowingAccount,
-      );
-
-      expect(redactedCard, isNot(contains('4321')));
-      expect(redactedCard, contains('Card ending in <ACCOUNT_REF>'));
-      expect(redactedAcct, isNot(contains('8901')));
-      expect(redactedAcct, contains('Account ending with <ACCOUNT_REF>'));
-      expect(preservedVerbs, contains('Account debited'));
-      expect(preservedVerbs, contains('Credit account credited'));
-    });
   });
 }

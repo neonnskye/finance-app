@@ -13,16 +13,11 @@ import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/dashboard_transaction.dart';
 import '../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
-import '../../../../domain/models/sms_parsing_provenance.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/incoming_sms_notification.dart';
-import '../../../../sms_parser/domain/models/llm_sms_interpretation.dart';
 import '../../../../sms_parser/domain/models/sms_bank_format.dart';
-import '../../../../sms_parser/domain/services/llm_sms_api_client.dart';
-import '../../../../sms_parser/domain/services/llm_sms_interpreter.dart';
 import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
-import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
@@ -43,17 +38,12 @@ class SmsSyncCoordinator extends ChangeNotifier {
     required this._accountRepository,
     LocalSmsTemplateMatcher? localTemplateMatcher,
     LearnedSmsTemplateRepository? learnedTemplateRepository,
-    LlmSmsInterpreter? llmSmsInterpreter,
-    LlmSmsApiClient? llmApiClient,
-    this._backendHealthChecker,
-    this._reviewedTemplateLearner,
     this._userApprovedFormatLearner,
     SmsSyncProcessor? processor,
     this._onLedgerChanged,
     DateTime Function()? clock,
     this._ownerTokenGenerator,
   }) : _clock = clock ?? DateTime.now,
-       _llmApiClient = llmApiClient ?? llmSmsInterpreter?.apiClient,
        _learnedTemplateRepository =
            learnedTemplateRepository ??
            (localTemplateMatcher is RepositoryLocalSmsTemplateMatcher
@@ -77,7 +67,6 @@ class SmsSyncCoordinator extends ChangeNotifier {
                          clock: clock,
                        )),
              learnedTemplateRepository: learnedTemplateRepository,
-             llmSmsInterpreter: llmSmsInterpreter,
              clock: clock,
            ),
        _settings = SmsSyncSettings.defaults(now: (clock ?? DateTime.now)());
@@ -88,10 +77,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final PendingSmsRepository _pendingSmsRepository;
   final TransactionRepository _transactionRepository;
   final AccountRepository _accountRepository;
-  final LlmSmsApiClient? _llmApiClient;
-  final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
-  final ReviewedLlmTemplateLearner? _reviewedTemplateLearner;
   final UserApprovedFormatLearner? _userApprovedFormatLearner;
   final SmsSyncProcessor _processor;
   final FutureOr<void> Function()? _onLedgerChanged;
@@ -104,14 +90,12 @@ class SmsSyncCoordinator extends ChangeNotifier {
   NativeQueueDiagnostics _queueDiagnostics = NativeQueueDiagnostics.empty;
   NativeNotificationNavigationIntent? _pendingNavigationIntent;
   SmsSyncCycleResult? _lastCycleResult;
-  BackendHealthCheckResult? _backendHealthResult;
 
   bool _isNotificationAccessEnabled = false;
   bool _areAppNotificationsEnabled = false;
   bool _isLoading = true;
   bool _isSyncing = false;
   bool _isSaving = false;
-  bool _isCheckingBackendHealth = false;
   String? _errorMessage;
 
   bool _isInitialized = false;
@@ -135,15 +119,6 @@ class SmsSyncCoordinator extends ChangeNotifier {
   /// Optional repository for managing locally learned SMS templates.
   LearnedSmsTemplateRepository? get learnedTemplateRepository =>
       _learnedTemplateRepository;
-
-  /// Whether a Cloud AI backend client is currently configured.
-  bool get isBackendConfigured => _llmApiClient?.isAvailable ?? false;
-
-  /// Latest manual Cloud AI backend health check result, if checked.
-  BackendHealthCheckResult? get backendHealthResult => _backendHealthResult;
-
-  /// Whether a manual backend health check is currently in flight.
-  bool get isCheckingBackendHealth => _isCheckingBackendHealth;
 
   /// Returns the coordinator's current timestamp (supports deterministic tests).
   DateTime currentTime() => _clock();
@@ -693,26 +668,6 @@ class SmsSyncCoordinator extends ChangeNotifier {
           }
         }
       }
-      if (committed && pending.parsingSource == SmsParsingSource.cloudLlm) {
-        final ReviewedLlmTemplateLearner? learner =
-            _reviewedTemplateLearner ??
-            (_learnedTemplateRepository == null
-                ? null
-                : ReviewedLlmTemplateLearner(
-                    templateRepository: _learnedTemplateRepository,
-                    clock: _clock,
-                  ));
-        if (learner != null) {
-          try {
-            await learner.learnFromReviewedPending(
-              reviewedPending: pending.copyWith(status: targetStatus),
-              confirmedRecord: record,
-            );
-          } catch (_) {
-            // Candidate learning failure must never roll back or block confirmed ledger writes.
-          }
-        }
-      }
       await _reloadSnapshotState();
       if (committed) {
         await _onLedgerChanged?.call();
@@ -1026,59 +981,6 @@ class SmsSyncCoordinator extends ChangeNotifier {
         _notifyIfActive();
       }
       return false;
-    }
-  }
-
-  /// Runs a manual, non-sensitive Cloud AI backend health check (`GET /health`).
-  ///
-  /// Never polls automatically, never leaks credentials or raw backend errors,
-  /// and preserves safe NoOp behaviour when the backend is unconfigured.
-  Future<BackendHealthCheckResult> checkBackendHealth() async {
-    if (_isDisposed) {
-      return BackendHealthCheckResult(
-        state: BackendHealthCheckState.notConfigured,
-        checkedAt: _clock(),
-      );
-    }
-    if (_isCheckingBackendHealth) {
-      return _backendHealthResult ??
-          BackendHealthCheckResult(
-            state: isBackendConfigured
-                ? BackendHealthCheckState.unavailable
-                : BackendHealthCheckState.notConfigured,
-            checkedAt: _clock(),
-          );
-    }
-
-    _isCheckingBackendHealth = true;
-    _notifyIfActive();
-
-    try {
-      final Future<BackendHealthCheckResult> Function()? customChecker =
-          _backendHealthChecker;
-      final BackendHealthCheckResult result = customChecker != null
-          ? await customChecker()
-          : await LlmBackendHealthChecker.check(_llmApiClient, clock: _clock);
-      if (!_isDisposed) {
-        _backendHealthResult = result;
-      }
-      return result;
-    } catch (_) {
-      final BackendHealthCheckResult fallback = BackendHealthCheckResult(
-        state: isBackendConfigured
-            ? BackendHealthCheckState.unavailable
-            : BackendHealthCheckState.notConfigured,
-        checkedAt: _clock(),
-      );
-      if (!_isDisposed) {
-        _backendHealthResult = fallback;
-      }
-      return fallback;
-    } finally {
-      if (!_isDisposed) {
-        _isCheckingBackendHealth = false;
-        _notifyIfActive();
-      }
     }
   }
 

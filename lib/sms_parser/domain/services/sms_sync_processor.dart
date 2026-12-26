@@ -20,8 +20,6 @@ import '../models/learned_template_spec.dart';
 import '../models/parsed_sms_transaction.dart';
 import '../models/sms_bank_format.dart';
 import 'bank_format_detector.dart';
-import 'llm_sms_api_client.dart';
-import 'llm_sms_interpreter.dart';
 import 'local_sms_template_matcher.dart';
 import 'sms_account_matcher.dart';
 import 'sms_auto_sync_eligibility_evaluator.dart';
@@ -155,7 +153,6 @@ class SmsSyncProcessor {
     required this._accountRepository,
     this._localTemplateMatcher,
     this._learnedTemplateRepository,
-    this._llmSmsInterpreter,
     this.parser = const SmsTransactionParser(),
     this.validator = const SmsTransactionValidator(),
     this.accountMatcher = const SmsAccountMatcher(),
@@ -173,7 +170,6 @@ class SmsSyncProcessor {
   final AccountRepository _accountRepository;
   final LocalSmsTemplateMatcher? _localTemplateMatcher;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
-  final LlmSmsInterpreter? _llmSmsInterpreter;
 
   /// Parser used for incoming SMS notifications (strict production mode by
   /// default).
@@ -344,9 +340,6 @@ class SmsSyncProcessor {
                 queueId: notification.queueId!,
                 ownerToken: trimmedOwner,
                 error: error.toString(),
-                requiresConnectivity:
-                    error is _RetryableIncomingSmsException &&
-                    error.requiresConnectivity,
               );
             }
           }
@@ -536,7 +529,7 @@ class SmsSyncProcessor {
   /// Orchestrates the full incoming-SMS pipeline for a single native queue
   /// notification:
   /// 1. Sender verification and observed-candidate resolution.
-  /// 2. Deterministic parsing with learned-template, Cloud AI, and
+  /// 2. Deterministic parsing with user-approved learned-template and
   ///    user-confirmed format-mismatch fallbacks.
   /// 3. Parse failure classification (skip vs non-retryable rejection).
   /// 4. Validation, account matching, and duplicate evaluation.
@@ -632,7 +625,7 @@ class SmsSyncProcessor {
       return const _IncomingOutcome.skipped();
     }
 
-    // Stage 2: Fallback parsing (local learned template -> Cloud AI ->
+    // Stage 2: Fallback parsing (local user-approved learned template ->
     // user-confirmed format mismatch).
     final _FallbackParseResolution fallbackResolution =
         await _tryFallbackParsing(
@@ -644,8 +637,6 @@ class SmsSyncProcessor {
           confirmedFormatMismatchQueueIds: confirmedFormatMismatchQueueIds,
         );
     parseResult = fallbackResolution.parseResult;
-    final SmsValidationResult? llmValidationOverride =
-        fallbackResolution.llmValidationOverride;
     isUserConfirmedFormatMismatch =
         fallbackResolution.isUserConfirmedFormatMismatch;
 
@@ -681,9 +672,10 @@ class SmsSyncProcessor {
         Currency.tryFromToken(parsedTx.currency)?.code ??
         parsedTx.currency.trim().toUpperCase();
 
-    final SmsValidationResult validation =
-        llmValidationOverride ??
-        validator.validate(parsedTx, allowUnrecognizedBank: false);
+    final SmsValidationResult validation = validator.validate(
+      parsedTx,
+      allowUnrecognizedBank: false,
+    );
     SmsAccountMatchResult matchResult = accountMatcher.match(
       bankFormat: bankFormat,
       accountReference: parsedTx.accountReference,
@@ -861,9 +853,8 @@ class SmsSyncProcessor {
 
   /// Attempts fallback parsing layers in strict priority order when
   /// deterministic parsing does not succeed:
-  /// 1. Local user-learned template matcher.
-  /// 2. Cloud AI LLM interpreter (rethrows retryable connectivity errors).
-  /// 3. User-confirmed format-mismatch extraction.
+  /// 1. Local user-approved learned template matcher.
+  /// 2. User-confirmed format-mismatch extraction.
   Future<_FallbackParseResolution> _tryFallbackParsing({
     required IncomingSmsNotification notification,
     required PreprocessedSms preprocessed,
@@ -873,7 +864,6 @@ class SmsSyncProcessor {
     required Set<int> confirmedFormatMismatchQueueIds,
   }) async {
     SmsParseResult parseResult = initialResult;
-    SmsValidationResult? llmValidationOverride;
     bool isUserConfirmedFormatMismatch = false;
 
     if (_isUnparsed(parseResult) &&
@@ -891,34 +881,6 @@ class SmsSyncProcessor {
           learnedResult.isSuccess &&
           learnedResult.transaction != null) {
         parseResult = learnedResult;
-      }
-    }
-
-    if (_isUnparsed(parseResult) &&
-        _llmSmsInterpreter != null &&
-        senderAllowed &&
-        !parseResult.detection.hasConflict) {
-      final String idempotencyKey = SmsFingerprint.messageContentFingerprint(
-        normalizedSender: preprocessed.normalizedSender,
-        normalizedSingleLineBody: preprocessed.normalizedSingleLine,
-      );
-      final LlmInterpretationOutcome llmOutcome = await _llmSmsInterpreter
-          .interpretNotification(
-            notification: notification,
-            idempotencyKey: idempotencyKey,
-          );
-      if (llmOutcome.isInterpreted && llmOutcome.parseResult != null) {
-        parseResult = llmOutcome.parseResult!;
-        llmValidationOverride = llmOutcome.validationResult;
-      } else if (llmOutcome.status ==
-              LlmInterpretationStatus.retryableFailure &&
-          _llmSmsInterpreter.isBackendAvailable &&
-          llmOutcome.failureKind != LlmApiFailureKind.unconfigured &&
-          notification.queueId != null) {
-        throw _RetryableIncomingSmsException(
-          llmOutcome.reason ?? 'Cloud AI temporarily unavailable.',
-          requiresConnectivity: true,
-        );
       }
     }
 
@@ -943,7 +905,6 @@ class SmsSyncProcessor {
 
     return _FallbackParseResolution(
       parseResult: parseResult,
-      llmValidationOverride: llmValidationOverride,
       isUserConfirmedFormatMismatch: isUserConfirmedFormatMismatch,
     );
   }
@@ -1419,12 +1380,10 @@ class SmsSyncProcessor {
 class _FallbackParseResolution {
   const _FallbackParseResolution({
     required this.parseResult,
-    required this.llmValidationOverride,
     required this.isUserConfirmedFormatMismatch,
   });
 
   final SmsParseResult parseResult;
-  final SmsValidationResult? llmValidationOverride;
   final bool isUserConfirmedFormatMismatch;
 }
 
@@ -1464,17 +1423,4 @@ class _IncomingOutcome {
   final _IncomingOutcomeType type;
   final String? rejectionReason;
   final String? detectedBankFormat;
-}
-
-class _RetryableIncomingSmsException implements Exception {
-  const _RetryableIncomingSmsException(
-    this.message, {
-    this.requiresConnectivity = false,
-  });
-
-  final String message;
-  final bool requiresConnectivity;
-
-  @override
-  String toString() => message;
 }

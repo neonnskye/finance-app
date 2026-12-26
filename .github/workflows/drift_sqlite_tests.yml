@@ -41,7 +41,6 @@ jobs:
             test/sms_parser/b6_task2_review_confirmation_and_edit_test.dart `
             test/sms_parser/b6_task5_dual_sms_editing_screens_test.dart `
             test/sms_parser/dual_sender_identification_test.dart `
-            test/sms_parser/phase_b4_llm_fallback_test.dart `
             test/sms_parser/seven_bank_end_to_end_verification_test.dart `
             test/sms_parser/simplified_seven_bank_verification_test.dart `
             test/sms_parser/sms_duplicate_detection_test.dart

@@ -17,14 +17,10 @@ import 'package:finance_app/domain/models/sms_parsing_provenance.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
-import 'package:finance_app/sms_parser/domain/models/llm_sms_interpretation.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_api_client.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_interpreter.dart';
 import 'package:finance_app/sms_parser/domain/services/local_sms_template_matcher.dart';
-import 'package:finance_app/sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_account_matcher.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_auto_sync_eligibility_evaluator.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_fingerprint.dart';
@@ -36,41 +32,6 @@ import 'package:finance_app/sms_parser/domain/services/trusted_bank_sender_regis
 import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinator.dart';
 
 import 'test_trusted_sender_registry.dart';
-
-class _CountingLlmApiClient implements LlmSmsApiClient {
-  @override
-  bool get isAvailable => true;
-
-  int callCount = 0;
-
-  @override
-  Future<LlmApiResult> interpretSms({
-    required String idempotencyKey,
-    required String redactedBody,
-    required String sanitizedSender,
-    required SmsBankFormat trustedBankFormat,
-    required DateTime notificationReceivedAt,
-    String? expectedCurrencyHint,
-    String? requestedModel,
-  }) async {
-    callCount += 1;
-    return const LlmApiResult.success(
-      LlmInterpretationApiResponse(
-        modelIdentifier: 'deepseek-v4.1-flash',
-        durationMs: 100,
-        extraction: LlmExtractionPayload(
-          transactionType: 'debit',
-          amount: 1200.00,
-          currency: 'LKR',
-          description: 'Test Merchant',
-          transactionDate: '2026-12-10',
-          transactionTime: '14:00',
-          extractionConfidence: 0.9,
-        ),
-      ),
-    );
-  }
-}
 
 void main() {
   final DateTime fixedNow = DateTime(2026, 12, 10, 14, 0);
@@ -442,7 +403,6 @@ void main() {
           FakeSmsNotificationSource();
       addTearDown(notificationSource.dispose);
 
-      final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
       // Deliberately pass a matcher with default allowLegacyUnverifiedSenders=true
       // to prove SmsSyncProcessor also enforces blockLegacyDetector's policy.
       final RepositoryLocalSmsTemplateMatcher templateMatcher =
@@ -470,12 +430,6 @@ void main() {
                   confidence: 0.95,
                 ),
           );
-      final LlmSmsInterpreter interpreter = LlmSmsInterpreter(
-        apiClient: llmClient,
-        senderRegistry: mixedRegistry,
-        formatDetector: blockLegacyDetector,
-        allowLegacyUnverifiedSenders: false,
-      );
       final SmsSyncProcessor processor = SmsSyncProcessor(
         notificationSource: notificationSource,
         settingsRepository: settingsRepo,
@@ -485,7 +439,6 @@ void main() {
         accountRepository: accountRepo,
         localTemplateMatcher: templateMatcher,
         learnedTemplateRepository: templateRepo,
-        llmSmsInterpreter: interpreter,
         parser: blockLegacyParser,
         clock: () => fixedNow,
       );
@@ -508,37 +461,15 @@ void main() {
       expect(cycle.autoRecorded, 0);
       expect(cycle.incomingSkipped, 0);
       expect(cycle.incomingRejected, 1);
-      expect(llmClient.callCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
       expect(
         (await accountRepo.getAccountById('acc_boc'))!.balanceMinor,
         5000000,
       );
-
-      // Direct LlmSmsInterpreter also fails closed even if only formatDetector disables legacy.
-      final LlmSmsInterpreter mismatchedFlagInterpreter = LlmSmsInterpreter(
-        apiClient: llmClient,
-        senderRegistry: mixedRegistry,
-        formatDetector: blockLegacyDetector,
-        allowLegacyUnverifiedSenders: true,
-      );
-      final LlmInterpretationOutcome directOut = await mismatchedFlagInterpreter
-          .interpretNotification(
-            notification: IncomingSmsNotification(
-              notificationKey: 'nk_direct_leg',
-              packageName: 'com.google.android.apps.messaging',
-              sender: SyntheticTestSenders.bocLegacy,
-              body: novelBocBody,
-              receivedAt: fixedNow,
-            ),
-          );
-      expect(directOut.status, LlmInterpretationStatus.ineligibleOrUntrusted);
-      expect(directOut.reason, 'legacy_unverified_sender_blocked');
-      expect(llmClient.callCount, 0);
     });
 
-    test('ambiguous sender fails closed end-to-end across registry, detector, parser, Auto-Sync, and Cloud LLM', () async {
+    test('ambiguous sender fails closed end-to-end across registry, detector, parser, and Auto-Sync', () async {
       const String collidingAlias = 'TEST-SHARED-BANK-ALERT';
       const TrustedBankSenderRegistry ambiguousRegistry =
           TrustedBankSenderRegistry.fromEntries(
@@ -666,7 +597,6 @@ void main() {
           FakeSmsNotificationSource();
       addTearDown(notificationSource.dispose);
 
-      final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
       final SmsSyncProcessor processor = SmsSyncProcessor(
         notificationSource: notificationSource,
         settingsRepository: settingsRepo,
@@ -674,11 +604,6 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
-        llmSmsInterpreter: LlmSmsInterpreter(
-          apiClient: llmClient,
-          senderRegistry: ambiguousRegistry,
-          formatDetector: detector,
-        ),
         parser: parser,
         clock: () => fixedNow,
       );
@@ -693,7 +618,6 @@ void main() {
       expect(cycle.incomingRejected, 1);
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
-      expect(llmClient.callCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
       expect(
@@ -777,11 +701,6 @@ void main() {
                 },
           );
 
-      final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
-      final LlmSmsInterpreter defaultInterpreter = LlmSmsInterpreter(
-        apiClient: llmClient,
-        formatDetector: defaultDetector,
-      );
       const SmsAutoSyncEligibilityEvaluator autoSyncEvaluator =
           SmsAutoSyncEligibilityEvaluator();
 
@@ -839,7 +758,6 @@ void main() {
         transactionRepository: txRepo,
         accountRepository: accountRepo,
         localTemplateMatcher: defaultMatcher,
-        llmSmsInterpreter: defaultInterpreter,
         parser: defaultParser,
         clock: () => fixedNow,
       );
@@ -893,21 +811,7 @@ void main() {
         );
         expect(tplRes, isNull, reason: alias);
 
-        // 4. LlmSmsInterpreter blocks before hitting Cloud API.
-        final LlmInterpretationOutcome llmRes = await defaultInterpreter
-            .interpretNotification(notification: incoming);
-        expect(
-          llmRes.status,
-          LlmInterpretationStatus.ineligibleOrUntrusted,
-          reason: alias,
-        );
-        expect(
-          llmRes.reason,
-          'legacy_unverified_sender_blocked',
-          reason: alias,
-        );
-
-        // 5. Auto-Sync evaluator rejects legacyUnverified by default.
+        // 4. Auto-Sync evaluator rejects legacyUnverified by default.
         final SmsAutoSyncEligibilityResult autoRes = autoSyncEvaluator.evaluate(
           settings: autoSettings,
           parseSuccess: true,
@@ -941,7 +845,6 @@ void main() {
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
-      expect(llmClient.callCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
       expect(
@@ -949,37 +852,6 @@ void main() {
         5000000,
       );
       expect(notificationSource.shownAddedNotifications, isEmpty);
-
-      // 7. ReviewedLlmTemplateLearner also rejects legacyUnverified by default.
-      final ReviewedLlmTemplateLearner learner = ReviewedLlmTemplateLearner(
-        templateRepository: templateRepo,
-        senderRegistry: prodRegistry,
-        formatDetector: defaultDetector,
-        clock: () => fixedNow,
-      );
-      final ReviewedTemplateLearningResult learnRes = await learner
-          .learnFromReviewedPending(
-            reviewedPending: PendingSmsTransaction(
-              id: 'psms_rev_leg',
-              exactFingerprint: 'fp_rev_leg',
-              notificationKey: 'nk_rev_leg',
-              sender: 'BOC',
-              bankFormat: SmsBankFormat.bankOfCeylon.name,
-              bankName: SmsBankFormat.bankOfCeylon.bankName,
-              transactionType: 'debit',
-              amountMinor: 120000,
-              currency: 'LKR',
-              accountReference: 'XXXXXXXXXX906',
-              description: 'Ceylon Roasters',
-              occurredAt: fixedNow,
-              rawSms: novelBocBody,
-              confidence: 0.80,
-              status: PendingSmsStatus.confirmed,
-              parsingSource: SmsParsingSource.cloudLlm,
-              createdAt: fixedNow,
-            ),
-          );
-      expect(learnRes.status, ReviewedTemplateLearningStatus.rejected);
     });
 
     test('release builds stay fail-closed even if callers attempt to enable legacy aliases or development mode across all components', () async {
@@ -1070,16 +942,6 @@ void main() {
                 },
           );
       expect(releaseMatcher.effectiveAllowLegacyUnverifiedSenders, isFalse);
-
-      final _CountingLlmApiClient llmClient = _CountingLlmApiClient();
-      final LlmSmsInterpreter releaseInterpreter = LlmSmsInterpreter(
-        apiClient: llmClient,
-        senderRegistry: legacyRegistry,
-        formatDetector: nonReleaseLegacyDetector,
-        allowLegacyUnverifiedSenders: true,
-        isReleaseBuild: true,
-      );
-      expect(releaseInterpreter.effectiveAllowLegacyUnverifiedSenders, isFalse);
 
       final TrustedBankSenderRegistry prodRegistry = legacyRegistry;
       const SmsAutoSyncEligibilityEvaluator autoSyncEvaluator =
@@ -1192,19 +1054,6 @@ void main() {
           reason: alias,
         );
 
-        final LlmInterpretationOutcome llmRes = await releaseInterpreter
-            .interpretNotification(notification: incoming);
-        expect(
-          llmRes.status,
-          LlmInterpretationStatus.ineligibleOrUntrusted,
-          reason: alias,
-        );
-        expect(
-          llmRes.reason,
-          'legacy_unverified_sender_blocked',
-          reason: alias,
-        );
-
         notificationSource.enqueueIncomingForSync(incoming);
       }
 
@@ -1263,7 +1112,6 @@ void main() {
         accountRepository: accountRepo,
         parser: releaseParserWithNonReleaseDetector,
         localTemplateMatcher: releaseMatcher,
-        llmSmsInterpreter: releaseInterpreter,
         clock: () => fixedNow,
       );
       final SmsSyncCycleResult cycle = await releaseProcessor
@@ -1276,7 +1124,6 @@ void main() {
       expect(cycle.pendingSaved, 0);
       expect(cycle.autoRecorded, 0);
       expect(templateExtractorCalls, 0);
-      expect(llmClient.callCount, 0);
       expect(await txRepo.getTransactions(), isEmpty);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
     });

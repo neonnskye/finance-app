@@ -17,11 +17,8 @@ import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
 import 'package:finance_app/sms_parser/data/mock_sms_samples.dart';
 import 'package:finance_app/sms_parser/domain/models/incoming_sms_notification.dart';
-import 'package:finance_app/sms_parser/domain/models/llm_sms_interpretation.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_api_client.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_interpreter.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_notification_source.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_sync_processor.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_transaction_parser.dart';
@@ -31,41 +28,6 @@ import 'package:finance_app/ui/features/sms_sync/view_models/sms_sync_coordinato
 import 'package:finance_app/ui/features/sms_sync/views/pending_sms_review_view.dart';
 
 import 'test_trusted_sender_registry.dart';
-
-class _CountingLlmClient implements LlmSmsApiClient {
-  @override
-  bool get isAvailable => true;
-
-  int callCount = 0;
-
-  @override
-  Future<LlmApiResult> interpretSms({
-    required String idempotencyKey,
-    required String redactedBody,
-    required String sanitizedSender,
-    required SmsBankFormat trustedBankFormat,
-    required DateTime notificationReceivedAt,
-    String? expectedCurrencyHint,
-    String? requestedModel,
-  }) async {
-    callCount += 1;
-    return const LlmApiResult.success(
-      LlmInterpretationApiResponse(
-        modelIdentifier: 'test-model',
-        durationMs: 50,
-        extraction: LlmExtractionPayload(
-          transactionType: 'debit',
-          amount: 1000.0,
-          currency: 'LKR',
-          description: 'Should never be called',
-          transactionDate: '2026-12-22',
-          transactionTime: '12:00',
-          extractionConfidence: 0.9,
-        ),
-      ),
-    );
-  }
-}
 
 class _FailingOncePendingRepository implements PendingSmsRepository {
   _FailingOncePendingRepository(this._delegate);
@@ -318,7 +280,6 @@ void main() {
       );
       addTearDown(source.dispose);
 
-      final _CountingLlmClient llmClient = _CountingLlmClient();
       final SmsSyncProcessor processor = SmsSyncProcessor(
         notificationSource: source,
         settingsRepository: settingsRepo,
@@ -326,7 +287,6 @@ void main() {
         pendingSmsRepository: pendingRepo,
         transactionRepository: txRepo,
         accountRepository: accountRepo,
-        llmSmsInterpreter: LlmSmsInterpreter(apiClient: llmClient),
         parser: SmsTransactionParser(
           isReleaseBuild: true,
           formatDetector: BankFormatDetector(
@@ -452,9 +412,8 @@ void main() {
       await coordinator.syncPendingQueue();
 
       // Security assertions:
-      // - Zero Auto-Sync, zero Cloud AI calls, all 6 valid candidates in Review First.
+      // - Zero Auto-Sync, all 6 valid candidates in Review First.
       expect(await txRepo.getTransactions(), isEmpty);
-      expect(llmClient.callCount, 0);
       expect(coordinator.pendingTransactions, hasLength(6));
       for (final PendingSmsTransaction p in coordinator.pendingTransactions) {
         expect(

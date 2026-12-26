@@ -10,9 +10,6 @@ import '../../../data/repositories/pending_sms_repository.dart';
 import '../../../data/repositories/sms_account_mapping_repository.dart';
 import '../../../data/repositories/sms_sync_settings_repository.dart';
 import '../../../data/repositories/transaction_repository.dart';
-import '../models/llm_sms_interpretation.dart';
-import 'llm_sms_api_client.dart';
-import 'llm_sms_interpreter.dart';
 import 'local_sms_template_matcher.dart';
 import 'sms_notification_source.dart';
 import 'sms_sync_processor.dart';
@@ -38,10 +35,6 @@ Future<void> smsSyncBackgroundMain() async {
   try {
     final DriftLearnedSmsTemplateRepository learnedTemplateRepository =
         DriftLearnedSmsTemplateRepository(database: database);
-    const LlmBackendConfig backendConfig = LlmBackendConfig();
-    final LlmSmsApiClient llmApiClient = backendConfig.isConfigured
-        ? HttpLlmSmsApiClient(config: backendConfig)
-        : const NoOpLlmSmsApiClient();
     final SmsSyncProcessor processor = SmsSyncProcessor(
       notificationSource: const MethodChannelSmsNotificationSource(),
       settingsRepository: DriftSmsSyncSettingsRepository(database: database),
@@ -53,7 +46,6 @@ Future<void> smsSyncBackgroundMain() async {
         templateRepository: learnedTemplateRepository,
       ),
       learnedTemplateRepository: learnedTemplateRepository,
-      llmSmsInterpreter: LlmSmsInterpreter(apiClient: llmApiClient),
     );
     await runHeadlessSmsBackgroundSync(processor: processor);
   } finally {

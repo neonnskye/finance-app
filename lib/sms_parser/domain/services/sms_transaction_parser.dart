@@ -213,7 +213,7 @@ class SmsTransactionParser {
   /// sender candidate mapped to [candidateFormat] for **Review First** only.
   ///
   /// Independently checks for cross-bank content conflicts and never falls
-  /// back to open-sender heuristics or Cloud AI.
+  /// back to open-sender heuristics.
   SmsParseResult parseForObservedCandidate({
     required IncomingSmsNotification notification,
     required SmsBankFormat candidateFormat,

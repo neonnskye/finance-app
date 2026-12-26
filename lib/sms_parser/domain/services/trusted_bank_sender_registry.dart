@@ -180,8 +180,8 @@ class BankSenderCandidateEntry {
 /// [BankSenderCandidateEntry] entries for Review-First-only processing.
 ///
 /// Kept strictly separate from [TrustedBankSenderMatchResult] so observed
-/// candidates can never be mistaken for carrier-verified senders, bypass
-/// Cloud AI trust checks, or qualify for Auto-Sync.
+/// candidates can never be mistaken for carrier-verified senders or qualify
+/// for Auto-Sync.
 class ObservedSenderCandidateMatchResult {
   /// Creates an immutable [ObservedSenderCandidateMatchResult].
   const ObservedSenderCandidateMatchResult({

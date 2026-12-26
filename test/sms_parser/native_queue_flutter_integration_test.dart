@@ -15,12 +15,9 @@ import 'package:finance_app/domain/models/sms_account_mapping.dart';
 import 'package:finance_app/domain/models/sms_parsing_provenance.dart';
 import 'package:finance_app/domain/models/sms_sync_settings.dart';
 import 'package:finance_app/domain/models/transaction_record.dart';
-import 'package:finance_app/sms_parser/domain/models/llm_sms_interpretation.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_api_client.dart';
-import 'package:finance_app/sms_parser/domain/services/llm_sms_interpreter.dart';
 import 'package:finance_app/sms_parser/domain/services/local_sms_template_matcher.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_background_entrypoint.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_candidate_template_generator.dart';
@@ -742,31 +739,6 @@ class _FlakyPendingSmsRepository implements PendingSmsRepository {
       _delegate.scrubExpiredRawSms(cutoff);
 }
 
-class _FakeCloudLlmClient implements LlmSmsApiClient {
-  _FakeCloudLlmClient(this.handler);
-
-  LlmApiResult Function(String redactedBody, SmsBankFormat trustedFormat)
-  handler;
-  int requestCount = 0;
-
-  @override
-  bool get isAvailable => true;
-
-  @override
-  Future<LlmApiResult> interpretSms({
-    required String idempotencyKey,
-    required String redactedBody,
-    required String sanitizedSender,
-    required SmsBankFormat trustedBankFormat,
-    required DateTime notificationReceivedAt,
-    String? expectedCurrencyHint,
-    String? requestedModel,
-  }) async {
-    requestCount += 1;
-    return handler(redactedBody, trustedBankFormat);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -780,7 +752,6 @@ void main() {
     late InMemorySmsSyncSettingsRepository settingsRepo;
     late InMemorySmsAccountMappingRepository mappingRepo;
     late InMemoryLearnedSmsTemplateRepository templateRepo;
-    late _FakeCloudLlmClient llmClient;
     late MethodChannelSmsNotificationSource source;
     late SmsTransactionParser strictParser;
     late SmsSyncProcessor processor;
@@ -838,23 +809,6 @@ void main() {
         ],
       );
       templateRepo = InMemoryLearnedSmsTemplateRepository();
-      llmClient = _FakeCloudLlmClient(
-        (String redactedBody, SmsBankFormat bank) => const LlmApiResult.success(
-          LlmInterpretationApiResponse(
-            modelIdentifier: 'mock/b45b-test-model',
-            durationMs: 18,
-            extraction: LlmExtractionPayload(
-              transactionType: 'debit',
-              amount: 3450.0,
-              currency: 'LKR',
-              accountReference: null,
-              description: 'Ceylon Roasters',
-              transactionDate: '2026-12-21',
-              extractionConfidence: 0.96,
-            ),
-          ),
-        ),
-      );
       source = bridge.createNotificationSource();
       strictParser = SmsTransactionParser(
         formatDetector: BankFormatDetector(
@@ -872,10 +826,6 @@ void main() {
           templateRepository: templateRepo,
         ),
         learnedTemplateRepository: templateRepo,
-        llmSmsInterpreter: LlmSmsInterpreter(
-          apiClient: llmClient,
-          formatDetector: strictParser.formatDetector,
-        ),
         parser: strictParser,
         clock: () => now,
       );
@@ -1112,7 +1062,7 @@ void main() {
       // App in background -> enqueue 3 queued SMS without foreground sink:
       // (a) Deterministic BOC -> eligible for Auto-Sync
       // (b) Learned template BOC -> processed by local learned matcher
-      // (c) Novel trusted BOC -> resolved directly by Cloud LLM (NEVER Auto-Sync!)
+      // (c) Novel trusted BOC -> held as unsupported_bank_format for user review
       bridge.simulateIncomingNotification(
         notificationKey: 'nk_bg_det',
         packageName: 'com.google.android.apps.messaging',
@@ -1132,7 +1082,7 @@ void main() {
         emitToMainSinkIfForeground: false,
       );
       bridge.simulateIncomingNotification(
-        notificationKey: 'nk_bg_llm',
+        notificationKey: 'nk_bg_unsupported',
         packageName: 'com.google.android.apps.messaging',
         sender: SyntheticTestSenders.boc,
         body: 'BOC priority spending notice: LKR 3,450.00 deducted at Ceylon Roasters from account ending 906 on 21-12-2026.',
@@ -1157,8 +1107,6 @@ void main() {
       expect(bridge.activeLeaseOwner, workerToken);
       expect(bridge.backgroundCompletions, hasLength(1));
       expect(bridge.backgroundCompletions.single.success, isTrue);
-      expect(bridge.remainingIncomingRows, isEmpty);
-      expect(llmClient.requestCount, 1);
 
       // Deterministic SMS auto-recorded (500.00 -> Transaction Added notification shown).
       final List<TransactionRecord> txns = await txRepo.getTransactions();
@@ -1167,27 +1115,22 @@ void main() {
       expect(txns.single.source, TransactionSource.smsAuto);
       expect(bridge.shownAddedNotifications, hasLength(1));
 
-      // Cloud LLM SMS MUST remain pending for manual review with canAccept == false!
+      // Learned-template SMS remains pending for Review First until threshold is met.
       final List<PendingSmsTransaction> pendingRows = await pendingRepo
           .getPendingTransactions(status: PendingSmsStatus.pending);
-      final PendingSmsTransaction llmPending = pendingRows.singleWhere(
-        (PendingSmsTransaction p) =>
-            p.parsingSource == SmsParsingSource.cloudLlm,
-      );
-      expect(llmPending.amountMinor, 345000);
+      expect(pendingRows, hasLength(1));
       expect(
-        bridge.shownConfirmationNotifications.any(
-          (Map<String, Object?> m) =>
-              m['id'] == llmPending.id && m['canAccept'] == false,
-        ),
-        isTrue,
+        pendingRows.single.parsingSource,
+        SmsParsingSource.learnedTemplate,
       );
-      // Auto-Sync NEVER creates a Cloud LLM transaction.
+      expect(pendingRows.single.amountMinor, 75000);
+
+      // Unrecognized novel BOC format is held safely in native rejected retention.
+      final NativeQueueDiagnostics bgDiag = await source.getQueueDiagnostics();
+      expect(bgDiag.rejectedIncomingCount, 1);
       expect(
-        txns.any(
-          (TransactionRecord r) => r.parsingSource == SmsParsingSource.cloudLlm,
-        ),
-        isFalse,
+        bgDiag.rejectedIncomingItems.single.rejectionReason,
+        NativeIncomingRejectionReason.unsupportedBankFormat,
       );
     });
 
@@ -1349,7 +1292,6 @@ void main() {
       expect(cycle.incomingClaimed, 3);
       expect(cycle.incomingSkipped, 3);
       expect(cycle.incomingRejected, 0);
-      expect(llmClient.requestCount, 0);
       expect(await pendingRepo.getPendingTransactions(), isEmpty);
       expect(await txRepo.getTransactions(), isEmpty);
       // Non-bank sender is ignored entirely and never retained.
@@ -1392,109 +1334,6 @@ void main() {
       expect(failedItem.sender, SyntheticTestSenders.boc);
       expect(failedItem.lastError, 'SQLite constraint failure');
       expect(bridge.failedRequiresConnectivityLog.last, isFalse);
-    });
-
-    test('7. Offline Cloud LLM failure remains safely queued under native backoff and recovers to Review First without Auto-Sync when network returns', () async {
-      await settingsRepo.saveSettings(
-        SmsSyncSettings(
-          isEnabled: true,
-          syncMode: SmsSyncMode.autoSync,
-          minAutoSyncConfidence: 0.80,
-          bocEnabled: true,
-          showPostRecordAlerts: true,
-          rawSmsRetentionDays: 7,
-          updatedAt: now,
-        ),
-      );
-
-      llmClient.handler = (String _, SmsBankFormat _) =>
-          const LlmApiResult.failure(
-            failureKind: LlmApiFailureKind.offline,
-            errorMessage: 'Network offline',
-          );
-
-      bridge.simulateIncomingNotification(
-        notificationKey: 'nk_offline_1',
-        packageName: 'com.google.android.apps.messaging',
-        sender: SyntheticTestSenders.boc,
-        body: 'BOC priority spending notice: LKR 3,450.00 deducted at Ceylon Roasters from account ending 906 on 21-12-2026.',
-        messageTimestamp: now,
-        emitToMainSinkIfForeground: false,
-      );
-
-      bridge.setActiveWorkerToken('bg_offline_1');
-      await source.acquireSyncLease(
-        engineKind: SmsEngineKind.headless,
-        ownerToken: 'bg_offline_1',
-      );
-      expect(
-        await runHeadlessSmsBackgroundSync(
-          processor: processor,
-          controlChannel:
-              _SimulatedAndroidBridgeHarness.backgroundControlChannel,
-        ),
-        isTrue,
-      );
-      await source.releaseSyncLease('bg_offline_1');
-
-      expect(llmClient.requestCount, 1);
-      expect(bridge.failedRequiresConnectivityLog.last, isTrue);
-      expect(bridge.remainingIncomingRows, hasLength(1));
-      expect(bridge.remainingIncomingRows.single.status, 'queued');
-      expect(bridge.remainingIncomingRows.single.requiresConnectivity, isTrue);
-      expect(bridge.remainingIncomingRows.single.attemptCount, 1);
-      expect(
-        bridge.remainingIncomingRows.single.nextRetryAtMs,
-        now.millisecondsSinceEpoch + 10000,
-      );
-
-      // Connectivity returns + native retry backoff elapses -> headless recovery resolves for Review First.
-      now = now.add(const Duration(seconds: 11));
-      llmClient.handler = (String _, SmsBankFormat _) =>
-          const LlmApiResult.success(
-            LlmInterpretationApiResponse(
-              modelIdentifier: 'mock/b45c-recovery-model',
-              durationMs: 14,
-              extraction: LlmExtractionPayload(
-                transactionType: 'debit',
-                amount: 3450.0,
-                currency: 'LKR',
-                accountReference: null,
-                description: 'Ceylon Roasters',
-                transactionDate: '2026-12-21',
-                extractionConfidence: 0.96,
-              ),
-            ),
-          );
-
-      bridge.setActiveWorkerToken('bg_online_2');
-      await source.acquireSyncLease(
-        engineKind: SmsEngineKind.headless,
-        ownerToken: 'bg_online_2',
-      );
-      expect(
-        await runHeadlessSmsBackgroundSync(
-          processor: processor,
-          controlChannel:
-              _SimulatedAndroidBridgeHarness.backgroundControlChannel,
-        ),
-        isTrue,
-      );
-      await source.releaseSyncLease('bg_online_2');
-
-      expect(llmClient.requestCount, 2);
-      expect(bridge.remainingIncomingRows, isEmpty);
-
-      // Cloud LLM result MUST remain in manual Review First, never Auto-Sync!
-      expect(await txRepo.getTransactions(), isEmpty);
-      final List<PendingSmsTransaction> pendingRows = await pendingRepo
-          .getPendingTransactions(status: PendingSmsStatus.pending);
-      expect(pendingRows, hasLength(1));
-      expect(pendingRows.single.parsingSource, SmsParsingSource.cloudLlm);
-      expect(
-        bridge.shownConfirmationNotifications.single['canAccept'],
-        isFalse,
-      );
     });
   });
 }

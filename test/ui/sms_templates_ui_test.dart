@@ -3,13 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:finance_app/data/repositories/learned_sms_template_repository.dart';
 import 'package:finance_app/domain/models/learned_sms_template.dart';
-import 'package:finance_app/domain/models/pending_sms_transaction.dart';
 import 'package:finance_app/domain/models/sms_parsing_provenance.dart';
 import 'package:finance_app/sms_parser/domain/models/learned_template_spec.dart';
 import 'package:finance_app/sms_parser/domain/models/parsed_sms_transaction.dart';
 import 'package:finance_app/sms_parser/domain/models/sms_bank_format.dart';
 import 'package:finance_app/sms_parser/domain/services/bank_format_detector.dart';
-import 'package:finance_app/sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_candidate_template_generator.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_template_lifecycle_service.dart';
 import 'package:finance_app/sms_parser/domain/services/sms_template_validator.dart';
@@ -336,43 +334,66 @@ void main() {
               ),
               clock: () => baseTime,
             );
-        final ReviewedLlmTemplateLearner learner = ReviewedLlmTemplateLearner(
-          templateRepository: repo,
-          senderRegistry: verifiedRegistry,
-          formatDetector: strictDetector,
-          lifecycleService: lifecycle,
-          clock: () => baseTime,
-        );
+        final SmsCandidateTemplateGenerator generator =
+            SmsCandidateTemplateGenerator(
+              templateRepository: repo,
+              senderRegistry: verifiedRegistry,
+              formatDetector: strictDetector,
+              clock: () => baseTime,
+            );
 
         const String ex1 =
             'BOC Alert: Wallet Debit of LKR 1,250.00 on A/C XX9906 at Kandy Baker on 10/12/2026 14:05';
         const String ex2 =
             'BOC Alert: Wallet Debit of LKR 2,750.00 on A/C XX9906 at Colombo Mart on 11/12/2026 09:30';
 
-        // 1st reviewed Cloud LLM SMS -> 1 / 2 required, Approve disabled.
-        final ReviewedTemplateLearningResult r1 = await learner
-            .learnFromReviewedPending(
-              reviewedPending: PendingSmsTransaction(
+        // 1st reviewed SMS example -> candidate generated & validated (1 / 2 required, Approve disabled).
+        final CandidateGenerationResult gen = await generator.generateAndSave(
+          examples: <CandidateSmsExample>[
+            CandidateSmsExample(
+              sender: SyntheticTestSenders.boc,
+              body: ex1,
+              receivedAt: baseTime,
+              reviewedTransaction: ParsedSmsTransaction(
                 id: 'p_ui_1',
-                exactFingerprint: 'fp_ui_1',
-                notificationKey: 'nk_ui_1',
-                sender: SyntheticTestSenders.boc,
-                bankFormat: SmsBankFormat.bankOfCeylon.name,
-                bankName: SmsBankFormat.bankOfCeylon.bankName,
-                transactionType: 'debit',
+                transactionType: SmsTransactionType.debit,
+                amount: 1250.00,
                 amountMinor: 125000,
                 currency: 'LKR',
+                bankName: SmsBankFormat.bankOfCeylon.bankName,
+                bankFormat: SmsBankFormat.bankOfCeylon,
                 accountReference: 'XX9906',
                 description: 'Kandy Baker',
                 occurredAt: DateTime(2026, 12, 10, 14, 5),
                 rawSms: ex1,
-                confidence: 0.80,
-                status: PendingSmsStatus.confirmed,
-                parsingSource: SmsParsingSource.cloudLlm,
-                createdAt: baseTime,
+                confidence: 0.85,
               ),
+            ),
+          ],
+        );
+        expect(gen.status, CandidateGenerationStatus.created);
+        final LearnedSmsTemplate candidate = gen.template!;
+
+        final TemplateLifecycleMutationResult v1 = await lifecycle
+            .validateTemplate(
+              templateId: candidate.id,
+              examples: <TemplateValidationExample>[
+                TemplateValidationExample.positive(
+                  sender: SyntheticTestSenders.boc,
+                  body: ex1,
+                  expectedDirection: SmsTransactionType.debit,
+                  expectedAmountMinor: 125000,
+                  expectedCurrency: 'LKR',
+                  expectedAccountReference: 'XX9906',
+                  expectedDescription: 'Kandy Baker',
+                  expectedOccurredAt: DateTime(2026, 12, 10, 14, 5),
+                  receivedAt: baseTime,
+                ),
+              ],
             );
-        expect(r1.status, ReviewedTemplateLearningStatus.candidateCreated);
+        expect(v1.succeeded, isFalse);
+        expect(v1.validationReport?.positivePassedCount, 1);
+        expect(v1.validationReport?.failedCount, 0);
 
         final SmsTemplatesViewModel vm = SmsTemplatesViewModel(
           templateRepository: repo,
@@ -400,30 +421,26 @@ void main() {
           isNull,
         );
 
-        // 2nd independently reviewed Cloud LLM SMS -> 2 / 2 required, Ready for approval, Approve enabled.
-        final ReviewedTemplateLearningResult r2 = await learner
-            .learnFromReviewedPending(
-              reviewedPending: PendingSmsTransaction(
-                id: 'p_ui_2',
-                exactFingerprint: 'fp_ui_2',
-                notificationKey: 'nk_ui_2',
-                sender: SyntheticTestSenders.boc,
-                bankFormat: SmsBankFormat.bankOfCeylon.name,
-                bankName: SmsBankFormat.bankOfCeylon.bankName,
-                transactionType: 'debit',
-                amountMinor: 275000,
-                currency: 'LKR',
-                accountReference: 'XX9906',
-                description: 'Colombo Mart',
-                occurredAt: DateTime(2026, 12, 11, 9, 30),
-                rawSms: ex2,
-                confidence: 0.82,
-                status: PendingSmsStatus.confirmed,
-                parsingSource: SmsParsingSource.cloudLlm,
-                createdAt: baseTime,
-              ),
+        // 2nd independently reviewed SMS example -> 2 / 2 required, Ready for approval, Approve enabled.
+        final TemplateLifecycleMutationResult v2 = await lifecycle
+            .validateTemplate(
+              templateId: candidate.id,
+              mergeWithPriorVerifiedExamples: true,
+              examples: <TemplateValidationExample>[
+                TemplateValidationExample.positive(
+                  sender: SyntheticTestSenders.boc,
+                  body: ex2,
+                  expectedDirection: SmsTransactionType.debit,
+                  expectedAmountMinor: 275000,
+                  expectedCurrency: 'LKR',
+                  expectedAccountReference: 'XX9906',
+                  expectedDescription: 'Colombo Mart',
+                  expectedOccurredAt: DateTime(2026, 12, 11, 9, 30),
+                  receivedAt: baseTime,
+                ),
+              ],
             );
-        expect(r2.status, ReviewedTemplateLearningStatus.candidateUpdated);
+        expect(v2.succeeded, isTrue);
 
         await vm.loadTemplates();
         await tester.pumpAndSettle();
@@ -444,7 +461,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Template approved and activated.'), findsOneWidget);
         expect(
-          (await repo.getById(r1.template!.id))!.lifecycleStatus,
+          (await repo.getById(candidate.id))!.lifecycleStatus,
           LearnedTemplateLifecycleStatus.active,
         );
       },
