@@ -1,0 +1,47 @@
+name: Drift SQLite Tests (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - NewUI-Dhare
+  pull_request:
+    branches:
+      - NewUI-Dhare
+
+permissions:
+  contents: read
+
+jobs:
+  drift-sqlite-tests:
+    name: Run Drift SQLite SMS Parser Tests
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run Drift SQLite SMS parser tests
+        shell: pwsh
+        run: |
+          flutter test --reporter expanded `
+            test/sms_parser/auto_sync_and_alerts_test.dart `
+            test/sms_parser/b6_monitored_bank_mapping_and_confirmation_test.dart `
+            test/sms_parser/b6_review_first_candidates_test.dart `
+            test/sms_parser/b6_task2_review_confirmation_and_edit_test.dart `
+            test/sms_parser/b6_task5_dual_sms_editing_screens_test.dart `
+            test/sms_parser/dual_sender_identification_test.dart `
+            test/sms_parser/phase_b4_llm_fallback_test.dart `
+            test/sms_parser/seven_bank_end_to_end_verification_test.dart `
+            test/sms_parser/simplified_seven_bank_verification_test.dart `
+            test/sms_parser/sms_duplicate_detection_test.dart
