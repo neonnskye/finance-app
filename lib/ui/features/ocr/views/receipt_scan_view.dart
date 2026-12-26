@@ -24,13 +24,11 @@ class ReceiptScanView extends StatefulWidget {
     super.key,
     this.scanDocument,
     this.processOcr,
-    this.saveOcrResult,
     this.parseReceipt,
   });
 
   final DocumentScanner? scanDocument;
   final OcrProcessor? processOcr;
-  final OcrResultSaver? saveOcrResult;
   final ReceiptParser? parseReceipt;
 
   @override
@@ -57,8 +55,6 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
     final DocumentScanner scanDocument =
         widget.scanDocument ?? defaultDocumentScanner;
     final OcrProcessor processOcr = widget.processOcr ?? defaultOcrProcessor;
-    final OcrResultSaver saveOcrResult =
-        widget.saveOcrResult ?? defaultOcrResultSaver;
     final ReceiptParser? parseReceipt = widget.parseReceipt;
 
     try {
@@ -78,7 +74,6 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
       final File imageFile = File(scanResult.images.first);
       final RecognizedText recognizedText = await processOcr(imageFile);
       final String preprocessedText = printOcrResult(recognizedText);
-      await saveOcrResult(recognizedText, imagePath: imageFile.path);
 
       if (!mounted) {
         return;
@@ -113,10 +108,15 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
 
   void _logParsedReceiptResult(ParsedReceiptResult result) {
     debugPrint('=== Parsed Receipt Result ===');
+    if (result.provider != null) {
+      debugPrint('Provider: ${result.provider}');
+    }
+    if (result.reasoning != null && result.reasoning!.trim().isNotEmpty) {
+      debugPrint('--- Reasoning ---');
+      debugPrint(result.reasoning!);
+      debugPrint('-----------------');
+    }
     if (result.isSuccess) {
-      if (result.provider != null) {
-        debugPrint('Provider: ${result.provider}');
-      }
       debugPrint(
         const JsonEncoder.withIndent('  ').convert(result.receipt!.toJson()),
       );

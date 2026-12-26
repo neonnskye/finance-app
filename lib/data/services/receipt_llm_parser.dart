@@ -6,7 +6,7 @@ import 'package:openai_dart/openai_dart.dart';
 import '../../domain/models/parsed_receipt.dart';
 import 'openrouter_config.dart';
 
-/// System prompt embedded verbatim from `receipt_extraction_prompt.md`.
+/// System prompt embedded verbatim from `docs/ocr/receipt_extraction_prompt.md`.
 const String receiptExtractionSystemPrompt = '''
 You extract transaction details from the OCR text of a single bill, receipt or invoice, mostly from Sri Lanka. The result is saved as an expense record that a person relies on to recognise the payment and add up their spending. A wrong value that looks right is worse than a missing one, because nobody will notice it.
 
@@ -108,6 +108,7 @@ class ParsedReceiptResult {
     this.retryAfter,
     this.rawContent,
     this.provider,
+    this.reasoning,
   });
 
   /// Creates a successful [ParsedReceiptResult].
@@ -115,7 +116,13 @@ class ParsedReceiptResult {
     ParsedReceipt receipt, {
     String? rawContent,
     String? provider,
-  }) : this._(receipt: receipt, rawContent: rawContent, provider: provider);
+    String? reasoning,
+  }) : this._(
+         receipt: receipt,
+         rawContent: rawContent,
+         provider: provider,
+         reasoning: reasoning,
+       );
 
   /// Creates a failed [ParsedReceiptResult].
   const ParsedReceiptResult.failure({
@@ -125,6 +132,7 @@ class ParsedReceiptResult {
     Duration? retryAfter,
     String? rawContent,
     String? provider,
+    String? reasoning,
   }) : this._(
          failureKind: kind,
          errorMessage: message,
@@ -132,6 +140,7 @@ class ParsedReceiptResult {
          retryAfter: retryAfter,
          rawContent: rawContent,
          provider: provider,
+         reasoning: reasoning,
        );
 
   /// Extracted receipt when [isSuccess] is `true`.
@@ -154,6 +163,9 @@ class ParsedReceiptResult {
 
   /// OpenRouter upstream provider that served the request, when reported.
   final String? provider;
+
+  /// Model reasoning text returned by the provider, when available.
+  final String? reasoning;
 
   /// Whether receipt extraction succeeded without failure.
   bool get isSuccess => receipt != null && failureKind == null;
@@ -253,11 +265,14 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
         ),
       );
 
+      final String? reasoning = _extractReasoning(response);
+
       if (response.hasRefusal) {
         return ParsedReceiptResult.failure(
           kind: .refusal,
           message: response.refusal ?? 'Model refused to parse the receipt.',
           provider: response.provider,
+          reasoning: reasoning,
         );
       }
 
@@ -268,6 +283,7 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
           message: 'OpenRouter returned an empty response.',
           rawContent: text,
           provider: response.provider,
+          reasoning: reasoning,
         );
       }
 
@@ -277,6 +293,7 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
           receipt,
           rawContent: text,
           provider: response.provider,
+          reasoning: reasoning,
         );
       } on FormatException catch (e) {
         return ParsedReceiptResult.failure(
@@ -284,6 +301,7 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
           message: 'Failed to decode receipt JSON: ${e.message}',
           rawContent: text,
           provider: response.provider,
+          reasoning: reasoning,
         );
       }
     } on AuthenticationException catch (e) {
@@ -327,4 +345,40 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
   void close() {
     _client.close();
   }
+}
+
+String? _extractReasoning(ChatCompletion response) {
+  final AssistantMessage? message = response.firstChoice?.message;
+  if (message == null) {
+    return null;
+  }
+
+  final String? reasoningContent = message.reasoningContent;
+  if (reasoningContent != null && reasoningContent.trim().isNotEmpty) {
+    return reasoningContent;
+  }
+
+  final String? reasoning = message.reasoning;
+  if (reasoning != null && reasoning.trim().isNotEmpty) {
+    return reasoning;
+  }
+
+  final List<ReasoningDetail>? details = message.reasoningDetails;
+  if (details != null && details.isNotEmpty) {
+    final List<String> parts = <String>[];
+    for (final ReasoningDetail detail in details) {
+      final String? text = detail.text;
+      final String? summary = detail.summary;
+      if (text != null && text.trim().isNotEmpty) {
+        parts.add(text);
+      } else if (summary != null && summary.trim().isNotEmpty) {
+        parts.add(summary);
+      }
+    }
+    if (parts.isNotEmpty) {
+      return parts.join('\n');
+    }
+  }
+
+  return null;
 }

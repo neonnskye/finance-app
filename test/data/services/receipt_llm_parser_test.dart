@@ -20,6 +20,9 @@ Map<String, Object?> _chatCompletionPayload({
   String? content,
   String? refusal,
   String? provider = 'DeepSeek',
+  String? reasoningContent,
+  String? reasoning,
+  List<Map<String, Object?>>? reasoningDetails,
 }) {
   return <String, Object?>{
     'id': 'chatcmpl-test-1',
@@ -34,6 +37,9 @@ Map<String, Object?> _chatCompletionPayload({
           'role': 'assistant',
           'content': content,
           'refusal': ?refusal,
+          'reasoning_content': ?reasoningContent,
+          'reasoning': ?reasoning,
+          'reasoning_details': ?reasoningDetails,
         },
         'finish_reason': 'stop',
       },
@@ -129,7 +135,7 @@ void main() {
         expect(body['model'], OpenRouterConfig.defaultModel);
         expect(body['temperature'], 1.0);
         expect(body['top_p'], 1.0);
-        expect(body['max_completion_tokens'], 1024);
+        expect(body['max_completion_tokens'], 16384);
 
         final List<Object?> messages = body['messages']! as List<Object?>;
         expect(messages, hasLength(2));
@@ -346,6 +352,176 @@ void main() {
         expect(result.provider, 'DeepSeek');
       },
     );
+
+    group('reasoning extraction', () {
+      test('captures reasoning_content on success', () async {
+        final MockClient mockClient = MockClient(
+          (http.Request request) async => _jsonResponse(
+            _chatCompletionPayload(
+              content: sampleReceiptJson,
+              reasoningContent: 'Checking total on row r01.',
+            ),
+          ),
+        );
+        final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+          _testConfig(),
+          httpClient: mockClient,
+        );
+        addTearDown(parser.close);
+
+        final ParsedReceiptResult result = await parser.parseReceipt(
+          samplePreprocessedText,
+        );
+
+        expect(result.isSuccess, isTrue);
+        expect(result.reasoning, 'Checking total on row r01.');
+      });
+
+      test(
+        'captures reasoning field on success when reasoning_content absent',
+        () async {
+          final MockClient mockClient = MockClient(
+            (http.Request request) async => _jsonResponse(
+              _chatCompletionPayload(
+                content: sampleReceiptJson,
+                reasoning: 'Identified merchant Keells Super.',
+              ),
+            ),
+          );
+          final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+            _testConfig(),
+            httpClient: mockClient,
+          );
+          addTearDown(parser.close);
+
+          final ParsedReceiptResult result = await parser.parseReceipt(
+            samplePreprocessedText,
+          );
+
+          expect(result.isSuccess, isTrue);
+          expect(result.reasoning, 'Identified merchant Keells Super.');
+        },
+      );
+
+      test('falls back to reasoning_details text and summary', () async {
+        final MockClient mockClient = MockClient(
+          (http.Request request) async => _jsonResponse(
+            _chatCompletionPayload(
+              content: sampleReceiptJson,
+              reasoningDetails: <Map<String, Object?>>[
+                <String, Object?>{
+                  'type': 'reasoning.summary',
+                  'summary': 'Parsed header.',
+                },
+                <String, Object?>{
+                  'type': 'reasoning.text',
+                  'text': 'Verified amount 1250.00.',
+                },
+                <String, Object?>{
+                  'type': 'reasoning.encrypted',
+                  'data': 'base64data',
+                },
+              ],
+            ),
+          ),
+        );
+        final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+          _testConfig(),
+          httpClient: mockClient,
+        );
+        addTearDown(parser.close);
+
+        final ParsedReceiptResult result = await parser.parseReceipt(
+          samplePreprocessedText,
+        );
+
+        expect(result.isSuccess, isTrue);
+        expect(result.reasoning, 'Parsed header.\nVerified amount 1250.00.');
+      });
+
+      test(
+        'preserves reasoning on refusal, emptyResponse, and invalidResponse',
+        () async {
+          final List<
+            ({
+              String? content,
+              String? refusal,
+              ParsedReceiptFailureKind expectedKind,
+            })
+          >
+          cases =
+              <
+                ({
+                  String? content,
+                  String? refusal,
+                  ParsedReceiptFailureKind expectedKind,
+                })
+              >[
+                (
+                  content: null,
+                  refusal: 'Cannot extract.',
+                  expectedKind: .refusal,
+                ),
+                (content: '', refusal: null, expectedKind: .emptyResponse),
+                (
+                  content: '{invalid json',
+                  refusal: null,
+                  expectedKind: .invalidResponse,
+                ),
+              ];
+
+          for (final testCase in cases) {
+            final MockClient mockClient = MockClient(
+              (http.Request request) async => _jsonResponse(
+                _chatCompletionPayload(
+                  content: testCase.content,
+                  refusal: testCase.refusal,
+                  reasoning: 'Partial reasoning before stop.',
+                ),
+              ),
+            );
+            final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+              _testConfig(),
+              httpClient: mockClient,
+            );
+
+            final ParsedReceiptResult result = await parser.parseReceipt(
+              samplePreprocessedText,
+            );
+            parser.close();
+
+            expect(result.isSuccess, isFalse);
+            expect(result.failureKind, testCase.expectedKind);
+            expect(result.reasoning, 'Partial reasoning before stop.');
+          }
+        },
+      );
+
+      test('returns null reasoning when absent or whitespace-only', () async {
+        for (final String? reasoning in <String?>[null, '   \n\t  ']) {
+          final MockClient mockClient = MockClient(
+            (http.Request request) async => _jsonResponse(
+              _chatCompletionPayload(
+                content: sampleReceiptJson,
+                reasoning: reasoning,
+              ),
+            ),
+          );
+          final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+            _testConfig(),
+            httpClient: mockClient,
+          );
+
+          final ParsedReceiptResult result = await parser.parseReceipt(
+            samplePreprocessedText,
+          );
+          parser.close();
+
+          expect(result.isSuccess, isTrue);
+          expect(result.reasoning, isNull);
+        }
+      });
+    });
 
     group('error mapping', () {
       Future<ParsedReceiptResult> parseWithStatus(int statusCode) async {

@@ -18,7 +18,7 @@ String preprocessRecognizedText(
 | `rowThresholdFactor` | `0.5` | Multiplied by median line height (clamped to `>= 0.0`) to set the max vertical distance from a row's anchor for grouping lines into the same row. |
 | `lowConfidenceThreshold` | `0.5` | Non-null `line.confidence` values strictly below this threshold append `?` to the emitted segment. |
 
-Currently called from `printOcrResult` in `lib/data/services/receipt_ocr_service.dart`, which logs the result under `Pre-processed:`.
+Currently called from `printOcrResult` in `lib/data/services/receipt_ocr_service.dart`, which logs the result under `Pre-processed:` and returns it to `ReceiptScanView` for downstream LLM parsing.
 
 ## Processing Pipeline
 
@@ -58,4 +58,4 @@ r03 | GRAND TOTAL: 16,741.01
 ## Tests & Fixtures
 
 - **Unit tests**: `test/data/services/ocr_preprocessor_test.dart` (18 tests covering empty/whitespace input, row rebuilding, deskew via `line.angle` and `cornerPoints`, `0.0` legacy fallback, fixed-anchor chaining prevention, money-token cleaning and non-money exclusions, confidence markers, row ID padding, and 7 fixture-based acceptance checks).
-- **Sample scan fixtures**: `test/fixtures/ocr_scans/` (15 JSON receipt scans captured before `angle` and `cornerPoints` were added to `recognizedTextToJson`). The acceptance tests verify both legacy fallback behavior (for example, `15-51-53` splits `Net Amount` and `9,574.40` without geometry) and deskewed alignment (`15-51-53` keeps them on one row when `angleOverride: -3.0` is supplied).
+- **Sample scan fixtures**: `test/fixtures/ocr_scans/` (15 legacy JSON receipt scans captured without `angle` and `cornerPoints`). The acceptance tests verify both legacy fallback behavior (for example, `15-51-53` splits `Net Amount` and `9,574.40` without geometry) and deskewed alignment (`15-51-53` keeps them on one row when `angleOverride: -3.0` is supplied).

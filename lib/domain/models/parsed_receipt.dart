@@ -3,7 +3,7 @@ import 'dart:convert';
 /// Structured extraction result returned by the receipt parsing LLM.
 ///
 /// Field names, nullability, and key ordering match
-/// `receipt_extraction_prompt.md`.
+/// `docs/ocr/receipt_extraction_prompt.md`.
 class ParsedReceipt {
   /// Creates an immutable [ParsedReceipt].
   ///
@@ -52,14 +52,14 @@ class ParsedReceipt {
   /// decoding. Known values are listed in [knownFlags].
   final List<String> flags;
 
-  /// Flag values defined in `receipt_extraction_prompt.md`.
+  /// Flag values defined in `docs/ocr/receipt_extraction_prompt.md`.
   static const Set<String> knownFlags = <String>{
     'amount_uncertain',
     'date_ambiguous',
     'partial_document',
   };
 
-  /// Strict JSON Schema matching `receipt_extraction_prompt.md` for
+  /// Strict JSON Schema matching `docs/ocr/receipt_extraction_prompt.md` for
   /// OpenAI/OpenRouter structured outputs.
   static const Map<String, Object?> jsonSchema = <String, Object?>{
     'type': 'object',
@@ -156,7 +156,7 @@ class ParsedReceipt {
   }
 
   /// Serializes this receipt using the exact key order from
-  /// `receipt_extraction_prompt.md`.
+  /// `docs/ocr/receipt_extraction_prompt.md`.
   Map<String, Object?> toJson() => <String, Object?>{
     'description_row': descriptionRow,
     'description': description,

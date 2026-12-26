@@ -26,7 +26,7 @@ Future<RecognizedText> defaultOcrProcessor(File imageFile) async {
 
 ## Terminal Logging Format (`printOcrResult`)
 
-Recognized text is currently written to the debug console via `debugPrint` in `printOcrResult(RecognizedText recognizedText)`:
+Recognized text is written to the debug console via `debugPrint` in `String printOcrResult(RecognizedText recognizedText)`, which also returns the preprocessed row-ordered text for downstream parsing:
 
 ```text
 === Receipt OCR Result ===
@@ -44,40 +44,17 @@ r01 | <seg1> | <seg2>
 - **`recognizedText.text`**: Full recognized text string.
 - **`recognizedText.blocks`**: Iterated by index (`Block $i`), printing `block.text` and each child `TextLine` (`Line $j`).
 - **Android vs. iOS `confidence`**: `TextLine.confidence` (along with `angle`) is populated on Android and `null` on iOS. `printOcrResult` formats non-null values with `toStringAsFixed(2)` and falls back to `'n/a'` when `null`.
-- **`Pre-processed:`**: Logs the row-ordered output returned by `preprocessRecognizedText(recognizedText)`. See [ocr-preprocessing.md](ocr-preprocessing.md).
+- **`Pre-processed:`**: Logs and returns the row-ordered output produced by `preprocessRecognizedText(recognizedText)`. See [ocr-preprocessing.md](ocr-preprocessing.md).
 
-## Persistent JSON Cache Output (`defaultOcrResultSaver`)
+## Downstream LLM Parsing (`OpenRouterReceiptParser`)
 
-After `printOcrResult(recognizedText)` runs, `ReceiptScanView` awaits `saveOcrResult` (defaulting to `defaultOcrResultSaver`), which persists pretty-printed JSON via `recognizedTextToJson` and `saveOcrResultToDirectory` to:
+`ReceiptScanView` forwards the non-empty preprocessed string returned by `printOcrResult` to the injected `parseReceipt` callback (wired in `lib/main.dart` to `OpenRouterReceiptParser` when `OpenRouterConfig.isConfigured`, or `DisabledReceiptLlmParser` otherwise):
 
-```text
-<cacheDir>/ocr_scans/scan_<timestamp>.json
-```
+- **Client & model**: Uses `openai_dart` (`^14.0.0`) against `https://openrouter.ai/api/v1` with default model `deepseek/deepseek-v4.1-flash-1017`, strict JSON Schema (`ParsedReceipt.jsonSchema`), and `OpenRouterReasoning(enabled: true, effort: 'low')`.
+- **Prompt**: Embeds [receipt_extraction_prompt.md](receipt_extraction_prompt.md) verbatim as `receiptExtractionSystemPrompt` in `lib/data/services/receipt_llm_parser.dart`.
+- **Logging & failures**: Logs provider (if present), reasoning (if non-blank), and either the pretty-printed `ParsedReceipt.toJson()` object or failure details (`kind`, optional `statusCode`, and `message`) to the terminal, showing a `SnackBar` on failure.
 
-Where `<cacheDir>` is resolved via `path_provider`'s `getExternalCacheDirectories().first` on Android (with `getApplicationCacheDirectory()` fallback) and `getApplicationCacheDirectory()` on iOS/other platforms, and `<timestamp>` is a filesystem-safe ISO-8601 timestamp (e.g. `2026-04-12T10-30-45-123Z`).
+## Performance & Geometry Notes
 
-Each file contains `scannedAt` (ISO-8601), `imagePath`, `text`, and `blocks` (with `text`, `boundingBox` `{left, top, right, bottom}`, and `lines`). Each serialized `TextLine` contains:
-
-- `text` (`String`)
-- `confidence` (`double?`)
-- `angle` (`double?` — degrees on Android, `null` on iOS)
-- `boundingBox` (`{left, top, right, bottom}`)
-- `cornerPoints` (`List<{x: int, y: int}>`, serialized via `_pointToJson`; may be empty when absent)
-
-The exact file path is also logged via `debugPrint('OCR result saved to: ${file.path}')`.
-
-### Inspecting / Pulling Saved JSON Files
-
-- **Android (`/Android/data/<applicationId>/cache/ocr_scans/`)**:
-  - Directly accessible via Shizuku + ZArchiver, Android Studio **Device Explorer** (`/storage/emulated/0/Android/data/<applicationId>/cache/ocr_scans/`), or `adb pull` without needing `run-as`:
-    ```sh
-    adb pull /storage/emulated/0/Android/data/<applicationId>/cache/ocr_scans/ .
-    ```
-- **iOS (Xcode / Simulator Container)**:
-  - On a physical device, open Xcode **Devices and Simulators**, select the app, click the gear icon -> **Download Container...**, and inspect `AppData/Library/Caches/ocr_scans/` inside the `.xcappdata` bundle.
-  - On the iOS Simulator, inspect the path printed by `OCR result saved to: ...` directly on macOS.
-
-## Notes for Future Transaction & Bill Parsing
-
-- **Use `boundingBox` / line geometry over block order**: Receipts frequently place item descriptions on the left and prices on the right. ML Kit often groups left and right columns into separate `TextBlock` instances rather than reading row-by-row across the receipt. `preprocessRecognizedText` addresses this by deskewing with `angle` / `cornerPoints` and grouping lines by horizontal band (see [ocr-preprocessing.md](ocr-preprocessing.md)); downstream structured parsing should consume that row-ordered output or `TextLine`/`TextElement` geometry directly.
+- **Use `boundingBox` / line geometry over block order**: Receipts frequently place item descriptions on the left and prices on the right. ML Kit often groups left and right columns into separate `TextBlock` instances rather than reading row-by-row across the receipt. `preprocessRecognizedText` addresses this by deskewing with `angle` / `cornerPoints` and grouping lines by horizontal band (see [ocr-preprocessing.md](ocr-preprocessing.md)) before sending the rows to the LLM.
 - **Performance**: On-device ML Kit recognition takes a few seconds on mobile hardware, which is why `ReceiptScanView` switches `_ScanStatusCard` to `'Processing document...'` while `processOcr` runs. If batch or multi-receipt scanning is introduced later, consider holding a single `TextRecognizer` instance in state and closing it in `dispose()` rather than creating and closing one per image.
