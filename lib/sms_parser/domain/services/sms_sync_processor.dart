@@ -108,6 +108,14 @@ class SmsSyncProcessor {
       'Bank SMS format differed from the standard template – please verify '
       'the extracted details before confirming.';
 
+  /// Notification title displayed when Auto-Sync records a transaction.
+  static const String transactionAddedNotificationTitle =
+      'Dhare – Transaction Added';
+
+  /// Notification title displayed when a possible duplicate SMS is detected.
+  static const String duplicateTransactionNotificationTitle =
+      'Dhare – Duplicate Transaction Detected';
+
   /// Notification title displayed when a newly received recognized-bank SMS
   /// is held as `unsupported_bank_format`.
   static const String unsupportedFormatNotificationTitle =
@@ -118,6 +126,19 @@ class SmsSyncProcessor {
   static const String unsupportedFormatNotificationBody =
       "We received a bank SMS in a format Dhare doesn't recognize yet. "
       'Please review and confirm the format before proceeding.';
+
+  /// Default batch size claimed per native queue polling iteration.
+  static const int defaultBatchLimit = 20;
+
+  static const String _pendingSmsIdPrefix = 'psms_';
+  static const String _transactionIdPrefix = 'txn_';
+  static const String _autoSyncAccountIdPrefix = 'acc_sms_';
+  static const int _pendingIdHashLength = 24;
+  static const double _minorUnitsPerMajorUnit = 100.0;
+  static const int _fnv1aLowOffsetBasis = 0x811c9dc5;
+  static const int _fnv1aHighOffsetBasis = 0x9e3779b9;
+  static const int _fnv1aPrime = 0x01000193;
+  static const int _uint32Mask = 0xffffffff;
 
   /// Deterministic notification identifier prefix for held unsupported-format
   /// queue items.
@@ -141,7 +162,7 @@ class SmsSyncProcessor {
     this.autoSyncEligibilityEvaluator = const SmsAutoSyncEligibilityEvaluator(),
     this.duplicateDetector = const SmsDuplicateDetector(),
     this.clock,
-    this.batchLimit = 20,
+    this.batchLimit = defaultBatchLimit,
   });
 
   final SmsNotificationSource _notificationSource;
@@ -512,6 +533,14 @@ class SmsSyncProcessor {
     return account;
   }
 
+  /// Orchestrates the full incoming-SMS pipeline for a single native queue
+  /// notification:
+  /// 1. Sender verification and observed-candidate resolution.
+  /// 2. Deterministic parsing with learned-template, Cloud AI, and
+  ///    user-confirmed format-mismatch fallbacks.
+  /// 3. Parse failure classification (skip vs non-retryable rejection).
+  /// 4. Validation, account matching, and duplicate evaluation.
+  /// 5. Auto-Sync eligibility check, persistence, and alert dispatch.
   Future<_IncomingOutcome> _processIncomingNotification({
     required IncomingSmsNotification notification,
     required SmsSyncSettings settings,
@@ -578,9 +607,7 @@ class SmsSyncProcessor {
         !senderMatch.hasConflict &&
         senderMatch.status != TrustedSenderMatchStatus.untrustedSource &&
         !parseResult.detection.hasConflict &&
-        (parseResult.isFailure ||
-            parseResult.transaction == null ||
-            !parseResult.detection.isRecognized)) {
+        _isUnparsed(parseResult)) {
       observedCandidateMatch ??= effectiveDetector.senderRegistry
           .resolveObservedCandidate(notification.sender);
       if (observedCandidateMatch.hasConflict) {
@@ -605,154 +632,34 @@ class SmsSyncProcessor {
       return const _IncomingOutcome.skipped();
     }
 
-    if ((parseResult.isFailure ||
-            parseResult.transaction == null ||
-            !parseResult.detection.isRecognized) &&
-        _localTemplateMatcher != null &&
-        senderAllowed &&
-        !parseResult.detection.hasConflict) {
-      final SmsParseResult? learnedResult = await _localTemplateMatcher
-          .tryParse(
-            notification: notification,
-            preprocessed: preprocessed,
-            senderMatch: senderMatch,
-            detection: parseResult.detection,
-          );
-      if (learnedResult != null &&
-          learnedResult.isSuccess &&
-          learnedResult.transaction != null) {
-        parseResult = learnedResult;
-      }
-    }
-
-    SmsValidationResult? llmValidationOverride;
-    if ((parseResult.isFailure ||
-            parseResult.transaction == null ||
-            !parseResult.detection.isRecognized) &&
-        _llmSmsInterpreter != null &&
-        senderAllowed &&
-        !parseResult.detection.hasConflict) {
-      final String idempotencyKey = SmsFingerprint.messageContentFingerprint(
-        normalizedSender: preprocessed.normalizedSender,
-        normalizedSingleLineBody: preprocessed.normalizedSingleLine,
-      );
-      final LlmInterpretationOutcome llmOutcome = await _llmSmsInterpreter
-          .interpretNotification(
-            notification: notification,
-            idempotencyKey: idempotencyKey,
-          );
-      if (llmOutcome.isInterpreted && llmOutcome.parseResult != null) {
-        parseResult = llmOutcome.parseResult!;
-        llmValidationOverride = llmOutcome.validationResult;
-      } else if (llmOutcome.status ==
-              LlmInterpretationStatus.retryableFailure &&
-          _llmSmsInterpreter.isBackendAvailable &&
-          llmOutcome.failureKind != LlmApiFailureKind.unconfigured &&
-          notification.queueId != null) {
-        throw _RetryableIncomingSmsException(
-          llmOutcome.reason ?? 'Cloud AI temporarily unavailable.',
-          requiresConnectivity: true,
+    // Stage 2: Fallback parsing (local learned template -> Cloud AI ->
+    // user-confirmed format mismatch).
+    final _FallbackParseResolution fallbackResolution =
+        await _tryFallbackParsing(
+          notification: notification,
+          preprocessed: preprocessed,
+          senderMatch: senderMatch,
+          senderAllowed: senderAllowed,
+          initialResult: parseResult,
+          confirmedFormatMismatchQueueIds: confirmedFormatMismatchQueueIds,
         );
-      }
-    }
+    parseResult = fallbackResolution.parseResult;
+    final SmsValidationResult? llmValidationOverride =
+        fallbackResolution.llmValidationOverride;
+    isUserConfirmedFormatMismatch =
+        fallbackResolution.isUserConfirmedFormatMismatch;
 
-    if ((parseResult.isFailure ||
-            parseResult.transaction == null ||
-            !parseResult.detection.isRecognized) &&
-        parseResult.failureReason ==
-            SmsParseFailureReason.unsupportedBankFormat &&
-        notification.queueId != null &&
-        confirmedFormatMismatchQueueIds.contains(notification.queueId) &&
-        senderAllowed &&
-        !senderMatch.hasConflict &&
-        !parseResult.detection.hasConflict) {
-      final SmsParseResult confirmedResult = parser
-          .parseConfirmedFormatMismatch(
-            notification: notification,
-            verifiedBankFormat: senderMatch.format,
-          );
-      parseResult = confirmedResult;
-      if (confirmedResult.isSuccess && confirmedResult.transaction != null) {
-        isUserConfirmedFormatMismatch = true;
-      }
-    }
-
+    // Stage 3: Classify unparsed messages (skip non-transactions vs reject).
     final SmsBankFormat bankFormat = parseResult.detection.format;
-    if (parseResult.isFailure ||
-        parseResult.transaction == null ||
-        !parseResult.detection.isRecognized) {
-      final String sanitizedBodyForNonTxCheck = preprocessed.normalizedBody
-          .replaceFirst(
-            RegExp(
-              r'\s*To\s+Inq\s+Call\s+0112303050\s+Get\s+protected\s*-\s*Do\s+not\s+Share\s+OTP\s*$',
-              caseSensitive: false,
-            ),
-            '',
-          )
-          .trim();
-      if (parser.isNonTransactionMessage(sanitizedBodyForNonTxCheck) ||
-          (sanitizedBodyForNonTxCheck == preprocessed.normalizedBody &&
-              parseResult.failureReason ==
-                  SmsParseFailureReason.nonTransactionMessage)) {
-        return const _IncomingOutcome.skipped();
-      }
-      if (senderMatch.hasConflict || parseResult.detection.hasConflict) {
-        return _IncomingOutcome.rejected(
-          reason: NativeIncomingRejectionReason.senderBodyConflict.dbValue,
-          bankFormat: senderMatch.isMatched ? senderMatch.format.name : null,
-        );
-      }
-
-      final bool looksFinancial = SmsPreprocessor.looksLikeTransactionCandidate(
-        preprocessed.normalizedBody,
+    if (_isUnparsed(parseResult)) {
+      return _classifyParseFailure(
+        preprocessed: preprocessed,
+        senderMatch: senderMatch,
+        observedCandidateMatch: observedCandidateMatch,
+        parseResult: parseResult,
+        allowLegacy: allowLegacy,
+        isObservedUnverifiedCandidate: isObservedUnverifiedCandidate,
       );
-      final SmsBankFormat candidateBank = bankFormat.isKnown
-          ? bankFormat
-          : parseResult.detection.contentCandidateFormat;
-      final String? diagnosticBankFormat = candidateBank.isKnown
-          ? candidateBank.name
-          : null;
-
-      if (senderMatch.status == TrustedSenderMatchStatus.untrustedSource) {
-        if (looksFinancial ||
-            parseResult.failureReason == SmsParseFailureReason.missingAmount) {
-          return _IncomingOutcome.rejected(
-            reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
-            bankFormat: diagnosticBankFormat,
-          );
-        }
-        return const _IncomingOutcome.skipped();
-      }
-
-      if (senderMatch.isMatched &&
-          senderMatch.isLegacyUnverified &&
-          !allowLegacy &&
-          !isObservedUnverifiedCandidate) {
-        if (looksFinancial ||
-            parseResult.failureReason == SmsParseFailureReason.missingAmount) {
-          return _IncomingOutcome.rejected(
-            reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
-            bankFormat: senderMatch.format.name,
-          );
-        }
-        return const _IncomingOutcome.skipped();
-      }
-
-      if (senderMatch.isMatched || isObservedUnverifiedCandidate) {
-        final SmsBankFormat resolvedBank = senderMatch.isMatched
-            ? senderMatch.format
-            : observedCandidateMatch!.format;
-        if (!looksFinancial &&
-            parseResult.failureReason != SmsParseFailureReason.missingAmount) {
-          return const _IncomingOutcome.skipped();
-        }
-        return _IncomingOutcome.rejected(
-          reason: _rejectionReasonForFailure(parseResult.failureReason),
-          bankFormat: resolvedBank.name,
-        );
-      }
-
-      return const _IncomingOutcome.skipped();
     }
     if (bankFormat == SmsBankFormat.bankOfCeylon && !settings.bocEnabled) {
       return const _IncomingOutcome.skipped();
@@ -767,6 +674,7 @@ class SmsSyncProcessor {
       );
     }
 
+    // Stage 4: Validation, account matching, and duplicate evaluation.
     final String exactFingerprint = _resolveFingerprint(notification);
     final String pendingId = _pendingIdForFingerprint(exactFingerprint);
     final String canonicalCurrency =
@@ -786,89 +694,33 @@ class SmsSyncProcessor {
 
     final DateTime occurredAt =
         parsedTx.occurredAt ?? notification.effectiveTimestamp;
-    final List<PendingSmsTransaction> allPendingRows =
-        await _pendingSmsRepository.getPendingTransactions();
-    final List<TransactionRecord> ledgerRows = await _transactionRepository
-        .getTransactions();
-
-    final SmsDuplicateCandidate incomingDuplicateCandidate =
-        SmsDuplicateCandidate.fromParsed(
-          id: pendingId,
+    final SmsDuplicateEvaluation duplicateEvaluation =
+        await _evaluateDuplicates(
+          pendingId: pendingId,
           exactFingerprint: exactFingerprint,
-          parsed: parsedTx,
+          parsedTx: parsedTx,
           bankFormat: bankFormat,
           amountMinor: amountMinor,
-          currency: canonicalCurrency,
+          canonicalCurrency: canonicalCurrency,
           occurredAt: occurredAt,
           matchedAccountId: matchResult.matchedAccountId,
-        );
-    final List<SmsDuplicateCandidate> existingPendingCandidates = allPendingRows
-        .where(
-          (PendingSmsTransaction p) => p.status != PendingSmsStatus.dismissed,
-        )
-        .map(SmsDuplicateCandidate.fromPending)
-        .toList(growable: false);
-    final List<SmsDuplicateCandidate> existingLedgerCandidates = ledgerRows
-        .map(SmsDuplicateCandidate.fromLedgerRecord)
-        .toList(growable: false);
-
-    final SmsDuplicateEvaluation duplicateEvaluation = duplicateDetector
-        .evaluate(
-          incoming: incomingDuplicateCandidate,
-          existingPending: existingPendingCandidates,
-          existingLedger: existingLedgerCandidates,
         );
     final bool isDuplicateOrUncertain =
         duplicateEvaluation.isDuplicateOrUncertain;
 
-    // Only materialize a deterministic backing account when Auto-Sync is
-    // active, sender is verified and supported, validation & duplicate checks
-    // pass, confidence & direction qualify, no existing account matched, and an
-    // active allowAutoSync monitored-bank rule is configured.
-    final Currency? parsedCurrency = Currency.tryFromToken(canonicalCurrency);
-    if (settings.syncMode == SmsSyncMode.autoSync &&
-        !isObservedUnverifiedCandidate &&
-        senderAllowed &&
-        validation.isValid &&
-        !isDuplicateOrUncertain &&
-        parsedTx.confidence >= settings.minAutoSyncConfidence &&
-        (parsedTx.transactionType == SmsTransactionType.debit ||
-            parsedTx.transactionType == SmsTransactionType.credit) &&
-        parsedTx.parsingSource != SmsParsingSource.cloudLlm &&
-        !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
-        parsedCurrency != null &&
-        matchResult.status == SmsAccountMatchStatus.unmatched &&
-        matchResult.mapping == null) {
-      final SmsAccountMapping? activeRule =
-          SmsAccountMatcher.findActiveMonitoredBankRule(
-            bankFormat: bankFormat,
-            accountReference: parsedTx.accountReference,
-            mappings: mappings,
-          );
-      final String? targetType = SmsAccountMapping.normalizeTargetAccountType(
-        activeRule?.targetAccountType,
-      );
-      if (activeRule != null &&
-          activeRule.allowAutoSync &&
-          targetType != null) {
-        final Account? materialized = await _ensureAutoSyncMonitoredBankAccount(
-          bankFormat: bankFormat,
-          targetType: targetType,
-          currency: parsedCurrency,
-        );
-        if (materialized != null) {
-          final List<Account> refreshedAccounts = await _accountRepository
-              .getAccounts();
-          matchResult = accountMatcher.match(
-            bankFormat: bankFormat,
-            accountReference: parsedTx.accountReference,
-            transactionCurrency: canonicalCurrency,
-            mappings: mappings,
-            accounts: refreshedAccounts,
-          );
-        }
-      }
-    }
+    // Stage 5: Optional deterministic backing account creation for Auto-Sync.
+    matchResult = await _maybeMaterializeMonitoredAccount(
+      settings: settings,
+      bankFormat: bankFormat,
+      parsedTx: parsedTx,
+      canonicalCurrency: canonicalCurrency,
+      validation: validation,
+      mappings: mappings,
+      matchResult: matchResult,
+      senderAllowed: senderAllowed,
+      isObservedUnverifiedCandidate: isObservedUnverifiedCandidate,
+      isDuplicateOrUncertain: isDuplicateOrUncertain,
+    );
 
     final List<String> warnings = <String>[
       ...validation.warnings,
@@ -911,24 +763,8 @@ class SmsSyncProcessor {
     );
 
     final bool inserted = await _pendingSmsRepository.insertIfAbsent(candidate);
-
-    bool learnedTemplateValidated = false;
-    int learnedTemplateSuccessCount = 0;
-    if (parsedTx.parsingSource == SmsParsingSource.learnedTemplate &&
-        parsedTx.templateId != null) {
-      final LearnedSmsTemplateRepository? tplRepo =
-          _resolveLearnedTemplateRepository();
-      final LearnedSmsTemplate? usedTemplate = tplRepo == null
-          ? null
-          : await tplRepo.getById(parsedTx.templateId!);
-      if (usedTemplate != null && usedTemplate.isUsableForLiveParsing) {
-        final LearnedTemplateSpec? spec = LearnedTemplateSpec.tryFromJsonString(
-          usedTemplate.extractionSpecJson,
-        );
-        learnedTemplateValidated = spec?.validationSummary?.isValid ?? false;
-        learnedTemplateSuccessCount = usedTemplate.successCount;
-      }
-    }
+    final ({bool validated, int successCount}) learnedStats =
+        await _resolveLearnedTemplateStats(parsedTx);
 
     final SmsAutoSyncEligibilityResult autoSyncEligibility =
         autoSyncEligibilityEvaluator.evaluate(
@@ -944,8 +780,8 @@ class SmsSyncProcessor {
           accountMatch: matchResult,
           parsingSource: parsedTx.parsingSource,
           templateId: parsedTx.templateId,
-          learnedTemplateValidated: learnedTemplateValidated,
-          learnedTemplateSuccessCount: learnedTemplateSuccessCount,
+          learnedTemplateValidated: learnedStats.validated,
+          learnedTemplateSuccessCount: learnedStats.successCount,
           senderVerificationStatus: isObservedUnverifiedCandidate
               ? SenderAliasVerificationStatus.unconfigured
               : senderMatch.verificationStatus,
@@ -981,102 +817,485 @@ class SmsSyncProcessor {
       effectivePending = existingPending;
     }
 
+    // Stage 6: Commit or queue and dispatch the appropriate user notification.
     if (canAutoSync) {
-      final Account matchedAccount = matchResult.matchedAccount!;
-      final TransactionRecord ledgerRecord = _buildTransactionRecord(
+      return _commitAutoSyncTransaction(
         pending: effectivePending,
-        account: matchedAccount,
-        source: TransactionSource.smsAuto,
+        matchedAccount: matchResult.matchedAccount!,
+        settings: settings,
         now: now,
       );
-      final bool committed = await _transactionRepository
-          .commitPendingSmsTransaction(
-            pendingSmsId: effectivePending.id,
-            targetStatus: PendingSmsStatus.autoRecorded,
-            record: ledgerRecord,
-          );
-      if (committed && settings.showPostRecordAlerts) {
-        final bool isCredit =
-            ledgerRecord.transactionType == TransactionDirection.credit;
-        final String directionLabel = isCredit ? 'Credit' : 'Debit';
-        final String signedPrefix = isCredit ? '+' : '-';
-        final String formatted = MoneyFormatter.formatWithCodeMinor(
-          ledgerRecord.amountMinor,
-          matchedAccount.currency,
-          alwaysShowDecimals: true,
-        );
-        try {
-          await _notificationSource.showTransactionAddedNotification(
-            transactionId: ledgerRecord.id,
-            title: 'Dhare – Transaction Added',
-            body:
-                '${ledgerRecord.bankName} · $directionLabel · '
-                '$signedPrefix$formatted',
-          );
-        } catch (_) {
-          // Never fail or retry an already-committed ledger write if posting
-          // the post-record notification throws.
-        }
-      }
-      return committed
-          ? const _IncomingOutcome.autoRecorded()
-          : const _IncomingOutcome.skipped();
     }
 
     if (isDuplicateOrUncertain) {
-      if (settings.showPostRecordAlerts) {
-        final bool isCredit =
-            parsedTx.transactionType == SmsTransactionType.credit;
-        final String directionLabel = isCredit ? 'Credit' : 'Debit';
-        final String signedPrefix = isCredit ? '+' : '-';
-        final Currency? resolvedCurrency = Currency.tryFromToken(
-          canonicalCurrency,
-        );
-        final String formatted = resolvedCurrency == null
-            ? '$canonicalCurrency ${(amountMinor / 100.0).toStringAsFixed(2)}'
-            : MoneyFormatter.formatWithCodeMinor(
-                amountMinor,
-                resolvedCurrency,
-                alwaysShowDecimals: true,
-              );
-        try {
-          await _notificationSource.showDuplicateTransactionNotification(
-            transactionId: effectivePending.id,
-            title: 'Dhare – Duplicate Transaction Detected',
-            body:
-                '${parsedTx.bankName} · $directionLabel · '
-                '$signedPrefix$formatted already exists and was not added again.',
-          );
-        } catch (_) {
-          // Never fail duplicate flagging if posting the alert throws.
-        }
-      }
+      await _dispatchDuplicateAlert(
+        pendingId: effectivePending.id,
+        parsedTx: parsedTx,
+        canonicalCurrency: canonicalCurrency,
+        amountMinor: amountMinor,
+        settings: settings,
+      );
       return const _IncomingOutcome.savedPendingPossibleDuplicate();
     }
 
     if (!isUserConfirmedFormatMismatch) {
-      final bool canQuickAccept =
-          !isObservedUnverifiedCandidate &&
-          parsedTx.parsingSource.isEligibleForQuickAccept &&
-          !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
-          validation.isValid &&
-          matchResult.canQuickAccept &&
-          (parsedTx.transactionType == SmsTransactionType.debit ||
-              parsedTx.transactionType == SmsTransactionType.credit);
-
-      final ParsedSmsTransaction notificationTx = parsedTx.copyWith(
-        id: effectivePending.id,
-        currency: canonicalCurrency,
+      await _dispatchConfirmationNotification(
+        pendingId: effectivePending.id,
+        parsedTx: parsedTx,
+        canonicalCurrency: canonicalCurrency,
         amountMinor: amountMinor,
         occurredAt: occurredAt,
-      );
-      await _notificationSource.showTransactionConfirmationNotification(
-        notificationTx,
-        canAccept: canQuickAccept,
+        validation: validation,
+        matchResult: matchResult,
+        isObservedUnverifiedCandidate: isObservedUnverifiedCandidate,
       );
     }
 
     return const _IncomingOutcome.savedPending();
+  }
+
+  static bool _isUnparsed(SmsParseResult result) =>
+      result.isFailure ||
+      result.transaction == null ||
+      !result.detection.isRecognized;
+
+  /// Attempts fallback parsing layers in strict priority order when
+  /// deterministic parsing does not succeed:
+  /// 1. Local user-learned template matcher.
+  /// 2. Cloud AI LLM interpreter (rethrows retryable connectivity errors).
+  /// 3. User-confirmed format-mismatch extraction.
+  Future<_FallbackParseResolution> _tryFallbackParsing({
+    required IncomingSmsNotification notification,
+    required PreprocessedSms preprocessed,
+    required TrustedBankSenderMatchResult senderMatch,
+    required bool senderAllowed,
+    required SmsParseResult initialResult,
+    required Set<int> confirmedFormatMismatchQueueIds,
+  }) async {
+    SmsParseResult parseResult = initialResult;
+    SmsValidationResult? llmValidationOverride;
+    bool isUserConfirmedFormatMismatch = false;
+
+    if (_isUnparsed(parseResult) &&
+        _localTemplateMatcher != null &&
+        senderAllowed &&
+        !parseResult.detection.hasConflict) {
+      final SmsParseResult? learnedResult = await _localTemplateMatcher
+          .tryParse(
+            notification: notification,
+            preprocessed: preprocessed,
+            senderMatch: senderMatch,
+            detection: parseResult.detection,
+          );
+      if (learnedResult != null &&
+          learnedResult.isSuccess &&
+          learnedResult.transaction != null) {
+        parseResult = learnedResult;
+      }
+    }
+
+    if (_isUnparsed(parseResult) &&
+        _llmSmsInterpreter != null &&
+        senderAllowed &&
+        !parseResult.detection.hasConflict) {
+      final String idempotencyKey = SmsFingerprint.messageContentFingerprint(
+        normalizedSender: preprocessed.normalizedSender,
+        normalizedSingleLineBody: preprocessed.normalizedSingleLine,
+      );
+      final LlmInterpretationOutcome llmOutcome = await _llmSmsInterpreter
+          .interpretNotification(
+            notification: notification,
+            idempotencyKey: idempotencyKey,
+          );
+      if (llmOutcome.isInterpreted && llmOutcome.parseResult != null) {
+        parseResult = llmOutcome.parseResult!;
+        llmValidationOverride = llmOutcome.validationResult;
+      } else if (llmOutcome.status ==
+              LlmInterpretationStatus.retryableFailure &&
+          _llmSmsInterpreter.isBackendAvailable &&
+          llmOutcome.failureKind != LlmApiFailureKind.unconfigured &&
+          notification.queueId != null) {
+        throw _RetryableIncomingSmsException(
+          llmOutcome.reason ?? 'Cloud AI temporarily unavailable.',
+          requiresConnectivity: true,
+        );
+      }
+    }
+
+    if (_isUnparsed(parseResult) &&
+        parseResult.failureReason ==
+            SmsParseFailureReason.unsupportedBankFormat &&
+        notification.queueId != null &&
+        confirmedFormatMismatchQueueIds.contains(notification.queueId) &&
+        senderAllowed &&
+        !senderMatch.hasConflict &&
+        !parseResult.detection.hasConflict) {
+      final SmsParseResult confirmedResult = parser
+          .parseConfirmedFormatMismatch(
+            notification: notification,
+            verifiedBankFormat: senderMatch.format,
+          );
+      parseResult = confirmedResult;
+      if (confirmedResult.isSuccess && confirmedResult.transaction != null) {
+        isUserConfirmedFormatMismatch = true;
+      }
+    }
+
+    return _FallbackParseResolution(
+      parseResult: parseResult,
+      llmValidationOverride: llmValidationOverride,
+      isUserConfirmedFormatMismatch: isUserConfirmedFormatMismatch,
+    );
+  }
+
+  /// Classifies an unparsed SMS as either safely skipped (non-transaction or
+  /// non-financial noise) or rejected into non-retryable retention with a
+  /// structured diagnostic reason.
+  _IncomingOutcome _classifyParseFailure({
+    required PreprocessedSms preprocessed,
+    required TrustedBankSenderMatchResult senderMatch,
+    required ObservedSenderCandidateMatchResult? observedCandidateMatch,
+    required SmsParseResult parseResult,
+    required bool allowLegacy,
+    required bool isObservedUnverifiedCandidate,
+  }) {
+    final SmsBankFormat bankFormat = parseResult.detection.format;
+    final String sanitizedBodyForNonTxCheck =
+        SmsTransactionParser.stripKnownBankSecurityFooters(
+          preprocessed.normalizedBody,
+        );
+    if (parser.isNonTransactionMessage(sanitizedBodyForNonTxCheck) ||
+        (sanitizedBodyForNonTxCheck == preprocessed.normalizedBody &&
+            parseResult.failureReason ==
+                SmsParseFailureReason.nonTransactionMessage)) {
+      return const _IncomingOutcome.skipped();
+    }
+    if (senderMatch.hasConflict || parseResult.detection.hasConflict) {
+      return _IncomingOutcome.rejected(
+        reason: NativeIncomingRejectionReason.senderBodyConflict.dbValue,
+        bankFormat: senderMatch.isMatched ? senderMatch.format.name : null,
+      );
+    }
+
+    final bool looksFinancial = SmsPreprocessor.looksLikeTransactionCandidate(
+      preprocessed.normalizedBody,
+    );
+    final SmsBankFormat candidateBank = bankFormat.isKnown
+        ? bankFormat
+        : parseResult.detection.contentCandidateFormat;
+    final String? diagnosticBankFormat = candidateBank.isKnown
+        ? candidateBank.name
+        : null;
+
+    if (senderMatch.status == TrustedSenderMatchStatus.untrustedSource) {
+      if (looksFinancial ||
+          parseResult.failureReason == SmsParseFailureReason.missingAmount) {
+        return _IncomingOutcome.rejected(
+          reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
+          bankFormat: diagnosticBankFormat,
+        );
+      }
+      return const _IncomingOutcome.skipped();
+    }
+
+    if (senderMatch.isMatched &&
+        senderMatch.isLegacyUnverified &&
+        !allowLegacy &&
+        !isObservedUnverifiedCandidate) {
+      if (looksFinancial ||
+          parseResult.failureReason == SmsParseFailureReason.missingAmount) {
+        return _IncomingOutcome.rejected(
+          reason: NativeIncomingRejectionReason.unverifiedSender.dbValue,
+          bankFormat: senderMatch.format.name,
+        );
+      }
+      return const _IncomingOutcome.skipped();
+    }
+
+    if (senderMatch.isMatched || isObservedUnverifiedCandidate) {
+      final SmsBankFormat resolvedBank = senderMatch.isMatched
+          ? senderMatch.format
+          : observedCandidateMatch!.format;
+      if (!looksFinancial &&
+          parseResult.failureReason != SmsParseFailureReason.missingAmount) {
+        return const _IncomingOutcome.skipped();
+      }
+      return _IncomingOutcome.rejected(
+        reason: _rejectionReasonForFailure(parseResult.failureReason),
+        bankFormat: resolvedBank.name,
+      );
+    }
+
+    return const _IncomingOutcome.skipped();
+  }
+
+  /// Evaluates the parsed incoming transaction against non-dismissed pending
+  /// items and committed ledger transactions to guard against duplicates.
+  Future<SmsDuplicateEvaluation> _evaluateDuplicates({
+    required String pendingId,
+    required String exactFingerprint,
+    required ParsedSmsTransaction parsedTx,
+    required SmsBankFormat bankFormat,
+    required int amountMinor,
+    required String canonicalCurrency,
+    required DateTime occurredAt,
+    required String? matchedAccountId,
+  }) async {
+    final List<PendingSmsTransaction> allPendingRows =
+        await _pendingSmsRepository.getPendingTransactions();
+    final List<TransactionRecord> ledgerRows = await _transactionRepository
+        .getTransactions();
+
+    final SmsDuplicateCandidate incomingCandidate =
+        SmsDuplicateCandidate.fromParsed(
+          id: pendingId,
+          exactFingerprint: exactFingerprint,
+          parsed: parsedTx,
+          bankFormat: bankFormat,
+          amountMinor: amountMinor,
+          currency: canonicalCurrency,
+          occurredAt: occurredAt,
+          matchedAccountId: matchedAccountId,
+        );
+    final List<SmsDuplicateCandidate> existingPendingCandidates = allPendingRows
+        .where(
+          (PendingSmsTransaction p) => p.status != PendingSmsStatus.dismissed,
+        )
+        .map(SmsDuplicateCandidate.fromPending)
+        .toList(growable: false);
+    final List<SmsDuplicateCandidate> existingLedgerCandidates = ledgerRows
+        .map(SmsDuplicateCandidate.fromLedgerRecord)
+        .toList(growable: false);
+
+    return duplicateDetector.evaluate(
+      incoming: incomingCandidate,
+      existingPending: existingPendingCandidates,
+      existingLedger: existingLedgerCandidates,
+    );
+  }
+
+  /// Materializes a deterministic backing bank account when Auto-Sync is
+  /// active, all safety gates pass, no existing account matched, and an active
+  /// `allowAutoSync` monitored-bank rule is configured.
+  Future<SmsAccountMatchResult> _maybeMaterializeMonitoredAccount({
+    required SmsSyncSettings settings,
+    required SmsBankFormat bankFormat,
+    required ParsedSmsTransaction parsedTx,
+    required String canonicalCurrency,
+    required SmsValidationResult validation,
+    required List<SmsAccountMapping> mappings,
+    required SmsAccountMatchResult matchResult,
+    required bool senderAllowed,
+    required bool isObservedUnverifiedCandidate,
+    required bool isDuplicateOrUncertain,
+  }) async {
+    final Currency? parsedCurrency = Currency.tryFromToken(canonicalCurrency);
+    final bool qualifies =
+        settings.syncMode == SmsSyncMode.autoSync &&
+        !isObservedUnverifiedCandidate &&
+        senderAllowed &&
+        validation.isValid &&
+        !isDuplicateOrUncertain &&
+        parsedTx.confidence >= settings.minAutoSyncConfidence &&
+        (parsedTx.transactionType == SmsTransactionType.debit ||
+            parsedTx.transactionType == SmsTransactionType.credit) &&
+        parsedTx.parsingSource != SmsParsingSource.cloudLlm &&
+        !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
+        parsedCurrency != null &&
+        matchResult.status == SmsAccountMatchStatus.unmatched &&
+        matchResult.mapping == null;
+    if (!qualifies) {
+      return matchResult;
+    }
+
+    final SmsAccountMapping? activeRule =
+        SmsAccountMatcher.findActiveMonitoredBankRule(
+          bankFormat: bankFormat,
+          accountReference: parsedTx.accountReference,
+          mappings: mappings,
+        );
+    final String? targetType = SmsAccountMapping.normalizeTargetAccountType(
+      activeRule?.targetAccountType,
+    );
+    if (activeRule == null || !activeRule.allowAutoSync || targetType == null) {
+      return matchResult;
+    }
+
+    final Account? materialized = await _ensureAutoSyncMonitoredBankAccount(
+      bankFormat: bankFormat,
+      targetType: targetType,
+      currency: parsedCurrency,
+    );
+    if (materialized == null) {
+      return matchResult;
+    }
+
+    final List<Account> refreshedAccounts = await _accountRepository
+        .getAccounts();
+    return accountMatcher.match(
+      bankFormat: bankFormat,
+      accountReference: parsedTx.accountReference,
+      transactionCurrency: canonicalCurrency,
+      mappings: mappings,
+      accounts: refreshedAccounts,
+    );
+  }
+
+  /// Resolves validation status and historical success count for a learned
+  /// template used during parsing.
+  Future<({bool validated, int successCount})> _resolveLearnedTemplateStats(
+    ParsedSmsTransaction parsedTx,
+  ) async {
+    if (parsedTx.parsingSource != SmsParsingSource.learnedTemplate ||
+        parsedTx.templateId == null) {
+      return (validated: false, successCount: 0);
+    }
+    final LearnedSmsTemplateRepository? tplRepo =
+        _resolveLearnedTemplateRepository();
+    final LearnedSmsTemplate? usedTemplate = tplRepo == null
+        ? null
+        : await tplRepo.getById(parsedTx.templateId!);
+    if (usedTemplate == null || !usedTemplate.isUsableForLiveParsing) {
+      return (validated: false, successCount: 0);
+    }
+    final LearnedTemplateSpec? spec = LearnedTemplateSpec.tryFromJsonString(
+      usedTemplate.extractionSpecJson,
+    );
+    return (
+      validated: spec?.validationSummary?.isValid ?? false,
+      successCount: usedTemplate.successCount,
+    );
+  }
+
+  /// Commits an Auto-Sync transaction atomically and posts a post-record alert
+  /// when enabled.
+  Future<_IncomingOutcome> _commitAutoSyncTransaction({
+    required PendingSmsTransaction pending,
+    required Account matchedAccount,
+    required SmsSyncSettings settings,
+    required DateTime now,
+  }) async {
+    final TransactionRecord ledgerRecord = _buildTransactionRecord(
+      pending: pending,
+      account: matchedAccount,
+      source: TransactionSource.smsAuto,
+      now: now,
+    );
+    final bool committed = await _transactionRepository
+        .commitPendingSmsTransaction(
+          pendingSmsId: pending.id,
+          targetStatus: PendingSmsStatus.autoRecorded,
+          record: ledgerRecord,
+        );
+    if (committed && settings.showPostRecordAlerts) {
+      final bool isCredit =
+          ledgerRecord.transactionType == TransactionDirection.credit;
+      final String summary = _formatTransactionAlertSummary(
+        bankName: ledgerRecord.bankName,
+        isCredit: isCredit,
+        amountMinor: ledgerRecord.amountMinor,
+        currency: matchedAccount.currency,
+        currencyCodeFallback: matchedAccount.currency.code,
+      );
+      try {
+        await _notificationSource.showTransactionAddedNotification(
+          transactionId: ledgerRecord.id,
+          title: transactionAddedNotificationTitle,
+          body: summary,
+        );
+      } catch (_) {
+        // Never fail or retry an already-committed ledger write if posting
+        // the post-record notification throws.
+      }
+    }
+    return committed
+        ? const _IncomingOutcome.autoRecorded()
+        : const _IncomingOutcome.skipped();
+  }
+
+  /// Posts a privacy-safe alert when a possible duplicate transaction is
+  /// held in Pending SMS Review.
+  Future<void> _dispatchDuplicateAlert({
+    required String pendingId,
+    required ParsedSmsTransaction parsedTx,
+    required String canonicalCurrency,
+    required int amountMinor,
+    required SmsSyncSettings settings,
+  }) async {
+    if (!settings.showPostRecordAlerts) {
+      return;
+    }
+    final String summary = _formatTransactionAlertSummary(
+      bankName: parsedTx.bankName,
+      isCredit: parsedTx.transactionType == SmsTransactionType.credit,
+      amountMinor: amountMinor,
+      currency: Currency.tryFromToken(canonicalCurrency),
+      currencyCodeFallback: canonicalCurrency,
+    );
+    try {
+      await _notificationSource.showDuplicateTransactionNotification(
+        transactionId: pendingId,
+        title: duplicateTransactionNotificationTitle,
+        body: '$summary already exists and was not added again.',
+      );
+    } catch (_) {
+      // Never fail duplicate flagging if posting the alert throws.
+    }
+  }
+
+  /// Posts an interactive confirmation notification for a pending SMS
+  /// transaction awaiting Review First confirmation.
+  Future<void> _dispatchConfirmationNotification({
+    required String pendingId,
+    required ParsedSmsTransaction parsedTx,
+    required String canonicalCurrency,
+    required int amountMinor,
+    required DateTime occurredAt,
+    required SmsValidationResult validation,
+    required SmsAccountMatchResult matchResult,
+    required bool isObservedUnverifiedCandidate,
+  }) async {
+    final bool canQuickAccept =
+        !isObservedUnverifiedCandidate &&
+        parsedTx.parsingSource.isEligibleForQuickAccept &&
+        !SmsParsingSource.hasCloudLlmTemplateMarker(parsedTx.templateId) &&
+        validation.isValid &&
+        matchResult.canQuickAccept &&
+        (parsedTx.transactionType == SmsTransactionType.debit ||
+            parsedTx.transactionType == SmsTransactionType.credit);
+
+    final ParsedSmsTransaction notificationTx = parsedTx.copyWith(
+      id: pendingId,
+      currency: canonicalCurrency,
+      amountMinor: amountMinor,
+      occurredAt: occurredAt,
+    );
+    await _notificationSource.showTransactionConfirmationNotification(
+      notificationTx,
+      canAccept: canQuickAccept,
+    );
+  }
+
+  /// Formats a privacy-safe single-line alert summary
+  /// (`Bank · Credit/Debit · +/-CURRENCY AMOUNT`).
+  static String _formatTransactionAlertSummary({
+    required String bankName,
+    required bool isCredit,
+    required int amountMinor,
+    required Currency? currency,
+    required String currencyCodeFallback,
+  }) {
+    final String directionLabel = isCredit ? 'Credit' : 'Debit';
+    final String signedPrefix = isCredit ? '+' : '-';
+    final String formatted = currency == null
+        ? '$currencyCodeFallback '
+              '${(amountMinor / _minorUnitsPerMajorUnit).toStringAsFixed(2)}'
+        : MoneyFormatter.formatWithCodeMinor(
+            amountMinor,
+            currency,
+            alwaysShowDecimals: true,
+          );
+    return '$bankName · $directionLabel · $signedPrefix$formatted';
   }
 
   Future<Account?> _ensureAutoSyncMonitoredBankAccount({
@@ -1085,7 +1304,7 @@ class SmsSyncProcessor {
     required Currency currency,
   }) async {
     final String deterministicId =
-        'acc_sms_${bankFormat.name}_${targetType}_${currency.name}';
+        '$_autoSyncAccountIdPrefix${bankFormat.name}_${targetType}_${currency.name}';
     final Account? existing = await _accountRepository.getAccountById(
       deterministicId,
     );
@@ -1132,7 +1351,7 @@ class SmsSyncProcessor {
       pending.transactionType,
     );
     return TransactionRecord(
-      id: 'txn_${pending.id}',
+      id: '$_transactionIdPrefix${pending.id}',
       accountId: account.id,
       transactionType: direction,
       amountMinor: pending.amountMinor,
@@ -1180,19 +1399,33 @@ class SmsSyncProcessor {
   }
 
   static String _pendingIdForFingerprint(String fingerprint) {
-    return 'psms_${SmsFingerprint.sha256Hex(fingerprint).substring(0, 24)}';
+    final String hashPrefix = SmsFingerprint.sha256Hex(fingerprint)
+        .substring(0, _pendingIdHashLength);
+    return '$_pendingSmsIdPrefix$hashPrefix';
   }
 
   static String _fnv1a64Hex(String input) {
-    int low = 0x811c9dc5;
-    int high = 0x9e3779b9;
+    int low = _fnv1aLowOffsetBasis;
+    int high = _fnv1aHighOffsetBasis;
     for (final int unit in input.codeUnits) {
-      low = ((low ^ unit) * 0x01000193) & 0xffffffff;
-      high = ((high ^ (unit + low)) * 0x01000193) & 0xffffffff;
+      low = ((low ^ unit) * _fnv1aPrime) & _uint32Mask;
+      high = ((high ^ (unit + low)) * _fnv1aPrime) & _uint32Mask;
     }
     return '${high.toRadixString(16).padLeft(8, '0')}'
         '${low.toRadixString(16).padLeft(8, '0')}';
   }
+}
+
+class _FallbackParseResolution {
+  const _FallbackParseResolution({
+    required this.parseResult,
+    required this.llmValidationOverride,
+    required this.isUserConfirmedFormatMismatch,
+  });
+
+  final SmsParseResult parseResult;
+  final SmsValidationResult? llmValidationOverride;
+  final bool isUserConfirmedFormatMismatch;
 }
 
 enum _IncomingOutcomeType {

@@ -2,16 +2,12 @@ package com.example.finance_app
 
 import android.Manifest
 import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -29,7 +25,6 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
@@ -73,7 +68,6 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   const val CHANNEL_DETECTED_DESCRIPTION =
     "Alerts requiring review or confirmation for detected SMS transactions."
 
-  private const val LEGACY_CHANNEL_ADDED_ID = "dhare_sms_auto_added"
   const val CHANNEL_ADDED_ID = "dhare_sms_auto_added_v2"
   const val CHANNEL_ADDED_NAME = "Transaction Added"
   const val CHANNEL_ADDED_DESCRIPTION =
@@ -1133,25 +1127,20 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     return true
   }
 
-  fun notificationIdFor(transactionId: String): Int {
-    val positive = transactionId.hashCode() and 0x7fffffff
-    return if (positive == 0) 1 else positive
-  }
+  fun notificationIdFor(transactionId: String): Int =
+    SmsAlertNotificationManager.notificationIdFor(transactionId)
 
   /**
    * Computes a collision-resistant per-action `requestCode` alongside unique
    * `dhare://sms/action/<slug>/<encodedId>` URI data.
    */
   @VisibleForTesting
-  internal fun uniqueRequestCode(actionSlug: String, transactionId: String): Int {
-    val positive = "$actionSlug:${transactionId.trim()}".hashCode() and 0x7fffffff
-    return if (positive == 0) 1 else positive
-  }
+  internal fun uniqueRequestCode(actionSlug: String, transactionId: String): Int =
+    SmsAlertNotificationManager.uniqueRequestCode(actionSlug, transactionId)
 
   @VisibleForTesting
-  internal fun buildActionUri(actionSlug: String, transactionId: String): Uri {
-    return Uri.parse("dhare://sms/action/$actionSlug/${Uri.encode(transactionId.trim())}")
-  }
+  internal fun buildActionUri(actionSlug: String, transactionId: String): Uri =
+    SmsAlertNotificationManager.buildActionUri(actionSlug, transactionId)
 
   @VisibleForTesting
   internal fun createDetectedReviewIntent(
@@ -1159,61 +1148,45 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     transactionId: String,
     notificationId: Int,
     transactionJson: String?,
-  ): Intent {
-    return Intent(context, MainActivity::class.java).apply {
-      action = ACTION_REVIEW_TRANSACTION
-      data = buildActionUri("review", transactionId)
-      addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-      putExtra(EXTRA_TRANSACTION_ID, transactionId)
-      putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-      if (transactionJson != null) {
-        putExtra(EXTRA_TRANSACTION_JSON, transactionJson)
-      }
-    }
-  }
+  ): Intent = SmsAlertNotificationManager.createDetectedReviewIntent(
+    context = context,
+    transactionId = transactionId,
+    notificationId = notificationId,
+    transactionJson = transactionJson,
+  )
 
   @VisibleForTesting
   internal fun createAcceptIntent(
     context: Context,
     transactionId: String,
     notificationId: Int,
-  ): Intent {
-    return Intent(context, TransactionNotificationActionReceiver::class.java).apply {
-      action = ACTION_ACCEPT_TRANSACTION
-      data = buildActionUri("accept", transactionId)
-      putExtra(EXTRA_TRANSACTION_ID, transactionId)
-      putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-    }
-  }
+  ): Intent = SmsAlertNotificationManager.createAcceptIntent(
+    context = context,
+    transactionId = transactionId,
+    notificationId = notificationId,
+  )
 
   @VisibleForTesting
   internal fun createDismissIntent(
     context: Context,
     transactionId: String,
     notificationId: Int,
-  ): Intent {
-    return Intent(context, TransactionNotificationActionReceiver::class.java).apply {
-      action = ACTION_DISMISS_TRANSACTION
-      data = buildActionUri("dismiss", transactionId)
-      putExtra(EXTRA_TRANSACTION_ID, transactionId)
-      putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-    }
-  }
+  ): Intent = SmsAlertNotificationManager.createDismissIntent(
+    context = context,
+    transactionId = transactionId,
+    notificationId = notificationId,
+  )
 
   @VisibleForTesting
   internal fun createViewDetailsIntent(
     context: Context,
     confirmedTxId: String,
     notificationId: Int,
-  ): Intent {
-    return Intent(context, MainActivity::class.java).apply {
-      action = ACTION_VIEW_TRANSACTION_DETAILS
-      data = buildActionUri("view", confirmedTxId)
-      addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-      putExtra(EXTRA_TRANSACTION_ID, confirmedTxId)
-      putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-    }
-  }
+  ): Intent = SmsAlertNotificationManager.createViewDetailsIntent(
+    context = context,
+    confirmedTxId = confirmedTxId,
+    notificationId = notificationId,
+  )
 
   override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
     handleMethodCall(call, result, EngineScope.ANY_ATTACHED)
@@ -1874,425 +1847,42 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private fun showDetectedNotification(
     context: Context,
     args: Map<String, Any?>,
-  ): Boolean {
-    if (!areAppNotificationsEnabled(context)) {
-      return false
-    }
-
-    val transactionId = args["id"]?.toString()?.trim().orEmpty()
-    if (transactionId.isEmpty()) {
-      return false
-    }
-
-    val canAccept = (args["canAccept"] as? Boolean) ?: false
-    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "Dhare – Transaction Detected" }
-    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "Tap Review Details to inspect and confirm." }
-    val transactionJson = serializeTransactionJson(args)
-
-    val manager =
-      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        ?: return false
-    ensureDetectedChannel(manager)
-
-    val notificationId = notificationIdFor(transactionId)
-    val pendingFlags = pendingIntentFlags()
-    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
-      ?: android.R.drawable.ic_dialog_info
-
-    val reviewPendingIntent = PendingIntent.getActivity(
-      context,
-      uniqueRequestCode("review", transactionId),
-      createDetectedReviewIntent(context, transactionId, notificationId, transactionJson),
-      pendingFlags,
-    )
-    val dismissPendingIntent = PendingIntent.getBroadcast(
-      context,
-      uniqueRequestCode("dismiss", transactionId),
-      createDismissIntent(context, transactionId, notificationId),
-      pendingFlags,
-    )
-    val acceptPendingIntent = if (canAccept) {
-      PendingIntent.getBroadcast(
-        context,
-        uniqueRequestCode("accept", transactionId),
-        createAcceptIntent(context, transactionId, notificationId),
-        pendingFlags,
-      )
-    } else {
-      null
-    }
-
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(context, CHANNEL_DETECTED_ID)
-    } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(context)
-    }
-
-    builder
-      .setSmallIcon(smallIcon)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
-      .setAutoCancel(false)
-      .setContentIntent(reviewPendingIntent)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      if (acceptPendingIntent != null) {
-        builder.addAction(
-          Notification.Action.Builder(
-            null as Icon?,
-            "Accept",
-            acceptPendingIntent,
-          ).build(),
-        )
-      }
-      builder.addAction(
-        Notification.Action.Builder(
-          null as Icon?,
-          "Review Details",
-          reviewPendingIntent,
-        ).build(),
-      )
-      builder.addAction(
-        Notification.Action.Builder(
-          null as Icon?,
-          "Dismiss",
-          dismissPendingIntent,
-        ).build(),
-      )
-    } else {
-      if (acceptPendingIntent != null) {
-        @Suppress("DEPRECATION")
-        builder.addAction(0, "Accept", acceptPendingIntent)
-      }
-      @Suppress("DEPRECATION")
-      builder.addAction(0, "Review Details", reviewPendingIntent)
-      @Suppress("DEPRECATION")
-      builder.addAction(0, "Dismiss", dismissPendingIntent)
-    }
-
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      @Suppress("DEPRECATION")
-      builder.setPriority(Notification.PRIORITY_HIGH)
-    }
-
-    return try {
-      manager.notify(notificationId, builder.build())
-      true
-    } catch (_: SecurityException) {
-      false
-    }
-  }
+  ): Boolean = SmsAlertNotificationManager.showDetectedNotification(
+    context = context,
+    args = args,
+    notificationsEnabled = areAppNotificationsEnabled(context),
+  )
 
   private fun showAddedNotification(
     context: Context,
     args: Map<String, Any?>,
-  ): Boolean {
-    if (!areAppNotificationsEnabled(context)) {
-      return false
-    }
-
-    val confirmedTxId = args["id"]?.toString()?.trim().orEmpty()
-    if (confirmedTxId.isEmpty()) {
-      return false
-    }
-
-    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "Dhare – Transaction Added" }
-    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "Tap View Details to inspect this transaction." }
-
-    val manager =
-      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        ?: return false
-    ensureAddedChannel(manager)
-
-    val notificationId = notificationIdFor("added:$confirmedTxId")
-    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
-      ?: android.R.drawable.ic_dialog_info
-    val viewDetailsPendingIntent = PendingIntent.getActivity(
-      context,
-      uniqueRequestCode("view", confirmedTxId),
-      createViewDetailsIntent(context, confirmedTxId, notificationId),
-      pendingIntentFlags(),
-    )
-
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(context, CHANNEL_ADDED_ID)
-    } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(context)
-    }
-
-    builder
-      .setSmallIcon(smallIcon)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
-      .setAutoCancel(false)
-      .setContentIntent(viewDetailsPendingIntent)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      builder.addAction(
-        Notification.Action.Builder(
-          null as Icon?,
-          "View Details",
-          viewDetailsPendingIntent,
-        ).build(),
-      )
-    } else {
-      @Suppress("DEPRECATION")
-      builder.addAction(0, "View Details", viewDetailsPendingIntent)
-    }
-
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      @Suppress("DEPRECATION")
-      builder.setPriority(Notification.PRIORITY_HIGH)
-    }
-
-    return try {
-      manager.notify(notificationId, builder.build())
-      true
-    } catch (_: SecurityException) {
-      false
-    }
-  }
+  ): Boolean = SmsAlertNotificationManager.showAddedNotification(
+    context = context,
+    args = args,
+    notificationsEnabled = areAppNotificationsEnabled(context),
+  )
 
   private fun showDuplicateNotification(
     context: Context,
     args: Map<String, Any?>,
-  ): Boolean {
-    if (!areAppNotificationsEnabled(context)) {
-      return false
-    }
-
-    val pendingTxId = args["id"]?.toString()?.trim().orEmpty()
-    if (pendingTxId.isEmpty()) {
-      return false
-    }
-
-    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "Dhare – Duplicate Transaction Detected" }
-    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "This transaction already exists and was not added again." }
-
-    val manager =
-      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        ?: return false
-    ensureDetectedChannel(manager)
-
-    val notificationId = notificationIdFor("duplicate:$pendingTxId")
-    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
-      ?: android.R.drawable.ic_dialog_info
-    val reviewPendingIntent = PendingIntent.getActivity(
-      context,
-      uniqueRequestCode("dup_review", pendingTxId),
-      createDetectedReviewIntent(context, pendingTxId, notificationId, null),
-      pendingIntentFlags(),
-    )
-
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(context, CHANNEL_DETECTED_ID)
-    } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(context)
-    }
-
-    builder
-      .setSmallIcon(smallIcon)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
-      .setAutoCancel(true)
-      .setContentIntent(reviewPendingIntent)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      builder.addAction(
-        Notification.Action.Builder(
-          null as Icon?,
-          "Review Details",
-          reviewPendingIntent,
-        ).build(),
-      )
-    } else {
-      @Suppress("DEPRECATION")
-      builder.addAction(0, "Review Details", reviewPendingIntent)
-    }
-
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      @Suppress("DEPRECATION")
-      builder.setPriority(Notification.PRIORITY_DEFAULT)
-    }
-
-    return try {
-      manager.notify(notificationId, builder.build())
-      true
-    } catch (_: SecurityException) {
-      false
-    }
-  }
+  ): Boolean = SmsAlertNotificationManager.showDuplicateNotification(
+    context = context,
+    args = args,
+    notificationsEnabled = areAppNotificationsEnabled(context),
+  )
 
   private fun showUnsupportedFormatNotification(
     context: Context,
     args: Map<String, Any?>,
-  ): Boolean {
-    if (!areAppNotificationsEnabled(context)) {
-      return false
-    }
+  ): Boolean = SmsAlertNotificationManager.showUnsupportedFormatNotification(
+    context = context,
+    args = args,
+    notificationsEnabled = areAppNotificationsEnabled(context),
+  )
 
-    val itemId = args["id"]?.toString()?.trim().orEmpty()
-    if (itemId.isEmpty()) {
-      return false
-    }
+  private fun ensureNotificationChannels(context: Context) =
+    SmsAlertNotificationManager.ensureNotificationChannels(context)
 
-    val title = args["notificationTitle"]?.toString()?.trim().orEmpty()
-      .ifEmpty { "New SMS Format Needs Review" }
-    val body = args["notificationBody"]?.toString()?.trim().orEmpty()
-      .ifEmpty {
-        "We received a bank SMS in a format Dhare doesn't recognize yet. " +
-          "Please review and confirm the format before proceeding."
-      }
-
-    val manager =
-      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        ?: return false
-    ensureDetectedChannel(manager)
-
-    val notificationId = notificationIdFor("unsupported:$itemId")
-    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
-      ?: android.R.drawable.ic_dialog_info
-    val reviewPendingIntent = PendingIntent.getActivity(
-      context,
-      uniqueRequestCode("unsupported_review", itemId),
-      createDetectedReviewIntent(context, itemId, notificationId, null),
-      pendingIntentFlags(),
-    )
-
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(context, CHANNEL_DETECTED_ID)
-    } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(context)
-    }
-
-    builder
-      .setSmallIcon(smallIcon)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
-      .setAutoCancel(true)
-      .setContentIntent(reviewPendingIntent)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      builder.addAction(
-        Notification.Action.Builder(
-          null as Icon?,
-          "Review Details",
-          reviewPendingIntent,
-        ).build(),
-      )
-    } else {
-      @Suppress("DEPRECATION")
-      builder.addAction(0, "Review Details", reviewPendingIntent)
-    }
-
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      @Suppress("DEPRECATION")
-      builder.setPriority(Notification.PRIORITY_HIGH)
-    }
-
-    return try {
-      manager.notify(notificationId, builder.build())
-      true
-    } catch (_: SecurityException) {
-      false
-    }
-  }
-
-  private fun ensureNotificationChannels(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      return
-    }
-    val manager =
-      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        ?: return
-    ensureDetectedChannel(manager)
-    ensureAddedChannel(manager)
-  }
-
-  private fun serializeTransactionJson(args: Map<String, Any?>): String? {
-    return try {
-      JSONObject(args).toString()
-    } catch (_: Exception) {
-      null
-    }
-  }
-
-  private fun pendingIntentFlags(): Int {
-    return PendingIntent.FLAG_UPDATE_CURRENT or
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        PendingIntent.FLAG_IMMUTABLE
-      } else {
-        0
-      }
-  }
-
-  private fun ensureDetectedChannel(manager: NotificationManager) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      return
-    }
-    if (manager.getNotificationChannel(CHANNEL_DETECTED_ID) != null) {
-      return
-    }
-    val channel = NotificationChannel(
-      CHANNEL_DETECTED_ID,
-      CHANNEL_DETECTED_NAME,
-      NotificationManager.IMPORTANCE_HIGH,
-    ).apply {
-      description = CHANNEL_DETECTED_DESCRIPTION
-    }
-    manager.createNotificationChannel(channel)
-  }
-
-  private fun ensureAddedChannel(manager: NotificationManager) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      return
-    }
-    if (manager.getNotificationChannel(LEGACY_CHANNEL_ADDED_ID) != null) {
-      manager.deleteNotificationChannel(LEGACY_CHANNEL_ADDED_ID)
-    }
-    if (manager.getNotificationChannel(CHANNEL_ADDED_ID) != null) {
-      return
-    }
-    val channel = NotificationChannel(
-      CHANNEL_ADDED_ID,
-      CHANNEL_ADDED_NAME,
-      NotificationManager.IMPORTANCE_HIGH,
-    ).apply {
-      description = CHANNEL_ADDED_DESCRIPTION
-    }
-    manager.createNotificationChannel(channel)
-  }
-
-  private fun parseTransactionJson(rawJson: String?): Map<String, Any?>? {
-    if (rawJson.isNullOrBlank()) {
-      return null
-    }
-    return try {
-      val json = JSONObject(rawJson)
-      val map = mutableMapOf<String, Any?>()
-      val keys = json.keys()
-      while (keys.hasNext()) {
-        val key = keys.next()
-        val value = json.opt(key)
-        map[key] = if (value == JSONObject.NULL) null else value
-      }
-      map
-    } catch (_: Exception) {
-      null
-    }
-  }
+  private fun parseTransactionJson(rawJson: String?): Map<String, Any?>? =
+    SmsAlertNotificationManager.parseTransactionJson(rawJson)
 }
