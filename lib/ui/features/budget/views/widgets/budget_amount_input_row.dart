@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../domain/models/currency.dart';
 import '../../../../core/formatters/money_formatter.dart';
+import '../../../../core/formatters/thousands_separator_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Reusable row with icon badge, title, optional spending summary/progress bar,
@@ -77,7 +78,7 @@ class _BudgetAmountInputRowState extends State<BudgetAmountInputRow> {
   }
 
   String _formattedInitialValue() {
-    return MoneyFormatter.formatWithCodeMinor(
+    return MoneyFormatter.formatMinorNumber(
       widget.amountMinor,
       widget.currency,
     );
@@ -194,6 +195,13 @@ class _BudgetAmountInputRowState extends State<BudgetAmountInputRow> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: [
+                  ThousandsSeparatorInputFormatter(
+                    maxDecimalDigits: widget.currency.decimalDigits,
+                    allowNegative: false,
+                    allowInvalidPassthrough: true,
+                  ),
+                ],
                 textAlign: TextAlign.end,
                 onChanged: _handleChanged,
                 style: textTheme.titleSmall?.copyWith(
@@ -202,6 +210,11 @@ class _BudgetAmountInputRowState extends State<BudgetAmountInputRow> {
                 ),
                 decoration: InputDecoration(
                   isDense: true,
+                  prefixText: '${widget.currency.code} ',
+                  prefixStyle: textTheme.labelMedium?.copyWith(
+                    color: AppColors.lime,
+                    fontWeight: FontWeight.w700,
+                  ),
                   filled: true,
                   fillColor: isLight
                       ? const Color(0xFFF4F3EF)

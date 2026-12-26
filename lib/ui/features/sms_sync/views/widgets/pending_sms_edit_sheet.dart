@@ -9,6 +9,7 @@ import '../../../../../domain/models/sms_account_mapping.dart';
 import '../../../../../domain/models/transaction_record.dart';
 import '../../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../core/formatters/money_formatter.dart';
+import '../../../../core/formatters/thousands_separator_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/sheet_drag_handle.dart';
 import 'sms_parsing_provenance_badge.dart';
@@ -430,6 +431,17 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: [
+                  ThousandsSeparatorInputFormatter(
+                    maxDecimalDigits:
+                        (pendingCurrency ??
+                                assignedAccount?.currency ??
+                                Currency.lkr)
+                            .decimalDigits,
+                    allowNegative: false,
+                    allowInvalidPassthrough: true,
+                  ),
+                ],
                 style: textTheme.bodyLarge?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

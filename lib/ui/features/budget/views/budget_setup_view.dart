@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/category.dart';
 import '../../../../domain/models/monthly_budget_summary.dart';
 import '../../../core/formatters/money_formatter.dart';
+import '../../../core/formatters/thousands_separator_input_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -228,6 +229,7 @@ class _BudgetSetupViewState extends State<BudgetSetupView> {
                             // 3. Unified Overview Card: Remaining to Allocate + Compact Monthly Income
                             _BudgetOverviewCard(
                               currencyCode: vm.currency.code,
+                              decimalDigits: vm.currency.decimalDigits,
                               remainingLabel: remainingLabel,
                               budgetState: budgetState,
                               allocationRatio: allocationRatio,
@@ -497,6 +499,7 @@ class _BudgetSectionHeader extends StatelessWidget {
 class _BudgetOverviewCard extends StatelessWidget {
   const _BudgetOverviewCard({
     required this.currencyCode,
+    required this.decimalDigits,
     required this.remainingLabel,
     required this.budgetState,
     required this.allocationRatio,
@@ -509,6 +512,7 @@ class _BudgetOverviewCard extends StatelessWidget {
   });
 
   final String currencyCode;
+  final int decimalDigits;
   final String remainingLabel;
   final ZeroBasedBudgetState budgetState;
   final double allocationRatio;
@@ -705,6 +709,13 @@ class _BudgetOverviewCard extends StatelessWidget {
                                     decimal: true,
                                     signed: false,
                                   ),
+                              inputFormatters: [
+                                ThousandsSeparatorInputFormatter(
+                                  maxDecimalDigits: decimalDigits,
+                                  allowNegative: false,
+                                  allowInvalidPassthrough: true,
+                                ),
+                              ],
                               textAlign: TextAlign.end,
                               onChanged: onIncomeChanged,
                               style: textTheme.titleSmall?.copyWith(

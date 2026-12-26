@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/category.dart';
 import '../../../../domain/models/monthly_budget_summary.dart';
 import '../../../core/formatters/money_formatter.dart';
+import '../../../core/formatters/thousands_separator_input_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
@@ -439,6 +440,14 @@ class _CreateBudgetCategoryViewState extends State<CreateBudgetCategoryView> {
                                                 const TextInputType.numberWithOptions(
                                                   decimal: true,
                                                 ),
+                                            inputFormatters: [
+                                              ThousandsSeparatorInputFormatter(
+                                                maxDecimalDigits:
+                                                    vm.currency.decimalDigits,
+                                                allowNegative: false,
+                                                allowInvalidPassthrough: true,
+                                              ),
+                                            ],
                                             textAlign: TextAlign.end,
                                             onChanged: _handleAmountChanged,
                                             style: textTheme.titleMedium

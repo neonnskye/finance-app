@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../ui/core/formatters/thousands_separator_input_formatter.dart';
 import '../../../ui/core/theme/app_theme.dart';
 import '../../domain/models/parsed_sms_transaction.dart';
 import '../../domain/models/sms_bank_format.dart';
@@ -219,6 +220,12 @@ class _SmsTransactionReviewScreenState
                                     const TextInputType.numberWithOptions(
                                       decimal: true,
                                     ),
+                                inputFormatters: const [
+                                  ThousandsSeparatorInputFormatter(
+                                    allowNegative: false,
+                                    allowInvalidPassthrough: true,
+                                  ),
+                                ],
                                 decoration: const InputDecoration(
                                   labelText: 'Amount',
                                   hintText: '0.00',

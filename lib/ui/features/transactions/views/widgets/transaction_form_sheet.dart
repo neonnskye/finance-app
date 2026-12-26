@@ -5,6 +5,7 @@ import '../../../../../domain/models/account.dart';
 import '../../../../../domain/models/currency.dart';
 import '../../../../../domain/models/dashboard_transaction.dart';
 import '../../../../../domain/models/transaction_record.dart';
+import '../../../../core/formatters/thousands_separator_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../sms_sync/views/widgets/sms_parsing_provenance_badge.dart';
 
@@ -410,6 +411,13 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [
+                        ThousandsSeparatorInputFormatter(
+                          maxDecimalDigits: account.currency.decimalDigits,
+                          allowNegative: false,
+                          allowInvalidPassthrough: true,
+                        ),
+                      ],
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
                         labelText: 'Amount',
