@@ -282,8 +282,9 @@ void main() {
             receivedPreprocessedText = preprocessedText;
             return const ParsedReceiptResult.success(
               ParsedReceipt(
-                descriptionRow: 'r01',
-                description: 'Groceries at Keells Super',
+                description: 'Grocery items',
+                merchantRow: 'r01',
+                merchant: 'Keells Super',
                 amountRow: 'r01',
                 amount: '1250.00',
               ),
@@ -309,7 +310,7 @@ void main() {
       final int reasoningTextIndex = combinedLog.indexOf(
         'Found total 1250.00 on r01.',
       );
-      final int jsonIndex = combinedLog.indexOf('"description": "Groceries');
+      final int jsonIndex = combinedLog.indexOf('"description": "Grocery');
       expect(reasoningHeaderIndex, isNonNegative);
       expect(reasoningTextIndex, greaterThan(reasoningHeaderIndex));
       expect(jsonIndex, greaterThan(reasoningTextIndex));
@@ -329,7 +330,9 @@ void main() {
               RecognizedText(text: '   \n\t  ', blocks: const []),
           parseReceipt: (String preprocessedText) async {
             parseCallCount++;
-            return const ParsedReceiptResult.success(ParsedReceipt());
+            return const ParsedReceiptResult.success(
+              ParsedReceipt(description: 'Grocery items'),
+            );
           },
         ),
       );

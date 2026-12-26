@@ -23,6 +23,7 @@ Map<String, Object?> _chatCompletionPayload({
   String? reasoningContent,
   String? reasoning,
   List<Map<String, Object?>>? reasoningDetails,
+  String finishReason = 'stop',
 }) {
   return <String, Object?>{
     'id': 'chatcmpl-test-1',
@@ -41,7 +42,7 @@ Map<String, Object?> _chatCompletionPayload({
           'reasoning': ?reasoning,
           'reasoning_details': ?reasoningDetails,
         },
-        'finish_reason': 'stop',
+        'finish_reason': finishReason,
       },
     ],
   };
@@ -64,13 +65,16 @@ void main() {
   const String sampleReceiptJson = '''
 {
   "description_row": "r01",
-  "description": "Groceries at Keells Super",
+  "description": "Grocery items",
+  "merchant_row": "r01",
+  "merchant": "Keells Super",
   "currency_row": null,
   "currency": null,
   "amount_row": "r01",
   "amount": "1250.00",
   "timestamp_row": null,
   "timestamp": null,
+  "notes": "Rice 5kg 1250.00",
   "flags": ["amount_uncertain"]
 }
 ''';
@@ -190,13 +194,16 @@ void main() {
       expect(result.rawContent, sampleReceiptJson);
       expect(result.receipt, isNotNull);
       expect(result.receipt!.descriptionRow, 'r01');
-      expect(result.receipt!.description, 'Groceries at Keells Super');
+      expect(result.receipt!.description, 'Grocery items');
+      expect(result.receipt!.merchantRow, 'r01');
+      expect(result.receipt!.merchant, 'Keells Super');
       expect(result.receipt!.currencyRow, isNull);
       expect(result.receipt!.currency, isNull);
       expect(result.receipt!.amountRow, 'r01');
       expect(result.receipt!.amount, '1250.00');
       expect(result.receipt!.timestampRow, isNull);
       expect(result.receipt!.timestamp, isNull);
+      expect(result.receipt!.notes, 'Rice 5kg 1250.00');
       expect(result.receipt!.flags, <String>['amount_uncertain']);
     });
 
@@ -219,8 +226,11 @@ void main() {
 
       expect(result.isSuccess, isTrue);
       expect(result.provider, 'Atlas');
-      expect(result.receipt!.description, 'Groceries at Keells Super');
+      expect(result.receipt!.description, 'Grocery items');
+      expect(result.receipt!.merchantRow, 'r01');
+      expect(result.receipt!.merchant, 'Keells Super');
       expect(result.receipt!.amount, '1250.00');
+      expect(result.receipt!.notes, 'Rice 5kg 1250.00');
       expect(result.receipt!.flags, <String>['amount_uncertain']);
     });
 
@@ -352,6 +362,49 @@ void main() {
         expect(result.provider, 'DeepSeek');
       },
     );
+
+    test('reports truncation when finish_reason is length for null, blank, and '
+        'truncated JSON content', () async {
+      final List<({String? content, ParsedReceiptFailureKind expectedKind})>
+      cases = <({String? content, ParsedReceiptFailureKind expectedKind})>[
+        (content: null, expectedKind: .emptyResponse),
+        (content: '   \n\t  ', expectedKind: .emptyResponse),
+        (
+          content: '{"description": "Grocery items", "merchant": "Keel',
+          expectedKind: .invalidResponse,
+        ),
+      ];
+
+      for (final testCase in cases) {
+        final MockClient mockClient = MockClient(
+          (http.Request request) async => _jsonResponse(
+            _chatCompletionPayload(
+              content: testCase.content,
+              finishReason: 'length',
+              provider: 'DeepSeek',
+              reasoning: 'Spent token budget verifying line items.',
+            ),
+          ),
+        );
+        final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+          _testConfig(),
+          httpClient: mockClient,
+        );
+
+        final ParsedReceiptResult result = await parser.parseReceipt(
+          samplePreprocessedText,
+        );
+        parser.close();
+
+        expect(result.isSuccess, isFalse);
+        expect(result.failureKind, testCase.expectedKind);
+        expect(result.rawContent, testCase.content);
+        expect(result.provider, 'DeepSeek');
+        expect(result.reasoning, 'Spent token budget verifying line items.');
+        expect(result.errorMessage, contains('finish_reason: length'));
+        expect(result.errorMessage, contains('reasoning/output token budget'));
+      }
+    });
 
     group('reasoning extraction', () {
       test('captures reasoning_content on success', () async {
