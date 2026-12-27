@@ -267,53 +267,68 @@ void main() {
           loggedMessages.add(message);
         }
       };
-      addTearDown(() => debugPrint = originalDebugPrint);
 
-      String? receivedPreprocessedText;
-      int parseCallCount = 0;
+      try {
+        String? receivedPreprocessedText;
+        int parseCallCount = 0;
 
-      await tester.pumpWidget(
-        _buildLauncherApp(
-          scanDocument: () async =>
-              const ScanResult(images: ['/tmp/receipt_4.jpg']),
-          processOcr: (File imageFile) async => _sampleRecognizedText(),
-          parseReceipt: (String preprocessedText) async {
-            parseCallCount++;
-            receivedPreprocessedText = preprocessedText;
-            return const ParsedReceiptResult.success(
-              ParsedReceipt(
-                description: 'Grocery items',
-                merchantRow: 'r01',
-                merchant: 'Keells Super',
-                amountRow: 'r01',
-                amount: '1250.00',
-              ),
-              provider: 'DeepSeek',
-              reasoning: 'Found total 1250.00 on r01.',
-            );
-          },
-        ),
-      );
+        await tester.pumpWidget(
+          _buildLauncherApp(
+            scanDocument: () async =>
+                const ScanResult(images: ['/tmp/receipt_4.jpg']),
+            processOcr: (File imageFile) async => _sampleRecognizedText(),
+            parseReceipt: (String preprocessedText) async {
+              parseCallCount++;
+              receivedPreprocessedText = preprocessedText;
+              return const ParsedReceiptResult.success(
+                ParsedReceipt(
+                  description: 'Grocery items',
+                  merchantRow: 'r01',
+                  merchant: 'Keells Super',
+                  amountRow: 'r01',
+                  amount: '1250.00',
+                ),
+                provider: 'DeepSeek',
+                reasoning: 'Found total 1250.00 on r01.',
+              );
+            },
+          ),
+        );
 
-      await tester.tap(find.text('Launch Scanner'));
-      await tester.pump();
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Launch Scanner'));
+        await tester.pump();
+        await tester.pumpAndSettle();
 
-      expect(parseCallCount, 1);
-      expect(receivedPreprocessedText, 'r01 | KEELLS SUPER | TOTAL 1250.00');
-      expect(find.byType(ReceiptScanView), findsNothing);
-      expect(find.text('Launch Scanner'), findsOneWidget);
-      expect(find.byType(SnackBar), findsNothing);
+        expect(parseCallCount, 1);
+        expect(receivedPreprocessedText, 'r01 | KEELLS SUPER | TOTAL 1250.00');
+        expect(find.byType(ReceiptScanView), findsNothing);
+        expect(find.text('Launch Scanner'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
 
-      final String combinedLog = loggedMessages.join('\n');
-      final int reasoningHeaderIndex = combinedLog.indexOf('--- Reasoning ---');
-      final int reasoningTextIndex = combinedLog.indexOf(
-        'Found total 1250.00 on r01.',
-      );
-      final int jsonIndex = combinedLog.indexOf('"description": "Grocery');
-      expect(reasoningHeaderIndex, isNonNegative);
-      expect(reasoningTextIndex, greaterThan(reasoningHeaderIndex));
-      expect(jsonIndex, greaterThan(reasoningTextIndex));
+        final String combinedLog = loggedMessages.join('\n');
+        final int reasoningHeaderIndex = combinedLog.indexOf(
+          '--- Reasoning ---',
+        );
+        final int reasoningTextIndex = combinedLog.indexOf(
+          'Found total 1250.00 on r01.',
+        );
+        final int jsonIndex = combinedLog.indexOf('"description": "Grocery');
+        expect(reasoningHeaderIndex, isNonNegative);
+        expect(reasoningTextIndex, greaterThan(reasoningHeaderIndex));
+        expect(jsonIndex, greaterThan(reasoningTextIndex));
+
+        final int closingBorderIndex = loggedMessages.indexOf(
+          '=============================',
+        );
+        final int elapsedIndex = loggedMessages.indexWhere(
+          (String message) =>
+              RegExp(r'^OCR total time: \d+\.\d{2}s$').hasMatch(message),
+        );
+        expect(closingBorderIndex, isNonNegative);
+        expect(elapsedIndex, greaterThan(closingBorderIndex));
+      } finally {
+        debugPrint = originalDebugPrint;
+      }
     },
   );
 

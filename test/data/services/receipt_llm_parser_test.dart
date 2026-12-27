@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:finance_app/data/services/openrouter_config.dart';
 import 'package:finance_app/data/services/receipt_llm_parser.dart';
 import 'package:finance_app/domain/models/parsed_receipt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -168,6 +169,45 @@ void main() {
         });
       },
     );
+
+    test('logs system prompt via debugPrint before calling the LLM', () async {
+      final List<String> loggedMessages = <String>[];
+      int logCountAtRequest = -1;
+      final DebugPrintCallback originalDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) {
+          loggedMessages.add(message);
+        }
+      };
+
+      try {
+        final MockClient mockClient = MockClient((http.Request request) async {
+          logCountAtRequest = loggedMessages.length;
+          return _jsonResponse(
+            _chatCompletionPayload(content: sampleReceiptJson),
+          );
+        });
+        final OpenRouterReceiptParser parser = OpenRouterReceiptParser(
+          _testConfig(),
+          httpClient: mockClient,
+        );
+        addTearDown(parser.close);
+
+        final ParsedReceiptResult result = await parser.parseReceipt(
+          samplePreprocessedText,
+        );
+
+        expect(result.isSuccess, isTrue);
+        expect(logCountAtRequest, 3);
+        expect(loggedMessages, <String>[
+          '--- LLM System Prompt ---',
+          receiptExtractionSystemPrompt,
+          '--- End LLM System Prompt ---',
+        ]);
+      } finally {
+        debugPrint = originalDebugPrint;
+      }
+    });
 
     test('parses valid JSON response into success with provider', () async {
       final MockClient mockClient = MockClient(

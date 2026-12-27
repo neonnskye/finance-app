@@ -71,27 +71,34 @@ class _ReceiptScanViewState extends State<ReceiptScanView> {
         _stage = .processing;
       });
 
-      final File imageFile = File(scanResult.images.first);
-      final RecognizedText recognizedText = await processOcr(imageFile);
-      final String preprocessedText = printOcrResult(recognizedText);
+      final Stopwatch stopwatch = Stopwatch()..start();
+      try {
+        final File imageFile = File(scanResult.images.first);
+        final RecognizedText recognizedText = await processOcr(imageFile);
+        final String preprocessedText = printOcrResult(recognizedText);
 
-      if (!mounted) {
-        return;
-      }
-
-      if (parseReceipt != null && preprocessedText.trim().isNotEmpty) {
-        final ParsedReceiptResult parseResult = await parseReceipt(
-          preprocessedText,
-        );
-        _logParsedReceiptResult(parseResult);
         if (!mounted) {
           return;
         }
-        if (!parseResult.isSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_failureSnackBarMessage(parseResult))),
+
+        if (parseReceipt != null && preprocessedText.trim().isNotEmpty) {
+          final ParsedReceiptResult parseResult = await parseReceipt(
+            preprocessedText,
           );
+          _logParsedReceiptResult(parseResult);
+          if (!mounted) {
+            return;
+          }
+          if (!parseResult.isSuccess) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(_failureSnackBarMessage(parseResult))),
+            );
+          }
         }
+      } finally {
+        stopwatch.stop();
+        final double seconds = stopwatch.elapsedMilliseconds / 1000.0;
+        debugPrint('OCR total time: ${seconds.toStringAsFixed(2)}s');
       }
 
       Navigator.of(context).pop();

@@ -44,7 +44,7 @@ Navigator.pop()
 - **Post-frame trigger**: `initState` schedules `_runScanAndOcr()` inside `WidgetsBinding.instance.addPostFrameCallback` with a `_hasStarted` flag and `mounted` check so the scanner opens once after the first frame without triggering navigation or `setState` mid-build.
 - **`mounted` guards**: Checked before `setState`, `Navigator.of(context).pop()`, and `ScaffoldMessenger.of(context).showSnackBar(...)` after `await` (`scanDocument()`, `processOcr()`, and `parseReceipt()`).
 - **Cancellation**: Returning `null` or an empty `ScanResult.images` pops immediately without updating state to `.processing`, calling `processOcr`, or showing a `SnackBar`.
-- **LLM parsing & logging**: When `parseReceipt` is provided and `preprocessedText` is non-empty, `_logParsedReceiptResult` prints `Provider` (when reported), `--- Reasoning ---` (when non-blank), and either the pretty-printed `result.receipt!.toJson()` object or `Parse failed (kind: ...): ...`. If `parseReceipt` returns a failure result, `_failureSnackBarMessage` maps `ParsedReceiptFailureKind` to a `SnackBar` message before popping.
+- **LLM parsing & logging**: When `parseReceipt` is provided and `preprocessedText` is non-empty, `OpenRouterReceiptParser` logs `--- LLM System Prompt ---` before sending the request, and `_logParsedReceiptResult` prints `Provider` (when reported), `--- Reasoning ---` (when non-blank), and either the pretty-printed `result.receipt!.toJson()` object or `Parse failed (kind: ...): ...`. If `parseReceipt` returns a failure result, `_failureSnackBarMessage` maps `ParsedReceiptFailureKind` to a `SnackBar` message before popping. See [ocr-llm-parsing.md](ocr-llm-parsing.md).
 - **Error `SnackBar` across `pop()`**: On exception in scanning or OCR, `_runScanAndOcr()` calls `ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to scan receipt: $error')))` immediately before `Navigator.of(context).pop()`. Because `ScaffoldMessenger.of(context)` resolves to `MaterialApp`'s root `ScaffoldMessenger`, the `SnackBar` remains visible on the previous route (such as `DashboardView`) after `ReceiptScanView` is popped.
 - **Visual structure**: Uses `Scaffold` with `AtmosphericLimeGlow`, `FrostedSubpageTopBar(title: 'Scan Receipt')`, and a centered `_ScanStatusCard` (`SquircleInsetCard` with `CircularProgressIndicator` and status label).
 
@@ -56,15 +56,15 @@ Platform plugins (`cunning_document_scanner` and `google_mlkit_text_recognition`
 - `processOcr` (`OcrProcessor = Future<RecognizedText> Function(File imageFile)`, from `lib/data/services/receipt_ocr_service.dart`) — defaults to `defaultOcrProcessor`.
 - `parseReceipt` (`ReceiptParser = Future<ParsedReceiptResult> Function(String preprocessedText)`, from `lib/ui/features/ocr/views/receipt_scan_view.dart`) — optional; `DashboardView` forwards `widget.receiptParser`, which `lib/main.dart` wires to `OpenRouterReceiptParser` when configured or `DisabledReceiptLlmParser` otherwise.
 
-### Test & Fixture Coverage (60 Tests)
+### Test & Fixture Coverage (63 Tests)
 
 1. **`test/data/services/ocr_preprocessor_test.dart` (18 unit tests)**:
    - Covers empty/whitespace inputs, block-independent row rebuilding, deskewing via `line.angle` (degrees) and `cornerPoints` fallback, `0.0` tilt fallback when geometry is absent, fixed-anchor row chaining prevention, money-token OCR cleanup and non-money exclusions, confidence `?` markers, and row ID zero-padding (`>= 100` rows).
    - Runs 7 acceptance checks against the sample scan JSON fixtures in `test/fixtures/ocr_scans/`, including verifying that `15-51-53` splits `Net Amount` and `9,574.40` without geometry (legacy JSON fallback) and joins them onto one row when `angleOverride: -3.0` is supplied.
-2. **`test/data/services/receipt_llm_parser_test.dart` (21 unit tests)**:
-   - Covers missing API key and empty input guards, valid and code-fenced JSON parsing, refusal/empty/invalid responses, `reasoning_content`/`reasoning`/`reasoning_details` extraction, and HTTP/timeout/connection error mapping.
-3. **`test/domain/models/parsed_receipt_test.dart` (9 unit tests)**:
-   - Covers `fromJson`/`fromRawJson`, code-fence stripping, nullable fields, `flags`, exact key order matching [receipt_extraction_prompt.md](receipt_extraction_prompt.md), type validation, and strict JSON Schema.
+2. **`test/data/services/receipt_llm_parser_test.dart` (23 unit tests)**:
+   - Covers missing API key and empty input guards, request URL/headers/payload, `--- LLM System Prompt ---` logging before the LLM call, valid and code-fenced JSON parsing, refusal/empty/invalid responses, `finish_reason: length` truncation handling, `reasoning_content`/`reasoning`/`reasoning_details` extraction, and HTTP `401`/`402`/`429`/`500`, timeout, and connection error mapping.
+3. **`test/domain/models/parsed_receipt_test.dart` (10 unit tests)**:
+   - Covers `fromJson`/`fromRawJson`, code-fence stripping, nullable fields, `flags`, exact 12-key order matching [receipt_extraction_prompt.md](receipt_extraction_prompt.md), type validation, and strict JSON Schema.
 4. **`test/fixtures/ocr_scans/` (15 JSON fixtures)**:
    - Legacy receipt scans captured without `angle` and `cornerPoints`.
 5. **`test/ui/features/ocr/receipt_scan_view_test.dart` (8 widget tests)**:

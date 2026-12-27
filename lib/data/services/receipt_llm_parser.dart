@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart';
 
@@ -263,6 +264,10 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
     }
 
     try {
+      debugPrint('--- LLM System Prompt ---');
+      debugPrint(_systemPrompt);
+      debugPrint('--- End LLM System Prompt ---');
+
       final ChatCompletion response = await _client.chat.completions.create(
         ChatCompletionCreateRequest(
           model: config.model,
