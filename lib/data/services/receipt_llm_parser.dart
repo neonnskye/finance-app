@@ -287,8 +287,8 @@ class OpenRouterReceiptParser implements ReceiptLlmParser {
             requireParameters: true,
           ),
           openRouterReasoning: const OpenRouterReasoning(
-            enabled: true,
-            effort: 'low',
+            enabled: false,
+            effort: 'none',
           ),
         ),
       );
