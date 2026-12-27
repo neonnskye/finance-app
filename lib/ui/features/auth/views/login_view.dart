@@ -155,7 +155,7 @@ class _LoginViewState extends State<LoginView> {
                 'Welcome Back',
                 textAlign: TextAlign.center,
                 style: textTheme.headlineMedium?.copyWith(
-                  color: AppColors.darkOnSurface,
+                  color: colorScheme.onSurface,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                 ),
@@ -165,14 +165,14 @@ class _LoginViewState extends State<LoginView> {
                 'Sign in to manage your finances',
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.darkOnSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 30),
               Text(
                 'Email Address',
                 style: textTheme.labelLarge?.copyWith(
-                  color: AppColors.darkOnSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -193,7 +193,7 @@ class _LoginViewState extends State<LoginView> {
               Text(
                 'Password',
                 style: textTheme.labelLarge?.copyWith(
-                  color: AppColors.darkOnSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -215,7 +215,7 @@ class _LoginViewState extends State<LoginView> {
                     _obscurePassword
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: AppColors.darkOnSurfaceVariant,
+                    color: colorScheme.onSurfaceVariant,
                     size: 20,
                   ),
                 ),
@@ -241,7 +241,7 @@ class _LoginViewState extends State<LoginView> {
                         child: Text(
                           'Remember me',
                           style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.darkOnSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -261,7 +261,7 @@ class _LoginViewState extends State<LoginView> {
                     child: Text(
                       'Forgot Password?',
                       style: textTheme.labelLarge?.copyWith(
-                        color: AppColors.lime,
+                        color: colorScheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -273,7 +273,7 @@ class _LoginViewState extends State<LoginView> {
                 Text(
                   _errorText!,
                   style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.darkError,
+                    color: colorScheme.error,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

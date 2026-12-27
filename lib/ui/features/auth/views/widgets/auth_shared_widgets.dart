@@ -21,22 +21,29 @@ class AuthBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+
     return Material(
-      color: AppColors.darkCardSurface,
+      color: colorScheme.surfaceContainerHigh,
       shape: CircleBorder(
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: const Tooltip(
+        child: Tooltip(
           message: 'Back',
           child: SizedBox(
             width: 40,
             height: 40,
             child: Icon(
               Icons.chevron_left_rounded,
-              color: AppColors.darkOnSurface,
+              color: colorScheme.onSurface,
               size: 22,
             ),
           ),
@@ -55,9 +62,10 @@ class AuthBrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final Widget badge = DecoratedBox(
       decoration: ShapeDecoration(
-        color: AppColors.lime,
+        color: colorScheme.primary,
         shape: AppShapes.squircle(size * 0.28),
       ),
       child: SizedBox(
@@ -65,7 +73,9 @@ class AuthBrandLogo extends StatelessWidget {
         height: size,
         child: Padding(
           padding: EdgeInsets.all(size * 0.24),
-          child: CustomPaint(painter: _BrandBarsPainter()),
+          child: CustomPaint(
+            painter: _BrandBarsPainter(color: colorScheme.onPrimary),
+          ),
         ),
       ),
     );
@@ -77,7 +87,7 @@ class AuthBrandLogo extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.lime.withValues(alpha: 0.14),
+        color: colorScheme.primary.withValues(alpha: 0.14),
       ),
       child: Padding(padding: const EdgeInsets.all(14), child: badge),
     );
@@ -85,10 +95,14 @@ class AuthBrandLogo extends StatelessWidget {
 }
 
 class _BrandBarsPainter extends CustomPainter {
+  const _BrandBarsPainter({required this.color});
+
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final Paint paint = Paint()
-      ..color = AppColors.onLime
+      ..color = color
       ..style = PaintingStyle.fill;
 
     final double barWidth = size.width * 0.14;
@@ -117,7 +131,8 @@ class _BrandBarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BrandBarsPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Dark squircle input field used across Login and Sign Up screens.
@@ -151,14 +166,20 @@ class AuthInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: AppColors.darkCardSurface,
+        color: colorScheme.surfaceContainerHigh,
         shape: AppShapes.squircle(
           16,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: SizedBox(
@@ -170,11 +191,7 @@ class AuthInputField extends StatelessWidget {
               leadingWidget!,
             ] else if (leadingIcon != null) ...[
               const SizedBox(width: 16),
-              Icon(
-                leadingIcon,
-                color: AppColors.darkOnSurfaceVariant,
-                size: 20,
-              ),
+              Icon(leadingIcon, color: colorScheme.onSurfaceVariant, size: 20),
             ],
             const SizedBox(width: 12),
             Expanded(
@@ -187,10 +204,10 @@ class AuthInputField extends StatelessWidget {
                 onChanged: onChanged,
                 onSubmitted: onSubmitted,
                 style: textTheme.bodyLarge?.copyWith(
-                  color: AppColors.darkOnSurface,
+                  color: colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 ),
-                cursorColor: AppColors.lime,
+                cursorColor: colorScheme.primary,
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
@@ -200,9 +217,7 @@ class AuthInputField extends StatelessWidget {
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   hintText: hintText,
                   hintStyle: textTheme.bodyLarge?.copyWith(
-                    color: AppColors.darkOnSurfaceVariant.withValues(
-                      alpha: 0.7,
-                    ),
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                     fontWeight: FontWeight.w400,
                   ),
                 ),
@@ -226,15 +241,17 @@ class AuthValidCheckBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.lime.withValues(alpha: 0.14),
+        color: colorScheme.primary.withValues(alpha: 0.14),
         shape: BoxShape.circle,
       ),
-      child: const SizedBox(
+      child: SizedBox(
         width: 24,
         height: 24,
-        child: Icon(Icons.check_rounded, color: AppColors.lime, size: 15),
+        child: Icon(Icons.check_rounded, color: colorScheme.primary, size: 15),
       ),
     );
   }
@@ -249,6 +266,9 @@ class AuthCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+
     return GestureDetector(
       onTap: () => onChanged(!value),
       behavior: HitTestBehavior.opaque,
@@ -259,20 +279,22 @@ class AuthCheckbox extends StatelessWidget {
           width: 20,
           height: 20,
           decoration: BoxDecoration(
-            color: value ? AppColors.lime : Colors.transparent,
+            color: value ? colorScheme.primary : Colors.transparent,
             borderRadius: const BorderRadius.all(Radius.circular(5)),
             border: Border.all(
               color: value
-                  ? AppColors.lime
-                  : Colors.white.withValues(alpha: 0.25),
+                  ? colorScheme.primary
+                  : isDark
+                  ? Colors.white.withValues(alpha: 0.25)
+                  : colorScheme.outline,
               width: 1.5,
             ),
           ),
           child: value
-              ? const Icon(
+              ? Icon(
                   Icons.check_rounded,
                   size: 14,
-                  color: AppColors.onLime,
+                  color: colorScheme.onPrimary,
                 )
               : null,
         ),
@@ -298,6 +320,7 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return SizedBox(
@@ -306,18 +329,18 @@ class AuthPrimaryButton extends StatelessWidget {
       child: FilledButton(
         onPressed: isLoading ? null : onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.lime,
-          foregroundColor: AppColors.onLime,
-          disabledBackgroundColor: AppColors.lime.withValues(alpha: 0.45),
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
+          disabledBackgroundColor: colorScheme.primary.withValues(alpha: 0.45),
           shape: const StadiumBorder(),
         ),
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  color: AppColors.onLime,
+                  color: colorScheme.onPrimary,
                 ),
               )
             : Row(
@@ -327,16 +350,16 @@ class AuthPrimaryButton extends StatelessWidget {
                   Text(
                     label,
                     style: textTheme.titleSmall?.copyWith(
-                      color: AppColors.onLime,
+                      color: colorScheme.onPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
                     ),
                   ),
                   if (showArrow) ...[
                     const SizedBox(width: 8),
-                    const Icon(
+                    Icon(
                       Icons.arrow_forward_rounded,
-                      color: AppColors.onLime,
+                      color: colorScheme.onPrimary,
                       size: 18,
                     ),
                   ],
@@ -355,8 +378,12 @@ class AuthSocialDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color lineColor = Colors.white.withValues(alpha: 0.08);
+    final Color lineColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : colorScheme.outlineVariant;
 
     return Row(
       children: [
@@ -366,7 +393,7 @@ class AuthSocialDivider extends StatelessWidget {
           child: Text(
             label,
             style: textTheme.bodySmall?.copyWith(
-              color: AppColors.darkOnSurfaceVariant,
+              color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -390,15 +417,17 @@ class AuthSocialButtonsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _SocialTileButton(
           tooltip: 'Continue with Apple',
           onTap: onAppleTap,
-          child: const Icon(
+          child: Icon(
             Icons.apple_rounded,
-            color: AppColors.darkOnSurface,
+            color: colorScheme.onSurface,
             size: 26,
           ),
         ),
@@ -430,11 +459,18 @@ class _SocialTileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
+
     return Material(
-      color: AppColors.darkCardSurface,
+      color: colorScheme.surfaceContainerHigh,
       shape: AppShapes.squircle(
         16,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

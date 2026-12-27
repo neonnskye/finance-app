@@ -156,8 +156,12 @@ class ProfileView extends StatelessWidget {
                             ),
                             _SettingsRow(
                               icon: Icons.sms_outlined,
-                              iconBackground: AppColors.lime,
-                              iconColor: AppColors.onLime,
+                              iconBackground: Theme.of(context)
+                                  .colorScheme
+                                  .primary,
+                              iconColor: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimary,
                               title: 'Bank SMS Auto-Sync',
                               subtitle: profileViewModel.smsSyncSubtitle,
                               trailing: Row(
@@ -208,8 +212,12 @@ class ProfileView extends StatelessWidget {
                                 value: profileViewModel.budgetAlertsEnabled,
                                 onChanged:
                                     profileViewModel.setBudgetAlertsEnabled,
-                                activeThumbColor: AppColors.onLime,
-                                activeTrackColor: AppColors.lime,
+                                activeThumbColor: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary,
+                                activeTrackColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary,
                               ),
                             ),
                           ],
@@ -732,19 +740,24 @@ class _LogOutButton extends StatelessWidget {
   const _LogOutButton({required this.onPressed});
 
   static const Color _logoutRed = Color(0xFFE05252);
-  static const Color _logoutFill = Color(0xFF181012);
+  static const Color _darkLogoutFill = Color(0xFF181012);
 
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isDark = colorScheme.brightness == Brightness.dark;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color accentRed = isDark ? _logoutRed : colorScheme.error;
 
     return Material(
-      color: _logoutFill,
+      color: isDark
+          ? _darkLogoutFill
+          : colorScheme.error.withValues(alpha: 0.08),
       shape: AppShapes.squircle(
         AppSpacing.md,
-        side: const BorderSide(color: _logoutRed, width: 1.25),
+        side: BorderSide(color: accentRed, width: 1.25),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -754,12 +767,12 @@ class _LogOutButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.logout_rounded, color: _logoutRed, size: 20),
+              Icon(Icons.logout_rounded, color: accentRed, size: 20),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 'Log Out',
                 style: textTheme.titleSmall?.copyWith(
-                  color: _logoutRed,
+                  color: accentRed,
                   fontWeight: FontWeight.w700,
                 ),
               ),
