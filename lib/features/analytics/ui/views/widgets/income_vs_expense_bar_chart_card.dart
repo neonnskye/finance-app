@@ -414,7 +414,6 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
       LineChartData(
         minY: 0,
         maxY: maxY,
-        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -521,7 +520,6 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), series[i].incomeMinor.toDouble()),
             ],
             isCurved: true,
-            curveSmoothness: 0.22,
             preventCurveOverShooting: true,
             preventCurveOvershootingThreshold: 0,
             color: AnalyticsTheme.primaryLime,
@@ -538,7 +536,6 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), series[i].expenseMinor.toDouble()),
             ],
             isCurved: true,
-            curveSmoothness: 0.22,
             preventCurveOverShooting: true,
             preventCurveOvershootingThreshold: 0,
             color: AnalyticsTheme.expenseRed,

@@ -301,7 +301,6 @@ class _PredictionLineChart extends StatelessWidget {
           maxX: math.max(0, points.length - 1).toDouble(),
           minY: 0,
           maxY: maxY,
-          clipData: const FlClipData.all(),
           borderData: FlBorderData(show: false),
           lineTouchData: LineTouchData(
             handleBuiltInTouches: true,
@@ -401,7 +400,6 @@ class _PredictionLineChart extends StatelessWidget {
             LineChartBarData(
               spots: spots,
               isCurved: true,
-              curveSmoothness: 0.22,
               preventCurveOverShooting: true,
               preventCurveOvershootingThreshold: 0,
               color: actualColor,

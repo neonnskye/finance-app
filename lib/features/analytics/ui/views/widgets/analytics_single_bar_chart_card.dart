@@ -564,7 +564,6 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
       LineChartData(
         minY: 0,
         maxY: maxY,
-        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -675,7 +674,6 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), points[i].amountMinor.toDouble()),
             ],
             isCurved: true,
-            curveSmoothness: 0.22,
             preventCurveOverShooting: true,
             preventCurveOvershootingThreshold: 0,
             color: lineColor,
