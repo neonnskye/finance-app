@@ -37,6 +37,7 @@ data class QueueDiagnosticsSnapshot(
   val queuedIncomingCount: Int,
   val processingIncomingCount: Int,
   val failedIncomingCount: Int,
+  val rejectedIncomingCount: Int = 0,
   val queuedActionCount: Int,
   val processingActionCount: Int,
   val failedActionCount: Int,
@@ -44,10 +45,21 @@ data class QueueDiagnosticsSnapshot(
   val runnableActionCount: Int,
   val staleReclaimableCount: Int,
   val failedIncomingItems: List<Map<String, Any?>>,
+  val rejectedIncomingItems: List<Map<String, Any?>> = emptyList(),
   val failedActionItems: List<Map<String, Any?>>,
+  val earliestQueuedRetryAtMs: Long? = null,
+  val earliestRetryRequiresConnectivity: Boolean = false,
+  val runnableWithoutNetworkCount: Int = runnableIncomingCount + runnableActionCount,
+  val runnableNetworkCount: Int = 0,
 ) {
   val hasRunnableWork: Boolean
     get() = runnableIncomingCount > 0 || runnableActionCount > 0 || staleReclaimableCount > 0
+
+  val hasImmediateOfflineWork: Boolean
+    get() = runnableWithoutNetworkCount > 0
+
+  val hasOnlyNetworkGatedRunnableWork: Boolean
+    get() = runnableWithoutNetworkCount == 0 && runnableNetworkCount > 0
 
   val hasAnyUnfinishedWork: Boolean
     get() = queuedIncomingCount > 0 ||
@@ -59,11 +71,14 @@ data class QueueDiagnosticsSnapshot(
     "queuedIncomingCount" to queuedIncomingCount,
     "processingIncomingCount" to processingIncomingCount,
     "failedIncomingCount" to failedIncomingCount,
+    "rejectedIncomingCount" to rejectedIncomingCount,
     "queuedActionCount" to queuedActionCount,
     "processingActionCount" to processingActionCount,
     "failedActionCount" to failedActionCount,
     "failedIncomingItems" to failedIncomingItems,
+    "rejectedIncomingItems" to rejectedIncomingItems,
     "failedActionItems" to failedActionItems,
+    "earliestRetryRequiresConnectivity" to earliestRetryRequiresConnectivity,
   )
 }
 
@@ -84,15 +99,25 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
 
   companion object {
     const val DATABASE_NAME = "native_incoming_sms_queue.db"
-    const val DATABASE_VERSION = 1
+    const val DATABASE_VERSION = 3
 
     const val TABLE_INCOMING = "incoming_notification_queue"
     const val TABLE_ACTIONS = "pending_native_actions"
     const val TABLE_LEASE = "native_sync_lease"
+    const val TABLE_PROCESSED_FINGERPRINTS = "processed_incoming_fingerprints"
 
     const val STATUS_QUEUED = "queued"
     const val STATUS_PROCESSING = "processing"
     const val STATUS_FAILED = "failed"
+    const val STATUS_REJECTED = "rejected"
+
+    const val REJECTION_UNVERIFIED_SENDER = "unverified_sender"
+    const val REJECTION_UNKNOWN_SENDER = "unknown_sender"
+    const val REJECTION_SENDER_BODY_CONFLICT = "sender_body_conflict"
+    const val REJECTION_UNSUPPORTED_FORMAT = "unsupported_bank_format"
+    const val REJECTION_MISSING_AMOUNT = "missing_amount"
+    const val REJECTION_UNKNOWN_DIRECTION = "unknown_transaction_type"
+    const val REJECTION_MISSING_DESCRIPTION = "missing_description"
 
     const val ACTION_ACCEPT = "accept"
     const val ACTION_DISMISS = "dismiss"
@@ -103,6 +128,13 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     const val STALE_PROCESSING_TIMEOUT_MS = 120_000L
     const val LEASE_TTL_MS = 120_000L
     const val MAX_ATTEMPTS = 3
+
+    /**
+     * Conservative maximum retention TTL (7 days) for terminal `'failed'`
+     * staging records so raw SMS payloads are never retained indefinitely after
+     * exhausting retries.
+     */
+    const val FAILED_ITEM_RETENTION_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
     private val BACKOFF_DELAYS_MS = longArrayOf(10_000L, 60_000L, 300_000L)
 
@@ -182,7 +214,11 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         processing_started_at_ms INTEGER,
         attempt_count INTEGER NOT NULL DEFAULT 0,
         next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+        requires_connectivity INTEGER NOT NULL DEFAULT 0,
         last_error TEXT,
+        rejection_reason TEXT,
+        detected_bank_format TEXT,
+        rejected_at_ms INTEGER,
         created_at_ms INTEGER NOT NULL
       )
       """.trimIndent(),
@@ -191,6 +227,21 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       """
       CREATE INDEX idx_incoming_status_retry
       ON $TABLE_INCOMING(status, next_retry_at_ms, created_at_ms)
+      """.trimIndent(),
+    )
+
+    db.execSQL(
+      """
+      CREATE TABLE $TABLE_PROCESSED_FINGERPRINTS (
+        exact_fingerprint TEXT PRIMARY KEY,
+        expires_at_ms INTEGER NOT NULL
+      )
+      """.trimIndent(),
+    )
+    db.execSQL(
+      """
+      CREATE INDEX idx_processed_fp_expires
+      ON $TABLE_PROCESSED_FINGERPRINTS(expires_at_ms)
       """.trimIndent(),
     )
 
@@ -205,6 +256,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         processing_started_at_ms INTEGER,
         attempt_count INTEGER NOT NULL DEFAULT 0,
         next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+        requires_connectivity INTEGER NOT NULL DEFAULT 0,
         last_error TEXT,
         created_at_ms INTEGER NOT NULL
       )
@@ -234,7 +286,36 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   }
 
   override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-    // Initial v1 schema.
+    if (oldVersion < 2 && !columnExists(db, TABLE_INCOMING, "requires_connectivity")) {
+      db.execSQL(
+        "ALTER TABLE $TABLE_INCOMING ADD COLUMN requires_connectivity INTEGER NOT NULL DEFAULT 0",
+      )
+    }
+    if (oldVersion < 3) {
+      if (!columnExists(db, TABLE_INCOMING, "rejection_reason")) {
+        db.execSQL("ALTER TABLE $TABLE_INCOMING ADD COLUMN rejection_reason TEXT")
+      }
+      if (!columnExists(db, TABLE_INCOMING, "detected_bank_format")) {
+        db.execSQL("ALTER TABLE $TABLE_INCOMING ADD COLUMN detected_bank_format TEXT")
+      }
+      if (!columnExists(db, TABLE_INCOMING, "rejected_at_ms")) {
+        db.execSQL("ALTER TABLE $TABLE_INCOMING ADD COLUMN rejected_at_ms INTEGER")
+      }
+      db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS $TABLE_PROCESSED_FINGERPRINTS (
+          exact_fingerprint TEXT PRIMARY KEY,
+          expires_at_ms INTEGER NOT NULL
+        )
+        """.trimIndent(),
+      )
+      db.execSQL(
+        """
+        CREATE INDEX IF NOT EXISTS idx_processed_fp_expires
+        ON $TABLE_PROCESSED_FINGERPRINTS(expires_at_ms)
+        """.trimIndent(),
+      )
+    }
   }
 
   private inline fun <T> inWriteTransaction(crossinline block: (SQLiteDatabase) -> T): T {
@@ -272,6 +353,18 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       body = body,
     )
     return inWriteTransaction { db ->
+      val alreadyProcessed = db.rawQuery(
+        "SELECT 1 FROM $TABLE_PROCESSED_FINGERPRINTS WHERE exact_fingerprint = ? AND expires_at_ms > ? LIMIT 1",
+        arrayOf(fingerprint, nowMs.toString()),
+      ).use { cursor -> cursor.moveToFirst() }
+      if (alreadyProcessed) {
+        return@inWriteTransaction EnqueueIncomingResult(
+          inserted = false,
+          queueId = -1L,
+          exactFingerprint = fingerprint,
+        )
+      }
+
       val values = ContentValues().apply {
         put("notification_key", notificationKey.trim())
         put("package_name", packageName.trim())
@@ -511,17 +604,157 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
 
   /**
    * Deletes an incoming notification row once Dart confirms Drift commit or
-   * intentional non-transaction discard while holding [ownerToken].
+   * intentional non-transaction discard while holding [ownerToken], recording
+   * its `exact_fingerprint` in the PII-free [TABLE_PROCESSED_FINGERPRINTS]
+   * cache so repeated Android notification callbacks do not re-insert it.
    */
-  fun ackIncomingNotification(id: Long, ownerToken: String): Boolean {
+  fun ackIncomingNotification(
+    id: Long,
+    ownerToken: String,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
     return inWriteTransaction { db ->
+      val fingerprint = db.rawQuery(
+        "SELECT exact_fingerprint FROM $TABLE_INCOMING WHERE id = ? AND worker_token = ? AND status = ?",
+        arrayOf(id.toString(), ownerToken, STATUS_PROCESSING),
+      ).use { cursor ->
+        if (!cursor.moveToFirst()) return@inWriteTransaction false
+        cursor.getString(0)
+      }
       val deleted = db.delete(
         TABLE_INCOMING,
         "id = ? AND worker_token = ? AND status = ?",
         arrayOf(id.toString(), ownerToken, STATUS_PROCESSING),
       )
+      if (deleted == 1) {
+        recordProcessedFingerprintLocked(db, fingerprint, nowMs)
+      }
       deleted == 1
     }
+  }
+
+  /**
+   * Moves a claimed `'processing'` notification owned by [ownerToken] into
+   * non-retryable `'rejected'` retention with non-PII diagnostic metadata so it
+   * is never silently lost and never enters WorkManager retry loops.
+   */
+  fun rejectIncomingNotification(
+    id: Long,
+    ownerToken: String,
+    rejectionReason: String,
+    detectedBankFormat: String? = null,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val safeReason = rejectionReason.trim().ifEmpty { REJECTION_UNSUPPORTED_FORMAT }.take(64)
+    val safeBankFormat = detectedBankFormat?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+    return inWriteTransaction { db ->
+      val values = ContentValues().apply {
+        put("status", STATUS_REJECTED)
+        putNull("worker_token")
+        putNull("processing_started_at_ms")
+        put("next_retry_at_ms", 0L)
+        put("requires_connectivity", 0)
+        put("rejection_reason", safeReason)
+        if (safeBankFormat != null) {
+          put("detected_bank_format", safeBankFormat)
+        } else {
+          putNull("detected_bank_format")
+        }
+        put("rejected_at_ms", nowMs)
+        put("last_error", safeReason)
+      }
+      db.update(
+        TABLE_INCOMING,
+        values,
+        "id = ? AND worker_token = ? AND status = ?",
+        arrayOf(id.toString(), ownerToken, STATUS_PROCESSING),
+      ) == 1
+    }
+  }
+
+  /**
+   * Explicitly re-queues `'rejected'` incoming notifications back to `'queued'`
+   * upon user action (either all rejected rows or a single [queueId]).
+   */
+  fun retryRejectedQueueItems(
+    queueId: Long? = null,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Int {
+    return inWriteTransaction { db ->
+      val values = ContentValues().apply {
+        put("status", STATUS_QUEUED)
+        put("attempt_count", 0)
+        put("next_retry_at_ms", nowMs)
+        putNull("worker_token")
+        putNull("processing_started_at_ms")
+        put("requires_connectivity", 0)
+        putNull("last_error")
+        putNull("rejection_reason")
+        putNull("detected_bank_format")
+        putNull("rejected_at_ms")
+      }
+      if (queueId != null) {
+        db.update(
+          TABLE_INCOMING,
+          values,
+          "id = ? AND status = ?",
+          arrayOf(queueId.toString(), STATUS_REJECTED),
+        )
+      } else {
+        db.update(
+          TABLE_INCOMING,
+          values,
+          "status = ?",
+          arrayOf(STATUS_REJECTED),
+        )
+      }
+    }
+  }
+
+  /**
+   * Explicitly dismisses a `'rejected'` incoming notification row and caches
+   * its `exact_fingerprint` so repeated Android notification callbacks do not
+   * re-capture it.
+   */
+  fun dismissRejectedQueueItem(
+    queueId: Long,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    return inWriteTransaction { db ->
+      val fingerprint = db.rawQuery(
+        "SELECT exact_fingerprint FROM $TABLE_INCOMING WHERE id = ? AND status = ?",
+        arrayOf(queueId.toString(), STATUS_REJECTED),
+      ).use { cursor ->
+        if (!cursor.moveToFirst()) return@inWriteTransaction false
+        cursor.getString(0)
+      }
+      val deleted = db.delete(
+        TABLE_INCOMING,
+        "id = ? AND status = ?",
+        arrayOf(queueId.toString(), STATUS_REJECTED),
+      )
+      if (deleted == 1) {
+        recordProcessedFingerprintLocked(db, fingerprint, nowMs)
+      }
+      deleted == 1
+    }
+  }
+
+  private fun recordProcessedFingerprintLocked(
+    db: SQLiteDatabase,
+    fingerprint: String,
+    nowMs: Long,
+  ) {
+    val values = ContentValues().apply {
+      put("exact_fingerprint", fingerprint)
+      put("expires_at_ms", nowMs + FAILED_ITEM_RETENTION_TTL_MS)
+    }
+    db.insertWithOnConflict(
+      TABLE_PROCESSED_FINGERPRINTS,
+      null,
+      values,
+      SQLiteDatabase.CONFLICT_REPLACE,
+    )
   }
 
   /**
@@ -534,6 +767,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     ownerToken: String,
     error: String,
     nowMs: Long = System.currentTimeMillis(),
+    requiresConnectivity: Boolean = false,
   ): Boolean {
     val safeError = error.trim().take(500)
     return inWriteTransaction { db ->
@@ -554,9 +788,11 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         if (nextAttempts >= MAX_ATTEMPTS) {
           put("status", STATUS_FAILED)
           put("next_retry_at_ms", 0L)
+          put("requires_connectivity", 0)
         } else {
           put("status", STATUS_QUEUED)
           put("next_retry_at_ms", nowMs + backoffDelayForAttempt(nextAttempts))
+          put("requires_connectivity", if (requiresConnectivity) 1 else 0)
         }
       }
       db.update(
@@ -699,7 +935,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
   /** Resets all `'failed'` incoming and action records back to `'queued'`. */
   fun retryFailedQueueItems(nowMs: Long = System.currentTimeMillis()): Int {
     return inWriteTransaction { db ->
-      val resetValues = ContentValues().apply {
+      val baseResetValues = ContentValues().apply {
         put("status", STATUS_QUEUED)
         put("attempt_count", 0)
         put("next_retry_at_ms", nowMs)
@@ -707,15 +943,18 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
         putNull("processing_started_at_ms")
         putNull("last_error")
       }
+      val incomingResetValues = ContentValues(baseResetValues).apply {
+        put("requires_connectivity", 0)
+      }
       val incomingCount = db.update(
         TABLE_INCOMING,
-        resetValues,
+        incomingResetValues,
         "status = ?",
         arrayOf(STATUS_FAILED),
       )
       val actionCount = db.update(
         TABLE_ACTIONS,
-        resetValues,
+        baseResetValues,
         "status = ?",
         arrayOf(STATUS_FAILED),
       )
@@ -723,10 +962,48 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     }
   }
 
+  /**
+   * Deletes terminal `'failed'` and `'rejected'` incoming SMS rows and
+   * terminal `'failed'` native action staging rows older than [failedTtlMs] so
+   * raw SMS payloads cannot persist indefinitely, and prunes expired entries
+   * from [TABLE_PROCESSED_FINGERPRINTS].
+   *
+   * Preserves:
+   * - All retryable `'queued'` records.
+   * - All actively leased `'processing'` records (and any row with a non-null
+   *   `worker_token`).
+   * - Terminal `'failed'` and `'rejected'` rows still within the retention window.
+   */
+  fun cleanupExpiredFailedItems(
+    nowMs: Long = System.currentTimeMillis(),
+    failedTtlMs: Long = FAILED_ITEM_RETENTION_TTL_MS,
+  ): Int {
+    val safeTtlMs = failedTtlMs.coerceAtLeast(0L)
+    val cutoffMs = nowMs - safeTtlMs
+    return inWriteTransaction { db ->
+      val incomingDeleted = db.delete(
+        TABLE_INCOMING,
+        "status IN (?, ?) AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, STATUS_REJECTED, cutoffMs.toString()),
+      )
+      val actionsDeleted = db.delete(
+        TABLE_ACTIONS,
+        "status = ? AND worker_token IS NULL AND created_at_ms <= ?",
+        arrayOf(STATUS_FAILED, cutoffMs.toString()),
+      )
+      db.delete(
+        TABLE_PROCESSED_FINGERPRINTS,
+        "expires_at_ms <= ?",
+        arrayOf(nowMs.toString()),
+      )
+      incomingDeleted + actionsDeleted
+    }
+  }
+
   /** Returns live counts and redacted failure metadata for diagnostics & retry. */
   fun getQueueDiagnostics(nowMs: Long = System.currentTimeMillis()): QueueDiagnosticsSnapshot {
     return writeLock.withLock {
-      val db = readableDatabase
+      val db = writableDatabase
       check(!db.inTransaction()) { "Nested SQLite transactions are prohibited." }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         db.beginTransactionReadOnly()
@@ -750,22 +1027,31 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     val incomingQueued = countRows(db, TABLE_INCOMING, "status = ?", arrayOf(STATUS_QUEUED))
     val incomingProcessing = countRows(db, TABLE_INCOMING, "status = ?", arrayOf(STATUS_PROCESSING))
     val incomingFailed = countRows(db, TABLE_INCOMING, "status = ?", arrayOf(STATUS_FAILED))
+    val incomingRejected = countRows(db, TABLE_INCOMING, "status = ?", arrayOf(STATUS_REJECTED))
     val actionQueued = countRows(db, TABLE_ACTIONS, "status = ?", arrayOf(STATUS_QUEUED))
     val actionProcessing = countRows(db, TABLE_ACTIONS, "status = ?", arrayOf(STATUS_PROCESSING))
     val actionFailed = countRows(db, TABLE_ACTIONS, "status = ?", arrayOf(STATUS_FAILED))
 
-    val runnableIncoming = countRows(
+    val runnableIncomingWithoutNetwork = countRows(
       db,
       TABLE_INCOMING,
-      "status = ? AND next_retry_at_ms <= ?",
+      "status = ? AND next_retry_at_ms <= ? AND requires_connectivity = 0",
       arrayOf(STATUS_QUEUED, nowMs.toString()),
     )
+    val runnableNetwork = countRows(
+      db,
+      TABLE_INCOMING,
+      "status = ? AND next_retry_at_ms <= ? AND requires_connectivity = 1",
+      arrayOf(STATUS_QUEUED, nowMs.toString()),
+    )
+    val runnableIncoming = runnableIncomingWithoutNetwork + runnableNetwork
     val runnableActions = countRows(
       db,
       TABLE_ACTIONS,
       "status = ? AND next_retry_at_ms <= ?",
       arrayOf(STATUS_QUEUED, nowMs.toString()),
     )
+    val runnableWithoutNetwork = runnableIncomingWithoutNetwork + runnableActions
 
     val staleCutoff = nowMs - STALE_PROCESSING_TIMEOUT_MS
     val staleIncoming = countRows(
@@ -780,6 +1066,31 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       "status = ? AND processing_started_at_ms IS NOT NULL AND processing_started_at_ms < ?",
       arrayOf(STATUS_PROCESSING, staleCutoff.toString()),
     )
+    val earliestLocalIncomingRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ? AND requires_connectivity = 0",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestNetworkIncomingRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_INCOMING WHERE status = ? AND requires_connectivity = 1",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestActionRetryAtMs = minLongOrNull(
+      db,
+      "SELECT MIN(next_retry_at_ms) FROM $TABLE_ACTIONS WHERE status = ?",
+      arrayOf(STATUS_QUEUED),
+    )
+    val earliestLocalRetryAtMs = listOfNotNull(
+      earliestLocalIncomingRetryAtMs,
+      earliestActionRetryAtMs,
+    ).minOrNull()
+    val (earliestQueuedRetryAtMs, earliestRetryRequiresConnectivity) =
+      if (earliestLocalRetryAtMs != null) {
+        earliestLocalRetryAtMs to false
+      } else {
+        earliestNetworkIncomingRetryAtMs to (earliestNetworkIncomingRetryAtMs != null)
+      }
 
     val failedIncomingItems = mutableListOf<Map<String, Any?>>()
     db.rawQuery(
@@ -793,13 +1104,44 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       arrayOf(STATUS_FAILED),
     ).use { cursor ->
       while (cursor.moveToNext()) {
+        val (safeSender, _) = NotificationListenerBridge.sanitizeSenderForDiagnostics(
+          cursor.getString(1),
+        )
         failedIncomingItems.add(
           mapOf(
             "queueId" to cursor.getLong(0),
-            "sender" to cursor.getString(1),
+            "sender" to safeSender,
             "attemptCount" to cursor.getInt(2),
             "lastError" to cursor.getStringOrNull(3),
             "createdAtMs" to cursor.getLong(4),
+          ),
+        )
+      }
+    }
+
+    val rejectedIncomingItems = mutableListOf<Map<String, Any?>>()
+    db.rawQuery(
+      """
+      SELECT id, sender, rejection_reason, detected_bank_format, created_at_ms, rejected_at_ms
+      FROM $TABLE_INCOMING
+      WHERE status = ?
+      ORDER BY COALESCE(rejected_at_ms, created_at_ms) DESC, id DESC
+      LIMIT 25
+      """.trimIndent(),
+      arrayOf(STATUS_REJECTED),
+    ).use { cursor ->
+      while (cursor.moveToNext()) {
+        val (safeSender, _) = NotificationListenerBridge.sanitizeSenderForDiagnostics(
+          cursor.getString(1),
+        )
+        rejectedIncomingItems.add(
+          mapOf(
+            "queueId" to cursor.getLong(0),
+            "sender" to safeSender,
+            "rejectionReason" to (cursor.getStringOrNull(2) ?: REJECTION_UNSUPPORTED_FORMAT),
+            "detectedBankFormat" to cursor.getStringOrNull(3),
+            "createdAtMs" to cursor.getLong(4),
+            "rejectedAtMs" to if (cursor.isNull(5)) null else cursor.getLong(5),
           ),
         )
       }
@@ -833,6 +1175,7 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       queuedIncomingCount = incomingQueued,
       processingIncomingCount = incomingProcessing,
       failedIncomingCount = incomingFailed,
+      rejectedIncomingCount = incomingRejected,
       queuedActionCount = actionQueued,
       processingActionCount = actionProcessing,
       failedActionCount = actionFailed,
@@ -840,8 +1183,99 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
       runnableActionCount = runnableActions,
       staleReclaimableCount = staleIncoming + staleActions,
       failedIncomingItems = failedIncomingItems,
+      rejectedIncomingItems = rejectedIncomingItems,
       failedActionItems = failedActionItems,
+      earliestQueuedRetryAtMs = earliestQueuedRetryAtMs,
+      earliestRetryRequiresConnectivity = earliestRetryRequiresConnectivity,
+      runnableWithoutNetworkCount = runnableWithoutNetwork,
+      runnableNetworkCount = runnableNetwork,
     )
+  }
+
+  /**
+   * Immediately releases any `'processing'` rows still claimed by a terminated
+   * or timed-out [ownerToken], incrementing `attempt_count` so retry workers do
+   * not skip interrupted rows during the 120-second stale lease window.
+   */
+  fun abandonProcessingRowsForWorker(
+    ownerToken: String,
+    error: String = "Headless worker interrupted before acknowledging queued items.",
+    nowMs: Long = System.currentTimeMillis(),
+  ): Int {
+    val trimmedOwner = ownerToken.trim()
+    if (trimmedOwner.isEmpty()) {
+      return 0
+    }
+    val safeError = error.trim().take(500)
+    return inWriteTransaction { db ->
+      var abandoned = 0
+
+      val incomingRows = mutableListOf<Pair<Long, Int>>()
+      db.rawQuery(
+        "SELECT id, attempt_count FROM $TABLE_INCOMING WHERE status = ? AND worker_token = ?",
+        arrayOf(STATUS_PROCESSING, trimmedOwner),
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          incomingRows.add(cursor.getLong(0) to cursor.getInt(1))
+        }
+      }
+      for ((id, attempts) in incomingRows) {
+        val nextAttempts = attempts + 1
+        val values = ContentValues().apply {
+          put("attempt_count", nextAttempts)
+          putNull("worker_token")
+          putNull("processing_started_at_ms")
+          put("last_error", safeError)
+          if (nextAttempts >= MAX_ATTEMPTS) {
+            put("status", STATUS_FAILED)
+            put("next_retry_at_ms", 0L)
+          } else {
+            put("status", STATUS_QUEUED)
+            put("next_retry_at_ms", nowMs)
+          }
+        }
+        abandoned += db.update(
+          TABLE_INCOMING,
+          values,
+          "id = ? AND status = ? AND worker_token = ?",
+          arrayOf(id.toString(), STATUS_PROCESSING, trimmedOwner),
+        )
+      }
+
+      val actionRows = mutableListOf<Pair<String, Int>>()
+      db.rawQuery(
+        "SELECT pending_tx_id, attempt_count FROM $TABLE_ACTIONS WHERE status = ? AND worker_token = ?",
+        arrayOf(STATUS_PROCESSING, trimmedOwner),
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          actionRows.add(cursor.getString(0) to cursor.getInt(1))
+        }
+      }
+      for ((pendingTxId, attempts) in actionRows) {
+        val nextAttempts = attempts + 1
+        val values = ContentValues().apply {
+          put("attempt_count", nextAttempts)
+          putNull("worker_token")
+          putNull("processing_started_at_ms")
+          put("last_error", safeError)
+          if (nextAttempts >= MAX_ATTEMPTS) {
+            put("status", STATUS_FAILED)
+            put("next_retry_at_ms", 0L)
+          } else {
+            put("status", STATUS_QUEUED)
+            put("next_retry_at_ms", nowMs)
+          }
+        }
+        abandoned += db.update(
+          TABLE_ACTIONS,
+          values,
+          "pending_tx_id = ? AND status = ? AND worker_token = ?",
+          arrayOf(pendingTxId, STATUS_PROCESSING, trimmedOwner),
+        )
+      }
+
+      abandoned
+    }
   }
 
   private fun reclaimStaleLeasesLocked(db: SQLiteDatabase, nowMs: Long): Int {
@@ -970,6 +1404,32 @@ class NativeIncomingSmsQueueDb @VisibleForTesting internal constructor(
     db.rawQuery("SELECT COUNT(*) FROM $table WHERE $whereClause", args).use { cursor ->
       return if (cursor.moveToFirst()) cursor.getInt(0) else 0
     }
+  }
+
+  private fun minLongOrNull(
+    db: SQLiteDatabase,
+    sql: String,
+    args: Array<String>,
+  ): Long? {
+    db.rawQuery(sql, args).use { cursor ->
+      return if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+    }
+  }
+
+  private fun columnExists(
+    db: SQLiteDatabase,
+    table: String,
+    columnName: String,
+  ): Boolean {
+    db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+      val nameIndex = cursor.getColumnIndex("name")
+      while (cursor.moveToNext()) {
+        if (nameIndex >= 0 && cursor.getString(nameIndex) == columnName) {
+          return true
+        }
+      }
+    }
+    return false
   }
 
   private fun Cursor.getStringOrNull(index: Int): String? {

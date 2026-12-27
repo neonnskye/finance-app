@@ -232,7 +232,7 @@ void main() {
     },
   );
 
-  test('editTransaction preserves SMS provenance metadata and reconciles cross-account move', () async {
+  test('editTransaction preserves SMS provenance metadata, rejects SMS account/direction changes, and reconciles manual cross-account move', () async {
     final DateTime smsCreated = DateTime(2026, 12, 5, 9, 0);
     final TransactionRecord smsOriginated = TransactionRecord(
       id: 'txn_sms_1',
@@ -262,7 +262,7 @@ void main() {
     );
     final DateTime editedAt = DateTime(2026, 12, 5, 11, 30);
 
-    // Edit on the same account: preserve all SMS metadata and bankName.
+    // Edit on the same account: preserve SMS metadata, bankName, and category.
     final bool editedSameAccount = await transactionsViewModel.editTransaction(
       original: smsOriginated,
       account: sampath,
@@ -287,7 +287,7 @@ void main() {
     expect(persisted.updatedAt, fixedNow);
     expect(persisted.amountMinor, 300000);
     expect(persisted.description, 'BOC Utility Transfer');
-    expect(persisted.category, TransactionCategory.shopping);
+    expect(persisted.category, TransactionCategory.bills);
     expect(persisted.occurredAt, editedAt);
 
     // Balance should reflect 240000 - 300000 = -60000.
@@ -298,11 +298,11 @@ void main() {
       240000 - 300000,
     );
 
-    // Move to Commercial Bank and switch to credit: reverses Sampath (-300000 -> 240000) and adds to Commercial.
+    // Attempting to redirect an SMS transaction to another account or flip direction is rejected.
     final Account commercial = accountsViewModel.accounts.firstWhere(
       (Account a) => a.id == 'acc_commercial',
     );
-    final bool movedAccount = await transactionsViewModel.editTransaction(
+    final bool movedSmsAccount = await transactionsViewModel.editTransaction(
       original: persisted,
       account: commercial,
       transactionType: TransactionDirection.credit,
@@ -311,30 +311,53 @@ void main() {
       category: TransactionCategory.bills,
       occurredAt: editedAt,
     );
-    expect(movedAccount, isTrue);
-
-    final TransactionRecord movedRecord =
-        transactionsViewModel.transactions.single;
-    expect(movedRecord.accountId, 'acc_commercial');
-    expect(movedRecord.bankName, 'Commercial Bank');
-    expect(movedRecord.source, TransactionSource.smsReview);
-    expect(movedRecord.pendingSmsId, 'pend_boc_906');
-    expect(movedRecord.smsDedupKey, 'fp_boc_906');
+    expect(movedSmsAccount, isFalse);
     expect(
       accountsViewModel.accounts
           .firstWhere((Account a) => a.id == 'acc_sampath')
           .balanceMinor,
-      240000,
+      240000 - 300000,
     );
     expect(
       accountsViewModel.accounts
           .firstWhere((Account a) => a.id == 'acc_commercial')
           .balanceMinor,
-      895000 + 300000,
+      895000,
+    );
+
+    // Manual transactions CAN still move across accounts and switch direction.
+    final bool addedManual = await transactionsViewModel.addTransaction(
+      account: sampath,
+      transactionType: TransactionDirection.debit,
+      amountMinor: 50000,
+      description: 'Manual Expense',
+      category: TransactionCategory.shopping,
+      occurredAt: editedAt,
+    );
+    expect(addedManual, isTrue);
+    final TransactionRecord manualRecord = transactionsViewModel.transactions
+        .firstWhere((TransactionRecord t) => !t.isSmsImported);
+    final bool movedManual = await transactionsViewModel.editTransaction(
+      original: manualRecord,
+      account: commercial,
+      transactionType: TransactionDirection.credit,
+      amountMinor: 50000,
+      description: 'Manual Refund',
+      category: TransactionCategory.bills,
+      occurredAt: editedAt,
+    );
+    expect(movedManual, isTrue);
+    expect(
+      accountsViewModel.accounts
+          .firstWhere((Account a) => a.id == 'acc_sampath')
+          .balanceMinor,
+      240000 - 300000,
     );
     expect(
-      dashboardViewModel.transactions.single.description,
-      'Refunded Utility Transfer',
+      accountsViewModel.accounts
+          .firstWhere((Account a) => a.id == 'acc_commercial')
+          .balanceMinor,
+      895000 + 50000,
     );
   });
 

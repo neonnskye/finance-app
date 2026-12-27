@@ -1,8 +1,5 @@
 /// Supported bank SMS formats recognized by the parser.
 enum SmsBankFormat {
-  lankaCrestBank(bankName: 'Lanka Crest Bank'),
-  serendibTrust(bankName: 'Serendib Trust'),
-  ceylonHorizonBank(bankName: 'Ceylon Horizon Bank'),
   bankOfCeylon(bankName: 'Bank of Ceylon (BOC)'),
   commercialBankOfCeylon(bankName: 'Commercial Bank of Ceylon (COMB)'),
   hattonNationalBank(bankName: 'Hatton National Bank (HNB)'),
@@ -33,26 +30,29 @@ class BankFormatDetectionResult {
     required this.confidence,
     this.matchedClues = const [],
     this.hasConflict = false,
+    this.contentCandidateFormat = SmsBankFormat.unknown,
   }) : assert(
          confidence >= 0.0 && confidence <= 1.0,
          'confidence must be between 0.0 and 1.0',
        );
 
   /// Convenience result when no supported bank format could be verified.
-  const BankFormatDetectionResult.unknown()
-    : format = SmsBankFormat.unknown,
-      matchSource = BankFormatMatchSource.none,
-      confidence = 0.0,
-      matchedClues = const [],
-      hasConflict = false;
+  const BankFormatDetectionResult.unknown({
+    this.contentCandidateFormat = SmsBankFormat.unknown,
+    this.matchedClues = const [],
+  }) : format = SmsBankFormat.unknown,
+       matchSource = BankFormatMatchSource.none,
+       confidence = 0.0,
+       hasConflict = false;
 
   /// Result when sender and message body identify conflicting banks.
-  const BankFormatDetectionResult.conflict()
-    : format = SmsBankFormat.unknown,
-      matchSource = BankFormatMatchSource.none,
-      confidence = 0.0,
-      matchedClues = const [],
-      hasConflict = true;
+  const BankFormatDetectionResult.conflict({
+    this.contentCandidateFormat = SmsBankFormat.unknown,
+    this.matchedClues = const [],
+  }) : format = SmsBankFormat.unknown,
+       matchSource = BankFormatMatchSource.none,
+       confidence = 0.0,
+       hasConflict = true;
 
   /// Identified bank format, or [SmsBankFormat.unknown].
   final SmsBankFormat format;
@@ -64,11 +64,16 @@ class BankFormatDetectionResult {
   final double confidence;
 
   /// Diagnostic labels describing the clues that matched (for example,
-  /// `'sender:LANKACREST'`).
+  /// `'sender:BOC'`).
   final List<String> matchedClues;
 
   /// Whether sender and message body matched different banks.
   final bool hasConflict;
+
+  /// Independent content-only candidate bank format inferred from message
+  /// patterns alone. Never grants sender trust or enables parsing in strict
+  /// production mode when [format] is [SmsBankFormat.unknown].
+  final SmsBankFormat contentCandidateFormat;
 
   /// Display name of the detected bank.
   String get bankName => format.bankName;

@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -16,9 +17,13 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import androidx.annotation.VisibleForTesting
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -75,7 +80,9 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
   const val UNIQUE_SYNC_WORK_NAME = "dhare_sms_sync_work"
   const val UNIQUE_RECOVERY_WORK_NAME = "dhare_sms_sync_recovery"
+  const val UNIQUE_NATIVE_RETRY_WORK_NAME = "dhare_sms_native_retry_work"
   const val RECOVERY_DELAY_SECONDS = 20L
+  const val MIN_NATIVE_RETRY_DELAY_MS = 1_000L
 
   const val REQUEST_POST_NOTIFICATIONS = 9031
 
@@ -97,14 +104,23 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private const val METHOD_RECLAIM_STALE_LEASES = "reclaimStaleLeases"
   private const val METHOD_CLAIM_NEXT_INCOMING_BATCH = "claimNextIncomingBatch"
   private const val METHOD_ACK_INCOMING_NOTIFICATION = "ackIncomingNotification"
+  private const val METHOD_REJECT_INCOMING_NOTIFICATION = "rejectIncomingNotification"
   private const val METHOD_FAIL_INCOMING_NOTIFICATION = "failIncomingNotification"
   private const val METHOD_CLAIM_NEXT_NATIVE_ACTIONS = "claimNextNativeActions"
   private const val METHOD_ACK_NATIVE_ACTION = "ackNativeAction"
   private const val METHOD_FAIL_NATIVE_ACTION = "failNativeAction"
   private const val METHOD_GET_QUEUE_DIAGNOSTICS = "getQueueDiagnostics"
   private const val METHOD_RETRY_FAILED_QUEUE_ITEMS = "retryFailedQueueItems"
+  private const val METHOD_RETRY_REJECTED_QUEUE_ITEMS = "retryRejectedQueueItems"
+  private const val METHOD_DISMISS_REJECTED_QUEUE_ITEM = "dismissRejectedQueueItem"
+  private const val METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS =
+    "cleanupExpiredFailedQueueItems"
   private const val METHOD_CONSUME_PENDING_NAVIGATION_INTENT =
     "consumePendingNavigationIntent"
+  private const val METHOD_GET_OBSERVED_SENDER_HEADERS =
+    "getObservedSenderHeaders"
+
+  private const val SENDER_DIAG_TAG = "DhareSmsSender"
 
   private const val METHOD_GET_WORKER_CONTEXT = "getWorkerContext"
   private const val METHOD_REPORT_BACKGROUND_COMPLETE = "reportBackgroundSyncComplete"
@@ -116,14 +132,20 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   private val mainHandler = Handler(Looper.getMainLooper())
   private val pendingQueue = ArrayDeque<Map<String, Any?>>()
   private val pendingActionQueue = ArrayDeque<Map<String, Any?>>()
+  private val observedSenderHeaders = ArrayDeque<Map<String, Any?>>()
+  private val observedSenderEvidenceCounts = HashMap<String, Int>()
   private var pendingNavigationIntent: Map<String, Any?>? = null
   private var pendingSyncReschedule = false
+  private var pendingNativeRetryAtMs: Long? = null
+  private var pendingNativeRetryCommit = false
+  private var pendingNativeRetryRequiresConnectivity = false
 
   private var appContext: Context? = null
   private var activityRef: WeakReference<Activity>? = null
   private var pendingPermissionResult: MethodChannel.Result? = null
 
   private var mainEngineAttached = false
+  private var mainEngineForeground = false
   private var mainEngineGeneration = 0L
   private var mainMethodChannel: MethodChannel? = null
   private var eventChannel: EventChannel? = null
@@ -144,6 +166,122 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   @VisibleForTesting
   @Volatile
   internal var lastDbOperationThread: Thread? = null
+
+  @VisibleForTesting
+  @Volatile
+  internal var forceRunningRetryWorkerForTesting: Boolean? = null
+
+  @VisibleForTesting
+  @Volatile
+  internal var allowSenderDiagnosticsForTesting: Boolean? = null
+
+  @VisibleForTesting
+  internal fun clearObservedSenderHeadersForTesting() {
+    synchronized(lock) {
+      observedSenderHeaders.clear()
+      observedSenderEvidenceCounts.clear()
+    }
+  }
+
+  private fun isSenderDiagnosticsEnabled(context: Context): Boolean {
+    return allowSenderDiagnosticsForTesting
+      ?: ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+  }
+
+  private fun recordObservedSenderHeaderIfDebug(
+    context: Context,
+    packageName: String,
+    rawSender: String,
+    senderSource: String,
+    capturedAtMs: Long,
+    batchIndex: Int = 1,
+    batchCount: Int = 1,
+    isDuplicateKey: Boolean = false,
+    notificationChannelId: String? = null,
+    notificationCategory: String? = null,
+  ) {
+    if (!isSenderDiagnosticsEnabled(context)) {
+      return
+    }
+    val trimmedPackage = packageName.trim()
+    val (safeRaw, safeNormalized) = sanitizeSenderForDiagnostics(rawSender)
+    val safeSource = senderSource.trim().ifEmpty { "unknown" }
+    val safeBatchCount = batchCount.coerceAtLeast(1)
+    val safeBatchIndex = batchIndex.coerceIn(1, safeBatchCount)
+    val safeChannelId = notificationChannelId?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+    val safeCategory = notificationCategory?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+    val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+    val model = Build.MODEL?.trim().orEmpty()
+    val deviceModel = when {
+      model.isEmpty() && manufacturer.isEmpty() -> null
+      model.isEmpty() -> manufacturer.take(64)
+      manufacturer.isEmpty() -> model.take(64)
+      model.startsWith(manufacturer, ignoreCase = true) -> model.take(64)
+      else -> "$manufacturer $model".take(64)
+    }
+    val androidVersion = Build.VERSION.RELEASE?.trim()?.takeIf { it.isNotEmpty() }?.take(32)
+    val androidSdkInt = Build.VERSION.SDK_INT
+    val evidenceKey = "$trimmedPackage|$safeSource|$safeNormalized|${safeChannelId.orEmpty()}"
+    val observationCount = synchronized(lock) {
+      val nextCount = (observedSenderEvidenceCounts[evidenceKey] ?: 0) + 1
+      observedSenderEvidenceCounts[evidenceKey] = nextCount
+      val entry = mutableMapOf<String, Any?>(
+        "rawSender" to safeRaw,
+        "normalizedSender" to safeNormalized,
+        "packageName" to trimmedPackage,
+        "senderSource" to safeSource,
+        "capturedAtMs" to capturedAtMs,
+        "batchIndex" to safeBatchIndex,
+        "batchCount" to safeBatchCount,
+        "isDuplicateKey" to isDuplicateKey,
+        "androidSdkInt" to androidSdkInt,
+        "observationCount" to nextCount,
+      ).apply {
+        if (safeChannelId != null) {
+          put("notificationChannelId", safeChannelId)
+        }
+        if (safeCategory != null) {
+          put("notificationCategory", safeCategory)
+        }
+        if (deviceModel != null) {
+          put("deviceModel", deviceModel)
+        }
+        if (androidVersion != null) {
+          put("androidVersion", androidVersion)
+        }
+      }
+      observedSenderHeaders.addLast(entry)
+      while (observedSenderHeaders.size > MAX_MEMORY_QUEUE_SIZE) {
+        observedSenderHeaders.removeFirst()
+      }
+      nextCount
+    }
+    try {
+      Log.i(
+        SENDER_DIAG_TAG,
+        "pkg=$trimmedPackage source=$safeSource raw=$safeRaw normalized=$safeNormalized channel=${safeChannelId ?: "none"} category=${safeCategory ?: "none"} sdk=$androidSdkInt count=$observationCount batch=$safeBatchIndex/$safeBatchCount dupKey=$isDuplicateKey",
+      )
+    } catch (_: Exception) {
+      // Non-fatal in JVM/unit test environments without Android Log stub.
+    }
+  }
+
+  internal fun sanitizeSenderForDiagnostics(rawSender: String): Pair<String, String> {
+    val trimmed = rawSender.trim()
+    if (trimmed.isEmpty()) {
+      return "" to ""
+    }
+    val phoneCandidate = trimmed.matches(Regex("^[+()0-9\\s.-]+$"))
+    val digitsOnly = trimmed.filter { it.isDigit() }
+    if (phoneCandidate && digitsOnly.length >= 7) {
+      val masked = "<PHONE:****${digitsOnly.takeLast(4)}>"
+      return masked to masked
+    }
+    val normalized = trimmed
+      .replace(Regex("[\\u200B-\\u200F\\uFEFF\\s\\-_]+"), "")
+      .uppercase()
+    return trimmed.take(64) to normalized.take(64)
+  }
 
   private enum class EngineScope {
     MAIN,
@@ -320,8 +458,26 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
   fun isMainEngineAttached(): Boolean = synchronized(lock) { mainEngineAttached }
 
   /**
+   * Updates whether the main [MainActivity] UI is currently in the foreground
+   * (`onStart`..`onStop`).
+   */
+  fun setMainEngineForeground(isForeground: Boolean) {
+    synchronized(lock) {
+      mainEngineForeground = isForeground && mainEngineAttached
+    }
+  }
+
+  /**
+   * Whether a main UI FlutterEngine is attached AND its Activity is currently
+   * in the foreground (`onStart`..`onStop`).
+   */
+  fun isMainEngineInForeground(): Boolean =
+    synchronized(lock) { mainEngineAttached && mainEngineForeground }
+
+  /**
    * Attaches the main UI [FlutterEngine] and [activity]. Preserves separate
-   * headless state if present, though WorkManager yields while main is attached.
+   * headless state if present, though WorkManager yields while main is active
+   * in the foreground.
    */
   fun attach(
     context: Context,
@@ -329,10 +485,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     activity: Activity? = null,
   ) {
     detach()
+    val appCtx = context.applicationContext
     synchronized(lock) {
-      appContext = context.applicationContext
+      appContext = appCtx
       activityRef = activity?.let { WeakReference(it) }
       mainEngineAttached = true
+      mainEngineForeground = true
       mainEngineGeneration += 1
       val boundMainGeneration = mainEngineGeneration
       mainMethodChannel = MethodChannel(messenger, METHOD_CHANNEL_NAME).apply {
@@ -352,12 +510,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
         setStreamHandler(actionStreamHandler)
       }
     }
+    ensureNotificationChannels(appCtx)
   }
 
   /** Detaches the main UI [FlutterEngine] without clearing persistent DB rows. */
   fun detach() {
     synchronized(lock) {
       mainEngineAttached = false
+      mainEngineForeground = false
       mainEngineGeneration += 1
       mainMethodChannel?.setMethodCallHandler(null)
       eventChannel?.setStreamHandler(null)
@@ -507,6 +667,25 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       return
     }
 
+    val senderSource = payload["senderSource"]?.toString()?.trim().orEmpty()
+    val batchIndex = (payload["batchIndex"] as? Number)?.toInt() ?: 1
+    val batchCount = (payload["batchCount"] as? Number)?.toInt() ?: 1
+    val isDuplicateKey = (payload["isDuplicateKey"] as? Boolean) ?: false
+    val notificationChannelId = payload["notificationChannelId"]?.toString()
+    val notificationCategory = payload["notificationCategory"]?.toString()
+    recordObservedSenderHeaderIfDebug(
+      context = appCtx,
+      packageName = packageName,
+      rawSender = sender,
+      senderSource = senderSource,
+      capturedAtMs = messageTimestampMs ?: postTimeMs,
+      batchIndex = batchIndex,
+      batchCount = batchCount,
+      isDuplicateKey = isDuplicateKey,
+      notificationChannelId = notificationChannelId,
+      notificationCategory = notificationCategory,
+    )
+
     val enrichedPayload = payload.toMutableMap().apply {
       put("queueId", result.queueId)
       put("exactFingerprint", result.exactFingerprint)
@@ -514,10 +693,13 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       put("postTimeMs", postTimeMs)
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       dispatchIncomingToMainSink(enrichedPayload)
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        dispatchIncomingToMainSink(enrichedPayload)
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -562,7 +744,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       return
     }
 
-    if (isMainEngineAttached()) {
+    if (isMainEngineInForeground()) {
       enqueueAction(
         mapOf(
           "action" to actionType,
@@ -572,6 +754,15 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       )
       scheduleRecoveryWatchdog(appCtx)
     } else {
+      if (isMainEngineAttached()) {
+        enqueueAction(
+          mapOf(
+            "action" to actionType,
+            "transactionId" to trimmed,
+            "notificationId" to notificationId,
+          ),
+        )
+      }
       enqueueBackgroundSyncWork(appCtx)
     }
   }
@@ -742,11 +933,170 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     try {
       val diagnostics = NativeIncomingSmsQueueDb.getInstance(context).getQueueDiagnostics()
       if (!diagnostics.hasAnyUnfinishedWork) {
-        WorkManager.getInstance(context.applicationContext)
-          .cancelUniqueWork(UNIQUE_RECOVERY_WORK_NAME)
+        val manager = WorkManager.getInstance(context.applicationContext)
+        manager.cancelUniqueWork(UNIQUE_RECOVERY_WORK_NAME)
+        scheduleNativeQueueRetryWork(context, null)
       }
     } catch (_: Exception) {
       // Non-fatal: worker re-checks diagnostics and exits immediately if idle.
+    }
+  }
+
+  /**
+   * Schedules or cancels [UNIQUE_NATIVE_RETRY_WORK_NAME] for transient
+   * backoff retries (`10s`, `60s`, `300s`) recorded via
+   * `failIncomingNotification` or `failNativeAction`.
+   *
+   * Never replaces an actively `RUNNING` retry worker mid-flight; instead
+   * defers follow-up scheduling until worker teardown via
+   * [commitPendingNativeRetryScheduleAfterRun].
+   */
+  fun scheduleNativeQueueRetryWork(
+    context: Context,
+    earliestRetryAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+    requiresConnectivity: Boolean = false,
+  ): Boolean {
+    val appCtx = context.applicationContext
+    return try {
+      val manager = WorkManager.getInstance(appCtx)
+      val existingInfos = try {
+        manager.getWorkInfosForUniqueWork(UNIQUE_NATIVE_RETRY_WORK_NAME).get()
+      } catch (_: Exception) {
+        emptyList()
+      }
+      val hasRunningRetryWorker = forceRunningRetryWorkerForTesting
+        ?: existingInfos.any { it.state == WorkInfo.State.RUNNING }
+
+      if (earliestRetryAtMs == null) {
+        synchronized(lock) {
+          pendingNativeRetryAtMs = null
+          pendingNativeRetryCommit = false
+          pendingNativeRetryRequiresConnectivity = false
+        }
+        if (!hasRunningRetryWorker) {
+          manager.cancelUniqueWork(UNIQUE_NATIVE_RETRY_WORK_NAME)
+        }
+        return true
+      }
+
+      if (hasRunningRetryWorker) {
+        synchronized(lock) {
+          pendingNativeRetryAtMs = earliestRetryAtMs
+          pendingNativeRetryCommit = true
+          pendingNativeRetryRequiresConnectivity = requiresConnectivity
+        }
+        return true
+      }
+
+      synchronized(lock) {
+        pendingNativeRetryAtMs = null
+        pendingNativeRetryCommit = false
+        pendingNativeRetryRequiresConnectivity = false
+      }
+      val delayMs = (earliestRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
+      val requestBuilder = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+      if (requiresConnectivity) {
+        requestBuilder.setConstraints(
+          Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build(),
+        )
+      }
+      manager.enqueueUniqueWork(
+        UNIQUE_NATIVE_RETRY_WORK_NAME,
+        ExistingWorkPolicy.REPLACE,
+        requestBuilder.build(),
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  internal fun commitPendingNativeRetryScheduleAfterRun(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val (targetRetryAtMs, requiresConnectivity) = synchronized(lock) {
+      val shouldCommit = pendingNativeRetryCommit
+      val target = pendingNativeRetryAtMs
+      val connectivity = pendingNativeRetryRequiresConnectivity
+      pendingNativeRetryCommit = false
+      pendingNativeRetryAtMs = null
+      pendingNativeRetryRequiresConnectivity = false
+      if (shouldCommit) (target to connectivity) else (null to false)
+    }
+    if (targetRetryAtMs == null) {
+      return false
+    }
+
+    val delayMs = (targetRetryAtMs - nowMs).coerceAtLeast(MIN_NATIVE_RETRY_DELAY_MS)
+    return try {
+      val requestBuilder = OneTimeWorkRequestBuilder<SmsSyncBackgroundWorker>()
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+      if (requiresConnectivity) {
+        requestBuilder.setConstraints(
+          Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build(),
+        )
+      }
+      WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+        UNIQUE_NATIVE_RETRY_WORK_NAME,
+        ExistingWorkPolicy.APPEND_OR_REPLACE,
+        requestBuilder.build(),
+      )
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  /**
+   * Reconciles native queues, interrupted leases, and scheduled native retries
+   * after device reboot (`BOOT_COMPLETED`) or app upgrade (`MY_PACKAGE_REPLACED`).
+   */
+  fun reconcileRecoveryOnAppWake(
+    context: Context,
+    nowMs: Long = System.currentTimeMillis(),
+  ): Boolean {
+    val appCtx = context.applicationContext
+    return try {
+      val db = NativeIncomingSmsQueueDb.getInstance(appCtx)
+      db.reclaimStaleLeases(nowMs)
+      val diagnostics = db.getQueueDiagnostics(nowMs)
+      if (diagnostics.hasImmediateOfflineWork) {
+        if (isMainEngineInForeground()) {
+          nudgeMainEngineDrain()
+          scheduleRecoveryWatchdog(appCtx)
+        } else {
+          enqueueBackgroundSyncWork(appCtx)
+        }
+      } else if (diagnostics.hasOnlyNetworkGatedRunnableWork) {
+        if (isMainEngineInForeground()) {
+          nudgeMainEngineDrain()
+          scheduleRecoveryWatchdog(appCtx)
+        } else {
+          scheduleNativeQueueRetryWork(
+            context = appCtx,
+            earliestRetryAtMs = nowMs + MIN_NATIVE_RETRY_DELAY_MS,
+            nowMs = nowMs,
+            requiresConnectivity = true,
+          )
+        }
+      } else if (diagnostics.earliestQueuedRetryAtMs != null) {
+        scheduleNativeQueueRetryWork(
+          context = appCtx,
+          earliestRetryAtMs = diagnostics.earliestQueuedRetryAtMs,
+          nowMs = nowMs,
+          requiresConnectivity = diagnostics.earliestRetryRequiresConnectivity,
+        )
+      }
+      true
+    } catch (_: Exception) {
+      false
     }
   }
 
@@ -770,7 +1120,10 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
     val granted = grantResults.isNotEmpty() &&
       grantResults[0] == PackageManager.PERMISSION_GRANTED
-    val enabled = granted && (context?.let { areAppNotificationsEnabled(it) } ?: true)
+    val enabled = granted && (context?.let {
+      ensureNotificationChannels(it)
+      areAppNotificationsEnabled(it)
+    } ?: true)
     result.success(enabled)
     return true
   }
@@ -1002,16 +1355,55 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           acked
         }
       }
+      METHOD_REJECT_INCOMING_NOTIFICATION -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        val ownerToken = call.argument<String>("ownerToken")?.trim().orEmpty()
+        val rejectionReason = call.argument<String>("rejectionReason")?.trim().orEmpty()
+        val detectedBankFormat = call.argument<String>("detectedBankFormat")?.trim()
+        if (queueId == null || ownerToken.isEmpty() || rejectionReason.isEmpty()) {
+          result.error(
+            "INVALID_ARGS",
+            "queueId, ownerToken, and rejectionReason are required.",
+            null,
+          )
+          return
+        }
+        runDbMethodAsync(context, token, result) { db ->
+          val rejected = db.rejectIncomingNotification(
+            id = queueId,
+            ownerToken = ownerToken,
+            rejectionReason = rejectionReason,
+            detectedBankFormat = detectedBankFormat,
+          )
+          cancelRecoveryWatchdogIfIdle(context)
+          rejected
+        }
+      }
       METHOD_FAIL_INCOMING_NOTIFICATION -> {
         val queueId = (call.argument<Number>("queueId"))?.toLong()
         val ownerToken = call.argument<String>("ownerToken")?.trim().orEmpty()
         val error = call.argument<String>("error") ?: "Processing failed"
+        val requiresConnectivity = call.argument<Boolean>("requiresConnectivity") ?: false
         if (queueId == null || ownerToken.isEmpty()) {
           result.error("INVALID_ARGS", "queueId and ownerToken are required.", null)
           return
         }
         runDbMethodAsync(context, token, result) { db ->
-          db.failIncomingNotification(queueId, ownerToken, error)
+          val recorded = db.failIncomingNotification(
+            id = queueId,
+            ownerToken = ownerToken,
+            error = error,
+            requiresConnectivity = requiresConnectivity,
+          )
+          if (recorded) {
+            val diag = db.getQueueDiagnostics()
+            scheduleNativeQueueRetryWork(
+              context = context,
+              earliestRetryAtMs = diag.earliestQueuedRetryAtMs,
+              requiresConnectivity = diag.earliestRetryRequiresConnectivity,
+            )
+          }
+          recorded
         }
       }
       METHOD_CLAIM_NEXT_NATIVE_ACTIONS -> {
@@ -1072,7 +1464,16 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           return
         }
         runDbMethodAsync(context, token, result) { db ->
-          db.failNativeAction(pendingTxId, ownerToken, error)
+          val recorded = db.failNativeAction(pendingTxId, ownerToken, error)
+          if (recorded) {
+            val diag = db.getQueueDiagnostics()
+            scheduleNativeQueueRetryWork(
+              context = context,
+              earliestRetryAtMs = diag.earliestQueuedRetryAtMs,
+              requiresConnectivity = diag.earliestRetryRequiresConnectivity,
+            )
+          }
+          recorded
         }
       }
       METHOD_GET_QUEUE_DIAGNOSTICS -> {
@@ -1093,6 +1494,39 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           resetCount
         }
       }
+      METHOD_RETRY_REJECTED_QUEUE_ITEMS -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        runDbMethodAsync(context, token, result) { db ->
+          val resetCount = db.retryRejectedQueueItems(queueId = queueId)
+          if (resetCount > 0) {
+            if (isMainEngineAttached()) {
+              scheduleRecoveryWatchdog(context)
+            } else {
+              enqueueBackgroundSyncWork(context)
+            }
+          }
+          resetCount
+        }
+      }
+      METHOD_DISMISS_REJECTED_QUEUE_ITEM -> {
+        val queueId = (call.argument<Number>("queueId"))?.toLong()
+        if (queueId == null) {
+          result.error("INVALID_ARGS", "queueId is required.", null)
+          return
+        }
+        runDbMethodAsync(context, token, result) { db ->
+          db.dismissRejectedQueueItem(queueId)
+        }
+      }
+      METHOD_CLEANUP_EXPIRED_FAILED_QUEUE_ITEMS -> {
+        val requestedTtlMs = call.argument<Number>("failedTtlMs")?.toLong()
+        val effectiveTtlMs = requestedTtlMs
+          ?.coerceIn(0L, NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS)
+          ?: NativeIncomingSmsQueueDb.FAILED_ITEM_RETENTION_TTL_MS
+        runDbMethodAsync(context, token, result) { db ->
+          db.cleanupExpiredFailedItems(failedTtlMs = effectiveTtlMs)
+        }
+      }
       METHOD_CONSUME_PENDING_NAVIGATION_INTENT -> {
         val nextIntent = synchronized(lock) {
           val value = pendingNavigationIntent
@@ -1104,6 +1538,16 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
           value
         }
         result.success(nextIntent)
+      }
+      METHOD_GET_OBSERVED_SENDER_HEADERS -> {
+        if (!isSenderDiagnosticsEnabled(context)) {
+          result.success(emptyList<Map<String, Any?>>())
+        } else {
+          val snapshot = synchronized(lock) {
+            observedSenderHeaders.toList()
+          }
+          result.success(snapshot)
+        }
       }
       else -> result.notImplemented()
     }
@@ -1370,12 +1814,14 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     result: MethodChannel.Result,
   ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
     if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
       PackageManager.PERMISSION_GRANTED
     ) {
+      ensureNotificationChannels(context)
       result.success(areAppNotificationsEnabled(context))
       return
     }
@@ -1418,7 +1864,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       .ifEmpty { "Dhare – Transaction Detected" }
     val body = args["notificationBody"]?.toString()?.trim().orEmpty()
       .ifEmpty { "Tap Review Details to inspect and confirm." }
-    val transactionJson = JSONObject(args).toString()
+    val transactionJson = serializeTransactionJson(args)
 
     val manager =
       context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -1427,6 +1873,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
 
     val notificationId = notificationIdFor(transactionId)
     val pendingFlags = pendingIntentFlags()
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
 
     val reviewPendingIntent = PendingIntent.getActivity(
       context,
@@ -1459,7 +1907,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1506,8 +1954,12 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_HIGH)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
   }
 
   private fun showAddedNotification(
@@ -1534,6 +1986,8 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     ensureAddedChannel(manager)
 
     val notificationId = notificationIdFor("added:$confirmedTxId")
+    val smallIcon = context.applicationInfo.icon.takeIf { it != 0 }
+      ?: android.R.drawable.ic_dialog_info
     val viewDetailsPendingIntent = PendingIntent.getActivity(
       context,
       uniqueRequestCode("view", confirmedTxId),
@@ -1549,7 +2003,7 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
     }
 
     builder
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(smallIcon)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(Notification.BigTextStyle().bigText(body))
@@ -1574,8 +2028,31 @@ object NotificationListenerBridge : MethodChannel.MethodCallHandler {
       builder.setPriority(Notification.PRIORITY_LOW)
     }
 
-    manager.notify(notificationId, builder.build())
-    return true
+    return try {
+      manager.notify(notificationId, builder.build())
+      true
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun ensureNotificationChannels(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
+    val manager =
+      context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return
+    ensureDetectedChannel(manager)
+    ensureAddedChannel(manager)
+  }
+
+  private fun serializeTransactionJson(args: Map<String, Any?>): String? {
+    return try {
+      JSONObject(args).toString()
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun pendingIntentFlags(): Int {

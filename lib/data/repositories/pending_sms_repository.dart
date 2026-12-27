@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/models/pending_sms_transaction.dart';
+import '../../domain/models/sms_parsing_provenance.dart';
 import '../../domain/models/transaction_record.dart';
 import '../database/app_database.dart';
 
@@ -128,6 +129,12 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
               isPossibleDuplicate: Value(pending.isPossibleDuplicate),
               possibleDuplicateOfId: Value(pending.possibleDuplicateOfId),
               status: Value(pending.status.dbValue),
+              parsingSource: Value(pending.parsingSource?.dbValue),
+              templateId: Value(pending.templateId),
+              templateVersion: Value(pending.templateVersion),
+              notificationReceivedAt: Value(
+                pending.notificationReceivedAt?.millisecondsSinceEpoch,
+              ),
               createdAt: pending.createdAt.millisecondsSinceEpoch,
               resolvedAt: Value(pending.resolvedAt?.millisecondsSinceEpoch),
             ),
@@ -273,6 +280,12 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
       isPossibleDuplicate: entry.isPossibleDuplicate,
       possibleDuplicateOfId: entry.possibleDuplicateOfId,
       status: PendingSmsStatus.fromDbValue(entry.status),
+      parsingSource: SmsParsingSource.tryFromDbValue(entry.parsingSource),
+      templateId: entry.templateId,
+      templateVersion: entry.templateVersion,
+      notificationReceivedAt: entry.notificationReceivedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(entry.notificationReceivedAt!),
       createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
       resolvedAt: entry.resolvedAt == null
           ? null
@@ -298,6 +311,12 @@ class DriftPendingSmsRepository implements PendingSmsRepository {
       confidence: 1.0,
       matchedAccountId: entry.accountId,
       status: PendingSmsStatus.confirmed,
+      parsingSource: SmsParsingSource.tryFromDbValue(entry.parsingSource),
+      templateId: entry.templateId,
+      templateVersion: entry.templateVersion,
+      notificationReceivedAt: entry.notificationReceivedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(entry.notificationReceivedAt!),
       createdAt: DateTime.fromMillisecondsSinceEpoch(entry.createdAt),
       resolvedAt: DateTime.fromMillisecondsSinceEpoch(entry.updatedAt),
     );

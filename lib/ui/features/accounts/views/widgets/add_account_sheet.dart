@@ -27,10 +27,18 @@ class AddAccountResult {
 }
 
 class AddAccountSheet extends StatefulWidget {
-  const AddAccountSheet({super.key, this.initialAccount, this.onDelete});
+  const AddAccountSheet({
+    super.key,
+    this.initialAccount,
+    this.onDelete,
+    this.initialName,
+    this.initialSubtitle,
+  });
 
   final Account? initialAccount;
   final VoidCallback? onDelete;
+  final String? initialName;
+  final String? initialSubtitle;
 
   @override
   State<AddAccountSheet> createState() => _AddAccountSheetState();
@@ -77,6 +85,15 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
       _currency = existing.currency;
       _selectedColor = existing.color;
       _isPrimary = existing.isPrimary;
+    } else {
+      final String? initialName = widget.initialName?.trim();
+      if (initialName != null && initialName.isNotEmpty) {
+        _nameController.text = initialName;
+      }
+      final String? initialSubtitle = widget.initialSubtitle?.trim();
+      if (initialSubtitle != null && initialSubtitle.isNotEmpty) {
+        _subtitleController.text = initialSubtitle;
+      }
     }
     _balanceFocusNode.addListener(_handleBalanceFocusChange);
   }

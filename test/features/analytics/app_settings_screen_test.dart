@@ -56,12 +56,12 @@ class _FakeDailyLogReminderScheduler implements DailyLogReminderScheduler {
 void main() {
   group('Daily Log Reminder persistence in central AppDatabase', () {
     test(
-      'persists, reloads, and resets daily reminder columns on schema v5',
+      'persists, reloads, and resets daily reminder columns on schema v6',
       () async {
         final AppDatabase db = AppDatabase(NativeDatabase.memory(), false);
         addTearDown(db.close);
 
-        expect(db.schemaVersion, 5);
+        expect(db.schemaVersion, 6);
 
         final DriftAnalyticsPreferencesRepository repo =
             DriftAnalyticsPreferencesRepository(database: db);

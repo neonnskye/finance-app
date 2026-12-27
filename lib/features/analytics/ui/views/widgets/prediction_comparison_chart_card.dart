@@ -301,7 +301,39 @@ class _PredictionLineChart extends StatelessWidget {
           maxX: math.max(0, points.length - 1).toDouble(),
           minY: 0,
           maxY: maxY,
+          clipData: const FlClipData.all(),
           borderData: FlBorderData(show: false),
+          lineTouchData: LineTouchData(
+            handleBuiltInTouches: true,
+            touchTooltipData: LineTouchTooltipData(
+              getTooltipColor: (_) => AnalyticsTheme.surface,
+              tooltipBorder: BorderSide(color: AnalyticsTheme.borderControl),
+              tooltipPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipItems: (List<LineBarSpot> touchedSpots) {
+                return touchedSpots.map((LineBarSpot spot) {
+                  final int idx = spot.x.round().clamp(0, points.length - 1);
+                  final AnalyticsTimePoint p = points[idx];
+                  final String period = p.label.replaceAll('\n', ' ');
+                  return LineTooltipItem(
+                    '$period · ${AnalyticsMoneyFormatter.formatAmount(p.amountMinor)}',
+                    TextStyle(
+                      color: p.isHighlighted
+                          ? forecastColor
+                          : AnalyticsTheme.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AnalyticsTheme.tabularFigures,
+                    ),
+                  );
+                }).toList();
+              },
+            ),
+          ),
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
@@ -369,6 +401,9 @@ class _PredictionLineChart extends StatelessWidget {
             LineChartBarData(
               spots: spots,
               isCurved: true,
+              curveSmoothness: 0.22,
+              preventCurveOverShooting: true,
+              preventCurveOvershootingThreshold: 0,
               color: actualColor,
               barWidth: 2.8,
               belowBarData: BarAreaData(

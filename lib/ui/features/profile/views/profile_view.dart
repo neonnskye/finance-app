@@ -18,6 +18,7 @@ class ProfileView extends StatelessWidget {
     this.onOpenSmsSync,
     this.onOpenAnalytics,
     this.onOpenAppSettings,
+    this.onSignOut,
   });
 
   final ProfileViewModel profileViewModel;
@@ -26,6 +27,7 @@ class ProfileView extends StatelessWidget {
   final VoidCallback? onOpenSmsSync;
   final VoidCallback? onOpenAnalytics;
   final VoidCallback? onOpenAppSettings;
+  final Future<void> Function()? onSignOut;
 
   Future<void> _openAppSettingsScreen(BuildContext context) async {
     await Navigator.of(context).push(
@@ -264,7 +266,18 @@ class ProfileView extends StatelessWidget {
                         AppSpacing.lg,
                       ),
                       sliver: SliverToBoxAdapter(
-                        child: _LogOutButton(onPressed: () {}),
+                        child: _LogOutButton(
+                          onPressed: () async {
+                            final Future<void> Function()? signOut = onSignOut;
+                            if (signOut == null) {
+                              return;
+                            }
+                            Navigator.of(
+                              context,
+                            ).popUntil((Route<dynamic> route) => route.isFirst);
+                            await signOut();
+                          },
+                        ),
                       ),
                     ),
                   ],

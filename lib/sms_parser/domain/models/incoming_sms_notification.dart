@@ -10,6 +10,7 @@ class IncomingSmsNotification {
     required this.sender,
     required this.body,
     required this.receivedAt,
+    this.senderSource,
     this.queueId,
     this.exactFingerprint,
     this.messageTimestamp,
@@ -28,6 +29,10 @@ class IncomingSmsNotification {
 
   /// Sender title extracted from the notification (may be empty if omitted).
   final String sender;
+
+  /// Optional Android notification field source for [sender] (for example,
+  /// `'messaging_person'`, `'messaging_legacy'`, or `'notification_title'`).
+  final String? senderSource;
 
   /// Full notification message text.
   final String body;
@@ -94,6 +99,7 @@ class IncomingSmsNotification {
     }
     final String sender = rawSender is String ? rawSender.trim() : '';
 
+    final String? senderSource = _readNonEmptyString(raw['senderSource']);
     final Object? rawQueueId = raw['queueId'];
     final int? queueId = rawQueueId is int && rawQueueId >= 0
         ? rawQueueId
@@ -113,6 +119,7 @@ class IncomingSmsNotification {
       sender: sender,
       body: body,
       receivedAt: receivedAt,
+      senderSource: senderSource,
       queueId: queueId,
       exactFingerprint: exactFingerprint,
       messageTimestamp: messageTimestamp,
@@ -152,6 +159,7 @@ class IncomingSmsNotification {
         other.notificationKey == notificationKey &&
         other.packageName == packageName &&
         other.sender == sender &&
+        other.senderSource == senderSource &&
         other.body == body &&
         other.receivedAt == receivedAt &&
         other.queueId == queueId &&
@@ -167,6 +175,7 @@ class IncomingSmsNotification {
     notificationKey,
     packageName,
     sender,
+    senderSource,
     body,
     receivedAt,
     queueId,

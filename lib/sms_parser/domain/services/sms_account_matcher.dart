@@ -75,6 +75,91 @@ class SmsAccountMatcher {
 
   static final RegExp _trailingDigitsPattern = RegExp(r'(\d{3,4})$');
 
+  static const Map<SmsBankFormat, ({List<String> phrases, List<String> tokens})>
+  _bankAccountKeywords = {
+    SmsBankFormat.bankOfCeylon: (phrases: ['bank of ceylon'], tokens: ['boc']),
+    SmsBankFormat.commercialBankOfCeylon: (
+      phrases: ['commercial bank'],
+      tokens: ['comb', 'combank'],
+    ),
+    SmsBankFormat.hattonNationalBank: (
+      phrases: ['hatton national'],
+      tokens: ['hnb'],
+    ),
+    SmsBankFormat.peoplesBank: (
+      phrases: ["people's bank", 'peoples bank'],
+      tokens: ['pb'],
+    ),
+    SmsBankFormat.sampathBank: (phrases: ['sampath'], tokens: ['samp']),
+    SmsBankFormat.panAsiaBank: (phrases: ['pan asia'], tokens: ['pabc']),
+    SmsBankFormat.seylanBank: (phrases: ['seylan'], tokens: []),
+  };
+
+  /// Parses a persisted [bankFormatName] (such as `'bankOfCeylon'`) into its
+  /// [SmsBankFormat], returning `null` if blank or unknown.
+  static SmsBankFormat? tryParseBankFormat(String? bankFormatName) {
+    final String trimmed = bankFormatName?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    for (final SmsBankFormat format in SmsBankFormat.values) {
+      if (format.name == trimmed && format.isKnown) {
+        return format;
+      }
+    }
+    return null;
+  }
+
+  /// Returns `true` when [account] is a non-cash bank account belonging to
+  /// [bankFormat].
+  static bool accountMatchesBank(Account account, SmsBankFormat bankFormat) {
+    if (account.isPhysicalCashWallet || !bankFormat.isKnown) {
+      return false;
+    }
+    return _accountMatchesBank(account, bankFormat);
+  }
+
+  /// Filters [accounts] strictly to non-cash accounts belonging to the
+  /// detected [bankFormatName] and matching [transactionCurrency].
+  ///
+  /// Fails closed (returns an empty list) when the bank format or currency is
+  /// unknown, and never returns Cash on Hand or unrelated bank accounts.
+  static List<Account> filterEligibleAccountsForPending({
+    required String bankFormatName,
+    required String transactionCurrency,
+    required List<Account> accounts,
+  }) {
+    final SmsBankFormat? bankFormat = tryParseBankFormat(bankFormatName);
+    final Currency? currency = Currency.tryFromToken(transactionCurrency);
+    if (bankFormat == null || currency == null) {
+      return const <Account>[];
+    }
+    return accounts
+        .where(
+          (Account account) =>
+              !account.isPhysicalCashWallet &&
+              account.currency == currency &&
+              _accountMatchesBank(account, bankFormat),
+        )
+        .toList(growable: false);
+  }
+
+  /// Validates that [account] is eligible to receive [pending]: non-cash,
+  /// matching currency, and belonging to the detected bank format.
+  static bool isAccountEligibleForPending({
+    required PendingSmsTransaction pending,
+    required Account account,
+  }) {
+    final SmsBankFormat? bankFormat = tryParseBankFormat(pending.bankFormat);
+    final Currency? currency = Currency.tryFromToken(pending.currency);
+    if (bankFormat == null || currency == null) {
+      return false;
+    }
+    return !account.isPhysicalCashWallet &&
+        account.currency == currency &&
+        _accountMatchesBank(account, bankFormat);
+  }
+
   /// Matches [bankFormat], [accountReference], and [transactionCurrency]
   /// against active [mappings] and [accounts].
   SmsAccountMatchResult match({
@@ -110,6 +195,7 @@ class SmsAccountMatcher {
     );
 
     if (normalizedRef.isNotEmpty) {
+      SmsAccountMatchResult? specificCurrencyMismatch;
       for (final SmsAccountMapping mapping in activeBankMappings) {
         if (mapping.isBankWideDefault) {
           continue;
@@ -120,35 +206,54 @@ class SmsAccountMatcher {
         if (mappingRef != normalizedRef) {
           continue;
         }
-        final Account? target = accountsById[mapping.accountId];
-        if (target == null) {
-          continue;
-        }
-        return _resolveMappingTarget(
+        final SmsAccountMatchResult? resolved = _resolveRule(
           mapping: mapping,
-          target: target,
+          bankFormat: bankFormat,
           parsedCurrency: parsedCurrency,
+          accountsById: accountsById,
+          accounts: accounts,
           matchedConfidence: AccountMatchConfidence.exactMapping,
         );
+        if (resolved == null) {
+          continue;
+        }
+        if (resolved.status == SmsAccountMatchStatus.currencyMismatch) {
+          specificCurrencyMismatch ??= resolved;
+          continue;
+        }
+        return resolved;
+      }
+      if (specificCurrencyMismatch != null) {
+        return specificCurrencyMismatch;
       }
     }
 
+    SmsAccountMatchResult? defaultCurrencyMismatch;
     for (final SmsAccountMapping mapping in activeBankMappings) {
       if (!mapping.isBankWideDefault) {
         continue;
       }
-      final Account? target = accountsById[mapping.accountId];
-      if (target == null) {
-        continue;
-      }
-      return _resolveMappingTarget(
+      final SmsAccountMatchResult? resolved = _resolveRule(
         mapping: mapping,
-        target: target,
+        bankFormat: bankFormat,
         parsedCurrency: parsedCurrency,
+        accountsById: accountsById,
+        accounts: accounts,
         matchedConfidence: mapping.allowAutoSync
             ? AccountMatchConfidence.bankDefaultTrusted
             : AccountMatchConfidence.bankDefaultUntrusted,
       );
+      if (resolved == null) {
+        continue;
+      }
+      if (resolved.status == SmsAccountMatchStatus.currencyMismatch) {
+        defaultCurrencyMismatch ??= resolved;
+        continue;
+      }
+      return resolved;
+    }
+    if (defaultCurrencyMismatch != null) {
+      return defaultCurrencyMismatch;
     }
 
     final Account? heuristicTarget = _findUniqueHeuristicAccount(
@@ -167,6 +272,150 @@ class SmsAccountMatcher {
     }
 
     return const SmsAccountMatchResult.unmatched();
+  }
+
+  SmsAccountMatchResult? _resolveRule({
+    required SmsAccountMapping mapping,
+    required SmsBankFormat bankFormat,
+    required Currency parsedCurrency,
+    required Map<String, Account> accountsById,
+    required List<Account> accounts,
+    required AccountMatchConfidence matchedConfidence,
+  }) {
+    final String? linkedAccountId = mapping.accountId?.trim();
+    if (linkedAccountId != null && linkedAccountId.isNotEmpty) {
+      final Account? target = accountsById[linkedAccountId];
+      if (target == null) {
+        return null;
+      }
+      return _resolveMappingTarget(
+        mapping: mapping,
+        target: target,
+        parsedCurrency: parsedCurrency,
+        matchedConfidence: matchedConfidence,
+      );
+    }
+
+    final String? targetType = SmsAccountMapping.normalizeTargetAccountType(
+      mapping.targetAccountType,
+    );
+    if (targetType == null) {
+      return null;
+    }
+
+    final List<Account> bankAndTypeMatches = accounts
+        .where(
+          (Account account) =>
+              !account.isPhysicalCashWallet &&
+              _accountMatchesBank(account, bankFormat) &&
+              _classifyTargetAccountType(account) == targetType,
+        )
+        .toList(growable: false);
+
+    if (bankAndTypeMatches.isEmpty) {
+      return null;
+    }
+
+    final List<Account> eligibleMatches = bankAndTypeMatches
+        .where((Account account) => account.currency == parsedCurrency)
+        .toList(growable: false);
+
+    if (eligibleMatches.isEmpty) {
+      if (bankAndTypeMatches.length == 1) {
+        final Account mismatchTarget = bankAndTypeMatches.single;
+        return SmsAccountMatchResult(
+          status: SmsAccountMatchStatus.currencyMismatch,
+          confidence: AccountMatchConfidence.none,
+          mapping: mapping,
+          allowAutoSync: false,
+          warningMessage:
+              'Matched account "${mismatchTarget.name}" uses '
+              '${mismatchTarget.currency.code}, which does not match SMS '
+              'currency ${parsedCurrency.code}.',
+        );
+      }
+      return SmsAccountMatchResult(
+        status: SmsAccountMatchStatus.currencyMismatch,
+        confidence: AccountMatchConfidence.none,
+        mapping: mapping,
+        allowAutoSync: false,
+        warningMessage:
+            'No ${bankFormat.bankName} $targetType account uses '
+            '${parsedCurrency.code}. Please select the target account manually.',
+      );
+    }
+
+    if (eligibleMatches.length > 1) {
+      return SmsAccountMatchResult(
+        status: SmsAccountMatchStatus.unmatched,
+        confidence: AccountMatchConfidence.none,
+        mapping: mapping,
+        allowAutoSync: false,
+        warningMessage:
+            'Multiple ${bankFormat.bankName} $targetType accounts match '
+            '${parsedCurrency.code}. Please select the target account manually.',
+      );
+    }
+
+    return _resolveMappingTarget(
+      mapping: mapping,
+      target: eligibleMatches.single,
+      parsedCurrency: parsedCurrency,
+      matchedConfidence: matchedConfidence,
+    );
+  }
+
+  static bool _accountMatchesBank(Account account, SmsBankFormat bankFormat) {
+    final keywords = _bankAccountKeywords[bankFormat];
+    if (keywords == null) {
+      return false;
+    }
+    final String lowerName = account.name.trim().toLowerCase();
+    final String lowerSubtitle = account.subtitle?.trim().toLowerCase() ?? '';
+    final String combined = '$lowerName $lowerSubtitle'
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u2018', "'");
+    for (final String phrase in keywords.phrases) {
+      if (combined.contains(phrase)) {
+        return true;
+      }
+    }
+    if (keywords.tokens.isNotEmpty) {
+      final Set<String> tokens = combined
+          .split(RegExp(r'[^a-z0-9]+'))
+          .where((String t) => t.isNotEmpty)
+          .toSet();
+      for (final String token in keywords.tokens) {
+        if (tokens.contains(token)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  static String? _classifyTargetAccountType(Account account) {
+    final String lowerName = account.name.trim().toLowerCase();
+    final String lowerSubtitle = account.subtitle?.trim().toLowerCase() ?? '';
+    final Set<String> tokens = '$lowerName $lowerSubtitle'
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((String token) => token.isNotEmpty)
+        .toSet();
+
+    final bool isSavings =
+        tokens.contains('savings') || tokens.contains('saving');
+    final bool isCurrent =
+        tokens.contains('current') ||
+        tokens.contains('checking') ||
+        tokens.contains('cheque');
+
+    if (isSavings && !isCurrent) {
+      return 'savings';
+    }
+    if (isCurrent && !isSavings) {
+      return 'current';
+    }
+    return null;
   }
 
   SmsAccountMatchResult _resolveMappingTarget({

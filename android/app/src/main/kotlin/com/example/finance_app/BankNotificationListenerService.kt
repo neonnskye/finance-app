@@ -1,5 +1,6 @@
 package com.example.finance_app
 
+import androidx.annotation.VisibleForTesting
 import android.annotation.TargetApi
 import android.app.Notification
 import android.app.Person
@@ -52,13 +53,20 @@ class BankNotificationListenerService : NotificationListenerService() {
     return !defaultSmsPackage.isNullOrBlank() && senderPackage == defaultSmsPackage
   }
 
-  private fun extractPayloads(
+  @VisibleForTesting
+  internal fun extractPayloads(
     sbn: StatusBarNotification,
     notification: Notification,
   ): List<Map<String, Any?>> {
     val extras = notification.extras ?: Bundle.EMPTY
     val fallbackTitle =
       extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+    val notificationChannelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      notification.channelId?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+      null
+    }
+    val notificationCategory = notification.category?.trim()?.takeIf { it.isNotEmpty() }
 
     val bundledMessages = extractMessagingStylePayloads(
       sbn = sbn,
@@ -66,7 +74,12 @@ class BankNotificationListenerService : NotificationListenerService() {
       fallbackTitle = fallbackTitle,
     )
     if (bundledMessages.isNotEmpty()) {
-      return bundledMessages
+      return bundledMessages.map { payload ->
+        payload.toMutableMap().apply {
+          put("notificationChannelId", notificationChannelId)
+          put("notificationCategory", notificationCategory)
+        }
+      }
     }
 
     val bigText =
@@ -83,10 +96,16 @@ class BankNotificationListenerService : NotificationListenerService() {
         "notificationKey" to sbn.key,
         "packageName" to sbn.packageName,
         "sender" to fallbackTitle,
+        "senderSource" to if (bigText.isNotEmpty()) "notification_big_text" else "notification_title",
         "body" to body,
         "messageTimestampMs" to null,
         "postTimeMs" to sbn.postTime,
         "receivedAt" to sbn.postTime,
+        "batchIndex" to 1,
+        "batchCount" to 1,
+        "isDuplicateKey" to false,
+        "notificationChannelId" to notificationChannelId,
+        "notificationCategory" to notificationCategory,
       ),
     )
   }
@@ -103,44 +122,66 @@ class BankNotificationListenerService : NotificationListenerService() {
       extras.getParcelableArray(Notification.EXTRA_MESSAGES)
     } ?: return emptyList()
 
-    val results = mutableListOf<Map<String, Any?>>()
-    rawMessages.forEachIndexed { index, item ->
-      val bundle = item as? Bundle ?: return@forEachIndexed
+    val drafts = mutableListOf<MutableMap<String, Any?>>()
+    // Keep notificationKey independent of array growth when new messages arrive
+    // in the same MessagingStyle conversation, disambiguating only identical
+    // (timestamp, body) entries within the same notification snapshot.
+    val seenByTimestampAndBody = HashMap<Pair<Long, String>, Int>()
+    for (item in rawMessages) {
+      val bundle = item as? Bundle ?: continue
       val body = bundle.getCharSequence("text")?.toString()?.trim().orEmpty()
       if (body.isEmpty()) {
-        return@forEachIndexed
+        continue
       }
-      val sender = extractMessageSender(bundle, fallbackTitle)
+      val (sender, senderSource) = extractMessageSenderAndSource(bundle, fallbackTitle)
       val rawMessageTime = bundle.getLong("time", -1L)
       val messageTimestampMs = if (rawMessageTime > 0L) rawMessageTime else null
       val effectiveTimestamp = messageTimestampMs ?: sbn.postTime
-      val key = if (rawMessages.size == 1) sbn.key else "${sbn.key}#$index"
+      val occurrenceKey = effectiveTimestamp to body
+      val seenCount = seenByTimestampAndBody[occurrenceKey] ?: 0
+      seenByTimestampAndBody[occurrenceKey] = seenCount + 1
+      val isDupKey = seenCount > 0
+      val key = if (!isDupKey) sbn.key else "${sbn.key}#dup$seenCount"
 
-      results.add(
-        mapOf(
+      drafts.add(
+        mutableMapOf(
           "notificationKey" to key,
           "packageName" to sbn.packageName,
           "sender" to sender,
+          "senderSource" to senderSource,
           "body" to body,
           "messageTimestampMs" to messageTimestampMs,
           "postTimeMs" to sbn.postTime,
           "receivedAt" to effectiveTimestamp,
+          "isDuplicateKey" to isDupKey,
         ),
       )
     }
-    return results
+    val totalCount = drafts.size
+    return drafts.mapIndexed { index, payload ->
+      payload["batchIndex"] = index + 1
+      payload["batchCount"] = totalCount
+      payload.toMap()
+    }
   }
 
-  private fun extractMessageSender(bundle: Bundle, fallbackTitle: String): String {
+  private fun extractMessageSenderAndSource(
+    bundle: Bundle,
+    fallbackTitle: String,
+  ): Pair<String, String> {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       val personName = extractPersonName(bundle)
       if (personName.isNotEmpty()) {
-        return personName
+        return personName to "messaging_person"
       }
     }
 
     val legacySender = bundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
-    return if (legacySender.isNotEmpty()) legacySender else fallbackTitle
+    return if (legacySender.isNotEmpty()) {
+      legacySender to "messaging_legacy"
+    } else {
+      fallbackTitle to "messaging_title"
+    }
   }
 
   @TargetApi(Build.VERSION_CODES.P)

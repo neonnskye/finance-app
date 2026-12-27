@@ -16,22 +16,22 @@ void main() {
       final IncomingSmsNotification first = IncomingSmsNotification(
         notificationKey: '0|com.google.android.apps.messaging|1|null|100',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'LANKACREST',
-        body: 'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00.',
+        sender: 'BOC',
+        body: 'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.',
         receivedAt: timestamp,
       );
       final IncomingSmsNotification second = IncomingSmsNotification(
         notificationKey: '0|com.google.android.apps.messaging|1|null|100',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'LANKACREST',
-        body: 'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00.',
+        sender: 'BOC',
+        body: 'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.',
         receivedAt: timestamp,
       );
       final IncomingSmsNotification different = IncomingSmsNotification(
         notificationKey: '0|com.google.android.apps.messaging|2|null|100',
         packageName: 'com.google.android.apps.messaging',
-        sender: 'LANKACREST',
-        body: 'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00.',
+        sender: 'BOC',
+        body: 'Online Transfer Debit Rs 2700.00 From A/C No XXXXXXXXXX906.',
         receivedAt: timestamp,
       );
 
@@ -52,7 +52,7 @@ void main() {
           IncomingSmsNotification.tryFromMap(<Object?, Object?>{
             'notificationKey': ' key_1 ',
             'packageName': ' com.android.mms ',
-            'sender': ' LANKACREST ',
+            'sender': ' BOC ',
             'body': ' Debited LKR 500.00 ',
             'receivedAt': epochMillis,
           });
@@ -60,7 +60,7 @@ void main() {
       expect(fromInt, isNotNull);
       expect(fromInt!.notificationKey, 'key_1');
       expect(fromInt.packageName, 'com.android.mms');
-      expect(fromInt.sender, 'LANKACREST');
+      expect(fromInt.sender, 'BOC');
       expect(fromInt.body, 'Debited LKR 500.00');
       expect(
         fromInt.receivedAt,
@@ -313,8 +313,8 @@ void main() {
                       events.success(<Object?, Object?>{
                         'notificationKey': 'k_valid',
                         'packageName': 'com.google.android.apps.messaging',
-                        'sender': 'LANKACREST',
-                        'body': 'Lanka Crest Bank: POS Purchase of USD 29.99.',
+                        'sender': 'BOC',
+                        'body': 'Online Transfer Debit Rs 2700.00.',
                         'receivedAt': millis,
                       });
                       events.endOfStream();
@@ -328,7 +328,7 @@ void main() {
 
         expect(received, hasLength(1));
         expect(received.single.notificationKey, 'k_valid');
-        expect(received.single.sender, 'LANKACREST');
+        expect(received.single.sender, 'BOC');
       },
     );
 
@@ -370,8 +370,8 @@ void main() {
                 'notificationKey':
                     '0|com.google.android.apps.messaging|1|null|0',
                 'packageName': 'com.google.android.apps.messaging',
-                'sender': 'SERENDIB',
-                'body': 'Serendib Trust: Your Acct XX-7890 credited Rs. 1,000.',
+                'sender': 'BOC',
+                'body': 'Online Transfer Credit Rs 600.00.',
                 'receivedAt': 1763456520000,
               });
               events.endOfStream();
@@ -385,7 +385,7 @@ void main() {
             .incomingNotifications
             .toList();
         expect(events, hasLength(1));
-        expect(events.single.sender, 'SERENDIB');
+        expect(events.single.sender, 'BOC');
       },
     );
   });
@@ -415,8 +415,8 @@ void main() {
           IncomingSmsNotification(
             notificationKey: 'fake_1',
             packageName: 'com.google.android.apps.messaging',
-            sender: 'SERENDIB',
-            body: 'Serendib Trust: Credited Rs. 85,000.00.',
+            sender: 'BOC',
+            body: 'Online Transfer Credit Rs 600.00.',
             receivedAt: DateTime(2026, 11, 18, 9, 5),
           ),
         );
@@ -620,6 +620,95 @@ void main() {
           'Description: Online Transfer',
         );
         expect(capturedArgs!['availableBalance'], 5779.13);
+      },
+    );
+
+    test('serializes requiresConnectivity only when true in failIncomingNotification', () async {
+      final List<Map<Object?, Object?>> calls = <Map<Object?, Object?>>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(methodChannel, (MethodCall call) async {
+            if (call.method == 'failIncomingNotification') {
+              calls.add(
+                Map<Object?, Object?>.from(
+                  call.arguments as Map<Object?, Object?>,
+                ),
+              );
+              return true;
+            }
+            return null;
+          });
+
+      expect(
+        await source.failIncomingNotification(
+          queueId: 11,
+          ownerToken: 'bg_worker_1',
+          error: 'Local DB error',
+        ),
+        isTrue,
+      );
+      expect(
+        await source.failIncomingNotification(
+          queueId: 12,
+          ownerToken: 'bg_worker_1',
+          error: 'Cloud AI offline',
+          requiresConnectivity: true,
+        ),
+        isTrue,
+      );
+
+      expect(calls, hasLength(2));
+      expect(calls[0].containsKey('requiresConnectivity'), isFalse);
+      expect(calls[1]['requiresConnectivity'], isTrue);
+    });
+
+    test(
+      'parses observed debug sender headers safely from MethodChannel',
+      () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(methodChannel, (MethodCall call) async {
+              if (call.method == 'getObservedSenderHeaders') {
+                return <Object?>[
+                  <String, Object?>{
+                    'rawSender': 'TEST-COMB',
+                    'normalizedSender': 'TESTCOMB',
+                    'packageName': 'com.samsung.android.messaging',
+                    'senderSource': 'notification_title',
+                    'capturedAtMs': 1700000000000,
+                    'notificationChannelId': 'sms_channel_1',
+                    'notificationCategory': 'msg',
+                    'deviceModel': 'Samsung Galaxy A34 5G',
+                    'androidVersion': '14',
+                    'androidSdkInt': 34,
+                    'observationCount': 3,
+                    'contentCandidateFormat': 'commercialBankOfCeylon',
+                  },
+                  <String, Object?>{'malformed': true},
+                ];
+              }
+              return null;
+            });
+
+        final List<ObservedNotificationSenderHeader> headers = await source
+            .getObservedSenderHeaders();
+        expect(headers, hasLength(1));
+        expect(headers.single.rawSender, 'TEST-COMB');
+        expect(headers.single.normalizedSender, 'TESTCOMB');
+        expect(headers.single.packageName, 'com.samsung.android.messaging');
+        expect(headers.single.senderSource, 'notification_title');
+        expect(headers.single.notificationChannelId, 'sms_channel_1');
+        expect(headers.single.notificationCategory, 'msg');
+        expect(headers.single.deviceModel, 'Samsung Galaxy A34 5G');
+        expect(headers.single.androidVersion, '14');
+        expect(headers.single.androidSdkInt, 34);
+        expect(headers.single.observationCount, 3);
+        expect(
+          headers.single.contentCandidateFormat?.name,
+          'commercialBankOfCeylon',
+        );
+        expect(
+          headers.single.capturedAt,
+          DateTime.fromMillisecondsSinceEpoch(1700000000000),
+        );
       },
     );
   });

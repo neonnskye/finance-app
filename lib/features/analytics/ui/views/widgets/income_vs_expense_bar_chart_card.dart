@@ -414,6 +414,7 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
       LineChartData(
         minY: 0,
         maxY: maxY,
+        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -424,6 +425,50 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
           ),
         ),
         borderData: FlBorderData(show: false),
+        lineTouchData: LineTouchData(
+          handleBuiltInTouches: true,
+          touchCallback:
+              (FlTouchEvent event, LineTouchResponse? touchResponse) {
+                if (event is FlTapUpEvent &&
+                    touchResponse?.lineBarSpots != null &&
+                    touchResponse!.lineBarSpots!.isNotEmpty) {
+                  final int idx = touchResponse.lineBarSpots!.first.x
+                      .round()
+                      .clamp(0, series.length - 1);
+                  onBucketSelected(series[idx].bucketKey);
+                }
+              },
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => AnalyticsTheme.surface,
+            tooltipBorder: BorderSide(color: AnalyticsTheme.borderControl),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            getTooltipItems: (List<LineBarSpot> touchedSpots) {
+              return touchedSpots.map((LineBarSpot spot) {
+                final int idx = spot.x.round().clamp(0, series.length - 1);
+                final IncomeExpensePairPoint pt = series[idx];
+                final bool isIncome = spot.barIndex == 0;
+                final int minor = isIncome ? pt.incomeMinor : pt.expenseMinor;
+                final String tag = isIncome ? 'In' : 'Ex';
+                return LineTooltipItem(
+                  '${pt.label} · $tag ${AnalyticsMoneyFormatter.formatAmount(minor)}',
+                  TextStyle(
+                    color: isIncome
+                        ? AnalyticsTheme.primaryLime
+                        : AnalyticsTheme.expenseRed,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AnalyticsTheme.tabularFigures,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
@@ -476,6 +521,9 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), series[i].incomeMinor.toDouble()),
             ],
             isCurved: true,
+            curveSmoothness: 0.22,
+            preventCurveOverShooting: true,
+            preventCurveOvershootingThreshold: 0,
             color: AnalyticsTheme.primaryLime,
             barWidth: 2.6,
             dotData: const FlDotData(show: true),
@@ -490,6 +538,9 @@ class _IncomeExpenseFlLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), series[i].expenseMinor.toDouble()),
             ],
             isCurved: true,
+            curveSmoothness: 0.22,
+            preventCurveOverShooting: true,
+            preventCurveOvershootingThreshold: 0,
             color: AnalyticsTheme.expenseRed,
             barWidth: 2.6,
             dotData: const FlDotData(show: true),

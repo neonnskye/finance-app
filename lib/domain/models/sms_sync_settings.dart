@@ -21,6 +21,15 @@ enum SmsSyncMode {
 
 /// Persistent settings controlling Dhare SMS synchronization.
 class SmsSyncSettings {
+  /// Enforced fixed retention window in days for raw SMS payloads and expired
+  /// incoming queue records.
+  static const int fixedRawSmsRetentionDays = 7;
+
+  /// Enforced fixed retention duration matching [fixedRawSmsRetentionDays].
+  static const Duration fixedRawSmsRetention = Duration(
+    days: fixedRawSmsRetentionDays,
+  );
+
   /// Creates an immutable [SmsSyncSettings] record.
   const SmsSyncSettings({
     this.id = defaultId,
@@ -29,7 +38,7 @@ class SmsSyncSettings {
     this.minAutoSyncConfidence = 0.85,
     this.bocEnabled = true,
     this.showPostRecordAlerts = true,
-    this.rawSmsRetentionDays = 30,
+    this.rawSmsRetentionDays = fixedRawSmsRetentionDays,
     this.lastProcessedAt,
     required this.updatedAt,
   });

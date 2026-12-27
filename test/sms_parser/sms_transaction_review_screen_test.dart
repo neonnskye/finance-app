@@ -133,9 +133,9 @@ void main() {
               transactionType: SmsTransactionType.debit,
               amount: 4850.0,
               currency: 'LKR',
-              bankName: 'Lanka Crest Bank',
-              accountReference: '****4102',
-              description: 'Green Valley Mart',
+              bankName: 'Hatton National Bank (HNB)',
+              accountReference: '1980***9498',
+              description: 'SUPER MART, LK',
               occurredAt: DateTime(2026, 11, 18, 14, 22),
               rawSms: MockSmsSamples.all.first.message,
               confidence: 1.0,
@@ -168,8 +168,8 @@ void main() {
       await tester.pump();
 
       expect(find.text('Reset'), findsNothing);
-      expect(reviewViewModel.draftTransaction.description, 'Green Valley Mart');
-      expect(find.text('Green Valley Mart'), findsOneWidget);
+      expect(reviewViewModel.draftTransaction.description, 'SUPER MART, LK');
+      expect(find.text('SUPER MART, LK'), findsOneWidget);
     },
   );
 
@@ -183,12 +183,12 @@ void main() {
             transactionType: SmsTransactionType.debit,
             amount: 1750.0,
             currency: 'LKR',
-            bankName: 'Lanka Crest Bank',
-            accountReference: '****4102',
-            description: 'Metro Roast Cafe',
+            bankName: 'Bank of Ceylon (BOC)',
+            accountReference: 'XXXXXXXXXX906',
+            description: 'Online Transfer',
             rawSms:
-                'Lanka Crest Bank: Purchase of LKR 1,750.00 approved on Card '
-                '****4102 at Metro Roast Cafe.',
+                'Online Transfer Debit Rs 1750.00 From A/C No XXXXXXXXXX906. '
+                'Balance available Rs 5779.13 - Thank you for banking with BOC',
             confidence: 0.95,
           ),
           validator: SmsTransactionValidator(clock: () => fixedNow),

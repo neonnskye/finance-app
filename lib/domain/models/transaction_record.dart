@@ -1,4 +1,5 @@
 import 'dashboard_transaction.dart';
+import 'sms_parsing_provenance.dart';
 
 /// Direction of a permanently recorded ledger transaction.
 enum TransactionDirection {
@@ -67,6 +68,10 @@ class TransactionRecord {
     required this.source,
     this.pendingSmsId,
     this.smsDedupKey,
+    this.parsingSource,
+    this.templateId,
+    this.templateVersion,
+    this.notificationReceivedAt,
     required this.createdAt,
     required this.updatedAt,
   }) : assert(amountMinor > 0, 'amountMinor must be greater than zero');
@@ -120,6 +125,25 @@ class TransactionRecord {
   /// Optional SMS exact-fingerprint dedup key (`null` for manual entries).
   final String? smsDedupKey;
 
+  /// Parsing provenance source (`null` for manual or pre-v3 entries).
+  final SmsParsingSource? parsingSource;
+
+  /// Optional learned template ID when parsed via `learnedTemplate`.
+  final String? templateId;
+
+  /// Cloud LLM model identifier when [parsingSource] is [SmsParsingSource.cloudLlm].
+  String? get modelIdentifier => SmsParsingSource.decodeCloudLlmModelMarker(
+    parsingSource: parsingSource,
+    templateId: templateId,
+  );
+
+  /// Optional learned template version when parsed via `learnedTemplate`.
+  final int? templateVersion;
+
+  /// Timestamp when the originating SMS notification was received on the
+  /// device (kept separate from [occurredAt]).
+  final DateTime? notificationReceivedAt;
+
   /// Record creation timestamp.
   final DateTime createdAt;
 
@@ -129,6 +153,13 @@ class TransactionRecord {
   /// Signed delta to apply to the linked account's `balance_minor`.
   int get signedBalanceDeltaMinor =>
       transactionType.signedMinorDelta(amountMinor);
+
+  /// Whether this transaction originated from Dhare's SMS ingestion pipeline
+  /// rather than manual entry.
+  bool get isSmsImported =>
+      source != TransactionSource.manual ||
+      pendingSmsId != null ||
+      parsingSource != null;
 
   /// Returns a copy with updated fields.
   TransactionRecord copyWith({
@@ -151,6 +182,14 @@ class TransactionRecord {
     bool clearPendingSmsId = false,
     String? smsDedupKey,
     bool clearSmsDedupKey = false,
+    SmsParsingSource? parsingSource,
+    bool clearParsingSource = false,
+    String? templateId,
+    bool clearTemplateId = false,
+    int? templateVersion,
+    bool clearTemplateVersion = false,
+    DateTime? notificationReceivedAt,
+    bool clearNotificationReceivedAt = false,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -176,6 +215,16 @@ class TransactionRecord {
           ? null
           : (pendingSmsId ?? this.pendingSmsId),
       smsDedupKey: clearSmsDedupKey ? null : (smsDedupKey ?? this.smsDedupKey),
+      parsingSource: clearParsingSource
+          ? null
+          : (parsingSource ?? this.parsingSource),
+      templateId: clearTemplateId ? null : (templateId ?? this.templateId),
+      templateVersion: clearTemplateVersion
+          ? null
+          : (templateVersion ?? this.templateVersion),
+      notificationReceivedAt: clearNotificationReceivedAt
+          ? null
+          : (notificationReceivedAt ?? this.notificationReceivedAt),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

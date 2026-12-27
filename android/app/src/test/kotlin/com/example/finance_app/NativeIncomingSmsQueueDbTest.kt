@@ -1,19 +1,25 @@
 package com.example.finance_app
 
+import android.Manifest
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.ListenableWorker
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.FlutterException
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
@@ -42,6 +48,10 @@ class NativeIncomingSmsQueueDbTest {
   @Before
   fun setUp() {
     context = ApplicationProvider.getApplicationContext()
+    SmsSyncBackgroundWorker.engineRunnerOverride = null
+    NotificationListenerBridge.forceRunningRetryWorkerForTesting = null
+    NotificationListenerBridge.allowSenderDiagnosticsForTesting = null
+    NotificationListenerBridge.clearObservedSenderHeadersForTesting()
     NotificationListenerBridge.detach()
     NotificationListenerBridge.awaitDbExecutorForTesting()
     NotificationListenerBridge.lastDbOperationThread = null
@@ -58,9 +68,26 @@ class NativeIncomingSmsQueueDbTest {
   @After
   fun tearDown() {
     try {
+      SmsSyncBackgroundWorker.engineRunnerOverride = null
+      NotificationListenerBridge.forceRunningRetryWorkerForTesting = null
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = null
+      NotificationListenerBridge.clearObservedSenderHeadersForTesting()
       NotificationListenerBridge.detach()
       NotificationListenerBridge.awaitDbExecutorForTesting()
       NotificationListenerBridge.lastDbOperationThread = null
+      try {
+        WorkManagerTestInitHelper.closeWorkDatabase()
+      } catch (_: Exception) {
+        // Ignore if WorkManager was not initialized in this test.
+      }
+      try {
+        val setDelegate = androidx.work.impl.WorkManagerImpl::class.java
+          .getDeclaredMethod("setDelegate", androidx.work.impl.WorkManagerImpl::class.java)
+        setDelegate.isAccessible = true
+        setDelegate.invoke(null, null)
+      } catch (_: Exception) {
+        // Best-effort WorkManager delegate reset so uninitialized tests stay isolated.
+      }
     } finally {
       try {
         if (::db.isInitialized) {
@@ -2018,6 +2045,1089 @@ class NativeIncomingSmsQueueDbTest {
     } finally {
       NotificationListenerBridge.detachHeadless("worker_any_scope")
       NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun showDetectedAndAddedNotificationsRespectPermissionsAndChannelsWithoutDuplicates() {
+    val messenger = RecordingBinaryMessenger()
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val shadowManager = Shadows.shadowOf(manager)
+    val shadowApp = Shadows.shadowOf(context as Application)
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      // 1. When POST_NOTIFICATIONS is denied (Android 13+) or manager notifications are disabled,
+      //    confirmation notification returns false and posts nothing.
+      shadowApp.denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+      shadowManager.setNotificationsEnabled(false)
+      val blockedOutcome = invokeEncodedHandler(
+        messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_blocked_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(false, blockedOutcome.successValue)
+      assertEquals(0, shadowManager.allNotifications.size)
+
+      // 2. When enabled & permitted, Review First notification posts on CHANNEL_DETECTED_ID with expected actions.
+      shadowApp.grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+      shadowManager.setNotificationsEnabled(true)
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val firstOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, firstOutcome.successValue)
+      assertEquals(1, shadowManager.allNotifications.size)
+      val detectedChannel = manager.getNotificationChannel(NotificationListenerBridge.CHANNEL_DETECTED_ID)
+      assertNotNull(detectedChannel)
+      assertEquals(NotificationManager.IMPORTANCE_HIGH, detectedChannel.importance)
+
+      val firstNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("psms_review_1"))
+      assertNotNull(firstNotif)
+      assertEquals(3, firstNotif!!.actions.size)
+      assertEquals("Accept", firstNotif.actions[0].title.toString())
+      assertEquals("Review Details", firstNotif.actions[1].title.toString())
+      assertEquals("Dismiss", firstNotif.actions[2].title.toString())
+
+      // Re-posting same transaction ID updates in place without creating a duplicate notification.
+      val dupOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_1",
+          "transactionType" to "debit",
+          "amount" to 2700.0,
+          "currency" to "LKR",
+          "bankName" to "Bank of Ceylon (BOC)",
+          "description" to "Online Transfer",
+          "rawSms" to "Online Transfer Debit Rs 2700.00",
+          "confidence" to 0.95,
+          "canAccept" to true,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 2,700.00 debit detected from Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, dupOutcome.successValue)
+      assertEquals(1, shadowManager.allNotifications.size)
+
+      // 3. Second distinct transaction without quick-accept omits Accept while keeping Review Details & Dismiss.
+      val secondOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionConfirmationNotification",
+        mapOf(
+          "id" to "psms_review_2",
+          "transactionType" to "credit",
+          "amount" to 1000.0,
+          "currency" to "LKR",
+          "bankName" to "People's Bank (PB)",
+          "description" to "CDM Credit",
+          "rawSms" to "Credited by Rs. 1000.00",
+          "confidence" to 0.90,
+          "canAccept" to false,
+          "notificationTitle" to "Dhare – Transaction Detected",
+          "notificationBody" to "LKR 1,000.00 credit detected from People's Bank (PB).",
+        ),
+      )
+      assertEquals(true, secondOutcome.successValue)
+      assertEquals(2, shadowManager.allNotifications.size)
+      val secondNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("psms_review_2"))
+      assertNotNull(secondNotif)
+      assertEquals(2, secondNotif!!.actions.size)
+      assertEquals("Review Details", secondNotif.actions[0].title.toString())
+      assertEquals("Dismiss", secondNotif.actions[1].title.toString())
+
+      // 4. Transaction Added alert posts independently on CHANNEL_ADDED_ID with View Details.
+      val addedOutcome = invokeEncodedHandler(
+        handler,
+        "showTransactionAddedNotification",
+        mapOf(
+          "id" to "txn_added_1",
+          "notificationTitle" to "Dhare – Transaction Added",
+          "notificationBody" to "-LKR 2,700.00 recorded to Bank of Ceylon.",
+        ),
+      )
+      assertEquals(true, addedOutcome.successValue)
+      assertEquals(3, shadowManager.allNotifications.size)
+      val addedNotif = shadowManager.getNotification(NotificationListenerBridge.notificationIdFor("added:txn_added_1"))
+      assertNotNull(addedNotif)
+      assertEquals(1, addedNotif!!.actions.size)
+      assertEquals("View Details", addedNotif.actions[0].title.toString())
+    } finally {
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun backgroundedMainActivityEnqueuesImmediateBackgroundSyncWork() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+    val messenger = RecordingBinaryMessenger()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      assertTrue(NotificationListenerBridge.isMainEngineAttached())
+      assertTrue(NotificationListenerBridge.isMainEngineInForeground())
+
+      // Foreground SMS schedules delayed recovery watchdog, not immediate sync work.
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "k_fg_1",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "BOC",
+          "body" to "Online Transfer Debit Rs 100.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 1000L,
+        ),
+      )
+      assertTrue(
+        workManager.getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME).get().isEmpty(),
+      )
+      assertEquals(
+        1,
+        workManager.getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_RECOVERY_WORK_NAME).get().size,
+      )
+
+      // Backgrounded MainActivity (onStop) still keeps main attached, yet enqueues immediate background sync.
+      NotificationListenerBridge.setMainEngineForeground(false)
+      assertTrue(NotificationListenerBridge.isMainEngineAttached())
+      assertFalse(NotificationListenerBridge.isMainEngineInForeground())
+
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "k_bg_1",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "BOC",
+          "body" to "Online Transfer Debit Rs 200.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 2000L,
+        ),
+      )
+      val bgInfos = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME)
+        .get()
+      assertEquals(1, bgInfos.size)
+      assertTrue(
+        bgInfos[0].state == WorkInfo.State.ENQUEUED ||
+          bgInfos[0].state == WorkInfo.State.RUNNING,
+      )
+    } finally {
+      workManager.cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun failIncomingAndActionScheduleNativeRetryWorkAndClearWhenIdleOrExhausted() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+    val messenger = RecordingBinaryMessenger()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val dbInstance = NativeIncomingSmsQueueDb.getInstance(context)
+      val enqueued = dbInstance.enqueueIncomingNotification(
+        notificationKey = "k_fail_sched",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 1500.00",
+        messageTimestampMs = 1000L,
+        postTimeMs = 1000L,
+        nowMs = 1000L,
+      )
+      assertTrue(enqueued.inserted)
+
+      invokeEncodedHandler(
+        handler,
+        "acquireSyncLease",
+        mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "ownerToken" to "bg_fail_sched"),
+      )
+      invokeEncodedHandler(
+        handler,
+        "claimNextIncomingBatch",
+        mapOf("ownerToken" to "bg_fail_sched", "limit" to 10),
+      )
+      val fail1 = invokeEncodedHandler(
+        handler,
+        "failIncomingNotification",
+        mapOf(
+          "queueId" to enqueued.queueId,
+          "ownerToken" to "bg_fail_sched",
+          "error" to "Transient SQLite failure 1",
+        ),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(true, fail1.successValue)
+
+      val scheduledAfterFail1 = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertEquals(1, scheduledAfterFail1.size)
+      assertEquals(WorkInfo.State.ENQUEUED, scheduledAfterFail1.single().state)
+
+      // Make row immediately due and succeed via ack -> retry work cancels cleanly.
+      dbInstance.writableDatabase.execSQL(
+        "UPDATE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} SET next_retry_at_ms = 0 WHERE id = ?",
+        arrayOf(enqueued.queueId),
+      )
+      invokeEncodedHandler(
+        handler,
+        "claimNextIncomingBatch",
+        mapOf("ownerToken" to "bg_fail_sched", "limit" to 10),
+      )
+      val ackOutcome = invokeEncodedHandler(
+        handler,
+        "ackIncomingNotification",
+        mapOf("queueId" to enqueued.queueId, "ownerToken" to "bg_fail_sched"),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(true, ackOutcome.successValue)
+
+      val afterAck = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertTrue(afterAck.none { it.state == WorkInfo.State.ENQUEUED })
+
+      // Exhausting MAX_ATTEMPTS cancels retry work so terminal failed items do not loop.
+      val second = dbInstance.enqueueIncomingNotification(
+        notificationKey = "k_fail_exhaust",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 1900.00",
+        messageTimestampMs = 2000L,
+        postTimeMs = 2000L,
+        nowMs = 2000L,
+      )
+      assertTrue(second.inserted)
+      repeat(NativeIncomingSmsQueueDb.MAX_ATTEMPTS) { attemptIdx ->
+        dbInstance.writableDatabase.execSQL(
+          "UPDATE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} SET next_retry_at_ms = 0 WHERE id = ?",
+          arrayOf(second.queueId),
+        )
+        invokeEncodedHandler(
+          handler,
+          "claimNextIncomingBatch",
+          mapOf("ownerToken" to "bg_fail_sched", "limit" to 10),
+        )
+        invokeEncodedHandler(
+          handler,
+          "failIncomingNotification",
+          mapOf(
+            "queueId" to second.queueId,
+            "ownerToken" to "bg_fail_sched",
+            "error" to "Attempt ${attemptIdx + 1}",
+          ),
+        )
+        NotificationListenerBridge.awaitDbExecutorForTesting()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+      }
+      val afterExhaust = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertTrue(afterExhaust.none { it.state == WorkInfo.State.ENQUEUED })
+      assertEquals(1, dbInstance.getQueueDiagnostics().failedIncomingCount)
+    } finally {
+      workManager.cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun bootRecoveryReceiver_reconcilesRunnableAndRetryableNativeWorkOnBootAndUpgrade() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+    val receiver = BootRecoveryReceiver()
+    val dbInstance = NativeIncomingSmsQueueDb.getInstance(context)
+
+    try {
+      // 1. Runnable incoming notification -> ACTION_BOOT_COMPLETED enqueues immediate sync work.
+      val enqueued = dbInstance.enqueueIncomingNotification(
+        notificationKey = "k_boot_runnable",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 2100.00",
+        messageTimestampMs = 1000L,
+        postTimeMs = 1000L,
+        nowMs = 1000L,
+      )
+      assertTrue(enqueued.inserted)
+
+      val diagBeforeBoot = dbInstance.getQueueDiagnostics()
+      workManager.cancelAllWork().result.get()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      receiver.onReceive(context, android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED))
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      val syncAfterBoot = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME)
+        .get()
+      assertTrue(
+        "Expected ENQUEUED/RUNNING sync work after boot; " +
+          "diagBeforeBoot=$diagBeforeBoot, " +
+          "isFg=${NotificationListenerBridge.isMainEngineInForeground()}, " +
+          "states=${syncAfterBoot.map { it.state }}, " +
+          "diagAfterBoot=${dbInstance.getQueueDiagnostics()}",
+        syncAfterBoot.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING },
+      )
+
+      // 2. Non-due failed retry item -> ACTION_MY_PACKAGE_REPLACED schedules delayed native retry work.
+      assertTrue(dbInstance.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "bg_boot_test"))
+      assertEquals(1, dbInstance.claimNextIncomingBatch("bg_boot_test", 10).size)
+      assertTrue(dbInstance.failIncomingNotification(enqueued.queueId, "bg_boot_test", "Transient error"))
+      assertTrue(dbInstance.releaseSyncLease("bg_boot_test"))
+
+      val diagBeforeUpgrade = dbInstance.getQueueDiagnostics()
+      workManager.cancelAllWork().result.get()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      receiver.onReceive(context, android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))
+
+      val retryAfterUpgrade = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertTrue(
+        "Expected ENQUEUED native retry work; diagBeforeUpgrade=$diagBeforeUpgrade, states=${retryAfterUpgrade.map { it.state }}",
+        retryAfterUpgrade.any { it.state == WorkInfo.State.ENQUEUED },
+      )
+    } finally {
+      workManager.cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun abandonProcessingRowsForWorker_reclaimsActiveRowsImmediatelyAndTransitionsAtMaxAttempts() {
+    val baseNow = 100_000L
+    val first = db.enqueueIncomingNotification(
+      notificationKey = "k_abandon_1",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 1200.00",
+      messageTimestampMs = baseNow,
+      postTimeMs = baseNow,
+      nowMs = baseNow,
+    )
+    val second = db.enqueueIncomingNotification(
+      notificationKey = "k_abandon_2",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 2400.00",
+      messageTimestampMs = baseNow + 1,
+      postTimeMs = baseNow + 1,
+      nowMs = baseNow + 1,
+    )
+    assertTrue(first.inserted)
+    assertTrue(second.inserted)
+    assertTrue(
+      db.enqueueNativeAction(
+        pendingTxId = "tx_abandon_1",
+        actionType = NativeIncomingSmsQueueDb.ACTION_ACCEPT,
+        notificationId = 101,
+        nowMs = baseNow,
+      ),
+    )
+
+    assertTrue(db.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "bg_abandon", nowMs = baseNow))
+    val claimedIncoming = db.claimNextIncomingBatch("bg_abandon", limit = 10, nowMs = baseNow)
+    val claimedActions = db.claimNextNativeActions("bg_abandon", limit = 10, nowMs = baseNow)
+    assertEquals(2, claimedIncoming.size)
+    assertEquals(1, claimedActions.size)
+    assertEquals(2, db.getQueueDiagnostics(baseNow).processingIncomingCount)
+    assertEquals(1, db.getQueueDiagnostics(baseNow).processingActionCount)
+
+    // Without waiting 120s stale lease timeout, abandon returns rows to queued immediately.
+    val abandoned = db.abandonProcessingRowsForWorker(
+      ownerToken = "bg_abandon",
+      error = "Worker interrupted",
+      nowMs = baseNow + 500L,
+    )
+    assertEquals(3, abandoned)
+
+    val afterAbandon = db.getQueueDiagnostics(baseNow + 500L)
+    assertEquals(0, afterAbandon.processingIncomingCount)
+    assertEquals(0, afterAbandon.processingActionCount)
+    assertEquals(2, afterAbandon.runnableIncomingCount)
+    assertEquals(1, afterAbandon.runnableActionCount)
+
+    // Repeating abandon across MAX_ATTEMPTS moves exhausted rows to 'failed'.
+    repeat(NativeIncomingSmsQueueDb.MAX_ATTEMPTS - 1) { step ->
+      val t = baseNow + 1_000L * (step + 1)
+      db.claimNextIncomingBatch("bg_abandon", limit = 10, nowMs = t)
+      db.claimNextNativeActions("bg_abandon", limit = 10, nowMs = t)
+      db.abandonProcessingRowsForWorker("bg_abandon", nowMs = t + 100L)
+    }
+
+    val exhausted = db.getQueueDiagnostics(baseNow + 10_000L)
+    assertEquals(0, exhausted.queuedIncomingCount)
+    assertEquals(0, exhausted.queuedActionCount)
+    assertEquals(2, exhausted.failedIncomingCount)
+    assertEquals(1, exhausted.failedActionCount)
+  }
+
+  @Test
+  fun smsSyncBackgroundWorker_abandonsProcessingRowsAndEnforcesMaxEngineInitRunAttempts() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val dbInstance = NativeIncomingSmsQueueDb.getInstance(context)
+
+    val enqueued = dbInstance.enqueueIncomingNotification(
+      notificationKey = "k_worker_attempts",
+      packageName = "com.google.android.apps.messaging",
+      sender = "BOC",
+      body = "Online Transfer Debit Rs 1800.00",
+      messageTimestampMs = 1_000L,
+      postTimeMs = 1_000L,
+      nowMs = 1_000L,
+    )
+    assertTrue(enqueued.inserted)
+
+    try {
+      SmsSyncBackgroundWorker.engineRunnerOverride = { _, workerToken ->
+        dbInstance.claimNextIncomingBatch(workerToken, limit = 10)
+        false
+      }
+
+      val retryWorker = TestListenableWorkerBuilder<SmsSyncBackgroundWorker>(context)
+        .setRunAttemptCount(SmsSyncBackgroundWorker.MAX_ENGINE_INIT_RUN_ATTEMPTS - 1)
+        .build()
+      val retryResult = runBlocking { retryWorker.doWork() }
+      assertEquals(ListenableWorker.Result.retry(), retryResult)
+
+      val afterRetry = dbInstance.getQueueDiagnostics()
+      assertEquals(0, afterRetry.processingIncomingCount)
+      assertEquals(1, afterRetry.queuedIncomingCount)
+      assertFalse(dbInstance.getActiveLeaseSnapshot().isActive)
+
+      // Next failed attempt hits MAX_ENGINE_INIT_RUN_ATTEMPTS -> Result.failure().
+      val failureWorker = TestListenableWorkerBuilder<SmsSyncBackgroundWorker>(context)
+        .setRunAttemptCount(SmsSyncBackgroundWorker.MAX_ENGINE_INIT_RUN_ATTEMPTS)
+        .build()
+      val failureResult = runBlocking { failureWorker.doWork() }
+      assertEquals(ListenableWorker.Result.failure(), failureResult)
+      assertEquals(0, dbInstance.getQueueDiagnostics().processingIncomingCount)
+      assertFalse(dbInstance.getActiveLeaseSnapshot().isActive)
+    } finally {
+      SmsSyncBackgroundWorker.engineRunnerOverride = null
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun nativeQueueDb_v1ToV2UpgradePreservesRows() {
+    val upgradeDbName = "v1_v2_up.db"
+    context.deleteDatabase(upgradeDbName)
+    try {
+      val v1Helper = object : android.database.sqlite.SQLiteOpenHelper(context, upgradeDbName, null, 1) {
+        override fun onCreate(sqLiteDatabase: android.database.sqlite.SQLiteDatabase) {
+          sqLiteDatabase.execSQL(
+            """
+            CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              notification_key TEXT NOT NULL,
+              package_name TEXT NOT NULL,
+              sender TEXT NOT NULL,
+              body TEXT NOT NULL,
+              message_timestamp_ms INTEGER,
+              post_time_ms INTEGER NOT NULL,
+              exact_fingerprint TEXT NOT NULL UNIQUE,
+              status TEXT NOT NULL DEFAULT 'queued',
+              worker_token TEXT,
+              processing_started_at_ms INTEGER,
+              attempt_count INTEGER NOT NULL DEFAULT 0,
+              next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+              last_error TEXT,
+              created_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent(),
+          )
+          sqLiteDatabase.execSQL(
+            """
+            CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_ACTIONS} (
+              pending_tx_id TEXT PRIMARY KEY,
+              action_type TEXT NOT NULL,
+              notification_id INTEGER NOT NULL,
+              status TEXT NOT NULL DEFAULT 'queued',
+              worker_token TEXT,
+              processing_started_at_ms INTEGER,
+              attempt_count INTEGER NOT NULL DEFAULT 0,
+              next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+              last_error TEXT,
+              created_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent(),
+          )
+          sqLiteDatabase.execSQL(
+            """
+            CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_LEASE} (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              owner_token TEXT,
+              engine_kind TEXT,
+              acquired_at_ms INTEGER,
+              expires_at_ms INTEGER
+            )
+            """.trimIndent(),
+          )
+          sqLiteDatabase.execSQL(
+            "INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_LEASE} (id, owner_token, engine_kind, acquired_at_ms, expires_at_ms) VALUES (1, NULL, NULL, NULL, NULL)",
+          )
+          sqLiteDatabase.execSQL(
+            """
+            INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_INCOMING} (
+              notification_key, package_name, sender, body, message_timestamp_ms,
+              post_time_ms, exact_fingerprint, status, created_at_ms
+            ) VALUES (
+              'k_v1_row', 'com.google.android.apps.messaging', 'BOC',
+              'Online Transfer Debit Rs 950.00', 1000, 1000, 'fp_v1_preserved', 'queued', 1000
+            )
+            """.trimIndent(),
+          )
+        }
+
+        override fun onUpgrade(
+          sqLiteDatabase: android.database.sqlite.SQLiteDatabase,
+          oldVersion: Int,
+          newVersion: Int,
+        ) = Unit
+      }
+      v1Helper.use { helper ->
+        helper.writableDatabase
+      }
+
+      val upgraded = NativeIncomingSmsQueueDb(context, upgradeDbName)
+      try {
+        val diag = upgraded.getQueueDiagnostics(nowMs = 2_000L)
+        assertEquals(1, diag.queuedIncomingCount)
+        assertEquals(1, diag.runnableIncomingCount)
+        assertTrue(diag.hasImmediateOfflineWork)
+        assertFalse(diag.hasOnlyNetworkGatedRunnableWork)
+
+        val columnNames = mutableSetOf<String>()
+        upgraded.readableDatabase.rawQuery(
+          "PRAGMA table_info(${NativeIncomingSmsQueueDb.TABLE_INCOMING})",
+          null,
+        ).use { cursor ->
+          val nameIdx = cursor.getColumnIndex("name")
+          while (cursor.moveToNext()) {
+            columnNames.add(cursor.getString(nameIdx))
+          }
+        }
+        assertTrue(columnNames.contains("requires_connectivity"))
+      } finally {
+        upgraded.close()
+      }
+    } finally {
+      context.deleteDatabase(upgradeDbName)
+    }
+  }
+
+  @Test
+  fun networkRetryWork_setsConnectedConstraintAndBootRecovery() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val workManager = WorkManager.getInstance(context)
+    val messenger = RecordingBinaryMessenger()
+    val receiver = BootRecoveryReceiver()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+      val dbInstance = NativeIncomingSmsQueueDb.getInstance(context)
+      val enqueued = dbInstance.enqueueIncomingNotification(
+        notificationKey = "k_net_retry",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "BOC priority notice: LKR 3,100.00 debited.",
+        messageTimestampMs = 1_000L,
+        postTimeMs = 1_000L,
+        nowMs = 1_000L,
+      )
+      assertTrue(enqueued.inserted)
+
+      invokeEncodedHandler(
+        handler,
+        "acquireSyncLease",
+        mapOf("engineKind" to NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "ownerToken" to "bg_net_1"),
+      )
+      invokeEncodedHandler(
+        handler,
+        "claimNextIncomingBatch",
+        mapOf("ownerToken" to "bg_net_1", "limit" to 10),
+      )
+      val failOutcome = invokeEncodedHandler(
+        handler,
+        "failIncomingNotification",
+        mapOf(
+          "queueId" to enqueued.queueId,
+          "ownerToken" to "bg_net_1",
+          "error" to "Cloud AI offline",
+          "requiresConnectivity" to true,
+        ),
+      )
+      NotificationListenerBridge.awaitDbExecutorForTesting()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(true, failOutcome.successValue)
+      assertTrue(dbInstance.getQueueDiagnostics(nowMs = 1_000L).earliestRetryRequiresConnectivity)
+
+      val scheduledRetry = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertEquals(1, scheduledRetry.size)
+      assertEquals(WorkInfo.State.ENQUEUED, scheduledRetry.single().state)
+      assertEquals(NetworkType.CONNECTED, scheduledRetry.single().constraints.requiredNetworkType)
+
+      // 2. Simulate offline reboot AFTER next_retry_at_ms already passed -> BootRecoveryReceiver
+      // still schedules connectivity-constrained retry instead of waking unconstrained offline.
+      NotificationListenerBridge.detach()
+      dbInstance.releaseSyncLease("bg_net_1")
+      dbInstance.writableDatabase.execSQL(
+        "UPDATE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} SET next_retry_at_ms = 500 WHERE id = ?",
+        arrayOf(enqueued.queueId),
+      )
+      workManager.cancelAllWork().result.get()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+      val syncAfterOfflineBoot = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_SYNC_WORK_NAME)
+        .get()
+      assertTrue(syncAfterOfflineBoot.none { it.state == WorkInfo.State.ENQUEUED })
+
+      val retryAfterOfflineBoot = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertEquals(1, retryAfterOfflineBoot.size)
+      assertEquals(WorkInfo.State.ENQUEUED, retryAfterOfflineBoot.single().state)
+      assertEquals(NetworkType.CONNECTED, retryAfterOfflineBoot.single().constraints.requiredNetworkType)
+
+      // 3. When UNIQUE_NATIVE_RETRY_WORK_NAME is RUNNING, scheduling defers and commit preserves CONNECTED.
+      val futureTargetMs = System.currentTimeMillis() + 30_000L
+      NotificationListenerBridge.forceRunningRetryWorkerForTesting = true
+      try {
+        assertTrue(
+          NotificationListenerBridge.scheduleNativeQueueRetryWork(
+            context = context,
+            earliestRetryAtMs = futureTargetMs,
+            requiresConnectivity = true,
+          ),
+        )
+      } finally {
+        NotificationListenerBridge.forceRunningRetryWorkerForTesting = null
+      }
+      assertTrue(NotificationListenerBridge.commitPendingNativeRetryScheduleAfterRun(context))
+      val committedInfos = workManager
+        .getWorkInfosForUniqueWork(NotificationListenerBridge.UNIQUE_NATIVE_RETRY_WORK_NAME)
+        .get()
+      assertTrue(
+        committedInfos.any {
+          it.state == WorkInfo.State.ENQUEUED &&
+            it.constraints.requiredNetworkType == NetworkType.CONNECTED
+        },
+      )
+
+      // 4. Adding a local (requiresConnectivity = false) queued retry clears the global network
+      // gate so offline local retries are never starved waiting for network.
+      val localRow = dbInstance.enqueueIncomingNotification(
+        notificationKey = "k_local_retry",
+        packageName = "com.google.android.apps.messaging",
+        sender = "BOC",
+        body = "Online Transfer Debit Rs 400.00",
+        messageTimestampMs = 2_000L,
+        postTimeMs = 2_000L,
+        nowMs = 2_000L,
+      )
+      assertTrue(localRow.inserted)
+      assertTrue(dbInstance.acquireSyncLease(NativeIncomingSmsQueueDb.ENGINE_HEADLESS, "bg_local_mix"))
+      val mixedClaimed = dbInstance.claimNextIncomingBatch("bg_local_mix", limit = 10, nowMs = 999_999L)
+      val claimedLocal = mixedClaimed.first { (it["queueId"] as Long) == localRow.queueId }
+      assertEquals(localRow.queueId, claimedLocal["queueId"])
+      assertTrue(
+        dbInstance.failIncomingNotification(
+          id = localRow.queueId,
+          ownerToken = "bg_local_mix",
+          error = "Local DB contention",
+          nowMs = 1_000_000L,
+          requiresConnectivity = false,
+        ),
+      )
+      val mixedDiag = dbInstance.getQueueDiagnostics(nowMs = 1_000_000L)
+      assertFalse(mixedDiag.earliestRetryRequiresConnectivity)
+    } finally {
+      workManager.cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun messagingStyleBundle_dedupsPriorSms() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val dbInstance = NativeIncomingSmsQueueDb.getInstance(context)
+    val service = org.robolectric.Robolectric.buildService(BankNotificationListenerService::class.java).get()
+
+    fun makeMessagingSbn(postTime: Long, messages: List<Pair<Long, String>>): android.service.notification.StatusBarNotification {
+      val bundles = messages.map { (ts, body) ->
+        android.os.Bundle().apply {
+          putCharSequence("sender", "BOC")
+          putCharSequence("text", body)
+          putLong("time", ts)
+        }
+      }.toTypedArray()
+      val extras = android.os.Bundle().apply {
+        putCharSequence(Notification.EXTRA_TITLE, "BOC")
+        putParcelableArray(Notification.EXTRA_MESSAGES, bundles)
+      }
+      val notification = Notification().apply {
+        this.extras = extras
+      }
+      return android.service.notification.StatusBarNotification(
+        "com.google.android.apps.messaging",
+        "com.google.android.apps.messaging",
+        77,
+        null,
+        1000,
+        0,
+        0,
+        notification,
+        android.os.Process.myUserHandle(),
+        postTime,
+      )
+    }
+
+    try {
+      // Snapshot 1: single message arrives in thread.
+      val sbn1 = makeMessagingSbn(
+        postTime = 10_000L,
+        messages = listOf(10_000L to "Online Transfer Debit Rs 1500.00 From A/C No XXXXXXXXXX906."),
+      )
+      for (payload in service.extractPayloads(sbn1, sbn1.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertEquals(1, dbInstance.getQueueDiagnostics().queuedIncomingCount)
+
+      // Snapshot 2: second message arrives; MessagingStyle re-delivers msg1 alongside msg2.
+      val sbn2 = makeMessagingSbn(
+        postTime = 20_000L,
+        messages = listOf(
+          10_000L to "Online Transfer Debit Rs 1500.00 From A/C No XXXXXXXXXX906.",
+          20_000L to "Online Transfer Credit Rs 2500.00 To A/C No XXXXXXXXXX906.",
+        ),
+      )
+      for (payload in service.extractPayloads(sbn2, sbn2.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      // msg1 must stay deduplicated rather than mutating key to #0!
+      assertEquals(2, dbInstance.getQueueDiagnostics().queuedIncomingCount)
+
+      // Snapshot 3: two identical charges in the same millisecond/bundle remain preserved via #dup1.
+      val sbnDup = makeMessagingSbn(
+        postTime = 30_000L,
+        messages = listOf(
+          30_000L to "Online Transfer Debit Rs 100.00 From A/C No XXXXXXXXXX906.",
+          30_000L to "Online Transfer Debit Rs 100.00 From A/C No XXXXXXXXXX906.",
+        ),
+      )
+      for (payload in service.extractPayloads(sbnDup, sbnDup.notification)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      assertEquals(4, dbInstance.getQueueDiagnostics().queuedIncomingCount)
+    } finally {
+      WorkManager.getInstance(context).cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun senderHeaders_debugOnlyAndRedactsPhones() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val messenger = RecordingBinaryMessenger()
+    val service = org.robolectric.Robolectric.buildService(BankNotificationListenerService::class.java).get()
+
+    NotificationListenerBridge.attach(context, messenger, null)
+    try {
+      val handler = messenger.handlers[NotificationListenerBridge.METHOD_CHANNEL_NAME]!!
+
+      // 1. Release mode (false) captures nothing and fails closed on RPC.
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = false
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "nk_rel_sender",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "TEST-BANK",
+          "senderSource" to "notification_title",
+          "body" to "Online Transfer Debit Rs 1000.00 From A/C No XXXXXXXXXX906.",
+          "postTimeMs" to 1000L,
+        ),
+      )
+      val releaseResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
+      assertEquals(emptyList<Any>(), releaseResp.successValue)
+
+      // 2. Debug mode captures sender header + senderSource + channel/category/OS
+      //    metadata without SMS body and redacts phones.
+      NotificationListenerBridge.allowSenderDiagnosticsForTesting = true
+      val extras = android.os.Bundle().apply {
+        putCharSequence(Notification.EXTRA_TITLE, "TEST-HNB")
+        putCharSequence(Notification.EXTRA_TEXT, "SECRET BODY TEXT MUST NEVER APPEAR")
+      }
+      val notif = Notification.Builder(context, "sms_incoming_channel")
+        .setCategory(Notification.CATEGORY_MESSAGE)
+        .setExtras(extras)
+        .build()
+      val sbn = android.service.notification.StatusBarNotification(
+        "com.samsung.android.messaging",
+        "com.samsung.android.messaging",
+        88,
+        null,
+        1000,
+        0,
+        0,
+        notif,
+        android.os.Process.myUserHandle(),
+        2000L,
+      )
+      for (payload in service.extractPayloads(sbn, notif)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      // Distinct timestamp observation for the same sender/channel increments observationCount.
+      val sbnSecond = android.service.notification.StatusBarNotification(
+        "com.samsung.android.messaging",
+        "com.samsung.android.messaging",
+        88,
+        null,
+        1000,
+        0,
+        0,
+        notif,
+        android.os.Process.myUserHandle(),
+        2500L,
+      )
+      for (payload in service.extractPayloads(sbnSecond, notif)) {
+        NotificationListenerBridge.onIncomingNotificationCaptured(context, payload)
+      }
+      NotificationListenerBridge.onIncomingNotificationCaptured(
+        context,
+        mapOf(
+          "notificationKey" to "nk_dbg_phone",
+          "packageName" to "com.google.android.apps.messaging",
+          "sender" to "+94771234567",
+          "senderSource" to "messaging_person",
+          "body" to "Private personal chat message",
+          "postTimeMs" to 3000L,
+        ),
+      )
+
+      val debugResp = invokeEncodedHandler(handler, "getObservedSenderHeaders", null)
+      @Suppress("UNCHECKED_CAST")
+      val headers = debugResp.successValue as List<Map<String, Any?>>
+      assertEquals(3, headers.size)
+
+      assertEquals("TEST-HNB", headers[0]["rawSender"])
+      assertEquals("TESTHNB", headers[0]["normalizedSender"])
+      assertEquals("com.samsung.android.messaging", headers[0]["packageName"])
+      assertEquals("notification_title", headers[0]["senderSource"])
+      assertEquals("sms_incoming_channel", headers[0]["notificationChannelId"])
+      assertEquals(Notification.CATEGORY_MESSAGE, headers[0]["notificationCategory"])
+      assertEquals(34, headers[0]["androidSdkInt"])
+      assertEquals(1, headers[0]["observationCount"])
+      assertEquals(1, headers[0]["batchIndex"])
+      assertEquals(1, headers[0]["batchCount"])
+      assertEquals(false, headers[0]["isDuplicateKey"])
+      assertFalse(headers[0].containsKey("body"))
+
+      assertEquals("TEST-HNB", headers[1]["rawSender"])
+      assertEquals(2, headers[1]["observationCount"])
+      assertFalse(headers[1].values.joinToString("|").contains("SECRET BODY"))
+
+      assertEquals("<PHONE:****4567>", headers[2]["rawSender"])
+      assertEquals("<PHONE:****4567>", headers[2]["normalizedSender"])
+      assertEquals("messaging_person", headers[2]["senderSource"])
+      assertEquals(1, headers[2]["observationCount"])
+      assertEquals(1, headers[2]["batchIndex"])
+      assertEquals(1, headers[2]["batchCount"])
+      for (entry in headers) {
+        val serializedValues = entry.values.joinToString("|")
+        assertFalse(serializedValues.contains("SECRET BODY"))
+        assertFalse(serializedValues.contains("Private personal"))
+        assertFalse(serializedValues.contains("+94771234567"))
+      }
+    } finally {
+      WorkManager.getInstance(context).cancelAllWork()
+      Shadows.shadowOf(Looper.getMainLooper()).idle()
+      NotificationListenerBridge.detach()
+    }
+  }
+
+  @Test
+  fun upgradeV2ToV3_preservesPopulatedRowsActionsAndLeaseWhileEnablingRejectionAndDedupe() {
+    val migrationDbName = "test_migration_v2_to_v3.db"
+    context.deleteDatabase(migrationDbName)
+    val dbFile = context.getDatabasePath(migrationDbName)
+    dbFile.parentFile?.mkdirs()
+
+    val now = 1_766_300_000_000L
+    val rawV2 = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+    try {
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_INCOMING} (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          notification_key TEXT NOT NULL,
+          package_name TEXT NOT NULL,
+          sender TEXT NOT NULL,
+          body TEXT NOT NULL,
+          message_timestamp_ms INTEGER,
+          post_time_ms INTEGER NOT NULL,
+          exact_fingerprint TEXT NOT NULL UNIQUE,
+          status TEXT NOT NULL DEFAULT 'queued',
+          worker_token TEXT,
+          processing_started_at_ms INTEGER,
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+          requires_connectivity INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT,
+          created_at_ms INTEGER NOT NULL
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_ACTIONS} (
+          pending_tx_id TEXT PRIMARY KEY,
+          action_type TEXT NOT NULL,
+          notification_id INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'queued',
+          worker_token TEXT,
+          processing_started_at_ms INTEGER,
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          next_retry_at_ms INTEGER NOT NULL DEFAULT 0,
+          requires_connectivity INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT,
+          created_at_ms INTEGER NOT NULL
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        CREATE TABLE ${NativeIncomingSmsQueueDb.TABLE_LEASE} (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          owner_token TEXT,
+          engine_kind TEXT,
+          acquired_at_ms INTEGER,
+          expires_at_ms INTEGER
+        )
+        """.trimIndent(),
+      )
+      rawV2.execSQL(
+        """
+        INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_INCOMING}
+        (notification_key, package_name, sender, body, message_timestamp_ms, post_time_ms, exact_fingerprint, status, worker_token, processing_started_at_ms, attempt_count, next_retry_at_ms, requires_connectivity, last_error, created_at_ms)
+        VALUES
+        ('nk_q', 'com.google.android.apps.messaging', 'BOC', 'Queued body', ?, ?, 'fp_v2_q', 'queued', NULL, NULL, 0, 0, 0, NULL, ?),
+        ('nk_p', 'com.google.android.apps.messaging', 'BOC', 'Processing body', ?, ?, 'fp_v2_p', 'processing', 'v2_main', ?, 1, 0, 0, NULL, ?),
+        ('nk_f', 'com.google.android.apps.messaging', '+94771234567', 'Failed body', ?, ?, 'fp_v2_f', 'failed', NULL, NULL, 3, 0, 0, 'SQLite lock', ?)
+        """.trimIndent(),
+        arrayOf(now, now, now, now + 1, now + 1, now + 1, now + 1, now + 2, now + 2, now + 2),
+      )
+      rawV2.execSQL(
+        """
+        INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_ACTIONS}
+        (pending_tx_id, action_type, notification_id, status, created_at_ms)
+        VALUES ('psms_v2_1', 'accept', 707, 'queued', ?)
+        """.trimIndent(),
+        arrayOf(now),
+      )
+      rawV2.execSQL(
+        "INSERT INTO ${NativeIncomingSmsQueueDb.TABLE_LEASE} (id, owner_token, engine_kind, acquired_at_ms, expires_at_ms) VALUES (1, 'v2_main', 'main', ?, ?)",
+        arrayOf(now, now + 60_000L),
+      )
+      rawV2.version = 2
+    } finally {
+      rawV2.close()
+    }
+
+    val upgraded = NativeIncomingSmsQueueDb(context, migrationDbName)
+    try {
+      val lease = upgraded.getActiveLeaseSnapshot(nowMs = now + 10_000L)
+      assertTrue(lease.isActive)
+      assertEquals("v2_main", lease.ownerToken)
+      assertEquals(NativeIncomingSmsQueueDb.ENGINE_MAIN, lease.engineKind)
+
+      val diag = upgraded.getQueueDiagnostics(nowMs = now + 10_000L)
+      assertEquals(1, diag.queuedIncomingCount)
+      assertEquals(1, diag.processingIncomingCount)
+      assertEquals(1, diag.failedIncomingCount)
+      assertEquals(0, diag.rejectedIncomingCount)
+      assertEquals(1, diag.queuedActionCount)
+      // Phone sender in failed diagnostics is masked cleanly.
+      assertEquals("<PHONE:****4567>", diag.failedIncomingItems.single()["sender"])
+
+      // Processing row from v2 can now transition to rejected under v3.
+      val processingRowId = upgraded.readableDatabase.rawQuery(
+        "SELECT id FROM ${NativeIncomingSmsQueueDb.TABLE_INCOMING} WHERE exact_fingerprint = 'fp_v2_p'",
+        null,
+      ).use { cursor ->
+        assertTrue(cursor.moveToFirst())
+        cursor.getLong(0)
+      }
+      assertTrue(
+        upgraded.rejectIncomingNotification(
+          id = processingRowId,
+          ownerToken = "v2_main",
+          rejectionReason = NativeIncomingSmsQueueDb.REJECTION_UNVERIFIED_SENDER,
+          detectedBankFormat = "bankOfCeylon",
+          nowMs = now + 11_000L,
+        ),
+      )
+
+      val postRejectDiag = upgraded.getQueueDiagnostics(nowMs = now + 11_000L)
+      assertEquals(1, postRejectDiag.rejectedIncomingCount)
+      assertEquals(0, postRejectDiag.processingIncomingCount)
+      assertEquals(1, postRejectDiag.queuedIncomingCount)
+      assertEquals(
+        NativeIncomingSmsQueueDb.REJECTION_UNVERIFIED_SENDER,
+        postRejectDiag.rejectedIncomingItems.single()["rejectionReason"],
+      )
+      assertEquals(
+        "bankOfCeylon",
+        postRejectDiag.rejectedIncomingItems.single()["detectedBankFormat"],
+      )
+    } finally {
+      upgraded.close()
+      context.deleteDatabase(migrationDbName)
     }
   }
 }

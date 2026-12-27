@@ -755,5 +755,84 @@ void main() {
         hasLength(1),
       );
     });
+
+    test('forwards rejectIncomingNotification, retryRejectedQueueItems, and dismissRejectedQueueItem wire contracts and parses rejected diagnostics', () async {
+      const MethodChannel testMethodChannel = MethodChannel(
+        'com.example.finance_app/test_b48_methods',
+      );
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(testMethodChannel, (MethodCall call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'rejectIncomingNotification' => true,
+              'retryRejectedQueueItems' => 2,
+              'dismissRejectedQueueItem' => true,
+              'getQueueDiagnostics' => <String, Object?>{
+                'queuedIncomingCount': 0,
+                'processingIncomingCount': 0,
+                'failedIncomingCount': 0,
+                'rejectedIncomingCount': 1,
+                'queuedActionCount': 0,
+                'processingActionCount': 0,
+                'failedActionCount': 0,
+                'failedIncomingItems': const <Object?>[],
+                'rejectedIncomingItems': <Object?>[
+                  <String, Object?>{
+                    'queueId': 15,
+                    'sender': 'BOC',
+                    'rejectionReason': 'unverified_sender',
+                    'detectedBankFormat': 'bankOfCeylon',
+                    'createdAtMs': 1700000000000,
+                    'rejectedAtMs': 1700000001000,
+                  },
+                ],
+                'failedActionItems': const <Object?>[],
+              },
+              _ => null,
+            };
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(testMethodChannel, null);
+      });
+
+      const MethodChannelSmsNotificationSource source =
+          MethodChannelSmsNotificationSource(methodChannel: testMethodChannel);
+
+      expect(
+        await source.rejectIncomingNotification(
+          queueId: 15,
+          ownerToken: 'main_1',
+          rejectionReason: 'unverified_sender',
+          detectedBankFormat: 'bankOfCeylon',
+        ),
+        isTrue,
+      );
+      expect(calls.last.method, 'rejectIncomingNotification');
+      expect(calls.last.arguments, <String, Object?>{
+        'queueId': 15,
+        'ownerToken': 'main_1',
+        'rejectionReason': 'unverified_sender',
+        'detectedBankFormat': 'bankOfCeylon',
+      });
+
+      final NativeQueueDiagnostics diag = await source.getQueueDiagnostics();
+      expect(diag.rejectedIncomingCount, 1);
+      expect(diag.hasRejectedItems, isTrue);
+      expect(diag.rejectedIncomingItems.single.sender, 'BOC');
+      expect(
+        diag.rejectedIncomingItems.single.rejectionReason,
+        NativeIncomingRejectionReason.unverifiedSender,
+      );
+
+      expect(await source.retryRejectedQueueItems(queueId: 15), 2);
+      expect(calls.last.method, 'retryRejectedQueueItems');
+      expect(calls.last.arguments, <String, Object?>{'queueId': 15});
+
+      expect(await source.dismissRejectedQueueItem(queueId: 15), isTrue);
+      expect(calls.last.method, 'dismissRejectedQueueItem');
+      expect(calls.last.arguments, <String, Object?>{'queueId': 15});
+    });
   });
 }

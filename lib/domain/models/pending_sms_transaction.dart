@@ -1,3 +1,5 @@
+import 'sms_parsing_provenance.dart';
+
 /// Lifecycle state of a parsed SMS transaction in `pending_sms_transactions`.
 enum PendingSmsStatus {
   pending(dbValue: 'pending'),
@@ -78,6 +80,10 @@ class PendingSmsTransaction {
     this.isPossibleDuplicate = false,
     this.possibleDuplicateOfId,
     this.status = PendingSmsStatus.pending,
+    this.parsingSource,
+    this.templateId,
+    this.templateVersion,
+    this.notificationReceivedAt,
     required this.createdAt,
     this.resolvedAt,
   });
@@ -148,6 +154,25 @@ class PendingSmsTransaction {
   /// Current pending lifecycle status.
   final PendingSmsStatus status;
 
+  /// Parsing provenance source (`null` for legacy pre-v3 records).
+  final SmsParsingSource? parsingSource;
+
+  /// Optional learned template ID when parsed via `learnedTemplate`.
+  final String? templateId;
+
+  /// Cloud LLM model identifier when [parsingSource] is [SmsParsingSource.cloudLlm].
+  String? get modelIdentifier => SmsParsingSource.decodeCloudLlmModelMarker(
+    parsingSource: parsingSource,
+    templateId: templateId,
+  );
+
+  /// Optional learned template version when parsed via `learnedTemplate`.
+  final int? templateVersion;
+
+  /// Timestamp when the SMS notification was received on the device (kept
+  /// separate from [occurredAt]).
+  final DateTime? notificationReceivedAt;
+
   /// Record creation timestamp.
   final DateTime createdAt;
 
@@ -184,6 +209,14 @@ class PendingSmsTransaction {
     String? possibleDuplicateOfId,
     bool clearPossibleDuplicateOfId = false,
     PendingSmsStatus? status,
+    SmsParsingSource? parsingSource,
+    bool clearParsingSource = false,
+    String? templateId,
+    bool clearTemplateId = false,
+    int? templateVersion,
+    bool clearTemplateVersion = false,
+    DateTime? notificationReceivedAt,
+    bool clearNotificationReceivedAt = false,
     DateTime? createdAt,
     DateTime? resolvedAt,
     bool clearResolvedAt = false,
@@ -219,6 +252,16 @@ class PendingSmsTransaction {
           ? null
           : (possibleDuplicateOfId ?? this.possibleDuplicateOfId),
       status: status ?? this.status,
+      parsingSource: clearParsingSource
+          ? null
+          : (parsingSource ?? this.parsingSource),
+      templateId: clearTemplateId ? null : (templateId ?? this.templateId),
+      templateVersion: clearTemplateVersion
+          ? null
+          : (templateVersion ?? this.templateVersion),
+      notificationReceivedAt: clearNotificationReceivedAt
+          ? null
+          : (notificationReceivedAt ?? this.notificationReceivedAt),
       createdAt: createdAt ?? this.createdAt,
       resolvedAt: clearResolvedAt ? null : (resolvedAt ?? this.resolvedAt),
     );

@@ -147,11 +147,26 @@ abstract interface class SmsNotificationSource {
     required String ownerToken,
   });
 
+  /// Moves a claimed incoming notification row into non-retryable `'rejected'`
+  /// retention with non-PII diagnostic metadata so it is neither silently
+  /// deleted nor placed into automatic retry loops.
+  Future<bool> rejectIncomingNotification({
+    required int queueId,
+    required String ownerToken,
+    required String rejectionReason,
+    String? detectedBankFormat,
+  });
+
   /// Reports a transient processing failure for a claimed incoming row.
+  ///
+  /// Set [requiresConnectivity] to `true` when retry depends on network
+  /// availability (for example Cloud AI fallback failures), so WorkManager can
+  /// constrain wakeups with `NetworkType.CONNECTED`.
   Future<bool> failIncomingNotification({
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   });
 
   /// Claims up to [limit] due queued `Accept`/`Dismiss` native notification
@@ -182,9 +197,24 @@ abstract interface class SmsNotificationSource {
   /// Resets failed native queue entries back to `'queued'` and returns count.
   Future<int> retryFailedQueueItems();
 
+  /// Resets `'rejected'` incoming notifications back to `'queued'` upon
+  /// explicit user retry (either all rejected rows or a specific [queueId]).
+  Future<int> retryRejectedQueueItems({int? queueId});
+
+  /// Explicitly dismisses a retained `'rejected'` incoming notification row.
+  Future<bool> dismissRejectedQueueItem({required int queueId});
+
   /// Consumes any pending notification launch/tap navigation target (`review`
   /// or `viewDetails`).
   Future<NativeNotificationNavigationIntent?> consumePendingNavigationIntent();
+
+  /// Removes terminal `'failed'` entries from Android's native incoming/action
+  /// staging queue once their retention TTL ([failedTtl]) has elapsed.
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl});
+
+  /// Returns non-body sender headers observed in debug builds to help verify
+  /// carrier sender IDs on device (always returns empty in release builds).
+  Future<List<ObservedNotificationSenderHeader>> getObservedSenderHeaders();
 }
 
 /// Platform channel implementation of [SmsNotificationSource] backed by
@@ -491,10 +521,33 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
   }
 
   @override
+  Future<bool> rejectIncomingNotification({
+    required int queueId,
+    required String ownerToken,
+    required String rejectionReason,
+    String? detectedBankFormat,
+  }) async {
+    final String trimmedOwner = ownerToken.trim();
+    final String trimmedReason = rejectionReason.trim();
+    if (queueId < 0 || trimmedOwner.isEmpty || trimmedReason.isEmpty) {
+      return false;
+    }
+    final String? trimmedBank = detectedBankFormat?.trim();
+    return _invokeBool('rejectIncomingNotification', <String, Object?>{
+      'queueId': queueId,
+      'ownerToken': trimmedOwner,
+      'rejectionReason': trimmedReason,
+      if (trimmedBank != null && trimmedBank.isNotEmpty)
+        'detectedBankFormat': trimmedBank,
+    });
+  }
+
+  @override
   Future<bool> failIncomingNotification({
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   }) async {
     final String trimmedOwner = ownerToken.trim();
     if (queueId < 0 || trimmedOwner.isEmpty) {
@@ -504,6 +557,7 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
       'queueId': queueId,
       'ownerToken': trimmedOwner,
       'error': error.trim(),
+      if (requiresConnectivity) 'requiresConnectivity': true,
     });
   }
 
@@ -599,6 +653,23 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
   }
 
   @override
+  Future<int> retryRejectedQueueItems({int? queueId}) async {
+    return _invokeInt('retryRejectedQueueItems', <String, Object?>{
+      if (queueId != null && queueId >= 0) 'queueId': queueId,
+    });
+  }
+
+  @override
+  Future<bool> dismissRejectedQueueItem({required int queueId}) async {
+    if (queueId < 0) {
+      return false;
+    }
+    return _invokeBool('dismissRejectedQueueItem', <String, Object?>{
+      'queueId': queueId,
+    });
+  }
+
+  @override
   Future<NativeNotificationNavigationIntent?>
   consumePendingNavigationIntent() async {
     try {
@@ -610,6 +681,38 @@ class MethodChannelSmsNotificationSource implements SmsNotificationSource {
       return null;
     } on MissingPluginException {
       return null;
+    }
+  }
+
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) {
+    return _invokeInt('cleanupExpiredFailedQueueItems', <String, Object?>{
+      if (failedTtl != null) 'failedTtlMs': failedTtl.inMilliseconds,
+    });
+  }
+
+  @override
+  Future<List<ObservedNotificationSenderHeader>>
+  getObservedSenderHeaders() async {
+    try {
+      final List<Object?>? rawList = await methodChannel
+          .invokeListMethod<Object?>('getObservedSenderHeaders');
+      if (rawList == null) {
+        return const <ObservedNotificationSenderHeader>[];
+      }
+      final List<ObservedNotificationSenderHeader> parsed = [];
+      for (final Object? entry in rawList) {
+        final ObservedNotificationSenderHeader? item =
+            ObservedNotificationSenderHeader.tryFromMap(entry);
+        if (item != null) {
+          parsed.add(item);
+        }
+      }
+      return List.unmodifiable(parsed);
+    } on PlatformException {
+      return const <ObservedNotificationSenderHeader>[];
+    } on MissingPluginException {
+      return const <ObservedNotificationSenderHeader>[];
     }
   }
 
@@ -701,7 +804,12 @@ class _FakeIncomingEntry {
   String status = 'queued';
   String? ownerToken;
   int attemptCount = 0;
+  DateTime? nextRetryAt;
+  bool requiresConnectivity = false;
   String? lastError;
+  String? rejectionReason;
+  String? detectedBankFormat;
+  DateTime? rejectedAt;
 }
 
 class _FakeNativeActionEntry {
@@ -742,6 +850,8 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     bool initialAccessEnabled = false,
     bool initialAppNotificationsEnabled = true,
     DateTime Function()? clock,
+    this.enforceRetryBackoff = false,
+    this.deduplicateProcessedFingerprints = false,
   }) : _accessEnabled = initialAccessEnabled,
        _appNotificationsEnabled = initialAppNotificationsEnabled,
        _clock = clock ?? DateTime.now;
@@ -749,6 +859,17 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   static const Duration _leaseDuration = Duration(seconds: 120);
 
   final DateTime Function() _clock;
+
+  /// Whether failed incoming notifications wait for native retry backoff
+  /// delays (`10s` then `60s`) before being claimable again.
+  final bool enforceRetryBackoff;
+
+  /// Whether [ackIncomingNotification] and [dismissRejectedQueueItem] cache
+  /// processed `exactFingerprint`s to block repeated OS callbacks (matching
+  /// Android's `processed_incoming_fingerprints`). Disabled by default so
+  /// unit tests exercising Drift's `PendingSmsRepository` duplicate guard can
+  /// re-enqueue identical fingerprints directly.
+  final bool deduplicateProcessedFingerprints;
   final StreamController<IncomingSmsNotification> _controller =
       StreamController<IncomingSmsNotification>.broadcast();
   final StreamController<SmsConfirmationNotificationAction> _actionController =
@@ -773,6 +894,18 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
 
   final List<_FakeIncomingEntry> _incomingQueue = [];
   final Map<String, _FakeNativeActionEntry> _actionQueue = {};
+  final Map<String, DateTime> _processedFingerprints = {};
+  final List<ObservedNotificationSenderHeader> _observedSenderHeaders = [];
+
+  /// Replaces simulated debug sender headers returned by
+  /// [getObservedSenderHeaders] in tests.
+  void setObservedSenderHeadersForTesting(
+    Iterable<ObservedNotificationSenderHeader> headers,
+  ) {
+    _observedSenderHeaders
+      ..clear()
+      ..addAll(headers);
+  }
 
   /// Number of times [openNotificationAccessSettings] was invoked.
   int get openSettingsCallCount => _openSettingsCallCount;
@@ -846,6 +979,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
       notificationKey: notification.notificationKey,
       packageName: notification.packageName,
       sender: notification.sender,
+      senderSource: notification.senderSource,
       body: notification.body,
       receivedAt: notification.receivedAt,
       queueId: assignedId,
@@ -855,11 +989,16 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
       attemptCount: notification.attemptCount,
       createdAt: notification.createdAt ?? DateTime.now(),
     );
+    final DateTime? processedExpiry = deduplicateProcessedFingerprints
+        ? _processedFingerprints[fingerprint]
+        : null;
+    final bool alreadyProcessed =
+        processedExpiry != null && processedExpiry.isAfter(_clock());
     final bool duplicateFingerprint = _incomingQueue.any(
       (_FakeIncomingEntry entry) =>
           entry.notification.exactFingerprint == fingerprint,
     );
-    if (!duplicateFingerprint) {
+    if (!alreadyProcessed && !duplicateFingerprint) {
       _incomingQueue.add(_FakeIncomingEntry(notification: stored));
       if (emitLiveEvent && !_controller.isClosed) {
         _controller.add(stored);
@@ -1060,12 +1199,14 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     if (trimmed.isEmpty || _activeLeaseOwner != trimmed) {
       return const [];
     }
+    final DateTime now = _clock();
     final List<IncomingSmsNotification> claimed = [];
     for (final _FakeIncomingEntry entry in _incomingQueue) {
       if (claimed.length >= limit) {
         break;
       }
-      if (entry.status == 'queued') {
+      if (entry.status == 'queued' &&
+          (entry.nextRetryAt == null || !entry.nextRetryAt!.isAfter(now))) {
         entry.status = 'processing';
         entry.ownerToken = trimmed;
         claimed.add(entry.notification);
@@ -1088,8 +1229,44 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     if (index < 0) {
       return false;
     }
+    final String? fp = _incomingQueue[index].notification.exactFingerprint;
     _incomingQueue.removeAt(index);
+    if (fp != null && fp.isNotEmpty) {
+      _processedFingerprints[fp] = _clock().add(defaultFailedNativeQueueTtl);
+    }
     return true;
+  }
+
+  @override
+  Future<bool> rejectIncomingNotification({
+    required int queueId,
+    required String ownerToken,
+    required String rejectionReason,
+    String? detectedBankFormat,
+  }) async {
+    final String safeReason = rejectionReason.trim();
+    if (safeReason.isEmpty) {
+      return false;
+    }
+    for (final _FakeIncomingEntry entry in _incomingQueue) {
+      if (entry.notification.queueId == queueId &&
+          entry.status == 'processing' &&
+          entry.ownerToken == ownerToken.trim()) {
+        entry.status = 'rejected';
+        entry.ownerToken = null;
+        entry.nextRetryAt = null;
+        entry.requiresConnectivity = false;
+        entry.rejectionReason = safeReason;
+        final String? trimmedBank = detectedBankFormat?.trim();
+        entry.detectedBankFormat = trimmedBank != null && trimmedBank.isNotEmpty
+            ? trimmedBank
+            : null;
+        entry.rejectedAt = _clock();
+        entry.lastError = safeReason;
+        return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -1097,6 +1274,7 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
     required int queueId,
     required String ownerToken,
     required String error,
+    bool requiresConnectivity = false,
   }) async {
     for (final _FakeIncomingEntry entry in _incomingQueue) {
       if (entry.notification.queueId == queueId &&
@@ -1105,7 +1283,22 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         entry.attemptCount += 1;
         entry.ownerToken = null;
         entry.lastError = error.trim();
-        entry.status = entry.attemptCount >= 3 ? 'failed' : 'queued';
+        if (entry.attemptCount >= 3) {
+          entry.status = 'failed';
+          entry.nextRetryAt = null;
+          entry.requiresConnectivity = false;
+        } else {
+          entry.status = 'queued';
+          entry.requiresConnectivity = requiresConnectivity;
+          if (enforceRetryBackoff) {
+            final Duration delay = entry.attemptCount == 1
+                ? const Duration(seconds: 10)
+                : const Duration(seconds: 60);
+            entry.nextRetryAt = _clock().add(delay);
+          } else {
+            entry.nextRetryAt = null;
+          }
+        }
         return true;
       }
     }
@@ -1187,10 +1380,28 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         .map(
           (_FakeIncomingEntry e) => FailedIncomingQueueItem(
             queueId: e.notification.queueId ?? 0,
-            sender: e.notification.sender,
+            sender: _sanitizeSenderForDiagnostics(e.notification.sender),
             attemptCount: e.attemptCount,
             lastError: e.lastError,
             createdAt: e.notification.createdAt ?? e.notification.receivedAt,
+          ),
+        )
+        .toList(growable: false);
+    final List<RejectedIncomingQueueItem> inRejected = _incomingQueue
+        .where((_FakeIncomingEntry e) => e.status == 'rejected')
+        .map(
+          (_FakeIncomingEntry e) => RejectedIncomingQueueItem(
+            queueId: e.notification.queueId ?? 0,
+            sender: _sanitizeSenderForDiagnostics(e.notification.sender),
+            rejectionReason: NativeIncomingRejectionReason.fromDbValue(
+              e.rejectionReason,
+            ),
+            rawRejectionReason:
+                e.rejectionReason ??
+                NativeIncomingRejectionReason.unsupportedBankFormat.dbValue,
+            detectedBankFormat: e.detectedBankFormat,
+            createdAt: e.notification.createdAt ?? e.notification.receivedAt,
+            rejectedAt: e.rejectedAt,
           ),
         )
         .toList(growable: false);
@@ -1218,12 +1429,30 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
       queuedIncomingCount: inQueued,
       processingIncomingCount: inProc,
       failedIncomingCount: inFailed.length,
+      rejectedIncomingCount: inRejected.length,
       queuedActionCount: actQueued,
       processingActionCount: actProc,
       failedActionCount: actFailed.length,
       failedIncomingItems: List.unmodifiable(inFailed),
+      rejectedIncomingItems: List.unmodifiable(inRejected),
       failedActionItems: List.unmodifiable(actFailed),
     );
+  }
+
+  static String _sanitizeSenderForDiagnostics(String rawSender) {
+    final String trimmed = rawSender.trim();
+    if (trimmed.isEmpty) {
+      return '';
+    }
+    final bool phoneCandidate = RegExp(r'^[+()0-9\s.-]+$').hasMatch(trimmed);
+    final String digitsOnly = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (phoneCandidate && digitsOnly.length >= 7) {
+      final String tail = digitsOnly.length > 4
+          ? digitsOnly.substring(digitsOnly.length - 4)
+          : digitsOnly;
+      return '<PHONE:****$tail>';
+    }
+    return trimmed.length > 64 ? trimmed.substring(0, 64) : trimmed;
   }
 
   @override
@@ -1234,6 +1463,8 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
         entry.status = 'queued';
         entry.attemptCount = 0;
         entry.ownerToken = null;
+        entry.nextRetryAt = null;
+        entry.requiresConnectivity = false;
         entry.lastError = null;
         count += 1;
       }
@@ -1251,11 +1482,97 @@ class FakeSmsNotificationSource implements SmsNotificationSource {
   }
 
   @override
+  Future<int> retryRejectedQueueItems({int? queueId}) async {
+    int count = 0;
+    for (final _FakeIncomingEntry entry in _incomingQueue) {
+      if (entry.status == 'rejected' &&
+          (queueId == null || entry.notification.queueId == queueId)) {
+        entry.status = 'queued';
+        entry.attemptCount = 0;
+        entry.ownerToken = null;
+        entry.nextRetryAt = null;
+        entry.requiresConnectivity = false;
+        entry.lastError = null;
+        entry.rejectionReason = null;
+        entry.detectedBankFormat = null;
+        entry.rejectedAt = null;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  @override
+  Future<bool> dismissRejectedQueueItem({required int queueId}) async {
+    final int index = _incomingQueue.indexWhere(
+      (_FakeIncomingEntry entry) =>
+          entry.notification.queueId == queueId && entry.status == 'rejected',
+    );
+    if (index < 0) {
+      return false;
+    }
+    final String? fp = _incomingQueue[index].notification.exactFingerprint;
+    _incomingQueue.removeAt(index);
+    if (fp != null && fp.isNotEmpty) {
+      _processedFingerprints[fp] = _clock().add(defaultFailedNativeQueueTtl);
+    }
+    return true;
+  }
+
+  @override
   Future<NativeNotificationNavigationIntent?>
   consumePendingNavigationIntent() async {
     final NativeNotificationNavigationIntent? next = _pendingNavigationIntent;
     _pendingNavigationIntent = null;
     return next;
+  }
+
+  /// Default bounded TTL for terminal `'failed'` native queue records.
+  static const Duration defaultFailedNativeQueueTtl = Duration(days: 7);
+
+  int _cleanupExpiredFailedQueueCalls = 0;
+  Duration? _lastCleanupFailedTtl;
+
+  /// Number of times [cleanupExpiredFailedQueueItems] was invoked in tests.
+  int get cleanupExpiredFailedQueueCalls => _cleanupExpiredFailedQueueCalls;
+
+  /// Most recent [failedTtl] passed to [cleanupExpiredFailedQueueItems].
+  Duration? get lastCleanupFailedTtl => _lastCleanupFailedTtl;
+
+  @override
+  Future<int> cleanupExpiredFailedQueueItems({Duration? failedTtl}) async {
+    _cleanupExpiredFailedQueueCalls += 1;
+    _lastCleanupFailedTtl = failedTtl;
+    final Duration ttl = failedTtl ?? defaultFailedNativeQueueTtl;
+    final DateTime cutoff = _clock().subtract(
+      ttl.isNegative ? Duration.zero : ttl,
+    );
+    final int beforeIncoming = _incomingQueue.length;
+    _incomingQueue.removeWhere(
+      (_FakeIncomingEntry e) =>
+          (e.status == 'failed' || e.status == 'rejected') &&
+          e.ownerToken == null &&
+          !(e.notification.createdAt ?? e.notification.effectiveTimestamp)
+              .isAfter(cutoff),
+    );
+    final int beforeActions = _actionQueue.length;
+    _actionQueue.removeWhere(
+      (String _, _FakeNativeActionEntry e) =>
+          e.status == 'failed' &&
+          e.ownerToken == null &&
+          !e.action.createdAt.isAfter(cutoff),
+    );
+    _processedFingerprints.removeWhere(
+      (String _, DateTime expiresAt) => !expiresAt.isAfter(_clock()),
+    );
+    return (beforeIncoming - _incomingQueue.length) +
+        (beforeActions - _actionQueue.length);
+  }
+
+  @override
+  Future<List<ObservedNotificationSenderHeader>>
+  getObservedSenderHeaders() async {
+    return List.unmodifiable(_observedSenderHeaders);
   }
 
   /// Releases stream resources held by this fake source.

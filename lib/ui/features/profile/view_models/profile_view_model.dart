@@ -2,18 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
+import '../../auth/view_models/auth_view_model.dart';
 import '../../sms_sync/view_models/sms_sync_coordinator.dart';
 
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel({this._smsSyncCoordinator}) {
-    _smsSyncCoordinator?.addListener(_onSmsSyncChanged);
+  ProfileViewModel({this._smsSyncCoordinator, this._authViewModel}) {
+    _smsSyncCoordinator?.addListener(_onDependencyChanged);
+    _authViewModel?.addListener(_onDependencyChanged);
   }
 
   final SmsSyncCoordinator? _smsSyncCoordinator;
+  final AuthViewModel? _authViewModel;
   bool _budgetAlertsEnabled = true;
 
-  String get userName => 'Kavinda Perera';
-  String get userEmail => 'kavinda.perera@email.lk';
+  String get userName =>
+      _authViewModel?.currentUser?.displayName ?? 'Kavinda Perera';
+  String get userEmail =>
+      _authViewModel?.currentUser?.email ?? 'kavinda.perera@email.lk';
 
   bool get hasSmsSyncCoordinator => _smsSyncCoordinator != null;
 
@@ -96,13 +101,14 @@ class ProfileViewModel extends ChangeNotifier {
     };
   }
 
-  void _onSmsSyncChanged() {
+  void _onDependencyChanged() {
     notifyListeners();
   }
 
   @override
   void dispose() {
-    _smsSyncCoordinator?.removeListener(_onSmsSyncChanged);
+    _smsSyncCoordinator?.removeListener(_onDependencyChanged);
+    _authViewModel?.removeListener(_onDependencyChanged);
     super.dispose();
   }
 }

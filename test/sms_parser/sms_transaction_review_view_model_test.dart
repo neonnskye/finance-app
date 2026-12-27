@@ -10,9 +10,9 @@ ParsedSmsTransaction _sampleParsedTransaction({
   SmsTransactionType transactionType = SmsTransactionType.debit,
   double amount = 4850.0,
   String currency = 'LKR',
-  String bankName = 'Lanka Crest Bank',
-  String? accountReference = '****4102',
-  String description = 'Green Valley Mart',
+  String bankName = 'Bank of Ceylon (BOC)',
+  String? accountReference = 'XXXXXXXXXX906',
+  String description = 'Online Transfer',
   DateTime? occurredAt,
   bool omitDate = false,
   double confidence = 1.0,
@@ -29,8 +29,8 @@ ParsedSmsTransaction _sampleParsedTransaction({
         ? null
         : (occurredAt ?? DateTime(2026, 11, 18, 14, 22)),
     rawSms:
-        'Lanka Crest Bank: A/C ****4102 debited by LKR 4,850.00 on '
-        '2026-11-18 14:22 at Green Valley Mart. Avl Bal: LKR 52,150.00.',
+        'Online Transfer Debit Rs 4850.00 From A/C No XXXXXXXXXX906. '
+        'Balance available Rs 52150.00 - Thank you for banking with BOC',
     confidence: confidence,
   );
 }
@@ -77,8 +77,8 @@ void main() {
       viewModel.updateTransactionType(SmsTransactionType.credit);
       viewModel.updateAmountInput('1250.50');
       viewModel.updateCurrency('usd');
-      viewModel.updateBankName('Serendib Trust');
-      viewModel.updateAccountReference('XX-7890');
+      viewModel.updateBankName('Sampath Bank (SAMP)');
+      viewModel.updateAccountReference('8122');
       viewModel.updateDescription('Freelance Refund');
       viewModel.updateOccurredAt(editedDate);
 
@@ -86,8 +86,8 @@ void main() {
       expect(draft.transactionType, SmsTransactionType.credit);
       expect(draft.amount, 1250.50);
       expect(draft.currency, 'USD');
-      expect(draft.bankName, 'Serendib Trust');
-      expect(draft.accountReference, 'XX-7890');
+      expect(draft.bankName, 'Sampath Bank (SAMP)');
+      expect(draft.accountReference, '8122');
       expect(draft.description, 'Freelance Refund');
       expect(draft.occurredAt, editedDate);
       expect(draft.rawSms, original.rawSms);

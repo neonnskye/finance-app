@@ -41,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Extracted Transaction'), findsOneWidget);
-    expect(find.text('LKR 4,850.00'), findsOneWidget);
+    expect(find.text('LKR 4,530.00'), findsOneWidget);
     await _scrollToAndSettle(
       tester,
       find.text('Ready for Review Stage', skipOffstage: false),
@@ -100,12 +100,12 @@ void main() {
         ParsedSmsTransaction(
           id: 'ui_tx_1',
           transactionType: SmsTransactionType.debit,
-          amount: 4850.0,
+          amount: 4530.0,
           currency: 'LKR',
-          bankName: 'Lanka Crest Bank',
-          accountReference: '****4102',
+          bankName: 'Hatton National Bank (HNB)',
+          accountReference: '1980***9498',
           description: 'Green Valley Mart',
-          occurredAt: DateTime(2026, 11, 18, 14, 22),
+          occurredAt: DateTime(2026, 11, 16, 20, 33),
           rawSms: 'raw_ui_1',
           confidence: 1.0,
         ),
@@ -116,7 +116,7 @@ void main() {
           transactionType: SmsTransactionType.credit,
           amount: 240.5,
           currency: 'USD',
-          bankName: 'Ceylon Horizon Bank',
+          bankName: 'Bank of Ceylon (BOC)',
           description: 'Northwind Design Co',
           occurredAt: DateTime(2026, 11, 22, 16, 5),
           rawSms: 'raw_ui_2',
@@ -131,11 +131,14 @@ void main() {
       expect(find.text('USD Totals'), findsOneWidget);
       await _scrollToAndSettle(
         tester,
-        find.textContaining('Lanka Crest Bank (****4102)', skipOffstage: false),
+        find.textContaining(
+          'Hatton National Bank (HNB) (1980***9498)',
+          skipOffstage: false,
+        ),
       );
       expect(find.text('Confirmed Transactions (2)'), findsOneWidget);
       expect(
-        find.textContaining('Lanka Crest Bank (****4102)'),
+        find.textContaining('Hatton National Bank (HNB) (1980***9498)'),
         findsOneWidget,
       );
       expect(find.text('No confirmed transactions yet'), findsNothing);
@@ -287,12 +290,12 @@ void main() {
         ParsedSmsTransaction(
           id: 'ov_1',
           transactionType: SmsTransactionType.debit,
-          amount: 4850.0,
+          amount: 4530.0,
           currency: 'LKR',
-          bankName: 'Lanka Crest Bank',
-          accountReference: '****4102',
+          bankName: 'Hatton National Bank (HNB)',
+          accountReference: '1980***9498',
           description: 'Green Valley Mart Long Merchant Name',
-          occurredAt: DateTime(2026, 11, 18, 14, 22),
+          occurredAt: DateTime(2026, 11, 16, 20, 33),
           rawSms: 'raw_ov_1',
           confidence: 1.0,
         ),
@@ -303,7 +306,7 @@ void main() {
           transactionType: SmsTransactionType.credit,
           amount: 240.5,
           currency: 'USD',
-          bankName: 'Ceylon Horizon Bank',
+          bankName: 'Bank of Ceylon (BOC)',
           description: 'Northwind Design Co',
           occurredAt: DateTime(2026, 11, 22, 16, 5),
           rawSms: 'raw_ov_2',

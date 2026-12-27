@@ -204,8 +204,10 @@ class AnalyticsSingleBarChartCard extends StatelessWidget {
                   ),
                   AnalyticsChartStyle.line => _AnalyticsFlSingleLineChart(
                     points: points,
-                    accentColor: highlightedBarColor,
+                    barColor: barColor,
+                    highlightedBarColor: highlightedBarColor,
                     mutedColor: colorScheme.onSurfaceVariant,
+                    onPointTapped: onBarTapped,
                   ),
                   AnalyticsChartStyle.dotPlot => const SizedBox.shrink(),
                 },
@@ -532,13 +534,17 @@ class _EmptyBarsPlaceholder extends StatelessWidget {
 class _AnalyticsFlSingleLineChart extends StatelessWidget {
   const _AnalyticsFlSingleLineChart({
     required this.points,
-    required this.accentColor,
+    required this.barColor,
+    required this.highlightedBarColor,
     required this.mutedColor,
+    this.onPointTapped,
   });
 
   final List<AnalyticsTimePoint> points;
-  final Color accentColor;
+  final Color barColor;
+  final Color highlightedBarColor;
   final Color mutedColor;
+  final ValueChanged<String>? onPointTapped;
 
   @override
   Widget build(BuildContext context) {
@@ -549,11 +555,16 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
       }
     }
     final double maxY = maxMinor > 0 ? maxMinor * 1.18 : 100.0;
+    final bool hasAnyHighlighted = points.any(
+      (AnalyticsTimePoint p) => p.isHighlighted,
+    );
+    final Color lineColor = hasAnyHighlighted ? highlightedBarColor : barColor;
 
     return LineChart(
       LineChartData(
         minY: 0,
         maxY: maxY,
+        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -561,6 +572,61 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
               FlLine(color: mutedColor.withValues(alpha: 0.16), strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
+        lineTouchData: LineTouchData(
+          handleBuiltInTouches: true,
+          touchCallback:
+              (FlTouchEvent event, LineTouchResponse? touchResponse) {
+                if (onPointTapped == null) {
+                  return;
+                }
+                if (event is FlTapUpEvent &&
+                    touchResponse?.lineBarSpots != null &&
+                    touchResponse!.lineBarSpots!.isNotEmpty) {
+                  final int idx = touchResponse.lineBarSpots!.first.x
+                      .round()
+                      .clamp(0, points.length - 1);
+                  onPointTapped!(points[idx].bucketKey);
+                }
+              },
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => AnalyticsTheme.surface,
+            tooltipBorder: BorderSide(color: AnalyticsTheme.borderControl),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            getTooltipItems: (List<LineBarSpot> touchedSpots) {
+              return touchedSpots.map((LineBarSpot spot) {
+                final int idx = spot.x.round().clamp(0, points.length - 1);
+                final AnalyticsTimePoint p = points[idx];
+                final String period = p.label.replaceAll('\n', ' ');
+                final int? baseMinor = p.baseAmountMinor;
+                final bool isStacked =
+                    p.isHighlighted &&
+                    baseMinor != null &&
+                    baseMinor > 0 &&
+                    baseMinor < p.amountMinor;
+                final String valueLabel = isStacked
+                    ? '+${AnalyticsMoneyFormatter.formatAmount(p.highlightedAmountMinor)} '
+                          '(Normal: ${AnalyticsMoneyFormatter.formatAmount(baseMinor)})'
+                    : AnalyticsMoneyFormatter.formatAmount(p.amountMinor);
+                return LineTooltipItem(
+                  '$period · $valueLabel',
+                  TextStyle(
+                    color: p.isHighlighted
+                        ? highlightedBarColor
+                        : AnalyticsTheme.textPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AnalyticsTheme.tabularFigures,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
@@ -590,7 +656,7 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       color: points[idx].isHighlighted
-                          ? accentColor
+                          ? highlightedBarColor
                           : mutedColor,
                       fontWeight: points[idx].isHighlighted
                           ? FontWeight.w700
@@ -609,12 +675,31 @@ class _AnalyticsFlSingleLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), points[i].amountMinor.toDouble()),
             ],
             isCurved: true,
-            color: accentColor,
+            curveSmoothness: 0.22,
+            preventCurveOverShooting: true,
+            preventCurveOvershootingThreshold: 0,
+            color: lineColor,
             barWidth: 2.5,
-            dotData: const FlDotData(show: true),
+            dotData: FlDotData(
+              show: true,
+              getDotPainter:
+                  (FlSpot spot, double _, LineChartBarData _, int i) {
+                    final bool isHighlighted =
+                        i >= 0 && i < points.length && points[i].isHighlighted;
+                    final Color dotColor = isHighlighted
+                        ? highlightedBarColor
+                        : barColor;
+                    return FlDotCirclePainter(
+                      radius: isHighlighted ? 4.2 : 3.2,
+                      color: dotColor,
+                      strokeWidth: 1.5,
+                      strokeColor: AnalyticsTheme.canvas,
+                    );
+                  },
+            ),
             belowBarData: BarAreaData(
               show: true,
-              color: accentColor.withValues(alpha: 0.14),
+              color: lineColor.withValues(alpha: 0.14),
             ),
           ),
         ],

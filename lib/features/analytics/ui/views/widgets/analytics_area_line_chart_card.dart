@@ -153,6 +153,7 @@ class AnalyticsAreaLineChartCard extends StatelessWidget {
                   ),
                   AnalyticsChartStyle.bar => _AnalyticsAreaFlBarChart(
                     points: points,
+                    currencyCode: currencyCode,
                     accentColor: accentColor,
                     gridColor: AnalyticsTheme.dividerHairline,
                     mutedTextColor: AnalyticsTheme.textMuted,
@@ -215,7 +216,7 @@ class _AnalyticsFlLineChart extends StatelessWidget {
         maxX: math.max(0.2, points.length - 1 + 0.2),
         minY: 0,
         maxY: safeMaxY,
-        clipData: const FlClipData.none(),
+        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -344,8 +345,9 @@ class _AnalyticsFlLineChart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            curveSmoothness: 0.30,
+            curveSmoothness: 0.22,
             preventCurveOverShooting: true,
+            preventCurveOvershootingThreshold: 0,
             color: accentColor,
             barWidth: 2.6,
             isStrokeCapRound: true,
@@ -462,6 +464,7 @@ class _EmptyTrendRegion extends StatelessWidget {
 class _AnalyticsAreaFlBarChart extends StatelessWidget {
   const _AnalyticsAreaFlBarChart({
     required this.points,
+    required this.currencyCode,
     required this.accentColor,
     required this.gridColor,
     required this.mutedTextColor,
@@ -469,6 +472,7 @@ class _AnalyticsAreaFlBarChart extends StatelessWidget {
   });
 
   final List<AnalyticsTimePoint> points;
+  final String currencyCode;
   final Color accentColor;
   final Color gridColor;
   final Color mutedTextColor;
@@ -488,6 +492,45 @@ class _AnalyticsAreaFlBarChart extends StatelessWidget {
       BarChartData(
         maxY: maxY,
         alignment: BarChartAlignment.spaceAround,
+        barTouchData: BarTouchData(
+          enabled: true,
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => AnalyticsTheme.surface,
+            tooltipBorder: BorderSide(color: AnalyticsTheme.borderControl),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            getTooltipItem:
+                (
+                  BarChartGroupData group,
+                  int groupIndex,
+                  BarChartRodData rod,
+                  int rodIndex,
+                ) {
+                  if (groupIndex < 0 || groupIndex >= points.length) {
+                    return null;
+                  }
+                  final AnalyticsTimePoint p = points[groupIndex];
+                  final String period = p.label.replaceAll('\n', ' ');
+                  final String amount = AnalyticsMoneyFormatter.formatWithCode(
+                    p.amountMinor,
+                    currencyCode,
+                  );
+                  return BarTooltipItem(
+                    '$period · $amount',
+                    (labelStyle ?? const TextStyle()).copyWith(
+                      color: AnalyticsTheme.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AnalyticsTheme.tabularFigures,
+                    ),
+                  );
+                },
+          ),
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,

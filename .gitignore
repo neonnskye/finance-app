@@ -53,3 +53,6 @@ app.*.map.json
 # Design reference images
 Design Images/
 /docs/
+
+# Local Supabase environment keys
+supabase.env.json
