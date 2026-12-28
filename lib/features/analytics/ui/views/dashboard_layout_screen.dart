@@ -4,8 +4,8 @@ import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../domain/models/analytics_preferences.dart';
 import '../providers/analytics_preferences_controller.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_section.dart';
+import 'widgets/analytics_grouped_list_card.dart';
+import 'widgets/analytics_screen_header.dart';
 
 /// Dashboard Layout customization screen allowing the user to pin, hide,
 /// reorder, and reset active cards/sections on the Main Financial Analytics
@@ -167,6 +167,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
   Widget build(BuildContext context) {
     final List<DashboardWidgetId> hidden = _availableToAdd;
 
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: widget.onNavTabSelected == null
@@ -181,6 +182,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
           SafeArea(
             child: Column(
               children: [
+                // Top bar: back button, "Dashboard Layout" title & Reset pill (analytics_screen_header.dart)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                   child: AnalyticsHeader(
@@ -283,6 +285,7 @@ class _DashboardLayoutScreenState extends State<DashboardLayoutScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                  // Apply Layout button: green fill, text color & font size
                   child: SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -376,6 +379,7 @@ class _ActiveLayoutRow extends StatelessWidget {
               ],
             ),
           ),
+          // Reorder up/down arrows & red remove button icon colors
           IconButton(
             onPressed: canMoveUp ? onMoveUp : null,
             tooltip: 'Move up',
@@ -471,6 +475,7 @@ class _HiddenLayoutRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          // "+ Add" outlined pill button: green border, text color & font size
           OutlinedButton(
             onPressed: onAdd,
             style: OutlinedButton.styleFrom(

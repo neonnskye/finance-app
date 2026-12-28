@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/models/analytics_period.dart';
 import '../theme/analytics_theme.dart';
 
-/// Minimal dark segmented control for Weekly / Monthly / Yearly switching.
-class AnalyticsMinimalPeriodSelector extends StatelessWidget {
-  /// Creates an [AnalyticsMinimalPeriodSelector].
-  const AnalyticsMinimalPeriodSelector({
+/// Segmented toggle bar for Weekly / Monthly / Yearly switching.
+class AnalyticsPeriodToggleBar extends StatelessWidget {
+  /// Creates an [AnalyticsPeriodToggleBar].
+  const AnalyticsPeriodToggleBar({
     super.key,
     required this.selectedPeriod,
     required this.onPeriodSelected,
@@ -18,6 +18,7 @@ class AnalyticsMinimalPeriodSelector extends StatelessWidget {
   /// Callback invoked when the user taps a period segment.
   final ValueChanged<AnalyticsPeriod> onPeriodSelected;
 
+  // Weekly / Monthly / Yearly Outer Background & boarder
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
@@ -58,6 +59,7 @@ class _MinimalPeriodSegment extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  //Selected Tab Fill, Tab Text Color, Size & Word
   @override
   Widget build(BuildContext context) {
     return Material(

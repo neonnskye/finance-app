@@ -11,11 +11,11 @@ import '../theme/analytics_theme.dart';
 import 'analytics_dot_plot_chart.dart';
 
 /// Breakdown card displaying a dynamic title, primary formatted total, optional
-/// inline secondary text (such as budget limit or goal target), optional
-/// progress bar, and a rounded vertical bar chart powered by `fl_chart`.
-class AnalyticsSingleBarChartCard extends StatelessWidget {
-  /// Creates an [AnalyticsSingleBarChartCard].
-  const AnalyticsSingleBarChartCard({
+/// inline secondary text (such as a goal target), optional progress bar, and a
+/// Bar, Line, or Dot Plot chart powered by `fl_chart`.
+class AnalyticsCategoryBreakdownChartCard extends StatelessWidget {
+  /// Creates an [AnalyticsCategoryBreakdownChartCard].
+  const AnalyticsCategoryBreakdownChartCard({
     super.key,
     required this.title,
     required this.primaryAmountText,

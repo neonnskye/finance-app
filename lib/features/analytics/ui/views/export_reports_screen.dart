@@ -12,9 +12,9 @@ import '../providers/analytics_provider.dart';
 import '../providers/export_reports_controller.dart';
 import 'select_export_sections_screen.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_section.dart';
-import 'widgets/analytics_minimal_period_selector.dart';
+import 'widgets/analytics_grouped_list_card.dart';
+import 'widgets/analytics_period_toggle_bar.dart';
+import 'widgets/analytics_screen_header.dart';
 
 /// Export Reports screen for generating, downloading, and sharing FinPulse
 /// Analytics reports in PDF, XLSX, and JSON formats.
@@ -215,6 +215,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
       builder: (BuildContext context, Widget? child) {
         final bool busy = _controller.isBusy;
 
+        // Screen background color & top ambient glow
         return Scaffold(
           backgroundColor: AnalyticsTheme.canvas,
           bottomNavigationBar: widget.onNavTabSelected == null
@@ -229,10 +230,11 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
               SafeArea(
                 child: CustomScrollView(
                   slivers: [
+                    // Top bar: back button & "Export Reports" title (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                       sliver: SliverToBoxAdapter(
-                        child: AnalyticsHeaderGlow(
+                        child: AnalyticsActionHeader(
                           title: 'Export Reports',
                           onBackPressed: widget.onBackPressed,
                         ),
@@ -247,6 +249,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                             const AnalyticsSectionLabel(
                               title: 'Choose Export Format',
                             ),
+                            // PDF / XLSX / JSON format cards container
                             DecoratedBox(
                               decoration: AnalyticsTheme.insetBoxDecoration,
                               child: Padding(
@@ -290,12 +293,14 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                             const AnalyticsSectionLabel(
                               title: 'Export Scope & Filters',
                             ),
-                            AnalyticsMinimalPeriodSelector(
+                            // Weekly / Monthly / Yearly toggle bar (analytics_period_toggle_bar.dart)
+                            AnalyticsPeriodToggleBar(
                               selectedPeriod: _controller.uiPeriod,
                               onPeriodSelected:
                                   _controller.selectPeriodGranularity,
                             ),
                             const SizedBox(height: 12),
+                            // PDF / XLSX / JSON format cards container
                             DecoratedBox(
                               decoration: AnalyticsTheme.insetBoxDecoration,
                               child: ClipRRect(
@@ -345,6 +350,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                             const AnalyticsSectionLabel(
                               title: 'Included Report Sections',
                             ),
+                            // Select Analysis to Export card: surface, icon badge, green text & right arrow
                             Material(
                               color: AnalyticsTheme.surface,
                               shape: AnalyticsTheme.insetShape,
@@ -421,6 +427,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
                         sliver: SliverToBoxAdapter(
+                          // Export error banner: red tint background, border & icon color
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: AnalyticsTheme.expenseRed.withValues(
@@ -477,6 +484,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                       sliver: SliverToBoxAdapter(
                         child: Column(
                           children: [
+                            // Generate & Download Report button: green fill, text color & font size
                             SizedBox(
                               width: double.infinity,
                               height: 54,
@@ -521,6 +529,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            // Share Report outlined button: surface fill, border, text color & font size
                             SizedBox(
                               width: double.infinity,
                               height: 52,
@@ -588,6 +597,7 @@ class _FormatTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   ({Color badgeColor, IconData icon}) _visuals() {
+    // PDF / XLSX / JSON icon badge colors
     return switch (format) {
       ReportExportFormat.pdf => (
         badgeColor: const Color(0xFFE11D48),
@@ -608,6 +618,7 @@ class _FormatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ({Color badgeColor, IconData icon}) visuals = _visuals();
 
+    // Format tile card: selected green tint/border, checkmark circle & text colors
     return Material(
       color: selected
           ? AnalyticsTheme.primaryLime.withValues(alpha: 0.08)
@@ -736,6 +747,7 @@ class _ScopeFilterRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              // Selected Time Period / Account value (green text) & right arrow mark (>)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 165),
                 child: Text(
@@ -778,6 +790,7 @@ class _ExportSuccessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Downloaded success banner: green tint, border, check circle & Share icon color
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AnalyticsTheme.primaryLime.withValues(alpha: 0.08),
@@ -911,6 +924,7 @@ class _PickerBottomSheet<T> extends StatelessWidget {
                     itemBuilder: (BuildContext context, int index) {
                       final T item = items[index];
                       final bool isSelected = keyOf(item) == selectedKey;
+                      // Picker bottom sheet row: selected tint, text color & check circle icon
                       return Material(
                         color: isSelected
                             ? AnalyticsTheme.primaryLime.withValues(alpha: 0.08)

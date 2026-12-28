@@ -2,15 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/analytics_theme.dart';
 
-/// Floating hero monetary figure rendered directly on [AnalyticsTheme.canvas]
-/// with no enclosing card.
+/// Dashboard hero header rendered directly on [AnalyticsTheme.canvas] with no
+/// enclosing card.
 ///
 /// Renders a small muted label above (no trailing colon), a neon-lime currency
-/// prefix (~60% size) inline with large crisp white tabular digits, and an
-/// optional compact translucent pill widget underneath.
-class AnalyticsFloatingHero extends StatelessWidget {
-  /// Creates an [AnalyticsFloatingHero].
-  const AnalyticsFloatingHero({
+/// prefix (~60% size) inline with large crisp tabular digits, and an optional
+/// compact translucent summary pill underneath.
+class AnalyticsDashboardHeroHeader extends StatelessWidget {
+  /// Creates an [AnalyticsDashboardHeroHeader].
+  const AnalyticsDashboardHeroHeader({
     super.key,
     required this.label,
     required this.currencyCode,
@@ -71,7 +71,7 @@ class AnalyticsFloatingHero extends StatelessWidget {
 }
 
 /// Compact dark translucent summary pill with a subtle neon-lime tinted border
-/// placed directly beneath [AnalyticsFloatingHero].
+/// placed directly beneath [AnalyticsDashboardHeroHeader].
 class AnalyticsSummaryPill extends StatelessWidget {
   /// Creates an [AnalyticsSummaryPill].
   const AnalyticsSummaryPill({

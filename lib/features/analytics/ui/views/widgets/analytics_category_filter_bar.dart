@@ -4,7 +4,7 @@ import '../../../../../ui/core/theme/app_theme.dart';
 import '../../../domain/analytics_constants.dart';
 import '../theme/analytics_theme.dart';
 
-/// Descriptor for one selectable filter pill in [AnalyticsFilterPillBar].
+/// Descriptor for one selectable filter option in [AnalyticsCategoryFilterBar].
 class AnalyticsFilterOption {
   /// Creates an immutable [AnalyticsFilterOption].
   const AnalyticsFilterOption({
@@ -23,11 +23,11 @@ class AnalyticsFilterOption {
   final Color? color;
 }
 
-/// Horizontal scrollable filter pill bar used on Income, Expense, and Goal
-/// Savings analytics screens.
-class AnalyticsFilterPillBar extends StatelessWidget {
-  /// Creates an [AnalyticsFilterPillBar].
-  const AnalyticsFilterPillBar({
+/// Horizontal scrollable category/goal filter bar used on Income, Expense,
+/// Goal Savings, and Anomaly Analysis screens.
+class AnalyticsCategoryFilterBar extends StatelessWidget {
+  /// Creates an [AnalyticsCategoryFilterBar].
+  const AnalyticsCategoryFilterBar({
     super.key,
     required this.options,
     required this.selectedId,

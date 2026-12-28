@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../ui/core/theme/app_theme.dart';
 import '../theme/analytics_theme.dart';
 
-/// Immutable row item rendered inside [AnalyticsDistributionListCard].
-class AnalyticsDistributionRow {
-  /// Creates an [AnalyticsDistributionRow].
-  const AnalyticsDistributionRow({
+/// Immutable row item rendered inside [AnalyticsCategoryList].
+class AnalyticsCategoryListRow {
+  /// Creates an [AnalyticsCategoryListRow].
+  const AnalyticsCategoryListRow({
     required this.id,
     required this.label,
     required this.valueText,
@@ -32,9 +32,9 @@ class AnalyticsDistributionRow {
 
 /// Dark rounded card listing income streams, expense categories, or savings
 /// targets with colored dots and right-aligned formatted values.
-class AnalyticsDistributionListCard extends StatelessWidget {
-  /// Creates an [AnalyticsDistributionListCard].
-  const AnalyticsDistributionListCard({
+class AnalyticsCategoryList extends StatelessWidget {
+  /// Creates an [AnalyticsCategoryList].
+  const AnalyticsCategoryList({
     super.key,
     required this.title,
     required this.rows,
@@ -46,7 +46,7 @@ class AnalyticsDistributionListCard extends StatelessWidget {
   final String title;
 
   /// Dynamic list of rows to display.
-  final List<AnalyticsDistributionRow> rows;
+  final List<AnalyticsCategoryListRow> rows;
 
   /// Message displayed when [rows] is empty.
   final String emptyMessage;
@@ -112,7 +112,7 @@ class AnalyticsDistributionListCard extends StatelessWidget {
 class _DistributionTile extends StatelessWidget {
   const _DistributionTile({required this.row, this.onTap});
 
-  final AnalyticsDistributionRow row;
+  final AnalyticsCategoryListRow row;
   final VoidCallback? onTap;
 
   @override

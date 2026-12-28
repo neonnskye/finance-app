@@ -123,12 +123,11 @@ class AnalyticsHeader extends StatelessWidget {
   }
 }
 
-/// Compact dark-mode top header bar with a subtle translucent rounded back
-/// button, short bold white title, and an optional circular neon-lime action
-/// button on the right.
-class AnalyticsHeaderGlow extends StatelessWidget {
-  /// Creates an [AnalyticsHeaderGlow].
-  const AnalyticsHeaderGlow({
+/// Top screen header bar with a rounded back button, screen title, and an
+/// optional circular neon-lime action button on the right (such as Settings).
+class AnalyticsActionHeader extends StatelessWidget {
+  /// Creates an [AnalyticsActionHeader].
+  const AnalyticsActionHeader({
     super.key,
     required this.title,
     this.onBackPressed,

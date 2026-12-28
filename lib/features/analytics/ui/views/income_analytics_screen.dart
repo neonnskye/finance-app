@@ -12,11 +12,11 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_distribution_list_card.dart';
-import 'widgets/analytics_filter_pill_bar.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_single_bar_chart_card.dart';
+import 'widgets/analytics_category_breakdown_chart_card.dart';
+import 'widgets/analytics_category_filter_bar.dart';
+import 'widgets/analytics_category_list.dart';
+import 'widgets/analytics_screen_header.dart';
+import 'widgets/analytics_total_trend_chart_card.dart';
 
 /// Income Analytics screen displaying total income trends, filterable income
 /// streams, a per-stream breakdown chart, and an all-streams summary list.
@@ -92,6 +92,7 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -113,6 +114,7 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                 final String currency = p.currencyCode;
                 final String? selectedId = p.selectedIncomeMethod;
 
+                // Selected income stream accent color (defaults to green for All)
                 Color selectedAccentColor = AnalyticsTheme.primaryLime;
                 if (selectedId != null) {
                   final int idx = methods.indexWhere(
@@ -140,9 +142,9 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                     ),
                 ];
 
-                final List<AnalyticsDistributionRow> distributionRows = [
+                final List<AnalyticsCategoryListRow> distributionRows = [
                   for (int i = 0; i < methods.length; i++)
-                    AnalyticsDistributionRow(
+                    AnalyticsCategoryListRow(
                       id: methods[i].method,
                       label: AnalyticsProvider.formatLabel(methods[i].method),
                       valueText: AnalyticsMoneyFormatter.formatWithCode(
@@ -159,6 +161,7 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button, "Income Analytics" title & period badge (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
@@ -176,6 +179,7 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -183,10 +187,11 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                         ),
                       )
                     else ...[
+                      // Top TOTAL income card: headline amount, chart accent & card surface color (analytics_total_trend_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsAreaLineChartCard(
+                          child: AnalyticsTotalTrendChartCard(
                             totalAmountMinor: p.incomeWindowTotal,
                             currencyCode: currency,
                             points: p.incomeTrendPoints,
@@ -201,10 +206,11 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // Income category filter buttons: dots, borders, selected fill & checkmark (analytics_category_filter_bar.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsFilterPillBar(
+                          child: AnalyticsCategoryFilterBar(
                             options: filterOptions,
                             selectedId: selectedId,
                             selectedFillColor: selectedAccentColor,
@@ -216,10 +222,11 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // Selected income stream chart: amount color, normal/active bar colors & label colors (analytics_category_breakdown_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsSingleBarChartCard(
+                          child: AnalyticsCategoryBreakdownChartCard(
                             title: p.selectedIncomeMethodLabel,
                             primaryAmountText:
                                 AnalyticsMoneyFormatter.formatWithCode(
@@ -242,10 +249,11 @@ class _IncomeAnalyticsScreenState extends State<IncomeAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // All Income Streams bottom list: dots, row selection tint & LKR value colors (analytics_category_list.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsDistributionListCard(
+                          child: AnalyticsCategoryList(
                             title: 'All Income Streams',
                             rows: distributionRows,
                             emptyMessage:

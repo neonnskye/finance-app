@@ -13,7 +13,7 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
+import 'widgets/analytics_screen_header.dart';
 import 'widgets/prediction_comparison_chart_card.dart';
 
 /// Expenses Prediction Analysis screen powered by the two-phase hybrid
@@ -85,6 +85,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -113,6 +114,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
                 final AnalyticsTimePoint? forecastBar =
                     _provider.predictionForecastBar;
 
+                // Forecast accent color & actual past-months bar color
                 final Color accentColor;
                 final Color actualBarColor;
                 if (selectedCat == null) {
@@ -129,6 +131,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button & "Expenses Prediction Analysis" title (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
@@ -143,6 +146,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -176,6 +180,7 @@ class _ExpensePredictionScreenState extends State<ExpensePredictionScreen> {
                           ),
                         ),
                       ),
+                      // Comparison chart: Past 5 Months actual bar color & next month forecast bar color (prediction_comparison_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                         sliver: SliverToBoxAdapter(
@@ -268,6 +273,7 @@ class _PredictionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Category filter pill fill, border, dot, label size/color & selected checkmark
     final Color fillColor = selected ? accentColor : AnalyticsTheme.surface;
     final Color borderColor = selected
         ? accentColor
@@ -357,6 +363,7 @@ class _ExpectedExpenseHeroCard extends StatelessWidget {
       secondaryLine = null;
     }
 
+    // Expected Next Month Expense card surface, title size/color & big forecast amount (28pt)
     return DecoratedBox(
       decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(

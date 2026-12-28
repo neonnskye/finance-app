@@ -9,8 +9,8 @@ import '../providers/analytics_preferences_controller.dart';
 import 'analytics_customization_screen.dart';
 import 'dashboard_layout_screen.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_section.dart';
+import 'widgets/analytics_grouped_list_card.dart';
+import 'widgets/analytics_screen_header.dart';
 
 /// FinPulse App Settings screen styled in the dark-mode neon-lime theme.
 ///
@@ -391,6 +391,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: widget.onNavTabSelected == null
@@ -411,7 +412,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AnalyticsHeaderGlow(
+                        // Top bar: back button, "App Settings" title & subtitle (analytics_screen_header.dart)
+                        AnalyticsActionHeader(
                           title: 'App Settings',
                           onBackPressed: widget.onBackPressed,
                         ),
@@ -430,7 +432,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsInsetSection(
+                    child: AnalyticsGroupedListCard(
                       title: 'Theme & Appearance',
                       children: [
                         _SettingsTile(
@@ -505,7 +507,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsInsetSection(
+                    child: AnalyticsGroupedListCard(
                       title: 'Notifications & Reminders',
                       children: [
                         _SettingsTile(
@@ -537,6 +539,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                     onTap: _isUpdatingReminder
                                         ? null
                                         : _turnOffDailyReminder,
+                                    // "Turn off reminder" red link text (font size & color)
                                     child: Text(
                                       'Turn off reminder',
                                       style: TextStyle(
@@ -549,6 +552,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                 )
                               : null,
                           onTap: _isUpdatingReminder ? null : _pickReminderTime,
+                          // Daily reminder time pill ("8:00 PM"): green when enabled, muted when off
                           trailing: _OutlinedActionPill(
                             key: const Key('daily_reminder_time_pill'),
                             label: _formattedReminderTime,
@@ -591,7 +595,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsInsetSection(
+                    child: AnalyticsGroupedListCard(
                       title: 'Data Sync & Storage',
                       children: [
                         _SettingsTile(
@@ -613,6 +617,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           badgeColor: AnalyticsTheme.expenseRed,
                           title: 'Local Encrypted Database',
                           subtitle: 'SQLite · Local device storage',
+                          // Delete outlined pill button (red text & border color)
                           trailing: _OutlinedActionPill(
                             label: 'Delete',
                             accentColor: AnalyticsTheme.expenseRed,
@@ -624,6 +629,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           badgeColor: const Color(0xFF0D9488),
                           title: 'Restore Local Data',
                           subtitle: 'Restore saved local backup',
+                          // Restore outlined pill button (green text & border color)
                           trailing: _OutlinedActionPill(
                             label: 'Restore',
                             accentColor: AnalyticsTheme.primaryLime,
@@ -637,7 +643,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsInsetSection(
+                    child: AnalyticsGroupedListCard(
                       title: 'Security & Privacy',
                       children: [
                         _SettingsTile(
@@ -662,7 +668,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsInsetSection(
+                    child: AnalyticsGroupedListCard(
                       title: 'App Information',
                       children: [
                         _SettingsTile(
@@ -670,6 +676,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           badgeColor: const Color(0xFF475569),
                           title: 'App Information',
                           subtitle: 'Learn more about application',
+                          // About outlined pill button (green text & border color)
                           trailing: _OutlinedActionPill(
                             label: 'About',
                             accentColor: AnalyticsTheme.primaryLime,
@@ -724,6 +731,7 @@ class _SettingsTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       child: Row(
         children: [
+          // Settings row leading icon badge background & icon color
           DecoratedBox(
             decoration: BoxDecoration(
               color: badgeColor,
@@ -788,6 +796,7 @@ class _SettingsSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Settings toggle switch: ON green track/thumb & OFF neutral track/border colors
     return Switch(
       value: value,
       onChanged: onChanged,
@@ -818,6 +827,7 @@ class _OutlinedActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Outlined pill buttons ("8:00 PM", Delete, Restore, About): tint fill, border & text size/color
     return Material(
       color: accentColor.withValues(alpha: 0.10),
       shape: StadiumBorder(
@@ -856,6 +866,7 @@ class _AccentColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Quick Primary Accent Color circular swatches & selected white/dark ring border
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -1004,6 +1015,7 @@ class _RowChevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Right arrow mark (>) color & size on settings rows
     return Icon(
       Icons.chevron_right_rounded,
       color: AnalyticsTheme.textMuted,

@@ -19,12 +19,12 @@ import 'export_reports_screen.dart';
 import 'goal_savings_analytics_screen.dart';
 import 'income_analytics_screen.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_floating_hero.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_section.dart';
-import 'widgets/analytics_minimal_period_selector.dart';
-import 'widgets/income_vs_expense_bar_chart_card.dart';
+import 'widgets/analytics_dashboard_hero_header.dart';
+import 'widgets/analytics_grouped_list_card.dart';
+import 'widgets/analytics_period_toggle_bar.dart';
+import 'widgets/analytics_screen_header.dart';
+import 'widgets/analytics_total_trend_chart_card.dart';
+import 'widgets/income_vs_expense_chart_card.dart';
 import 'widgets/prediction_comparison_chart_card.dart';
 
 enum _DashboardHeroMetric { income, expenses, goals }
@@ -165,6 +165,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       return formatted;
     }
 
+    // Hero period label ("This Week", "This Month", "This Year")
     final String prefix = switch (period) {
       AnalyticsPeriod.weekly => 'This Week',
       AnalyticsPeriod.monthly => 'This Month',
@@ -328,6 +329,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       _preferencesController,
     ]);
 
+    // Dashboard screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -387,10 +389,11 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button, "Financial Analytics" title & Customize button (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
-                        child: AnalyticsHeaderGlow(
+                        child: AnalyticsActionHeader(
                           title: 'Financial Analytics',
                           onBackPressed: widget.onBackPressed,
                           actionIcon: Icons.tune_rounded,
@@ -400,10 +403,11 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                         ),
                       ),
                     ),
+                    // Weekly / Monthly / Yearly toggle bar (analytics_period_toggle_bar.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
                       sliver: SliverToBoxAdapter(
-                        child: AnalyticsMinimalPeriodSelector(
+                        child: AnalyticsPeriodToggleBar(
                           selectedPeriod: selectedPeriod,
                           onPeriodSelected: onPeriodSelected,
                         ),
@@ -414,6 +418,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                         padding: EdgeInsets.all(40),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -431,10 +436,11 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                         ),
                       )
                     else ...[
+                      // Hero total: period label, currency ("LKR"), big amount & metric pill (analytics_dashboard_hero_header.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsFloatingHero(
+                          child: AnalyticsDashboardHeroHeader(
                             label: heroLabel,
                             currencyCode: currency,
                             formattedAmount:
@@ -448,13 +454,14 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                           ),
                         ),
                       ),
+                      // Breakdown card: badge colors, icons, amounts & right arrow marks (analytics_grouped_list_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsInsetSection(
+                          child: AnalyticsGroupedListCard(
                             title: 'Breakdown',
                             children: [
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.incomeBadge,
                                 icon: Icons.trending_up_rounded,
                                 title: 'Income',
@@ -466,7 +473,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                                     ),
                                 onTap: _openIncomeAnalytics,
                               ),
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.expenseRed,
                                 icon: Icons.trending_down_rounded,
                                 title: 'Expenses',
@@ -478,7 +485,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                                     ),
                                 onTap: _openExpenseAnalytics,
                               ),
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.goalBlue,
                                 icon: Icons.track_changes_rounded,
                                 title: 'Goal Savings',
@@ -495,13 +502,14 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                         ),
                       ),
                       ...pinnedGraphSlivers,
+                      // Insights & Tools card: badge colors, icons & right arrow marks (analytics_grouped_list_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 0, 18, 26),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsInsetSection(
+                          child: AnalyticsGroupedListCard(
                             title: 'Insights & Tools',
                             children: [
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.expenseRed,
                                 icon: Icons.query_stats_rounded,
                                 title: 'Expenses prediction',
@@ -510,7 +518,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                                     widget.onOpenExpensePrediction ??
                                     _openExpensePrediction,
                               ),
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.anomalyOrange,
                                 icon: Icons.warning_amber_rounded,
                                 title: 'Anomaly Detection',
@@ -519,7 +527,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                                     widget.onOpenAnomalyDetection ??
                                     _openAnomalyAnalysis,
                               ),
-                              AnalyticsInsetRow(
+                              AnalyticsListRow(
                                 badgeColor: AnalyticsTheme.exportBlue,
                                 icon: Icons.upload_rounded,
                                 title: 'Export Reports',
@@ -587,12 +595,13 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     required String chartRangeLabel,
     required ValueChanged<String> onBucketSelected,
   }) {
+    // Pinned dashboard trend graphs (chart colors & card surfaces)
     if (graphId == DashboardWidgetId.cashflowTrend) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AnalyticsSectionLabel(title: 'Cashflow Trend'),
-          IncomeVsExpenseBarChartCard(
+          IncomeVsExpenseChartCard(
             series: series,
             hasData: hasChartData,
             rangeLabel: chartRangeLabel,
@@ -611,7 +620,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AnalyticsSectionLabel(title: 'Income Trend'),
-          AnalyticsAreaLineChartCard(
+          AnalyticsTotalTrendChartCard(
             caption: 'TOTAL INCOME',
             totalAmountMinor: p.incomeWindowTotal,
             currencyCode: currency,
@@ -629,7 +638,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AnalyticsSectionLabel(title: 'Expenses Trend'),
-          AnalyticsAreaLineChartCard(
+          AnalyticsTotalTrendChartCard(
             caption: 'TOTAL EXPENSES',
             totalAmountMinor: p.expenseWindowTotal,
             currencyCode: currency,
@@ -647,7 +656,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AnalyticsSectionLabel(title: 'Goal Savings Trend'),
-          AnalyticsAreaLineChartCard(
+          AnalyticsTotalTrendChartCard(
             caption: 'GOAL SAVINGS',
             totalAmountMinor: p.totalGoalsContributed,
             currencyCode: currency,
@@ -680,7 +689,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AnalyticsSectionLabel(title: 'Anomaly Detection'),
-          AnalyticsAreaLineChartCard(
+          AnalyticsTotalTrendChartCard(
             caption: 'ANOMALY SPEND',
             totalAmountMinor: p.anomalyHeroTotalAmount,
             currencyCode: currency,
@@ -709,6 +718,7 @@ class _DashboardHeroMetricPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Income · Expenses · Goals pill: dot colors & active highlight fills
     return AnalyticsSummaryPill(
       padding: const EdgeInsets.all(3),
       child: Row(
@@ -760,6 +770,7 @@ class _MetricChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Active chip background color
     return Material(
       color: selected ? activeFill : Colors.transparent,
       borderRadius: const BorderRadius.all(Radius.circular(999)),
@@ -771,6 +782,7 @@ class _MetricChip extends StatelessWidget {
           child: Text.rich(
             TextSpan(
               children: <InlineSpan>[
+                // Colored dot beside Income / Expenses / Goals
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: Container(
@@ -783,6 +795,7 @@ class _MetricChip extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Chip text font size & selected/unselected color
                 TextSpan(
                   text: label,
                   style: TextStyle(
@@ -811,6 +824,7 @@ class _DashboardErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Error card surface, border color, message text & Retry button colors
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AnalyticsTheme.surface,

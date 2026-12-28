@@ -10,12 +10,12 @@ import '../../formatters/analytics_money_formatter.dart';
 import '../theme/analytics_theme.dart';
 import 'analytics_dot_plot_chart.dart';
 
-/// Bordered hero summary card containing a `TOTAL` headline and a gradient
-/// area/line chart powered by `fl_chart`, used across Income, Expense, Goal
-/// Savings, and Anomaly Analysis screens.
-class AnalyticsAreaLineChartCard extends StatelessWidget {
-  /// Creates an [AnalyticsAreaLineChartCard].
-  const AnalyticsAreaLineChartCard({
+/// Bordered summary card containing a `TOTAL` headline and an overall trend
+/// chart (Line, Bar, or Dot Plot based on user preferences) used across
+/// Dashboard, Income, Expense, Goal Savings, and Anomaly Analysis screens.
+class AnalyticsTotalTrendChartCard extends StatelessWidget {
+  /// Creates an [AnalyticsTotalTrendChartCard].
+  const AnalyticsTotalTrendChartCard({
     super.key,
     required this.totalAmountMinor,
     required this.currencyCode,

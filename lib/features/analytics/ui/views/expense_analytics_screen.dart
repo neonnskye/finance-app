@@ -12,11 +12,11 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_distribution_list_card.dart';
-import 'widgets/analytics_filter_pill_bar.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_single_bar_chart_card.dart';
+import 'widgets/analytics_category_breakdown_chart_card.dart';
+import 'widgets/analytics_category_filter_bar.dart';
+import 'widgets/analytics_category_list.dart';
+import 'widgets/analytics_screen_header.dart';
+import 'widgets/analytics_total_trend_chart_card.dart';
 
 /// Expense Analytics screen displaying total spending trends, category filter
 /// pills, a per-category spend breakdown chart, and a categories distribution
@@ -93,6 +93,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -115,6 +116,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                 final String currency = p.currencyCode;
                 final String? selectedId = p.selectedExpenseCategory;
 
+                // Selected expense category accent color (defaults to red for All)
                 Color selectedCategoryColor = AnalyticsTheme.expenseRed;
                 if (selectedId != null) {
                   final int idx = categories.indexWhere(
@@ -144,9 +146,9 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                     ),
                 ];
 
-                final List<AnalyticsDistributionRow> distributionRows = [
+                final List<AnalyticsCategoryListRow> distributionRows = [
                   for (int i = 0; i < categories.length; i++)
-                    AnalyticsDistributionRow(
+                    AnalyticsCategoryListRow(
                       id: categories[i].categoryName,
                       label: AnalyticsProvider.formatCategoryName(
                         categories[i].categoryName,
@@ -167,6 +169,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button, "Expense Analytics" title & period badge (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
@@ -184,6 +187,7 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -191,10 +195,11 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                         ),
                       )
                     else ...[
+                      // Top TOTAL expense card: headline amount, red chart accent & card surface color (analytics_total_trend_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsAreaLineChartCard(
+                          child: AnalyticsTotalTrendChartCard(
                             totalAmountMinor: p.expenseWindowTotal,
                             currencyCode: currency,
                             points: p.expenseTrendPoints,
@@ -209,10 +214,11 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // Expense category filter buttons: dots, borders, selected fill & checkmark (analytics_category_filter_bar.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsFilterPillBar(
+                          child: AnalyticsCategoryFilterBar(
                             options: filterOptions,
                             selectedId: selectedId,
                             selectedFillColor: selectedCategoryColor,
@@ -224,10 +230,11 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // Per-category spend chart: amount color, normal/highest-spend bar colors & label colors (analytics_category_breakdown_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsSingleBarChartCard(
+                          child: AnalyticsCategoryBreakdownChartCard(
                             title: p.selectedExpenseCategoryTitle,
                             primaryAmountText:
                                 AnalyticsMoneyFormatter.formatWithCode(
@@ -250,10 +257,11 @@ class _ExpenseAnalyticsScreenState extends State<ExpenseAnalyticsScreen> {
                           ),
                         ),
                       ),
+                      // All Expenses Streams bottom list: dots, row selection tint & LKR value colors (analytics_category_list.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsDistributionListCard(
+                          child: AnalyticsCategoryList(
                             title: 'All Expenses Streams',
                             rows: distributionRows,
                             emptyMessage:

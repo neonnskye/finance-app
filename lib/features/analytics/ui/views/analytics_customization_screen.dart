@@ -8,9 +8,9 @@ import '../../domain/models/analytics_preferences.dart';
 import '../../domain/period.dart';
 import '../providers/analytics_preferences_controller.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_inset_section.dart';
-import 'widgets/analytics_minimal_period_selector.dart';
+import 'widgets/analytics_grouped_list_card.dart';
+import 'widgets/analytics_period_toggle_bar.dart';
+import 'widgets/analytics_screen_header.dart';
 
 /// Analytics Customization screen allowing the user to configure chart styles
 /// (Bar Graph, Line Trend, Dot Plot) for the Main Dashboard, Sub-Dashboards,
@@ -142,6 +142,7 @@ class _AnalyticsCustomizationScreenState
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: widget.onNavTabSelected == null
@@ -156,10 +157,11 @@ class _AnalyticsCustomizationScreenState
           SafeArea(
             child: CustomScrollView(
               slivers: [
+                // Top bar: back button & "Analytics Customization" title (analytics_screen_header.dart)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsHeaderGlow(
+                    child: AnalyticsActionHeader(
                       title: 'Analytics Customization',
                       onBackPressed: widget.onBackPressed,
                     ),
@@ -184,6 +186,7 @@ class _AnalyticsCustomizationScreenState
                           },
                         ),
                         const SizedBox(height: 12),
+                        // Default Period card & Weekly / Monthly / Yearly toggle bar (analytics_period_toggle_bar.dart)
                         DecoratedBox(
                           decoration: AnalyticsTheme.insetBoxDecoration,
                           child: Padding(
@@ -200,7 +203,7 @@ class _AnalyticsCustomizationScreenState
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                AnalyticsMinimalPeriodSelector(
+                                AnalyticsPeriodToggleBar(
                                   selectedPeriod: _uiDefaultPeriod,
                                   onPeriodSelected: (AnalyticsPeriod period) {
                                     setState(() {
@@ -254,6 +257,7 @@ class _AnalyticsCustomizationScreenState
                                       ),
                                     ),
                                     const SizedBox(width: 8),
+                                    // "Overall Trend" green right-side label (size & color)
                                     Text(
                                       'Overall Trend',
                                       maxLines: 1,
@@ -275,6 +279,7 @@ class _AnalyticsCustomizationScreenState
                                   },
                                 ),
                                 const SizedBox(height: 16),
+                                // "Category Breakdown" green right-side label (size & color)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
@@ -305,6 +310,7 @@ class _AnalyticsCustomizationScreenState
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
+                  // Save Preferences button: green fill, text color & font size
                   sliver: SliverToBoxAdapter(
                     child: SizedBox(
                       width: double.infinity,
@@ -423,6 +429,7 @@ class _ChartStyleTile extends StatelessWidget {
   final VoidCallback onTap;
 
   ({IconData icon, Color color}) _iconData() {
+    // Bar Graph, Line Trend & Dot Plot icon colors
     return switch (style) {
       AnalyticsChartStyle.bar => (
         icon: Icons.bar_chart_rounded,
@@ -443,6 +450,7 @@ class _ChartStyleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ({IconData icon, Color color}) iconInfo = _iconData();
 
+    // Chart style tile: selected green tint/border, checkmark circle & label color
     return Material(
       color: selected
           ? AnalyticsTheme.primaryLime.withValues(alpha: 0.08)

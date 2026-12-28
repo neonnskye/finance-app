@@ -10,10 +10,10 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_filter_pill_bar.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_single_bar_chart_card.dart';
+import 'widgets/analytics_category_breakdown_chart_card.dart';
+import 'widgets/analytics_category_filter_bar.dart';
+import 'widgets/analytics_screen_header.dart';
+import 'widgets/analytics_total_trend_chart_card.dart';
 
 /// Spending Anomaly Analysis screen.
 ///
@@ -87,6 +87,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -139,6 +140,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button, "Anomaly Analysis" title & Weekly/Monthly/Yearly dropdown (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
@@ -160,6 +162,7 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -167,10 +170,11 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                         ),
                       )
                     else ...[
+                      // Top TOTAL unusual spend card: red amount, chart accent & card surface color (analytics_total_trend_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsAreaLineChartCard(
+                          child: AnalyticsTotalTrendChartCard(
                             caption: 'TOTAL',
                             totalAmountMinor: _provider.anomalyHeroTotalAmount,
                             currencyCode: currency,
@@ -185,10 +189,11 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                           ),
                         ),
                       ),
+                      // Anomaly category filter buttons: dots, borders, selected fill & checkmark (analytics_category_filter_bar.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsFilterPillBar(
+                          child: AnalyticsCategoryFilterBar(
                             options: filterOptions,
                             selectedId: selectedCategory,
                             selectedFillColor: selectedCategoryColor,
@@ -200,10 +205,11 @@ class _AnomalyAnalysisScreenState extends State<AnomalyAnalysisScreen> {
                           ),
                         ),
                       ),
+                      // Category anomaly chart: gray Normal bar, red Anomaly bar, value & active period label colors (analytics_category_breakdown_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsSingleBarChartCard(
+                          child: AnalyticsCategoryBreakdownChartCard(
                             title: _provider.anomalyCategoryCardTitle,
                             primaryAmountText:
                                 AnalyticsMoneyFormatter.formatWithCode(
@@ -279,6 +285,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Weekly / Monthly / Yearly dropdown menu surface, border, selected item & checkmark colors
     return PopupMenuButton<PeriodType>(
       tooltip: 'Select granularity',
       onSelected: onSelected,
@@ -322,6 +329,7 @@ class _AnomalyGranularityDropdown extends StatelessWidget {
             ),
         ];
       },
+      // Header dropdown pill: background, border, period text & down arrow color
       child: DecoratedBox(
         decoration: AnalyticsTheme.headerActionPillDecoration,
         child: Padding(
@@ -358,6 +366,7 @@ class _AnomalyBarLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Normal (gray) and Anomaly (red) legend dots & text colors
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -442,6 +451,7 @@ class _AnomaliesCard extends StatelessWidget {
       (int sum, GroupedAnomalyMerchant m) => sum + m.transactionCount,
     );
 
+    // Anomalies list card surface, border & heading ("N Anomalies · Month") font size/color
     return DecoratedBox(
       decoration: AnalyticsTheme.insetBoxDecoration,
       child: Padding(
@@ -495,6 +505,7 @@ class _AnomaliesCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Divider(height: 1, color: AnalyticsTheme.dividerHairline),
                   const SizedBox(height: 10),
+                  // Normal Spend & red Anomaly Total footer summary rows (font sizes & colors)
                   if (normalSpendMinor > 0) ...[
                     Row(
                       children: [
@@ -605,6 +616,7 @@ class _GroupedMerchantTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
+          // Merchant category icon badge background & white icon
           DecoratedBox(
             decoration: BoxDecoration(
               color: badgeColor,
@@ -645,6 +657,7 @@ class _GroupedMerchantTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
+          // Merchant unusual spend amount (red font size & color)
           Text(
             AnalyticsMoneyFormatter.formatWithCode(
               item.totalAmount,

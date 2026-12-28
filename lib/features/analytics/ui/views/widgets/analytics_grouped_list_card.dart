@@ -25,12 +25,11 @@ class AnalyticsSectionLabel extends StatelessWidget {
   }
 }
 
-/// Groups multiple Analytics list rows inside ONE raised `#151716` inset
-/// container with a subtle 7% white border and thin inset hairline dividers
-/// between rows.
-class AnalyticsInsetSection extends StatelessWidget {
-  /// Creates an [AnalyticsInsetSection].
-  const AnalyticsInsetSection({
+/// Groups multiple Analytics list rows inside one raised card container with a
+/// subtle border and hairline dividers between rows.
+class AnalyticsGroupedListCard extends StatelessWidget {
+  /// Creates an [AnalyticsGroupedListCard].
+  const AnalyticsGroupedListCard({
     super.key,
     this.title,
     required this.children,
@@ -82,11 +81,11 @@ class AnalyticsInsetSection extends StatelessWidget {
   }
 }
 
-/// Single raised `#151716` inset container with an optional muted uppercase
-/// section header above it, used to house charts and standalone blocks.
-class AnalyticsInsetCard extends StatelessWidget {
-  /// Creates an [AnalyticsInsetCard].
-  const AnalyticsInsetCard({
+/// Single raised card container with an optional muted uppercase section
+/// header above it, used to house charts and standalone blocks.
+class AnalyticsSectionCard extends StatelessWidget {
+  /// Creates an [AnalyticsSectionCard].
+  const AnalyticsSectionCard({
     super.key,
     this.sectionTitle,
     required this.child,
@@ -121,10 +120,11 @@ class AnalyticsInsetCard extends StatelessWidget {
   }
 }
 
-/// Account-like grouped list row for the minimal dark Analytics theme.
-class AnalyticsInsetRow extends StatelessWidget {
-  /// Creates an [AnalyticsInsetRow].
-  const AnalyticsInsetRow({
+/// Grouped list row with a colored leading icon badge, title, subtitle,
+/// optional formatted amount, and optional trailing chevron arrow.
+class AnalyticsListRow extends StatelessWidget {
+  /// Creates an [AnalyticsListRow].
+  const AnalyticsListRow({
     super.key,
     required this.badgeColor,
     required this.icon,

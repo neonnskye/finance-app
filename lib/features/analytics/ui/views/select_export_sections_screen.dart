@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../ui/core/widgets/app_bottom_nav_bar.dart';
 import '../../domain/export/report_export_models.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_header_glow.dart';
+import 'widgets/analytics_screen_header.dart';
 
 /// Module selection screen allowing the user to pick which Analytics and
 /// Transaction History sections to include in an exported report.
@@ -103,6 +103,7 @@ class _SelectExportSectionsScreenState
     final int total = ReportSection.values.length;
     final int count = _selected.length;
 
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: widget.onNavTabSelected == null
@@ -117,6 +118,7 @@ class _SelectExportSectionsScreenState
           SafeArea(
             child: Column(
               children: [
+                // Top bar: back button, "Select Modules" title & Clear All / Select All badge (analytics_screen_header.dart)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
                   child: AnalyticsHeader(
@@ -127,6 +129,7 @@ class _SelectExportSectionsScreenState
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                  // Selected module count banner: green tint, border, icon & text color
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: AnalyticsTheme.primaryLime.withValues(alpha: 0.10),
@@ -211,6 +214,7 @@ class _SelectExportSectionsScreenState
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                  // Confirm Selection button: green fill, disabled surface & text size/color
                   child: SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -307,6 +311,7 @@ class _ModuleSelectionRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              // Module selection checkbox: selected green fill, border & checkmark color
               AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 width: 24,

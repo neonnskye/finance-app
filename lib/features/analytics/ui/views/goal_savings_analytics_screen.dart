@@ -12,11 +12,11 @@ import '../formatters/analytics_money_formatter.dart';
 import '../providers/analytics_preferences_controller.dart';
 import '../providers/analytics_provider.dart';
 import 'theme/analytics_theme.dart';
-import 'widgets/analytics_area_line_chart_card.dart';
-import 'widgets/analytics_distribution_list_card.dart';
-import 'widgets/analytics_filter_pill_bar.dart';
-import 'widgets/analytics_header_glow.dart';
-import 'widgets/analytics_single_bar_chart_card.dart';
+import 'widgets/analytics_category_breakdown_chart_card.dart';
+import 'widgets/analytics_category_filter_bar.dart';
+import 'widgets/analytics_category_list.dart';
+import 'widgets/analytics_screen_header.dart';
+import 'widgets/analytics_total_trend_chart_card.dart';
 
 /// Goal Savings Analytics screen displaying total goal savings trend, goal
 /// filter pills, selected goal progress and contribution breakdown, and other
@@ -95,6 +95,7 @@ class _GoalSavingsAnalyticsScreenState
 
   @override
   Widget build(BuildContext context) {
+    // Screen background color & top ambient glow
     return Scaffold(
       backgroundColor: AnalyticsTheme.canvas,
       bottomNavigationBar: AppBottomNavBar(
@@ -117,6 +118,7 @@ class _GoalSavingsAnalyticsScreenState
                 final String? selectedGoalId = p.selectedGoalId;
                 final int targetMinor = p.selectedGoalTargetAmount;
 
+                // Selected goal accent color (defaults to blue for All)
                 Color selectedGoalColor = AnalyticsTheme.goalBlue;
                 if (selectedGoalId != null) {
                   final int idx = goals.indexWhere(
@@ -147,9 +149,9 @@ class _GoalSavingsAnalyticsScreenState
                 ];
 
                 final List<GoalProgress> otherTargets = p.otherGoalTargets;
-                final List<AnalyticsDistributionRow> targetRows = [
+                final List<AnalyticsCategoryListRow> targetRows = [
                   for (int i = 0; i < otherTargets.length; i++)
-                    AnalyticsDistributionRow(
+                    AnalyticsCategoryListRow(
                       id: otherTargets[i].goal.id,
                       label: otherTargets[i].goal.name,
                       valueText:
@@ -162,12 +164,14 @@ class _GoalSavingsAnalyticsScreenState
                     ),
                 ];
 
+                // Target suffix text beside saved amount ("/ LKR ...")
                 final String? targetSuffix = targetMinor > 0
                     ? '/ ${AnalyticsMoneyFormatter.formatAmount(targetMinor, currencyCode: currency)}'
                     : null;
 
                 return CustomScrollView(
                   slivers: [
+                    // Top bar: back button, "Goal Savings Analytics" title & period badge (analytics_screen_header.dart)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
@@ -185,6 +189,7 @@ class _GoalSavingsAnalyticsScreenState
                         padding: EdgeInsets.all(AppSpacing.xl),
                         sliver: SliverToBoxAdapter(
                           child: Center(
+                            // Loading spinner color
                             child: CircularProgressIndicator(
                               color: AnalyticsTheme.primaryLime,
                             ),
@@ -192,10 +197,11 @@ class _GoalSavingsAnalyticsScreenState
                         ),
                       )
                     else ...[
+                      // Top TOTAL goal savings card: headline amount, blue chart accent & card surface color (analytics_total_trend_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsAreaLineChartCard(
+                          child: AnalyticsTotalTrendChartCard(
                             totalAmountMinor: p.totalGoalsContributed,
                             currencyCode: currency,
                             points: p.goalSavingsTrendPoints,
@@ -210,10 +216,11 @@ class _GoalSavingsAnalyticsScreenState
                           ),
                         ),
                       ),
+                      // Goal filter buttons: dots, borders, selected fill & checkmark (analytics_category_filter_bar.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsFilterPillBar(
+                          child: AnalyticsCategoryFilterBar(
                             options: filterOptions,
                             selectedId: selectedGoalId,
                             selectedFillColor: selectedGoalColor,
@@ -225,10 +232,11 @@ class _GoalSavingsAnalyticsScreenState
                           ),
                         ),
                       ),
+                      // Selected goal card: saved amount, target suffix color, progress bar fill & contribution bar colors (analytics_category_breakdown_chart_card.dart)
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsSingleBarChartCard(
+                          child: AnalyticsCategoryBreakdownChartCard(
                             title: p.selectedGoalTitle,
                             primaryAmountText:
                                 AnalyticsMoneyFormatter.formatWithCode(
@@ -257,10 +265,11 @@ class _GoalSavingsAnalyticsScreenState
                           ),
                         ),
                       ),
+                      // Active Savings Targets bottom list: dots, goal names & compact saved/target values (analytics_category_list.dart)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                         sliver: SliverToBoxAdapter(
-                          child: AnalyticsDistributionListCard(
+                          child: AnalyticsCategoryList(
                             title: p.goalTargetsSectionTitle,
                             rows: targetRows,
                             emptyMessage: 'No active savings targets yet.',

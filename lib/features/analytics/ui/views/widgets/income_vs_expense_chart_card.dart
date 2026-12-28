@@ -10,11 +10,11 @@ import '../../formatters/analytics_money_formatter.dart';
 import '../theme/analytics_theme.dart';
 import 'analytics_dot_plot_chart.dart';
 
-/// Grouped Income vs Expenses vertical bar chart card powered by `fl_chart`,
-/// displayed on the Financial Analytics Dashboard.
-class IncomeVsExpenseBarChartCard extends StatelessWidget {
-  /// Creates an [IncomeVsExpenseBarChartCard].
-  const IncomeVsExpenseBarChartCard({
+/// Grouped Income vs Expenses comparison chart card (Bar, Line, or Dot Plot)
+/// powered by `fl_chart`, displayed on the Financial Analytics Dashboard.
+class IncomeVsExpenseChartCard extends StatelessWidget {
+  /// Creates an [IncomeVsExpenseChartCard].
+  const IncomeVsExpenseChartCard({
     super.key,
     required this.series,
     required this.hasData,
