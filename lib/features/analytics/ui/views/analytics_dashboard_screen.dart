@@ -393,7 +393,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                       sliver: SliverToBoxAdapter(
-                        child: AnalyticsActionHeader(
+                        child: AnalyticsHeader(
                           title: 'Financial Analytics',
                           onBackPressed: widget.onBackPressed,
                           actionIcon: Icons.tune_rounded,

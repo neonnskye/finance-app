@@ -8,6 +8,7 @@ import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
 import '../theme/analytics_theme.dart';
 import 'analytics_dot_plot_chart.dart';
+import 'analytics_grouped_list_card.dart';
 
 /// Comparison chart card displaying past 5 completed months (`Actual`)
 /// alongside the forecasted target month (`Est.`).
@@ -108,11 +109,7 @@ class PredictionComparisonChartCard extends StatelessWidget {
                   ),
                   if (onHeaderTap != null) ...[
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: AnalyticsTheme.textMuted,
-                    ),
+                    const AnalyticsRowChevron(size: 18),
                   ],
                 ],
               ),

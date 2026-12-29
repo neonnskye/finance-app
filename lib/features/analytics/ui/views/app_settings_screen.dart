@@ -413,7 +413,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Top bar: back button, "App Settings" title & subtitle (analytics_screen_header.dart)
-                        AnalyticsActionHeader(
+                        AnalyticsHeader(
                           title: 'App Settings',
                           onBackPressed: widget.onBackPressed,
                         ),
@@ -490,7 +490,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           title: 'Customize Analytics Dashboards',
                           subtitle: 'Charts, default period & reports',
                           onTap: _openAnalyticsCustomization,
-                          trailing: const _RowChevron(),
+                          trailing: const AnalyticsRowChevron(),
                         ),
                         _SettingsTile(
                           icon: Icons.dashboard_customize_outlined,
@@ -498,7 +498,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           title: 'Set Layout',
                           subtitle: 'Pin and reorder dashboard graphs',
                           onTap: _openDashboardLayout,
-                          trailing: const _RowChevron(),
+                          trailing: const AnalyticsRowChevron(),
                         ),
                       ],
                     ),
@@ -571,7 +571,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           title: 'Set Reminder',
                           subtitle: 'Set own reminders',
                           onTap: () {},
-                          trailing: const _RowChevron(),
+                          trailing: const AnalyticsRowChevron(),
                         ),
                         _SettingsTile(
                           icon: Icons.location_on_outlined,
@@ -1006,20 +1006,6 @@ class _AccentColorChoiceChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _RowChevron extends StatelessWidget {
-  const _RowChevron();
-
-  @override
-  Widget build(BuildContext context) {
-    // Right arrow mark (>) color & size on settings rows
-    return Icon(
-      Icons.chevron_right_rounded,
-      color: AnalyticsTheme.textMuted,
-      size: 20,
     );
   }
 }

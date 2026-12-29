@@ -161,7 +161,7 @@ class _AnalyticsCustomizationScreenState
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
                   sliver: SliverToBoxAdapter(
-                    child: AnalyticsActionHeader(
+                    child: AnalyticsHeader(
                       title: 'Analytics Customization',
                       onBackPressed: widget.onBackPressed,
                     ),
@@ -477,21 +477,7 @@ class _ChartStyleTile extends StatelessWidget {
                 children: [
                   Icon(iconInfo.icon, color: iconInfo.color, size: 22),
                   if (selected)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AnalyticsTheme.primaryLime,
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 13,
-                          color: AnalyticsTheme.onLime,
-                        ),
-                      ),
-                    ),
+                    const AnalyticsCheckBadge(size: 18, iconSize: 13),
                 ],
               ),
               const SizedBox(height: 10),

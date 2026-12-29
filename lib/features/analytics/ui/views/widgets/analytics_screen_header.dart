@@ -19,8 +19,9 @@ class AnalyticsTopGlowBackdrop extends StatelessWidget {
   }
 }
 
-/// Shared top navigation header for Analytics sub-screens with an optional
-/// period badge or custom trailing widget.
+/// Shared top navigation header for all Analytics screens with a rounded back
+/// button, screen title, and an optional right-side period pill, circular
+/// neon-lime action button, or custom trailing widget.
 class AnalyticsHeader extends StatelessWidget {
   /// Creates an [AnalyticsHeader].
   const AnalyticsHeader({
@@ -29,6 +30,9 @@ class AnalyticsHeader extends StatelessWidget {
     this.onBackPressed,
     this.periodBadgeLabel,
     this.onPeriodBadgePressed,
+    this.actionIcon,
+    this.actionTooltip,
+    this.onActionPressed,
     this.trailing,
   });
 
@@ -44,8 +48,17 @@ class AnalyticsHeader extends StatelessWidget {
   /// Optional callback invoked when the period badge is tapped.
   final VoidCallback? onPeriodBadgePressed;
 
-  /// Optional custom trailing widget (replaces the default period badge when
-  /// provided).
+  /// Optional icon for a circular solid neon-lime right action button.
+  final IconData? actionIcon;
+
+  /// Optional tooltip for the right action button.
+  final String? actionTooltip;
+
+  /// Callback for the right action button.
+  final VoidCallback? onActionPressed;
+
+  /// Optional custom trailing widget (replaces the default action button or
+  /// period badge when provided).
   final Widget? trailing;
 
   @override
@@ -54,6 +67,7 @@ class AnalyticsHeader extends StatelessWidget {
 
     return Row(
       children: [
+        // Back button box, border & left chevron icon
         Material(
           color: AnalyticsTheme.controlFill,
           shape: RoundedRectangleBorder(
@@ -77,6 +91,7 @@ class AnalyticsHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
+        // Screen header title text
         Expanded(
           child: Text(
             title,
@@ -88,8 +103,32 @@ class AnalyticsHeader extends StatelessWidget {
         if (trailing != null) ...[
           const SizedBox(width: AppSpacing.sm),
           trailing!,
+        ] else if (actionIcon != null && onActionPressed != null) ...[
+          const SizedBox(width: 10),
+          // Right circular green icon button (e.g., Customize on main dashboard)
+          Tooltip(
+            message: actionTooltip ?? '',
+            child: Material(
+              color: AnalyticsTheme.primaryLime,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onActionPressed,
+                child: SizedBox(
+                  width: AnalyticsTheme.backButtonSize,
+                  height: AnalyticsTheme.backButtonSize,
+                  child: Icon(
+                    actionIcon,
+                    color: AnalyticsTheme.onLime,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ] else if (badgeText != null && badgeText.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.sm),
+          // Right green-bordered text pill (period badge or Clear All / Select All)
           Material(
             color: AnalyticsTheme.pillFill,
             shape: StadiumBorder(
@@ -112,97 +151,6 @@ class AnalyticsHeader extends StatelessWidget {
                     fontSize: 12,
                     color: AnalyticsTheme.primaryLime,
                     fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Top screen header bar with a rounded back button, screen title, and an
-/// optional circular neon-lime action button on the right (such as Settings).
-class AnalyticsActionHeader extends StatelessWidget {
-  /// Creates an [AnalyticsActionHeader].
-  const AnalyticsActionHeader({
-    super.key,
-    required this.title,
-    this.onBackPressed,
-    this.actionIcon,
-    this.actionTooltip,
-    this.onActionPressed,
-  });
-
-  /// Short screen title displayed beside the back button.
-  final String title;
-
-  /// Optional back press handler; defaults to `Navigator.of(context).maybePop()`.
-  final VoidCallback? onBackPressed;
-
-  /// Optional icon for a circular solid neon-lime right action button.
-  final IconData? actionIcon;
-
-  /// Optional tooltip for the right action button.
-  final String? actionTooltip;
-
-  /// Callback for the right action button.
-  final VoidCallback? onActionPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Material(
-          color: AnalyticsTheme.controlFill,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(
-              Radius.circular(AnalyticsTheme.backButtonRadius),
-            ),
-            side: BorderSide(color: AnalyticsTheme.borderControl, width: 1),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onBackPressed ?? () => Navigator.of(context).maybePop(),
-            child: SizedBox(
-              width: AnalyticsTheme.backButtonSize,
-              height: AnalyticsTheme.backButtonSize,
-              child: Icon(
-                Icons.chevron_left,
-                color: AnalyticsTheme.textPrimary,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AnalyticsTheme.headerTitleStyle,
-          ),
-        ),
-        if (actionIcon != null && onActionPressed != null) ...[
-          const SizedBox(width: 10),
-          Tooltip(
-            message: actionTooltip ?? '',
-            child: Material(
-              color: AnalyticsTheme.primaryLime,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onActionPressed,
-                child: SizedBox(
-                  width: AnalyticsTheme.backButtonSize,
-                  height: AnalyticsTheme.backButtonSize,
-                  child: Icon(
-                    actionIcon,
-                    color: AnalyticsTheme.onLime,
-                    size: 20,
                   ),
                 ),
               ),

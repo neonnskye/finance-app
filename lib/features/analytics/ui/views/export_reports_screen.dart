@@ -234,7 +234,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                       sliver: SliverToBoxAdapter(
-                        child: AnalyticsActionHeader(
+                        child: AnalyticsHeader(
                           title: 'Export Reports',
                           onBackPressed: widget.onBackPressed,
                         ),
@@ -409,11 +409,7 @@ class _ExportReportsScreenState extends State<ExportReportsScreen> {
                                           ],
                                         ),
                                       ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: AnalyticsTheme.primaryLime,
-                                        size: 22,
-                                      ),
+                                      const AnalyticsRowChevron(),
                                     ],
                                   ),
                                 ),
@@ -655,22 +651,7 @@ class _FormatTile extends StatelessWidget {
                       child: Icon(visuals.icon, color: Colors.white, size: 18),
                     ),
                   ),
-                  if (selected)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AnalyticsTheme.primaryLime,
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: AnalyticsTheme.onLime,
-                        ),
-                      ),
-                    ),
+                  if (selected) const AnalyticsCheckBadge(),
                 ],
               ),
               const SizedBox(height: 10),
@@ -764,11 +745,7 @@ class _ScopeFilterRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 19,
-                color: AnalyticsTheme.textMuted,
-              ),
+              const AnalyticsRowChevron(),
             ],
           ),
         ),
@@ -970,11 +947,7 @@ class _PickerBottomSheet<T> extends StatelessWidget {
                                 ),
                                 if (isSelected) ...[
                                   const SizedBox(width: 10),
-                                  Icon(
-                                    Icons.check_circle_rounded,
-                                    color: AnalyticsTheme.primaryLime,
-                                    size: 20,
-                                  ),
+                                  const AnalyticsCheckBadge(),
                                 ],
                               ],
                             ),

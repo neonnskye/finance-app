@@ -9,6 +9,7 @@ import '../../../domain/models/analytics_series.dart';
 import '../../formatters/analytics_money_formatter.dart';
 import '../theme/analytics_theme.dart';
 import 'analytics_dot_plot_chart.dart';
+import 'analytics_grouped_list_card.dart';
 
 /// Bordered summary card containing a `TOTAL` headline and an overall trend
 /// chart (Line, Bar, or Dot Plot based on user preferences) used across
@@ -116,13 +117,9 @@ class AnalyticsTotalTrendChartCard extends StatelessWidget {
                     ),
                   ),
                   if (onHeaderTap != null)
-                    Padding(
+                    const Padding(
                       padding: EdgeInsets.only(top: 2),
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: AnalyticsTheme.textMuted,
-                      ),
+                      child: AnalyticsRowChevron(),
                     ),
                 ],
               ),

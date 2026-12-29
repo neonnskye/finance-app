@@ -227,14 +227,78 @@ class AnalyticsListRow extends StatelessWidget {
               ],
               if (showChevron) ...[
                 const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: AnalyticsTheme.textMuted,
-                  size: 20,
-                ),
+                const AnalyticsRowChevron(),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared trailing right-chevron arrow (`>`) used across Analytics list rows
+/// and interactive card headers.
+class AnalyticsRowChevron extends StatelessWidget {
+  /// Creates an [AnalyticsRowChevron].
+  const AnalyticsRowChevron({super.key, this.color, this.size = 20});
+
+  /// Optional override color; defaults to [AnalyticsTheme.textMuted].
+  final Color? color;
+
+  /// Icon size in logical pixels (defaults to `20`).
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    // Shared right arrow mark (>) color & size across all Analytics screens
+    return Icon(
+      Icons.chevron_right_rounded,
+      color: color ?? AnalyticsTheme.textMuted,
+      size: size,
+    );
+  }
+}
+
+/// Shared circular selected checkmark badge (green circle with a tick) used
+/// across Analytics selection tiles and picker sheets.
+class AnalyticsCheckBadge extends StatelessWidget {
+  /// Creates an [AnalyticsCheckBadge].
+  const AnalyticsCheckBadge({
+    super.key,
+    this.size = 20,
+    this.iconSize = 14,
+    this.backgroundColor,
+    this.iconColor,
+  });
+
+  /// Outer circle diameter in logical pixels (defaults to `20`).
+  final double size;
+
+  /// Inner checkmark icon size in logical pixels (defaults to `14`).
+  final double iconSize;
+
+  /// Optional circle fill color; defaults to [AnalyticsTheme.primaryLime].
+  final Color? backgroundColor;
+
+  /// Optional checkmark icon color; defaults to [AnalyticsTheme.onLime].
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    // Shared green circle + tick selection badge across Analytics screens
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: backgroundColor ?? AnalyticsTheme.primaryLime,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Icon(
+          Icons.check_rounded,
+          size: iconSize,
+          color: iconColor ?? AnalyticsTheme.onLime,
         ),
       ),
     );
