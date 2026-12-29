@@ -100,7 +100,6 @@ class _SelectExportSectionsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final int total = ReportSection.values.length;
     final int count = _selected.length;
 
     // Screen background color & top ambient glow
@@ -125,48 +124,6 @@ class _SelectExportSectionsScreenState
                     title: 'Select Modules',
                     periodBadgeLabel: _allSelected ? 'Clear All' : 'Select All',
                     onPeriodBadgePressed: _toggleAll,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                  // Selected module count banner: green tint, border, icon & text color
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AnalyticsTheme.primaryLime.withValues(alpha: 0.10),
-                      borderRadius: const BorderRadius.all(Radius.circular(14)),
-                      border: Border.all(
-                        color: AnalyticsTheme.primaryLime.withValues(
-                          alpha: 0.28,
-                        ),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.checklist_rounded,
-                            size: 18,
-                            color: AnalyticsTheme.primaryLime,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '$count of $total modules selected',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AnalyticsTheme.primaryLime,
-                                fontFeatures: AnalyticsTheme.tabularFigures,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
                 Expanded(

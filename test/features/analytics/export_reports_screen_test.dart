@@ -165,11 +165,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Select Modules'), findsOneWidget);
-      expect(find.text('7 of 7 modules selected'), findsOneWidget);
+      expect(find.text('Clear All'), findsOneWidget);
 
       await tester.tap(find.text('Goal Savings Analysis'));
       await tester.pumpAndSettle();
-      expect(find.text('6 of 7 modules selected'), findsOneWidget);
+      expect(find.text('Select All'), findsOneWidget);
 
       await tester.tap(find.text('Confirm Selection'));
       await tester.pumpAndSettle();

@@ -7,8 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../domain/export/report_export_models.dart';
 import 'report_file_saver.dart';
 
-/// Native (Android, iOS, Windows, macOS, Linux) implementation of
-/// [ReportFileSaver].
+/// Mobile (Android and iOS) implementation of [ReportFileSaver].
 ///
 /// - **Android:** Saves straight into the public **Downloads** root folder via
 ///   Android MediaStore so the file immediately appears in the phone's
@@ -17,8 +16,6 @@ import 'report_file_saver.dart';
 ///   Android's system Save-to-Files picker (`saveAs`).
 /// - **iOS:** Opens the native **Save to Files** picker (`saveAs`), falling
 ///   back to app Documents visible in the Files app (`saveFile`).
-/// - **Desktop (Windows/macOS/Linux):** Writes directly into the user's
-///   **Downloads** root folder with collision-safe naming.
 /// - **Share:** Writes a temporary copy and invokes the native OS share menu.
 class IoReportFileSaver implements ReportFileSaver {
   /// Creates an [IoReportFileSaver].
@@ -35,7 +32,9 @@ class IoReportFileSaver implements ReportFileSaver {
     if (Platform.isIOS) {
       return _saveOnIos(report, baseName, mime);
     }
-    return _saveOnDesktop(report);
+    throw UnsupportedError(
+      'Report saving is only supported on Android, iOS, and Web.',
+    );
   }
 
   Future<SavedReportResult> _saveOnAndroid(
@@ -124,29 +123,6 @@ class IoReportFileSaver implements ReportFileSaver {
     );
   }
 
-  Future<SavedReportResult> _saveOnDesktop(GeneratedReportFile report) async {
-    final Directory targetDir =
-        await getDownloadsDirectory() ??
-        await getApplicationDocumentsDirectory();
-    if (!await targetDir.exists()) {
-      await targetDir.create(recursive: true);
-    }
-
-    final File file = await _uniqueFile(targetDir, report.fileName);
-    await file.writeAsBytes(report.bytes, flush: true);
-
-    final String savedName = file.uri.pathSegments.isEmpty
-        ? report.fileName
-        : file.uri.pathSegments.last;
-    return SavedReportResult(
-      fileName: savedName,
-      locationLabel: file.path,
-      byteLength: report.bytes.length,
-      format: report.format,
-      filePath: file.path,
-    );
-  }
-
   @override
   Future<void> shareReport(
     GeneratedReportFile report, {
@@ -187,27 +163,7 @@ class IoReportFileSaver implements ReportFileSaver {
     final int dotIndex = fileName.lastIndexOf('.');
     return dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
   }
-
-  Future<File> _uniqueFile(Directory dir, String fileName) async {
-    final String sep = Platform.pathSeparator;
-    final File initial = File('${dir.path}$sep$fileName');
-    if (!await initial.exists()) {
-      return initial;
-    }
-
-    final int dotIdx = fileName.lastIndexOf('.');
-    final String stem = dotIdx > 0 ? fileName.substring(0, dotIdx) : fileName;
-    final String ext = dotIdx > 0 ? fileName.substring(dotIdx) : '';
-
-    for (int i = 1; i <= 999; i++) {
-      final File candidate = File('${dir.path}$sep$stem ($i)$ext');
-      if (!await candidate.exists()) {
-        return candidate;
-      }
-    }
-    return initial;
-  }
 }
 
-/// Platform factory resolved by conditional import on native targets.
+/// Platform factory resolved by conditional import on mobile targets.
 ReportFileSaver createPlatformReportFileSaver() => const IoReportFileSaver();

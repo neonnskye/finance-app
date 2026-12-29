@@ -67,6 +67,7 @@ class ReportExportService {
   ) async {
     final GeneratedReportFile file = await generateReport(config);
     final SavedReportResult saved = await _fileSaver.saveReport(file);
+
     return (file: file, saved: saved);
   }
 
