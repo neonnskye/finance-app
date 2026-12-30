@@ -38,7 +38,6 @@ class _SmartCategorizationSettingsViewState
     extends State<SmartCategorizationSettingsView> {
   bool _isLoading = true;
   bool _aiEnabled = true;
-  int _localKeywordCount = 0;
   List<MerchantCategoryRuleItem> _rules = const [];
 
   @override
@@ -50,7 +49,6 @@ class _SmartCategorizationSettingsViewState
   Future<void> _loadData() async {
     final List<Object> results = await Future.wait([
       widget.smartCategorizer.isAiCategorizationEnabled(),
-      widget.smartCategorizer.getLocalKeywordCount(),
       widget.ruleRepository.getAllRules(),
     ]);
     if (!mounted) {
@@ -58,8 +56,7 @@ class _SmartCategorizationSettingsViewState
     }
     setState(() {
       _aiEnabled = results[0] as bool;
-      _localKeywordCount = results[1] as int;
-      _rules = results[2] as List<MerchantCategoryRuleItem>;
+      _rules = results[1] as List<MerchantCategoryRuleItem>;
       _isLoading = false;
     });
   }
@@ -167,41 +164,6 @@ class _SmartCategorizationSettingsViewState
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const SectionLabel(title: 'LOCAL MERCHANT MAP'),
-                      const SizedBox(height: 10),
-                      SquircleInsetCard(
-                        child: ListTile(
-                          leading: DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: AppColors.lime.withValues(alpha: 0.14),
-                              shape: AppShapes.squircle(12),
-                            ),
-                            child: const SizedBox(
-                              width: 40,
-                              height: 40,
-                              child: Icon(
-                                Icons.storefront_rounded,
-                                color: AppColors.lime,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            'Built-in Sri Lankan Merchants',
-                            style: textTheme.titleSmall?.copyWith(
-                              color: colorScheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '$_localKeywordCount local merchants ready',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                         ),
                       ),
                       const SizedBox(height: 20),
