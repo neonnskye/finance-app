@@ -1947,6 +1947,17 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _categoryNameMeta = const VerificationMeta(
+    'categoryName',
+  );
+  @override
+  late final GeneratedColumn<String> categoryName = GeneratedColumn<String>(
+    'category_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _occurredAtMeta = const VerificationMeta(
     'occurredAt',
   );
@@ -2139,6 +2150,7 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
     accountReference,
     availableBalanceMinor,
     description,
+    categoryName,
     occurredAt,
     rawSms,
     confidence,
@@ -2277,6 +2289,15 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
       );
     } else if (isInserting) {
       context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('category_name')) {
+      context.handle(
+        _categoryNameMeta,
+        categoryName.isAcceptableOrUnknown(
+          data['category_name']!,
+          _categoryNameMeta,
+        ),
+      );
     }
     if (data.containsKey('occurred_at')) {
       context.handle(
@@ -2473,6 +2494,10 @@ class $PendingSmsTransactionsTable extends PendingSmsTransactions
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       )!,
+      categoryName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_name'],
+      ),
       occurredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}occurred_at'],
@@ -2560,6 +2585,7 @@ class PendingSmsTransactionEntry extends DataClass
   final String? accountReference;
   final int? availableBalanceMinor;
   final String description;
+  final String? categoryName;
   final int occurredAt;
   final String? rawSms;
   final double confidence;
@@ -2589,6 +2615,7 @@ class PendingSmsTransactionEntry extends DataClass
     this.accountReference,
     this.availableBalanceMinor,
     required this.description,
+    this.categoryName,
     required this.occurredAt,
     this.rawSms,
     required this.confidence,
@@ -2625,6 +2652,9 @@ class PendingSmsTransactionEntry extends DataClass
       map['available_balance_minor'] = Variable<int>(availableBalanceMinor);
     }
     map['description'] = Variable<String>(description);
+    if (!nullToAbsent || categoryName != null) {
+      map['category_name'] = Variable<String>(categoryName);
+    }
     map['occurred_at'] = Variable<int>(occurredAt);
     if (!nullToAbsent || rawSms != null) {
       map['raw_sms'] = Variable<String>(rawSms);
@@ -2678,6 +2708,9 @@ class PendingSmsTransactionEntry extends DataClass
           ? const Value.absent()
           : Value(availableBalanceMinor),
       description: Value(description),
+      categoryName: categoryName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryName),
       occurredAt: Value(occurredAt),
       rawSms: rawSms == null && nullToAbsent
           ? const Value.absent()
@@ -2733,6 +2766,7 @@ class PendingSmsTransactionEntry extends DataClass
         json['availableBalanceMinor'],
       ),
       description: serializer.fromJson<String>(json['description']),
+      categoryName: serializer.fromJson<String?>(json['categoryName']),
       occurredAt: serializer.fromJson<int>(json['occurredAt']),
       rawSms: serializer.fromJson<String?>(json['rawSms']),
       confidence: serializer.fromJson<double>(json['confidence']),
@@ -2777,6 +2811,7 @@ class PendingSmsTransactionEntry extends DataClass
       'accountReference': serializer.toJson<String?>(accountReference),
       'availableBalanceMinor': serializer.toJson<int?>(availableBalanceMinor),
       'description': serializer.toJson<String>(description),
+      'categoryName': serializer.toJson<String?>(categoryName),
       'occurredAt': serializer.toJson<int>(occurredAt),
       'rawSms': serializer.toJson<String?>(rawSms),
       'confidence': serializer.toJson<double>(confidence),
@@ -2813,6 +2848,7 @@ class PendingSmsTransactionEntry extends DataClass
     Value<String?> accountReference = const Value.absent(),
     Value<int?> availableBalanceMinor = const Value.absent(),
     String? description,
+    Value<String?> categoryName = const Value.absent(),
     int? occurredAt,
     Value<String?> rawSms = const Value.absent(),
     double? confidence,
@@ -2846,6 +2882,7 @@ class PendingSmsTransactionEntry extends DataClass
         ? availableBalanceMinor.value
         : this.availableBalanceMinor,
     description: description ?? this.description,
+    categoryName: categoryName.present ? categoryName.value : this.categoryName,
     occurredAt: occurredAt ?? this.occurredAt,
     rawSms: rawSms.present ? rawSms.value : this.rawSms,
     confidence: confidence ?? this.confidence,
@@ -2906,6 +2943,9 @@ class PendingSmsTransactionEntry extends DataClass
       description: data.description.present
           ? data.description.value
           : this.description,
+      categoryName: data.categoryName.present
+          ? data.categoryName.value
+          : this.categoryName,
       occurredAt: data.occurredAt.present
           ? data.occurredAt.value
           : this.occurredAt,
@@ -2966,6 +3006,7 @@ class PendingSmsTransactionEntry extends DataClass
           ..write('accountReference: $accountReference, ')
           ..write('availableBalanceMinor: $availableBalanceMinor, ')
           ..write('description: $description, ')
+          ..write('categoryName: $categoryName, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('rawSms: $rawSms, ')
           ..write('confidence: $confidence, ')
@@ -3000,6 +3041,7 @@ class PendingSmsTransactionEntry extends DataClass
     accountReference,
     availableBalanceMinor,
     description,
+    categoryName,
     occurredAt,
     rawSms,
     confidence,
@@ -3033,6 +3075,7 @@ class PendingSmsTransactionEntry extends DataClass
           other.accountReference == this.accountReference &&
           other.availableBalanceMinor == this.availableBalanceMinor &&
           other.description == this.description &&
+          other.categoryName == this.categoryName &&
           other.occurredAt == this.occurredAt &&
           other.rawSms == this.rawSms &&
           other.confidence == this.confidence &&
@@ -3065,6 +3108,7 @@ class PendingSmsTransactionsCompanion
   final Value<String?> accountReference;
   final Value<int?> availableBalanceMinor;
   final Value<String> description;
+  final Value<String?> categoryName;
   final Value<int> occurredAt;
   final Value<String?> rawSms;
   final Value<double> confidence;
@@ -3095,6 +3139,7 @@ class PendingSmsTransactionsCompanion
     this.accountReference = const Value.absent(),
     this.availableBalanceMinor = const Value.absent(),
     this.description = const Value.absent(),
+    this.categoryName = const Value.absent(),
     this.occurredAt = const Value.absent(),
     this.rawSms = const Value.absent(),
     this.confidence = const Value.absent(),
@@ -3126,6 +3171,7 @@ class PendingSmsTransactionsCompanion
     this.accountReference = const Value.absent(),
     this.availableBalanceMinor = const Value.absent(),
     required String description,
+    this.categoryName = const Value.absent(),
     required int occurredAt,
     this.rawSms = const Value.absent(),
     required double confidence,
@@ -3172,6 +3218,7 @@ class PendingSmsTransactionsCompanion
     Expression<String>? accountReference,
     Expression<int>? availableBalanceMinor,
     Expression<String>? description,
+    Expression<String>? categoryName,
     Expression<int>? occurredAt,
     Expression<String>? rawSms,
     Expression<double>? confidence,
@@ -3204,6 +3251,7 @@ class PendingSmsTransactionsCompanion
       if (availableBalanceMinor != null)
         'available_balance_minor': availableBalanceMinor,
       if (description != null) 'description': description,
+      if (categoryName != null) 'category_name': categoryName,
       if (occurredAt != null) 'occurred_at': occurredAt,
       if (rawSms != null) 'raw_sms': rawSms,
       if (confidence != null) 'confidence': confidence,
@@ -3242,6 +3290,7 @@ class PendingSmsTransactionsCompanion
     Value<String?>? accountReference,
     Value<int?>? availableBalanceMinor,
     Value<String>? description,
+    Value<String?>? categoryName,
     Value<int>? occurredAt,
     Value<String?>? rawSms,
     Value<double>? confidence,
@@ -3274,6 +3323,7 @@ class PendingSmsTransactionsCompanion
       availableBalanceMinor:
           availableBalanceMinor ?? this.availableBalanceMinor,
       description: description ?? this.description,
+      categoryName: categoryName ?? this.categoryName,
       occurredAt: occurredAt ?? this.occurredAt,
       rawSms: rawSms ?? this.rawSms,
       confidence: confidence ?? this.confidence,
@@ -3337,6 +3387,9 @@ class PendingSmsTransactionsCompanion
     }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
+    }
+    if (categoryName.present) {
+      map['category_name'] = Variable<String>(categoryName.value);
     }
     if (occurredAt.present) {
       map['occurred_at'] = Variable<int>(occurredAt.value);
@@ -3415,6 +3468,7 @@ class PendingSmsTransactionsCompanion
           ..write('accountReference: $accountReference, ')
           ..write('availableBalanceMinor: $availableBalanceMinor, ')
           ..write('description: $description, ')
+          ..write('categoryName: $categoryName, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('rawSms: $rawSms, ')
           ..write('confidence: $confidence, ')
@@ -6254,6 +6308,511 @@ class LearnedSmsTemplatesCompanion
   }
 }
 
+class $MerchantCategoryRulesTable extends MerchantCategoryRules
+    with TableInfo<$MerchantCategoryRulesTable, MerchantCategoryRuleEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MerchantCategoryRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _merchantKeyMeta = const VerificationMeta(
+    'merchantKey',
+  );
+  @override
+  late final GeneratedColumn<String> merchantKey = GeneratedColumn<String>(
+    'merchant_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryNameMeta = const VerificationMeta(
+    'categoryName',
+  );
+  @override
+  late final GeneratedColumn<String> categoryName = GeneratedColumn<String>(
+    'category_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [merchantKey, categoryName, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'merchant_category_rules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MerchantCategoryRuleEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('merchant_key')) {
+      context.handle(
+        _merchantKeyMeta,
+        merchantKey.isAcceptableOrUnknown(
+          data['merchant_key']!,
+          _merchantKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_merchantKeyMeta);
+    }
+    if (data.containsKey('category_name')) {
+      context.handle(
+        _categoryNameMeta,
+        categoryName.isAcceptableOrUnknown(
+          data['category_name']!,
+          _categoryNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryNameMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {merchantKey};
+  @override
+  MerchantCategoryRuleEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MerchantCategoryRuleEntry(
+      merchantKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchant_key'],
+      )!,
+      categoryName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_name'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MerchantCategoryRulesTable createAlias(String alias) {
+    return $MerchantCategoryRulesTable(attachedDatabase, alias);
+  }
+}
+
+class MerchantCategoryRuleEntry extends DataClass
+    implements Insertable<MerchantCategoryRuleEntry> {
+  final String merchantKey;
+  final String categoryName;
+  final int updatedAt;
+  const MerchantCategoryRuleEntry({
+    required this.merchantKey,
+    required this.categoryName,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['merchant_key'] = Variable<String>(merchantKey);
+    map['category_name'] = Variable<String>(categoryName);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MerchantCategoryRulesCompanion toCompanion(bool nullToAbsent) {
+    return MerchantCategoryRulesCompanion(
+      merchantKey: Value(merchantKey),
+      categoryName: Value(categoryName),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MerchantCategoryRuleEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MerchantCategoryRuleEntry(
+      merchantKey: serializer.fromJson<String>(json['merchantKey']),
+      categoryName: serializer.fromJson<String>(json['categoryName']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'merchantKey': serializer.toJson<String>(merchantKey),
+      'categoryName': serializer.toJson<String>(categoryName),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MerchantCategoryRuleEntry copyWith({
+    String? merchantKey,
+    String? categoryName,
+    int? updatedAt,
+  }) => MerchantCategoryRuleEntry(
+    merchantKey: merchantKey ?? this.merchantKey,
+    categoryName: categoryName ?? this.categoryName,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MerchantCategoryRuleEntry copyWithCompanion(
+    MerchantCategoryRulesCompanion data,
+  ) {
+    return MerchantCategoryRuleEntry(
+      merchantKey: data.merchantKey.present
+          ? data.merchantKey.value
+          : this.merchantKey,
+      categoryName: data.categoryName.present
+          ? data.categoryName.value
+          : this.categoryName,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MerchantCategoryRuleEntry(')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(merchantKey, categoryName, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MerchantCategoryRuleEntry &&
+          other.merchantKey == this.merchantKey &&
+          other.categoryName == this.categoryName &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MerchantCategoryRulesCompanion
+    extends UpdateCompanion<MerchantCategoryRuleEntry> {
+  final Value<String> merchantKey;
+  final Value<String> categoryName;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MerchantCategoryRulesCompanion({
+    this.merchantKey = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MerchantCategoryRulesCompanion.insert({
+    required String merchantKey,
+    required String categoryName,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : merchantKey = Value(merchantKey),
+       categoryName = Value(categoryName),
+       updatedAt = Value(updatedAt);
+  static Insertable<MerchantCategoryRuleEntry> custom({
+    Expression<String>? merchantKey,
+    Expression<String>? categoryName,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (merchantKey != null) 'merchant_key': merchantKey,
+      if (categoryName != null) 'category_name': categoryName,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MerchantCategoryRulesCompanion copyWith({
+    Value<String>? merchantKey,
+    Value<String>? categoryName,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MerchantCategoryRulesCompanion(
+      merchantKey: merchantKey ?? this.merchantKey,
+      categoryName: categoryName ?? this.categoryName,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (merchantKey.present) {
+      map['merchant_key'] = Variable<String>(merchantKey.value);
+    }
+    if (categoryName.present) {
+      map['category_name'] = Variable<String>(categoryName.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MerchantCategoryRulesCompanion(')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppPreferencesTable extends AppPreferences
+    with TableInfo<$AppPreferencesTable, AppPreferenceEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppPreferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _prefKeyMeta = const VerificationMeta(
+    'prefKey',
+  );
+  @override
+  late final GeneratedColumn<String> prefKey = GeneratedColumn<String>(
+    'pref_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _prefValueMeta = const VerificationMeta(
+    'prefValue',
+  );
+  @override
+  late final GeneratedColumn<String> prefValue = GeneratedColumn<String>(
+    'pref_value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [prefKey, prefValue];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppPreferenceEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('pref_key')) {
+      context.handle(
+        _prefKeyMeta,
+        prefKey.isAcceptableOrUnknown(data['pref_key']!, _prefKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_prefKeyMeta);
+    }
+    if (data.containsKey('pref_value')) {
+      context.handle(
+        _prefValueMeta,
+        prefValue.isAcceptableOrUnknown(data['pref_value']!, _prefValueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_prefValueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {prefKey};
+  @override
+  AppPreferenceEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppPreferenceEntry(
+      prefKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pref_key'],
+      )!,
+      prefValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pref_value'],
+      )!,
+    );
+  }
+
+  @override
+  $AppPreferencesTable createAlias(String alias) {
+    return $AppPreferencesTable(attachedDatabase, alias);
+  }
+}
+
+class AppPreferenceEntry extends DataClass
+    implements Insertable<AppPreferenceEntry> {
+  final String prefKey;
+  final String prefValue;
+  const AppPreferenceEntry({required this.prefKey, required this.prefValue});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['pref_key'] = Variable<String>(prefKey);
+    map['pref_value'] = Variable<String>(prefValue);
+    return map;
+  }
+
+  AppPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return AppPreferencesCompanion(
+      prefKey: Value(prefKey),
+      prefValue: Value(prefValue),
+    );
+  }
+
+  factory AppPreferenceEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppPreferenceEntry(
+      prefKey: serializer.fromJson<String>(json['prefKey']),
+      prefValue: serializer.fromJson<String>(json['prefValue']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'prefKey': serializer.toJson<String>(prefKey),
+      'prefValue': serializer.toJson<String>(prefValue),
+    };
+  }
+
+  AppPreferenceEntry copyWith({String? prefKey, String? prefValue}) =>
+      AppPreferenceEntry(
+        prefKey: prefKey ?? this.prefKey,
+        prefValue: prefValue ?? this.prefValue,
+      );
+  AppPreferenceEntry copyWithCompanion(AppPreferencesCompanion data) {
+    return AppPreferenceEntry(
+      prefKey: data.prefKey.present ? data.prefKey.value : this.prefKey,
+      prefValue: data.prefValue.present ? data.prefValue.value : this.prefValue,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppPreferenceEntry(')
+          ..write('prefKey: $prefKey, ')
+          ..write('prefValue: $prefValue')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(prefKey, prefValue);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppPreferenceEntry &&
+          other.prefKey == this.prefKey &&
+          other.prefValue == this.prefValue);
+}
+
+class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceEntry> {
+  final Value<String> prefKey;
+  final Value<String> prefValue;
+  final Value<int> rowid;
+  const AppPreferencesCompanion({
+    this.prefKey = const Value.absent(),
+    this.prefValue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppPreferencesCompanion.insert({
+    required String prefKey,
+    required String prefValue,
+    this.rowid = const Value.absent(),
+  }) : prefKey = Value(prefKey),
+       prefValue = Value(prefValue);
+  static Insertable<AppPreferenceEntry> custom({
+    Expression<String>? prefKey,
+    Expression<String>? prefValue,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (prefKey != null) 'pref_key': prefKey,
+      if (prefValue != null) 'pref_value': prefValue,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppPreferencesCompanion copyWith({
+    Value<String>? prefKey,
+    Value<String>? prefValue,
+    Value<int>? rowid,
+  }) {
+    return AppPreferencesCompanion(
+      prefKey: prefKey ?? this.prefKey,
+      prefValue: prefValue ?? this.prefValue,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (prefKey.present) {
+      map['pref_key'] = Variable<String>(prefKey.value);
+    }
+    if (prefValue.present) {
+      map['pref_value'] = Variable<String>(prefValue.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppPreferencesCompanion(')
+          ..write('prefKey: $prefKey, ')
+          ..write('prefValue: $prefValue, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6271,6 +6830,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $LearnedSmsTemplatesTable learnedSmsTemplates =
       $LearnedSmsTemplatesTable(this);
+  late final $MerchantCategoryRulesTable merchantCategoryRules =
+      $MerchantCategoryRulesTable(this);
+  late final $AppPreferencesTable appPreferences = $AppPreferencesTable(this);
   late final Index idxTxnAccountOccurred = Index(
     'idx_txn_account_occurred',
     'CREATE INDEX idx_txn_account_occurred ON transaction_entries (account_id, occurred_at)',
@@ -6295,6 +6857,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     transactionEntries,
     categoryEntries,
     learnedSmsTemplates,
+    merchantCategoryRules,
+    appPreferences,
     idxTxnAccountOccurred,
     idxLearnedTemplatesBankStatus,
     idxLearnedTemplatesGroupVersion,
@@ -7697,6 +8261,7 @@ typedef $$PendingSmsTransactionsTableCreateCompanionBuilder =
       Value<String?> accountReference,
       Value<int?> availableBalanceMinor,
       required String description,
+      Value<String?> categoryName,
       required int occurredAt,
       Value<String?> rawSms,
       required double confidence,
@@ -7729,6 +8294,7 @@ typedef $$PendingSmsTransactionsTableUpdateCompanionBuilder =
       Value<String?> accountReference,
       Value<int?> availableBalanceMinor,
       Value<String> description,
+      Value<String?> categoryName,
       Value<int> occurredAt,
       Value<String?> rawSms,
       Value<double> confidence,
@@ -7869,6 +8435,11 @@ class $$PendingSmsTransactionsTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8065,6 +8636,11 @@ class $$PendingSmsTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get occurredAt => $composableBuilder(
     column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
@@ -8222,6 +8798,11 @@ class $$PendingSmsTransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
     builder: (column) => column,
   );
 
@@ -8398,6 +8979,7 @@ class $$PendingSmsTransactionsTableTableManager
                 Value<String?> accountReference = const Value.absent(),
                 Value<int?> availableBalanceMinor = const Value.absent(),
                 Value<String> description = const Value.absent(),
+                Value<String?> categoryName = const Value.absent(),
                 Value<int> occurredAt = const Value.absent(),
                 Value<String?> rawSms = const Value.absent(),
                 Value<double> confidence = const Value.absent(),
@@ -8428,6 +9010,7 @@ class $$PendingSmsTransactionsTableTableManager
                 accountReference: accountReference,
                 availableBalanceMinor: availableBalanceMinor,
                 description: description,
+                categoryName: categoryName,
                 occurredAt: occurredAt,
                 rawSms: rawSms,
                 confidence: confidence,
@@ -8460,6 +9043,7 @@ class $$PendingSmsTransactionsTableTableManager
                 Value<String?> accountReference = const Value.absent(),
                 Value<int?> availableBalanceMinor = const Value.absent(),
                 required String description,
+                Value<String?> categoryName = const Value.absent(),
                 required int occurredAt,
                 Value<String?> rawSms = const Value.absent(),
                 required double confidence,
@@ -8490,6 +9074,7 @@ class $$PendingSmsTransactionsTableTableManager
                 accountReference: accountReference,
                 availableBalanceMinor: availableBalanceMinor,
                 description: description,
+                categoryName: categoryName,
                 occurredAt: occurredAt,
                 rawSms: rawSms,
                 confidence: confidence,
@@ -10126,6 +10711,361 @@ typedef $$LearnedSmsTemplatesTableProcessedTableManager =
       LearnedSmsTemplateEntry,
       PrefetchHooks Function()
     >;
+typedef $$MerchantCategoryRulesTableCreateCompanionBuilder =
+    MerchantCategoryRulesCompanion Function({
+      required String merchantKey,
+      required String categoryName,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MerchantCategoryRulesTableUpdateCompanionBuilder =
+    MerchantCategoryRulesCompanion Function({
+      Value<String> merchantKey,
+      Value<String> categoryName,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MerchantCategoryRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $MerchantCategoryRulesTable> {
+  $$MerchantCategoryRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MerchantCategoryRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MerchantCategoryRulesTable> {
+  $$MerchantCategoryRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MerchantCategoryRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MerchantCategoryRulesTable> {
+  $$MerchantCategoryRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MerchantCategoryRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MerchantCategoryRulesTable,
+          MerchantCategoryRuleEntry,
+          $$MerchantCategoryRulesTableFilterComposer,
+          $$MerchantCategoryRulesTableOrderingComposer,
+          $$MerchantCategoryRulesTableAnnotationComposer,
+          $$MerchantCategoryRulesTableCreateCompanionBuilder,
+          $$MerchantCategoryRulesTableUpdateCompanionBuilder,
+          (
+            MerchantCategoryRuleEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $MerchantCategoryRulesTable,
+              MerchantCategoryRuleEntry
+            >,
+          ),
+          MerchantCategoryRuleEntry,
+          PrefetchHooks Function()
+        > {
+  $$MerchantCategoryRulesTableTableManager(
+    _$AppDatabase db,
+    $MerchantCategoryRulesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MerchantCategoryRulesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$MerchantCategoryRulesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MerchantCategoryRulesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> merchantKey = const Value.absent(),
+                Value<String> categoryName = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MerchantCategoryRulesCompanion(
+                merchantKey: merchantKey,
+                categoryName: categoryName,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String merchantKey,
+                required String categoryName,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MerchantCategoryRulesCompanion.insert(
+                merchantKey: merchantKey,
+                categoryName: categoryName,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $MerchantCategoryRulesTable,
+                    MerchantCategoryRuleEntry
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MerchantCategoryRulesTable,
+                    MerchantCategoryRuleEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MerchantCategoryRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MerchantCategoryRulesTable,
+      MerchantCategoryRuleEntry,
+      $$MerchantCategoryRulesTableFilterComposer,
+      $$MerchantCategoryRulesTableOrderingComposer,
+      $$MerchantCategoryRulesTableAnnotationComposer,
+      $$MerchantCategoryRulesTableCreateCompanionBuilder,
+      $$MerchantCategoryRulesTableUpdateCompanionBuilder,
+      (
+        MerchantCategoryRuleEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $MerchantCategoryRulesTable,
+          MerchantCategoryRuleEntry
+        >,
+      ),
+      MerchantCategoryRuleEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$AppPreferencesTableCreateCompanionBuilder =
+    AppPreferencesCompanion Function({
+      required String prefKey,
+      required String prefValue,
+      Value<int> rowid,
+    });
+typedef $$AppPreferencesTableUpdateCompanionBuilder =
+    AppPreferencesCompanion Function({
+      Value<String> prefKey,
+      Value<String> prefValue,
+      Value<int> rowid,
+    });
+
+class $$AppPreferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $AppPreferencesTable> {
+  $$AppPreferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get prefKey => $composableBuilder(
+    column: $table.prefKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prefValue => $composableBuilder(
+    column: $table.prefValue,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppPreferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppPreferencesTable> {
+  $$AppPreferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get prefKey => $composableBuilder(
+    column: $table.prefKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prefValue => $composableBuilder(
+    column: $table.prefValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppPreferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppPreferencesTable> {
+  $$AppPreferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get prefKey =>
+      $composableBuilder(column: $table.prefKey, builder: (column) => column);
+
+  GeneratedColumn<String> get prefValue =>
+      $composableBuilder(column: $table.prefValue, builder: (column) => column);
+}
+
+class $$AppPreferencesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppPreferencesTable,
+          AppPreferenceEntry,
+          $$AppPreferencesTableFilterComposer,
+          $$AppPreferencesTableOrderingComposer,
+          $$AppPreferencesTableAnnotationComposer,
+          $$AppPreferencesTableCreateCompanionBuilder,
+          $$AppPreferencesTableUpdateCompanionBuilder,
+          (
+            AppPreferenceEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $AppPreferencesTable,
+              AppPreferenceEntry
+            >,
+          ),
+          AppPreferenceEntry,
+          PrefetchHooks Function()
+        > {
+  $$AppPreferencesTableTableManager(
+    _$AppDatabase db,
+    $AppPreferencesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppPreferencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppPreferencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppPreferencesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> prefKey = const Value.absent(),
+                Value<String> prefValue = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppPreferencesCompanion(
+                prefKey: prefKey,
+                prefValue: prefValue,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String prefKey,
+                required String prefValue,
+                Value<int> rowid = const Value.absent(),
+              }) => AppPreferencesCompanion.insert(
+                prefKey: prefKey,
+                prefValue: prefValue,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppPreferencesTable, AppPreferenceEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AppPreferencesTable,
+                    AppPreferenceEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppPreferencesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppPreferencesTable,
+      AppPreferenceEntry,
+      $$AppPreferencesTableFilterComposer,
+      $$AppPreferencesTableOrderingComposer,
+      $$AppPreferencesTableAnnotationComposer,
+      $$AppPreferencesTableCreateCompanionBuilder,
+      $$AppPreferencesTableUpdateCompanionBuilder,
+      (
+        AppPreferenceEntry,
+        BaseReferences<_$AppDatabase, $AppPreferencesTable, AppPreferenceEntry>,
+      ),
+      AppPreferenceEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10147,4 +11087,8 @@ class $AppDatabaseManager {
       $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
   $$LearnedSmsTemplatesTableTableManager get learnedSmsTemplates =>
       $$LearnedSmsTemplatesTableTableManager(_db, _db.learnedSmsTemplates);
+  $$MerchantCategoryRulesTableTableManager get merchantCategoryRules =>
+      $$MerchantCategoryRulesTableTableManager(_db, _db.merchantCategoryRules);
+  $$AppPreferencesTableTableManager get appPreferences =>
+      $$AppPreferencesTableTableManager(_db, _db.appPreferences);
 }

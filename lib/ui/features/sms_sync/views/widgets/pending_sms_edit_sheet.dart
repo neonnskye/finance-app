@@ -8,6 +8,7 @@ import '../../../../../domain/models/pending_sms_transaction.dart';
 import '../../../../../domain/models/sms_account_mapping.dart';
 import '../../../../../domain/models/transaction_record.dart';
 import '../../../../../sms_parser/domain/services/sms_account_matcher.dart';
+import '../../../../../sms_parser/domain/services/smart_categorizer.dart';
 import '../../../../core/formatters/money_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/sheet_drag_handle.dart';
@@ -30,6 +31,7 @@ class PendingSmsEditResult {
     required String this.description,
     required DateTime this.occurredAt,
     TransactionCategory this.category = TransactionCategory.bills,
+    this.categoryName,
   }) : assert(
          account != null || useMonitoredBankDestination,
          'Either account or useMonitoredBankDestination must be provided.',
@@ -45,6 +47,7 @@ class PendingSmsEditResult {
       transactionType = null,
       amountMinor = null,
       category = null,
+      categoryName = null,
       description = null,
       occurredAt = null;
 
@@ -70,6 +73,9 @@ class PendingSmsEditResult {
 
   /// Default internal category persisted on the ledger record.
   final TransactionCategory? category;
+
+  /// Selected canonical expense category name (e.g. `'Groceries'`).
+  final String? categoryName;
 
   /// Trimmed merchant or description when confirming.
   final String? description;
@@ -116,6 +122,7 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
 
   late final TransactionDirection _direction;
   late DateTime _occurredAt;
+  late String _selectedCategoryName;
 
   List<Account> get _eligibleAccounts =>
       SmsAccountMatcher.filterEligibleAccountsForPending(
@@ -145,6 +152,9 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
         ? TransactionDirection.credit
         : TransactionDirection.debit;
     _occurredAt = widget.pending.occurredAt;
+    _selectedCategoryName =
+        SmartCategorizer.normalizeCategoryName(widget.pending.categoryName) ??
+        'Other';
 
     final Currency amountCurrency =
         _pendingCurrency ?? _assignedAccount?.currency ?? Currency.lkr;
@@ -249,6 +259,10 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
         destinationLabel: resolution.displayLabel,
         transactionType: _direction,
         amountMinor: amountMinor,
+        category: SmartCategorizer.legacyCategoryForName(_selectedCategoryName),
+        categoryName: _direction == TransactionDirection.debit
+            ? _selectedCategoryName
+            : null,
         description: _descriptionController.text.trim(),
         occurredAt: _occurredAt,
       ),
@@ -469,6 +483,32 @@ class _PendingSmsEditSheetState extends State<PendingSmsEditSheet> {
                   return null;
                 },
               ),
+              if (_direction == TransactionDirection.debit) ...[
+                const SizedBox(height: AppSpacing.md),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedCategoryName,
+                  decoration: _squircleInputDecoration(
+                    context: context,
+                    labelText: 'Category',
+                  ),
+                  dropdownColor: colorScheme.surfaceContainerHigh,
+                  items: [
+                    for (final String category
+                        in SmartCategorizer.expenseCategoryNames)
+                      DropdownMenuItem<String>(
+                        value: category,
+                        child: Text(category),
+                      ),
+                  ],
+                  onChanged: (String? value) {
+                    if (value != null) {
+                      setState(() {
+                        _selectedCategoryName = value;
+                      });
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [

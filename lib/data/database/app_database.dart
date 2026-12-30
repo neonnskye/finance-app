@@ -103,6 +103,7 @@ class PendingSmsTransactions extends Table {
   IntColumn get availableBalanceMinor =>
       integer().named('available_balance_minor').nullable()();
   TextColumn get description => text()();
+  TextColumn get categoryName => text().named('category_name').nullable()();
   IntColumn get occurredAt => integer().named('occurred_at')();
   TextColumn get rawSms => text().named('raw_sms').nullable()();
   RealColumn get confidence => real()();
@@ -242,6 +243,27 @@ class LearnedSmsTemplates extends Table {
   ];
 }
 
+/// User-assigned merchant-to-category rules for Tier 1 SMS categorization.
+@DataClassName('MerchantCategoryRuleEntry')
+class MerchantCategoryRules extends Table {
+  TextColumn get merchantKey => text().named('merchant_key')();
+  TextColumn get categoryName => text().named('category_name')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {merchantKey};
+}
+
+/// Lightweight key-value preferences persisted locally in SQLite.
+@DataClassName('AppPreferenceEntry')
+class AppPreferences extends Table {
+  TextColumn get prefKey => text().named('pref_key')();
+  TextColumn get prefValue => text().named('pref_value')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {prefKey};
+}
+
 @DriftDatabase(
   tables: [
     AccountEntries,
@@ -251,6 +273,8 @@ class LearnedSmsTemplates extends Table {
     TransactionEntries,
     CategoryEntries,
     LearnedSmsTemplates,
+    MerchantCategoryRules,
+    AppPreferences,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -260,7 +284,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -419,6 +443,27 @@ class AppDatabase extends _$AppDatabase {
           seedDefaults &&
           await _tableExists(categoryEntries.actualTableName)) {
         await _seedInitialCategories();
+      }
+      if (from < 9) {
+        if (await _tableExists(pendingSmsTransactions.actualTableName)) {
+          final Set<String> pendingColumns = await _columnNames(
+            pendingSmsTransactions.actualTableName,
+          );
+          if (!pendingColumns.contains('category_name')) {
+            await m.addColumn(
+              pendingSmsTransactions,
+              pendingSmsTransactions.categoryName,
+            );
+          }
+        }
+        if (!await _tableExists(merchantCategoryRules.actualTableName)) {
+          await m.createTable(merchantCategoryRules);
+        }
+      }
+      if (from < 10) {
+        if (!await _tableExists(appPreferences.actualTableName)) {
+          await m.createTable(appPreferences);
+        }
       }
     },
   );

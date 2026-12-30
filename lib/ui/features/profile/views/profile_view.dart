@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/repositories/merchant_category_rule_repository.dart';
 import '../../../../domain/models/account.dart';
+import '../../../../sms_parser/domain/services/smart_categorizer.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../accounts/view_models/accounts_view_model.dart';
 import '../../accounts/views/accounts_view.dart';
 import '../view_models/profile_view_model.dart';
+import 'smart_categorization_settings_view.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({
@@ -29,6 +32,25 @@ class ProfileView extends StatelessWidget {
             AccountsView(viewModel: accountsViewModel),
       ),
     );
+  }
+
+  Future<void> _openSmartCategorizationScreen(BuildContext context) async {
+    final MerchantCategoryRuleRepository? ruleRepo =
+        profileViewModel.merchantCategoryRuleRepository;
+    final SmartCategorizer? categorizer = profileViewModel.smartCategorizer;
+    if (ruleRepo == null || categorizer == null) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => SmartCategorizationSettingsView(
+          ruleRepository: ruleRepo,
+          smartCategorizer: categorizer,
+          onRulesChanged: profileViewModel.refreshLearnedRuleCount,
+        ),
+      ),
+    );
+    await profileViewModel.refreshLearnedRuleCount();
   }
 
   @override
@@ -153,6 +175,16 @@ class ProfileView extends StatelessWidget {
                                                   .isSmsSyncEnabled,
                                             )
                                       : () {}),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.auto_awesome_rounded,
+                              iconBackground: const Color(0xFF10B981),
+                              iconColor: Colors.white,
+                              title: 'Smart Categorization',
+                              subtitle:
+                                  profileViewModel.smartCategorizationSubtitle,
+                              onTap: () =>
+                                  _openSmartCategorizationScreen(context),
                             ),
                             _SettingsRow(
                               icon: Icons.currency_exchange_rounded,

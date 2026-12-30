@@ -9,6 +9,7 @@ import '../../../../domain/models/sms_account_mapping.dart';
 import '../../../../domain/models/transaction_record.dart';
 import '../../../../sms_parser/domain/models/native_sms_queue_models.dart';
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
+import '../../../../sms_parser/domain/services/smart_categorizer.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 import '../../../core/formatters/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
@@ -97,6 +98,7 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
       amountMinor: amountMinor,
       description: description,
       category: category,
+      categoryName: result.categoryName,
       occurredAt: occurredAt,
     );
     if (!mounted) {
@@ -125,7 +127,8 @@ class _PendingSmsReviewViewState extends State<PendingSmsReviewView> {
       transactionType: direction,
       amountMinor: item.amountMinor,
       description: item.description,
-      category: TransactionCategory.bills,
+      category: SmartCategorizer.legacyCategoryForName(item.categoryName),
+      categoryName: item.categoryName,
       occurredAt: item.occurredAt,
     );
     if (!mounted) {
@@ -641,6 +644,33 @@ class _PendingSmsReviewCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (!isCredit && item.categoryName != null) ...[
+                      const SizedBox(height: 4),
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: AppColors.lime.withValues(alpha: 0.14),
+                          shape: AppShapes.squircle(
+                            8,
+                            side: BorderSide(
+                              color: AppColors.lime.withValues(alpha: 0.35),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            item.categoryName!,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: AppColors.lime,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

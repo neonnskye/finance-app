@@ -27,6 +27,7 @@ import 'sms_auto_sync_eligibility_evaluator.dart';
 import 'sms_fingerprint.dart';
 import 'sms_notification_source.dart';
 import 'sms_preprocessor.dart';
+import 'smart_categorizer.dart';
 import 'sms_transaction_parser.dart';
 import 'sms_transaction_validator.dart';
 import 'trusted_bank_sender_registry.dart';
@@ -111,6 +112,7 @@ class SmsSyncProcessor {
     this._localTemplateMatcher,
     this._learnedTemplateRepository,
     this._llmSmsInterpreter,
+    this.smartCategorizer,
     this.parser = const SmsTransactionParser(),
     this.validator = const SmsTransactionValidator(),
     this.accountMatcher = const SmsAccountMatcher(),
@@ -128,6 +130,9 @@ class SmsSyncProcessor {
   final LocalSmsTemplateMatcher? _localTemplateMatcher;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
   final LlmSmsInterpreter? _llmSmsInterpreter;
+
+  /// Optional 3-tier smart categorizer for parsed SMS transactions.
+  final SmartCategorizer? smartCategorizer;
 
   /// Parser used for incoming SMS notifications (strict production mode by
   /// default).
@@ -303,6 +308,67 @@ class SmsSyncProcessor {
         await _notificationSource.releaseSyncLease(trimmedOwner);
       }
     }
+  }
+
+  /// Processes in-memory simulated [notifications] through the exact same
+  /// parsing, [SmartCategorizer], duplicate-check, and pending/auto-sync
+  /// pipeline used for live device notifications.
+  Future<SmsSyncCycleResult> processSimulatedNotifications(
+    List<IncomingSmsNotification> notifications, {
+    bool forceEnabled = true,
+  }) async {
+    final SmsSyncSettings rawSettings = await _settingsRepository.getSettings();
+    final SmsSyncSettings effectiveSettings =
+        forceEnabled && !rawSettings.isEnabled
+        ? rawSettings.copyWith(isEnabled: true)
+        : rawSettings;
+    final List<SmsAccountMapping> mappings = await _mappingRepository
+        .getMappings();
+    final List<Account> accounts = await _accountRepository.getAccounts();
+
+    int incomingSkipped = 0;
+    int incomingRejected = 0;
+    int pendingSaved = 0;
+    int autoRecorded = 0;
+    int duplicatesFlagged = 0;
+    int failedCount = 0;
+
+    for (final IncomingSmsNotification notification in notifications) {
+      try {
+        final _IncomingOutcome outcome = await _processIncomingNotification(
+          notification: notification,
+          settings: effectiveSettings,
+          mappings: mappings,
+          accounts: accounts,
+        );
+        switch (outcome.type) {
+          case _IncomingOutcomeType.skipped:
+            incomingSkipped += 1;
+          case _IncomingOutcomeType.rejected:
+            incomingRejected += 1;
+          case _IncomingOutcomeType.savedPending:
+            pendingSaved += 1;
+          case _IncomingOutcomeType.savedPendingPossibleDuplicate:
+            pendingSaved += 1;
+            duplicatesFlagged += 1;
+          case _IncomingOutcomeType.autoRecorded:
+            autoRecorded += 1;
+        }
+      } catch (_) {
+        failedCount += 1;
+      }
+    }
+
+    return SmsSyncCycleResult(
+      leaseAcquired: true,
+      incomingClaimed: notifications.length,
+      incomingSkipped: incomingSkipped,
+      incomingRejected: incomingRejected,
+      pendingSaved: pendingSaved,
+      autoRecorded: autoRecorded,
+      duplicatesFlagged: duplicatesFlagged,
+      failedCount: failedCount,
+    );
   }
 
   Future<({int processed, int failed})> _drainNativeActions(
@@ -706,6 +772,15 @@ class SmsSyncProcessor {
         'Possible duplicate of a similar recent transaction.',
     ];
 
+    String? suggestedCategoryName;
+    if (smartCategorizer != null &&
+        parsedTx.transactionType != SmsTransactionType.credit) {
+      suggestedCategoryName = await smartCategorizer!.categorize(
+        merchantOrDescription: parsedTx.description,
+        rawSms: notification.body,
+      );
+    }
+
     final PendingSmsTransaction candidate = PendingSmsTransaction(
       id: pendingId,
       exactFingerprint: exactFingerprint,
@@ -719,6 +794,7 @@ class SmsSyncProcessor {
       accountReference: parsedTx.accountReference,
       availableBalanceMinor: parsedTx.resolvedAvailableBalanceMinor,
       description: parsedTx.description,
+      categoryName: suggestedCategoryName,
       occurredAt: occurredAt,
       rawSms: notification.body,
       confidence: parsedTx.confidence,
@@ -880,6 +956,15 @@ class SmsSyncProcessor {
     final TransactionDirection direction = TransactionDirection.fromDbValue(
       pending.transactionType,
     );
+    final String? resolvedCategoryName = SmartCategorizer.normalizeCategoryName(
+      pending.categoryName,
+    );
+    final String? categoryId = resolvedCategoryName != null
+        ? SmartCategorizer.categoryIdForName(resolvedCategoryName)
+        : null;
+    final TransactionCategory legacyCategory = resolvedCategoryName != null
+        ? SmartCategorizer.legacyCategoryForName(resolvedCategoryName)
+        : TransactionCategory.bills;
     return TransactionRecord(
       id: 'txn_${pending.id}',
       accountId: account.id,
@@ -890,7 +975,8 @@ class SmsSyncProcessor {
       accountReference: pending.accountReference,
       availableBalanceMinor: pending.availableBalanceMinor,
       description: pending.description,
-      category: TransactionCategory.bills,
+      category: legacyCategory,
+      categoryId: categoryId,
       occurredAt: pending.occurredAt,
       source: source,
       pendingSmsId: pending.id,

@@ -6,6 +6,7 @@ import 'data/database/app_database.dart';
 import 'data/repositories/account_repository.dart';
 import 'data/repositories/category_repository.dart';
 import 'data/repositories/learned_sms_template_repository.dart';
+import 'data/repositories/merchant_category_rule_repository.dart';
 import 'data/repositories/pending_sms_repository.dart';
 import 'data/repositories/sms_account_mapping_repository.dart';
 import 'data/repositories/sms_sync_settings_repository.dart';
@@ -15,6 +16,7 @@ import 'sms_parser/domain/services/llm_sms_api_client.dart';
 import 'sms_parser/domain/services/llm_sms_interpreter.dart';
 import 'sms_parser/domain/services/local_sms_template_matcher.dart';
 import 'sms_parser/domain/services/reviewed_llm_template_learner.dart';
+import 'sms_parser/domain/services/smart_categorizer.dart';
 import 'sms_parser/domain/services/sms_notification_source.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/accounts/view_models/accounts_view_model.dart';
@@ -45,6 +47,8 @@ class _MyAppState extends State<MyApp> {
   late final SmsAccountMappingRepository _mappingRepository;
   late final SmsSyncSettingsRepository _settingsRepository;
   late final LearnedSmsTemplateRepository _learnedTemplateRepository;
+  late final MerchantCategoryRuleRepository _merchantCategoryRuleRepository;
+  late final SmartCategorizer _smartCategorizer;
   late final SmsNotificationSource _notificationSource;
   late final AccountsViewModel _accountsViewModel;
   late final DashboardViewModel _dashboardViewModel;
@@ -68,6 +72,12 @@ class _MyAppState extends State<MyApp> {
     _settingsRepository = DriftSmsSyncSettingsRepository(database: _database);
     _learnedTemplateRepository = DriftLearnedSmsTemplateRepository(
       database: _database,
+    );
+    _merchantCategoryRuleRepository = DriftMerchantCategoryRuleRepository(
+      database: _database,
+    );
+    _smartCategorizer = SmartCategorizer(
+      ruleRepository: _merchantCategoryRuleRepository,
     );
     _notificationSource = const MethodChannelSmsNotificationSource();
 
@@ -108,10 +118,13 @@ class _MyAppState extends State<MyApp> {
       learnedTemplateRepository: _learnedTemplateRepository,
       llmSmsInterpreter: llmSmsInterpreter,
       reviewedTemplateLearner: reviewedTemplateLearner,
+      smartCategorizer: _smartCategorizer,
       onLedgerChanged: _refreshLedgerViews,
     );
     _profileViewModel = ProfileViewModel(
       smsSyncCoordinator: _smsSyncCoordinator,
+      merchantCategoryRuleRepository: _merchantCategoryRuleRepository,
+      smartCategorizer: _smartCategorizer,
     );
     _lifecycleListener = AppLifecycleListener(
       onResume: () => unawaited(_smsSyncCoordinator.onAppResumed()),

@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/account.dart';
 import '../../../../domain/models/sms_account_mapping.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
 import '../../../../sms_parser/domain/models/sms_bank_format.dart';
+import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/atmospheric_lime_glow.dart';
 import '../../../core/widgets/frosted_subpage_top_bar.dart';
@@ -198,6 +200,27 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
           backgroundColor: isError ? colorScheme.error : null,
         ),
       );
+  }
+
+  Future<void> _simulateDummySms() async {
+    final SmsSyncCycleResult? result = await widget.coordinator
+        .simulateDummySms();
+    if (!mounted) {
+      return;
+    }
+    if (result == null) {
+      _showSnack(
+        widget.coordinator.errorMessage ?? 'Could not simulate dummy SMS.',
+        isError: true,
+      );
+      return;
+    }
+    final int recorded = result.autoRecorded;
+    final int pending = result.pendingSaved;
+    _showSnack(
+      'Simulated ${result.incomingClaimed} SMS: '
+      '$pending pending, $recorded auto-recorded.',
+    );
   }
 
   @override
@@ -502,6 +525,41 @@ class _SmsSyncSettingsViewState extends State<SmsSyncSettingsView> {
                         ),
                       ),
                     ),
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 20),
+                      const SectionLabel(title: 'DEBUG TOOLS'),
+                      const SizedBox(height: 10),
+                      SquircleInsetCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Send realistic Sri Lankan bank SMS samples '
+                                'through parsing and SmartCategorizer.',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: widget.coordinator.isSyncing
+                                    ? null
+                                    : _simulateDummySms,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.lime,
+                                  foregroundColor: AppColors.onLime,
+                                  shape: AppShapes.squircle(12),
+                                ),
+                                icon: const Icon(Icons.sms_outlined, size: 18),
+                                label: const Text('Simulate Dummy SMS'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 );
               },

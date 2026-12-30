@@ -1,16 +1,47 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/repositories/merchant_category_rule_repository.dart';
 import '../../../../domain/models/currency.dart';
 import '../../../../domain/models/sms_sync_settings.dart';
+import '../../../../sms_parser/domain/services/smart_categorizer.dart';
 import '../../sms_sync/view_models/sms_sync_coordinator.dart';
 
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel({this._smsSyncCoordinator}) {
+  ProfileViewModel({
+    this._smsSyncCoordinator,
+    this.merchantCategoryRuleRepository,
+    this.smartCategorizer,
+  }) {
     _smsSyncCoordinator?.addListener(_onSmsSyncChanged);
+    unawaited(refreshLearnedRuleCount());
   }
 
   final SmsSyncCoordinator? _smsSyncCoordinator;
+  final MerchantCategoryRuleRepository? merchantCategoryRuleRepository;
+  final SmartCategorizer? smartCategorizer;
   bool _budgetAlertsEnabled = true;
+  int _learnedRuleCount = 0;
+
+  int get learnedRuleCount => _learnedRuleCount;
+
+  String get smartCategorizationSubtitle =>
+      '$_learnedRuleCount '
+      '${_learnedRuleCount == 1 ? 'learned rule' : 'learned rules'} · '
+      'Local & AI';
+
+  Future<void> refreshLearnedRuleCount() async {
+    final MerchantCategoryRuleRepository? repo = merchantCategoryRuleRepository;
+    if (repo == null) {
+      return;
+    }
+    final int count = await repo.getRuleCount();
+    if (_learnedRuleCount != count) {
+      _learnedRuleCount = count;
+      notifyListeners();
+    }
+  }
 
   String get userName => 'Kavinda Perera';
   String get userEmail => 'kavinda.perera@email.lk';

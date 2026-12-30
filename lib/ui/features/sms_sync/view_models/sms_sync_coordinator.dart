@@ -25,6 +25,7 @@ import '../../../../sms_parser/domain/services/local_sms_template_matcher.dart';
 import '../../../../sms_parser/domain/services/reviewed_llm_template_learner.dart';
 import '../../../../sms_parser/domain/services/sms_account_matcher.dart';
 import '../../../../sms_parser/domain/services/sms_notification_source.dart';
+import '../../../../sms_parser/domain/services/smart_categorizer.dart';
 import '../../../../sms_parser/domain/services/sms_sync_processor.dart';
 import '../models/supported_sync_bank.dart';
 
@@ -46,12 +47,14 @@ class SmsSyncCoordinator extends ChangeNotifier {
     LlmSmsApiClient? llmApiClient,
     this._backendHealthChecker,
     this._reviewedTemplateLearner,
+    SmartCategorizer? smartCategorizer,
     SmsSyncProcessor? processor,
     this._onLedgerChanged,
     DateTime Function()? clock,
     this._ownerTokenGenerator,
   }) : _clock = clock ?? DateTime.now,
        _llmApiClient = llmApiClient ?? llmSmsInterpreter?.apiClient,
+       _smartCategorizer = smartCategorizer,
        _learnedTemplateRepository =
            learnedTemplateRepository ??
            (localTemplateMatcher is RepositoryLocalSmsTemplateMatcher
@@ -69,6 +72,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
              localTemplateMatcher: localTemplateMatcher,
              learnedTemplateRepository: learnedTemplateRepository,
              llmSmsInterpreter: llmSmsInterpreter,
+             smartCategorizer: smartCategorizer,
              clock: clock,
            ),
        _settings = SmsSyncSettings.defaults(now: (clock ?? DateTime.now)());
@@ -83,6 +87,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
   final Future<BackendHealthCheckResult> Function()? _backendHealthChecker;
   final LearnedSmsTemplateRepository? _learnedTemplateRepository;
   final ReviewedLlmTemplateLearner? _reviewedTemplateLearner;
+  final SmartCategorizer? _smartCategorizer;
   final SmsSyncProcessor _processor;
   final FutureOr<void> Function()? _onLedgerChanged;
   final DateTime Function() _clock;
@@ -255,6 +260,135 @@ class SmsSyncCoordinator extends ChangeNotifier {
       }
     } catch (_) {
       // Permission probes fail closed via NotificationListenerBridge defaults.
+    }
+  }
+
+  /// Runs realistic Sri Lankan bank SMS samples through the parsing +
+  /// [SmartCategorizer] + pending/auto-sync pipeline for debug testing.
+  Future<SmsSyncCycleResult?> simulateDummySms() async {
+    if (_isDisposed || _isSyncing) {
+      return null;
+    }
+
+    _isSyncing = true;
+    _errorMessage = null;
+    _notifyIfActive();
+
+    try {
+      final DateTime baseTime = _clock();
+      final String batchTag = baseTime.millisecondsSinceEpoch.toString();
+      final List<IncomingSmsNotification> samples = [
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_keells',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'HNB',
+          senderSource: 'notification_title',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:KEELLS SUPER COLOMBO 03, LK,'
+              'Amount(Approx.):4850.00 LKR,Av.Bal:35420.00 LKR,'
+              'Date:30.12.26,Time:10:15, Hot Line:0112462462',
+          receivedAt: baseTime,
+          exactFingerprint: 'sim_keells_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_pizzahut',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'COMBANK',
+          senderSource: 'notification_title',
+          body:
+              'Dear Cardholder, Purchase at PIZZA HUT HAVELOCK TOWN LK '
+              'for LKR 3,650.00 on 30/12/26 11:05 AM has been authorised on '
+              'your debit card ending #41.',
+          receivedAt: baseTime.add(const Duration(seconds: 1)),
+          exactFingerprint: 'sim_pizzahut_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_pickme',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'HNB',
+          senderSource: 'notification_title',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:PICKME RIDE COLOMBO      , LK,'
+              'Amount(Approx.):920.00 LKR,Av.Bal:34500.00 LKR,'
+              'Date:30.12.26,Time:11:20, Hot Line:0112462462',
+          receivedAt: baseTime.add(const Duration(seconds: 2)),
+          exactFingerprint: 'sim_pickme_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_dialog',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'COMBANK',
+          senderSource: 'notification_title',
+          body:
+              'Dear Cardholder, Purchase at DIALOG AXIATA PLC COLOMBO LK '
+              'for LKR 2,490.00 on 30/12/26 11:40 AM has been authorised on '
+              'your debit card ending #41.',
+          receivedAt: baseTime.add(const Duration(seconds: 3)),
+          exactFingerprint: 'sim_dialog_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_asiri',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'HNB',
+          senderSource: 'notification_title',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:ASIRI HOSPITAL SURGICAL , LK,'
+              'Amount(Approx.):6200.00 LKR,Av.Bal:28300.00 LKR,'
+              'Date:30.12.26,Time:12:05, Hot Line:0112462462',
+          receivedAt: baseTime.add(const Duration(seconds: 4)),
+          exactFingerprint: 'sim_asiri_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_netflix',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'COMBANK',
+          senderSource: 'notification_title',
+          body:
+              'Dear Cardholder, Purchase at NETFLIX.COM SINGAPORE SG '
+              'for LKR 3,150.00 on 30/12/26 12:20 PM has been authorised on '
+              'your debit card ending #41.',
+          receivedAt: baseTime.add(const Duration(seconds: 5)),
+          exactFingerprint: 'sim_netflix_$batchTag',
+        ),
+        IncomingSmsNotification(
+          notificationKey: 'debug_sim_${batchTag}_unknown',
+          packageName: 'com.google.android.apps.messaging',
+          sender: 'HNB',
+          senderSource: 'notification_title',
+          body:
+              'HNB SMS ALERT: PURCHASE, Debit account:1980***9498,'
+              'Location:BLUE OCEAN STUDIO        , LK,'
+              'Amount(Approx.):1850.00 LKR,Av.Bal:26450.00 LKR,'
+              'Date:30.12.26,Time:12:45, Hot Line:0112462462',
+          receivedAt: baseTime.add(const Duration(seconds: 6)),
+          exactFingerprint: 'sim_unknown_$batchTag',
+        ),
+      ];
+
+      final SmsSyncCycleResult result = await _processor
+          .processSimulatedNotifications(samples);
+      if (_isDisposed) {
+        return result;
+      }
+      _lastCycleResult = result;
+      await _reloadSnapshotState();
+      if (result.hasLedgerMutations) {
+        await _onLedgerChanged?.call();
+      }
+      return result;
+    } catch (_) {
+      if (!_isDisposed) {
+        _errorMessage = 'Failed to simulate dummy SMS messages.';
+      }
+      return null;
+    } finally {
+      if (!_isDisposed) {
+        _isSyncing = false;
+        _notifyIfActive();
+      }
     }
   }
 
@@ -480,6 +614,7 @@ class SmsSyncCoordinator extends ChangeNotifier {
     required int amountMinor,
     required String description,
     required TransactionCategory category,
+    String? categoryName,
     required DateTime occurredAt,
     PendingSmsStatus targetStatus = PendingSmsStatus.confirmed,
   }) async {
@@ -569,6 +704,18 @@ class SmsSyncCoordinator extends ChangeNotifier {
       }
 
       final DateTime now = _clock();
+      final String? resolvedCategoryName =
+          SmartCategorizer.normalizeCategoryName(
+            categoryName ?? pending.categoryName,
+          );
+      final String resolvedCategoryId = resolvedCategoryName != null
+          ? SmartCategorizer.categoryIdForName(resolvedCategoryName)
+          : category.name;
+      final TransactionCategory resolvedLegacyCategory =
+          resolvedCategoryName != null
+          ? SmartCategorizer.legacyCategoryForName(resolvedCategoryName)
+          : category;
+
       final TransactionRecord record = TransactionRecord(
         id: 'txn_${pending.id}',
         accountId: resolvedAccount.id,
@@ -579,7 +726,8 @@ class SmsSyncCoordinator extends ChangeNotifier {
         accountReference: pending.accountReference,
         availableBalanceMinor: pending.availableBalanceMinor,
         description: trimmedDescription,
-        category: category,
+        category: resolvedLegacyCategory,
+        categoryId: resolvedCategoryId,
         occurredAt: occurredAt,
         source: TransactionSource.smsReview,
         pendingSmsId: pending.id,
@@ -605,6 +753,19 @@ class SmsSyncCoordinator extends ChangeNotifier {
       await _notificationSource.dismissTransactionConfirmationNotification(
         pending.id,
       );
+      if (committed &&
+          detectedDirection == TransactionDirection.debit &&
+          resolvedCategoryName != null &&
+          _smartCategorizer != null) {
+        try {
+          await _smartCategorizer.learnUserRule(
+            merchantOrDescription: trimmedDescription,
+            categoryName: resolvedCategoryName,
+          );
+        } catch (_) {
+          // Rule persistence failure must never block confirmed ledger writes.
+        }
+      }
       if (committed && pending.parsingSource == SmsParsingSource.cloudLlm) {
         final ReviewedLlmTemplateLearner? learner =
             _reviewedTemplateLearner ??

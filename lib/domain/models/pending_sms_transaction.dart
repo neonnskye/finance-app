@@ -70,6 +70,7 @@ class PendingSmsTransaction {
     this.accountReference,
     this.availableBalanceMinor,
     required this.description,
+    this.categoryName,
     required this.occurredAt,
     this.rawSms,
     required this.confidence,
@@ -123,6 +124,9 @@ class PendingSmsTransaction {
 
   /// Parsed merchant or transaction description.
   final String description;
+
+  /// Suggested or user-selected expense category name (e.g. `'Groceries'`).
+  final String? categoryName;
 
   /// Transaction timestamp (from SMS body or notification time).
   final DateTime occurredAt;
@@ -196,6 +200,8 @@ class PendingSmsTransaction {
     int? availableBalanceMinor,
     bool clearAvailableBalanceMinor = false,
     String? description,
+    String? categoryName,
+    bool clearCategoryName = false,
     DateTime? occurredAt,
     String? rawSms,
     bool clearRawSms = false,
@@ -238,6 +244,9 @@ class PendingSmsTransaction {
           ? null
           : (availableBalanceMinor ?? this.availableBalanceMinor),
       description: description ?? this.description,
+      categoryName: clearCategoryName
+          ? null
+          : (categoryName ?? this.categoryName),
       occurredAt: occurredAt ?? this.occurredAt,
       rawSms: clearRawSms ? null : (rawSms ?? this.rawSms),
       confidence: confidence ?? this.confidence,
