@@ -475,9 +475,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     color: accent,
                     size: 20,
                   ),
-                  hintText: _isExpenseSelected
-                      ? 'Merchant'
-                      : 'Monthly Base Salary ',
+                  hintText: _isExpenseSelected ? 'Merchant' : 'Income Source',
                   hintStyle: const TextStyle(
                     color: AppColors.darkOnSurfaceVariant,
                     fontSize: 14,

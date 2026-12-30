@@ -21,6 +21,10 @@ IconData categoryIconFromName(String iconName) {
     'monetization_on' => Icons.monetization_on_rounded,
     'apartment' => Icons.apartment_rounded,
     'bolt' => Icons.bolt_rounded,
+    'card_giftcard' => Icons.card_giftcard_rounded,
+    'storefront' => Icons.storefront_rounded,
+    'savings' => Icons.savings_rounded,
+    'replay' => Icons.replay_rounded,
     'swap_horiz' => Icons.swap_horiz_rounded,
     _ => Icons.category_rounded,
   };

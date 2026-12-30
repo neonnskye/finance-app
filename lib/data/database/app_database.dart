@@ -260,7 +260,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaults;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -415,7 +415,7 @@ class AppDatabase extends _$AppDatabase {
           'DROP TABLE IF EXISTS deferred_sms_interpretations',
         );
       }
-      if (from < 7 &&
+      if (from < 8 &&
           seedDefaults &&
           await _tableExists(categoryEntries.actualTableName)) {
         await _seedInitialCategories();
