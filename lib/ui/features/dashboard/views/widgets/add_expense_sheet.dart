@@ -56,10 +56,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _merchantController = TextEditingController();
+  final PageController _categoryPageController = PageController();
 
   CategoryItem? _selectedCategory;
   late String _selectedAccountId;
   Currency? _selectedCurrency;
+  int _categoryPageIndex = 0;
   bool _isSaving = false;
   bool _isExpenseSelected = true;
   String? _errorText;
@@ -134,6 +136,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   void dispose() {
+    _categoryPageController.dispose();
     _amountController.dispose();
     _merchantController.dispose();
     super.dispose();
@@ -144,8 +147,21 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     setState(() {
       _isExpenseSelected = isExpense;
       _selectedCategory = _defaultCategoryForMode(isExpense: isExpense);
+      _categoryPageIndex = 0;
       _errorText = null;
     });
+    if (_categoryPageController.hasClients) {
+      _categoryPageController.jumpToPage(0);
+    }
+  }
+
+  void _goToCategoryPage(int pageIndex, int pageCount) {
+    if (pageIndex < 0 || pageIndex >= pageCount) return;
+    _categoryPageController.animateToPage(
+      pageIndex,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _handleConfirm() async {
@@ -248,6 +264,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final Color accent = _activeAccent;
     final Color onAccent = _onActiveAccent;
     final List<CategoryItem> categories = _visibleCategories;
+    const int categoriesPerPage = 6;
+    final int categoryPageCount = categories.isEmpty
+        ? 1
+        : (categories.length / categoriesPerPage).ceil();
+    final int activeCategoryPage = _categoryPageIndex.clamp(
+      0,
+      categoryPageCount - 1,
+    );
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets.bottom),
@@ -462,35 +486,111 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            Text(
-              _isExpenseSelected ? 'Select Category' : 'Income Category',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.darkOnSurface,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isExpenseSelected ? 'Select Category' : 'Income Category',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.darkOnSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (categoryPageCount > 1) ...[
+                  _CategoryPageChevron(
+                    icon: Icons.chevron_left_rounded,
+                    enabled: activeCategoryPage > 0,
+                    onTap: () => _goToCategoryPage(
+                      activeCategoryPage - 1,
+                      categoryPageCount,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  _CategoryPageChevron(
+                    icon: Icons.chevron_right_rounded,
+                    enabled: activeCategoryPage < categoryPageCount - 1,
+                    onTap: () => _goToCategoryPage(
+                      activeCategoryPage + 1,
+                      categoryPageCount,
+                    ),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: categories.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.15,
-              ),
-              itemBuilder: (BuildContext context, int index) {
-                final CategoryItem category = categories[index];
-                final bool selected = category == _selectedCategory;
-                return _TransactionCategoryTile(
-                  category: category,
-                  isSelected: selected,
-                  accentColor: accent,
-                  onTap: () => setState(() => _selectedCategory = category),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double tileWidth = (constraints.maxWidth - 16) / 3;
+                final double tileHeight = tileWidth / 1.15;
+                final double carouselHeight = (tileHeight * 2) + 8;
+                return SizedBox(
+                  height: carouselHeight,
+                  child: PageView.builder(
+                    controller: _categoryPageController,
+                    physics: const PageScrollPhysics(),
+                    itemCount: categoryPageCount,
+                    onPageChanged: (int page) {
+                      setState(() => _categoryPageIndex = page);
+                    },
+                    itemBuilder: (BuildContext context, int pageIndex) {
+                      final int start = pageIndex * categoriesPerPage;
+                      final int end = (start + categoriesPerPage).clamp(
+                        0,
+                        categories.length,
+                      );
+                      final List<CategoryItem> pageCategories = categories
+                          .sublist(start, end);
+                      return GridView.builder(
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: pageCategories.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                              childAspectRatio: 1.15,
+                            ),
+                        itemBuilder: (BuildContext context, int index) {
+                          final CategoryItem category = pageCategories[index];
+                          final bool selected = category == _selectedCategory;
+                          return _TransactionCategoryTile(
+                            category: category,
+                            isSelected: selected,
+                            accentColor: accent,
+                            onTap: () =>
+                                setState(() => _selectedCategory = category),
+                          );
+                        },
+                      );
+                    },
+                  ),
                 );
               },
             ),
+            if (categoryPageCount > 1) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List<Widget>.generate(categoryPageCount, (int index) {
+                  final bool isActive = index == activeCategoryPage;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? accent
+                          : AppColors.darkOnSurfaceVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  );
+                }),
+              ),
+            ],
             const SizedBox(height: 12),
             if (widget.accounts.isNotEmpty) _buildAccountSelector(account!),
             if (_errorText != null) ...[
@@ -702,6 +802,41 @@ class _CommaNumberInputFormatter extends TextInputFormatter {
       buffer.write(digits.substring(i, i + 3));
     }
     return buffer.toString();
+  }
+}
+
+class _CategoryPageChevron extends StatelessWidget {
+  const _CategoryPageChevron({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.darkCardSurface,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled
+                ? AppColors.darkOnSurface
+                : AppColors.darkOnSurfaceVariant.withValues(alpha: 0.35),
+          ),
+        ),
+      ),
+    );
   }
 }
 
